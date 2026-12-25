@@ -15,7 +15,7 @@ up(){ HOMES="$1"; SYM="$2"; ip netns add mnet; ip netns exec mnet ip link set lo
 kd(){ for c in $(pgrep -P $1); do kd $c; done; kill ${2:--TERM} $1 2>/dev/null; }
 # everything in one home, servers that live on included
 killhome(){ for p in $(ip netns pids m$1); do kill -9 $p 2>/dev/null; done; }
-play(){ local h=$1; shift; mkdir -p $D/$h; ip netns exec m${h:0:1} env HOME=$D/$h XDG_DATA_HOME=$D/$h ${GODOT:-timeout ${T:-150} godot --headless --path ${PROJ:-/home/claude/class-shooter}} --script /home/claude/tools/boot.gd -- --node=/home/claude/tools/move.gd --name=P$h --code=$D/code "$@" $ST > $D/$h.txt 2>&1 & }
+play(){ local h=$1; shift; mkdir -p $D/$h; ip netns exec m${h:0:1} env HOME=$D/$h XDG_DATA_HOME=$D/$h ${GODOT:-timeout ${T:-150} godot --headless --path ${PROJ:-/home/claude/gh/class-shooter}} --script /home/claude/tools/boot.gd -- --node=/home/claude/tools/move.gd --name=P$h --code=$D/code "$@" $ST > $D/$h.txt 2>&1 & }
 down(){ for h in $HOMES $MORE; do killhome $h; done; for p in ${PIDS[@]}; do kd $p; done; sleep 0.3; wait 2>/dev/null; for h in $HOMES $MORE; do ip netns del m$h; ip netns del mr$h; done 2>/dev/null; ip netns del mnet 2>/dev/null; }
 show(){ cat $D/[A-HZ]*.txt | grep -a "^\[P" | sort -t' ' -k2 -s | cut -c1-${W:-230}; grep -a "SCRIPT ERROR" -A4 $D/[A-H]*.txt | head -${E:-20}; }
 # the home whose player hosts now, from the latest report of anybody
