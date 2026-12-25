@@ -124,6 +124,13 @@ WINDOWS AND DOORS
   You start in the safest one: usually the middle one, or one next to it when enemies are close
   to it, can see its doors, or just killed somebody there.
 
+BLACK SCREEN, OR IT CLOSES RIGHT AWAY?
+  Just start it again. The game notices that the last start went wrong and switches from Vulkan
+  to OpenGL, which older graphics cards like better. Known old cards get OpenGL right away.
+  You can also choose it yourself: Settings > Picture > Graphics mode.
+  Still nothing? Right-click the game > Create shortcut, open the shortcut's Properties, and add
+  this to the very end of "Target", after a space:  --rendering-method gl_compatibility
+
 RUNS SLOWLY?
   Settings > Picture > Quick choice > Fastest. If that isn't enough, pick a lower Resolution
   on the same page.

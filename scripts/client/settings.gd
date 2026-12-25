@@ -79,7 +79,8 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	load_file()
+	if not Graphics.leaving:
+		load_file()
 
 
 func load_file() -> void:
@@ -140,7 +141,10 @@ func load_file() -> void:
 ## always starts at the screen's full resolution.
 func _guess_quality() -> void:
 	var type := RenderingServer.get_video_adapter_type()
-	if type == RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU or type == RenderingDevice.DEVICE_TYPE_CPU:
+	# OpenGL doesn't tell what kind of card it is.
+	var card := RenderingServer.get_video_adapter_name().to_lower()
+	var intel := Graphics.in_opengl() and "intel" in card and "arc" not in card
+	if type == RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU or type == RenderingDevice.DEVICE_TYPE_CPU or intel:
 		values.quality = 1
 		values.shadows = 1
 		values.antialiasing = 1

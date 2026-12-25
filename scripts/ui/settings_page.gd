@@ -5,6 +5,8 @@ extends VBoxContainer
 
 signal finished
 
+var in_match := false
+
 const TABS: Array[String] = ["Picture", "Mouse and keys", "Controller", "Sound and more"]
 
 static var _tab := 0 ## opens where you left it
@@ -16,6 +18,7 @@ var _tab_row := HBoxContainer.new()
 var _holder := MarginContainer.new()
 var _drawn: Label ## "drawn at 2560 x 1440"
 var _notice: Label
+var _graphics := Graphics.mode
 var _waiting: Button ## the control that is waiting for a new key
 var _wait_action := ""
 var _wait_device := 0
@@ -111,6 +114,8 @@ func _picture(page: Control) -> void:
 		_live())))
 	_choice(page, "Picture splits when you turn", ["Allow", "Stop it", "V-Sync"], "sync", _sync_hint())
 	_toggle(page, "Show frame rate and ping", "show_net", "F3 shows more detail during a match.")
+	if Graphics.can_choose():
+		page.add_child(Kit.setting_row("Graphics mode", Kit.choice(["Automatic", "Vulkan", "OpenGL"], _graphics, _pick_graphics), "Automatic suits almost everybody. " + Graphics.explain()))
 	_section(page, "Menus")
 	_slider(page, "Text and menu size", "ui_scale", 0.8, 1.4, 0.05, _percent)
 
@@ -381,9 +386,24 @@ func _choice(page: Control, title: String, options: Array, key: String, hint := 
 		_live()), hint))
 
 
+## This one can only change while the game starts.
+func _pick_graphics(i: int) -> void:
+	_graphics = i as Graphics.Mode
+	if Graphics.should_be_opengl(_graphics) == Graphics.in_opengl():
+		_say("")
+		return
+	var text := "Press Save, and it changes the next time you start the game." if in_match else "Press Save, and the game starts again with it."
+	if _graphics == Graphics.Mode.VULKAN:
+		text += " If Vulkan doesn't work on this PC, the game goes back to OpenGL by itself."
+	_say(text)
+
+
 func _on_save() -> void:
 	Settings.save_file()
 	InputSetup.apply()
+	if _graphics != Graphics.mode and Graphics.choose(_graphics) and not in_match:
+		Graphics.start_again()
+		return
 	Settings.apply()
 	finished.emit()
 

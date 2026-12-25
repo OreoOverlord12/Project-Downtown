@@ -176,6 +176,7 @@ func _show_settings() -> void:
 	var p := PanelContainer.new()
 	p.custom_minimum_size = Vector2(760, minf(640.0, size.y - 50.0))
 	var page := SettingsPage.new()
+	page.in_match = true
 	page.finished.connect(_show_main)
 	p.add_child(page)
 	_center.add_child(p)

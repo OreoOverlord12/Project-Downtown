@@ -10,6 +10,7 @@ signal cancel_connecting
 signal quit
 signal start_update
 signal stop_update
+signal look_again ## for a new version
 signal home_shown
 
 const WIDTH := 560.0
@@ -27,6 +28,9 @@ var _lan_list: VBoxContainer
 var _lan_timer := 0.0
 var _join_field: LineEdit
 var new_version := "" ## set when there is one
+var _no_answer := false ## couldn't find out if there is one
+var _no_answer_row: Control
+var _no_answer_gaps: Array[Control] = [] ## make room for that line
 var _lights: ChristmasLights
 var _news := 0 ## which version's page is open
 var _news_from := -1 ## the first one they hadn't seen, when it opened by itself
@@ -101,7 +105,7 @@ func _name_row() -> Control:
 func show_home(message := "") -> void:
 	_clear("home")
 	# With large menu text there's less room, so everything moves closer together.
-	var room := get_viewport().get_visible_rect().size.y
+	var room := get_viewport().get_visible_rect().size.y - (110.0 if message != "" else 0.0)
 	var tight := clampf((room - 480.0) / 220.0, 0.0, 1.0)
 	var col := Kit.column(roundi(lerpf(4, 12, tight)))
 	for side: String in ["top", "bottom"]:
@@ -121,7 +125,13 @@ func show_home(message := "") -> void:
 		var get_it := Kit.button("Update to version %s" % new_version, func() -> void: start_update.emit())
 		get_it.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		col.add_child(get_it)
-	col.add_child(Kit.spacer(lerpf(1, 14, tight)))
+	var retry := Kit.button("Try again", func() -> void: look_again.emit())
+	retry.custom_minimum_size.y = 32
+	retry.add_theme_font_size_override("font_size", 19)
+	_no_answer_row = Kit.line_of([Kit.label("Couldn't check for a new version.", 19, Kit.DIM), retry], 14)
+	col.add_child(_no_answer_row)
+	_no_answer_gaps = [Kit.spacer(lerpf(1, 14, tight)), Kit.spacer(lerpf(1, 8, tight))]
+	col.add_child(_no_answer_gaps[0])
 	var buttons := Kit.column(roundi(lerpf(4, 8, tight)))
 	buttons.custom_minimum_size.x = 340
 	buttons.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -141,12 +151,13 @@ func show_home(message := "") -> void:
 		b.add_theme_font_size_override("font_size", roundi(lerpf(22, 26, tight)))
 		buttons.add_child(b)
 	col.add_child(buttons)
-	col.add_child(Kit.spacer(lerpf(1, 8, tight)))
+	col.add_child(_no_answer_gaps[1])
 	var name_row := _name_row()
 	name_row.custom_minimum_size.x = 340
 	name_row.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	col.add_child(name_row)
 	_holder.add_child(col)
+	show_no_answer(_no_answer)
 	Kit.focus_first(buttons)
 	home_shown.emit()
 
@@ -388,6 +399,16 @@ func show_update(version: String) -> void:
 	col.add_child(_update_buttons)
 	_holder.add_child(col)
 	later.grab_focus.call_deferred(not InputSetup.using_pad)
+
+
+## Only a small line, because without internet you can still practice.
+func show_no_answer(on: bool) -> void:
+	_no_answer = on
+	if _page != "home" or _no_answer_row == null:
+		return
+	_no_answer_row.visible = on
+	for gap in _no_answer_gaps:
+		gap.visible = not on
 
 
 func update_progress(part: float, text: String) -> void:

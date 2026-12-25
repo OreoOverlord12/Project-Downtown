@@ -37,6 +37,9 @@ var _city: PackedScene ## kept loaded so matches start faster
 
 
 func _ready() -> void:
+	if Graphics.leaving:
+		set_process(false) # the game is starting again in the other graphics mode
+		return
 	InputSetup.apply()
 	Engine.physics_jitter_fix = 0.0
 	var args := OS.get_cmdline_user_args()
@@ -58,6 +61,9 @@ func _ready() -> void:
 		updater = Updater.new()
 		add_child(updater)
 		updater.found.connect(func(_v: String) -> void: _offer_update())
+		updater.no_answer.connect(func() -> void:
+			if menu != null:
+				menu.show_no_answer(true))
 		updater.progress.connect(func(part: float, text: String) -> void:
 			if menu != null:
 				menu.update_progress(part, text))
@@ -66,7 +72,8 @@ func _ready() -> void:
 			if menu != null and menu.on_update_page():
 				menu.update_failed(why))
 		updater.restarting.connect(_quit)
-	_open_menu()
+	_open_menu(Graphics.message)
+	Graphics.menu_shown()
 	_clear_big_logs.call_deferred()
 	for a in args:
 		# Handy for shortcuts: "Class Shooter" -- --join=192.168.1.20:24777
@@ -229,6 +236,9 @@ func _open_menu(message := "") -> void:
 		menu.start_update.connect(func() -> void:
 			menu.show_update(updater.version)
 			updater.start())
+		menu.look_again.connect(func() -> void:
+			menu.show_no_answer(false)
+			updater.check())
 		menu.stop_update.connect(func() -> void:
 			_not_now = true
 			updater.cancel()
@@ -447,6 +457,7 @@ func _on_joined() -> void:
 	client.visible = true
 	client.camera.make_current()
 	var cover := _loading_cover()
+	Graphics.match_shown()
 	await client.warm_up()
 	cover.queue_free()
 	if client == null or client.status != GameClient.Status.PLAYING:

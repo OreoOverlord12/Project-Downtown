@@ -7,6 +7,7 @@ extends Node
 ## goes wrong on the way, there is always a game that works.
 
 signal found(version: String) ## there's a newer one
+signal no_answer ## couldn't find out
 signal progress(part: float, text: String) ## 0..1
 signal failed(why: String)
 signal restarting
@@ -17,6 +18,8 @@ const FILES := "https://github.com/OreoOverlord12/Class-Shooter/releases/downloa
 const FOLDER := "user://update"
 const NOTES := FOLDER + "/state.cfg"
 const BIGGEST := 1_000_000_000
+## The certificates of everybody who vouches for websites, as collected by Mozilla.
+const ROOTS := "res://scripts/update/roots.crt"
 const YES := 42 ## the answer to "are you version so-and-so?"
 
 const TRY_AGAIN := "The download didn't work. Check your internet connection and try again."
@@ -29,6 +32,7 @@ var busy := false
 var tried_before := false ## it was put in place once, and yet we're still the old one
 
 var _http: HTTPRequest
+var _own_roots := false ## this computer can't tell if GitHub is really GitHub, so use our list
 var _name := ""
 var _size := 0
 var _sum := ""
@@ -68,7 +72,7 @@ static func looks_right(v: String) -> bool:
 func _ready() -> void:
 	# Automatic tests bring their own page, and it can only be on this computer.
 	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--update-from=http://127.0.0.1:"):
+		if a.begins_with("--update-from=http://127.0.0.1:") or a.begins_with("--update-from=https://127.0.0.1:"):
 			var base := a.trim_prefix("--update-from=")
 			_list = base + "/update.json"
 			_files = base + "/v%s/%s"
@@ -99,18 +103,45 @@ func check() -> void:
 	if busy:
 		return
 	busy = true
+	var answer := await _ask()
+	if answer[0] == HTTPRequest.RESULT_TLS_HANDSHAKE_ERROR and _use_own_roots():
+		answer = await _ask()
+	busy = false
+	if answer[0] == HTTPRequest.RESULT_SUCCESS and answer[1] == 200:
+		_read_list(answer[3])
+	else:
+		NetLog.add("Couldn't check for a new version (%d, %d)" % [answer[0], answer[1]])
+		no_answer.emit()
+
+
+func _ask() -> Array:
 	var http := HTTPRequest.new()
 	http.use_threads = true # a slow computer draws few pictures while the city loads
 	http.timeout = 15.0
 	http.body_size_limit = 100000
+	_trust(http)
 	add_child(http)
 	var answer: Array = [HTTPRequest.RESULT_CANT_CONNECT, 0, [], PackedByteArray()]
 	if http.request(_list) == OK:
 		answer = await http.request_completed
 	http.queue_free()
-	busy = false
-	if answer[0] == HTTPRequest.RESULT_SUCCESS and answer[1] == 200:
-		_read_list(answer[3])
+	return answer
+
+
+## Windows only hands out the certificates it already has, and fetches others when a browser asks
+## for them. A fresh or slimmed-down Windows can miss the one for GitHub. Then the game's own list
+## does the checking. The computer's list goes first, because some virus scanners need theirs.
+func _use_own_roots() -> bool:
+	if _own_roots:
+		return false
+	_own_roots = true
+	NetLog.add("This PC doesn't know GitHub's certificate, trying with the game's own list")
+	return true
+
+
+func _trust(http: HTTPRequest) -> void:
+	if _own_roots:
+		http.set_tls_options(TLSOptions.client(load(ROOTS) as X509Certificate))
 
 
 func _read_list(body: PackedByteArray) -> void:
@@ -156,6 +187,7 @@ func start() -> void:
 	_http.download_chunk_size = 262144
 	_http.download_file = FOLDER.path_join("new.zip")
 	_http.request_completed.connect(_on_downloaded)
+	_trust(_http)
 	add_child(_http)
 	_seen = -1
 	_seen_at = Time.get_ticks_msec()
@@ -199,6 +231,10 @@ func _on_downloaded(result: int, code: int, _headers: PackedStringArray, _body: 
 		return
 	_http.queue_free()
 	_http = null
+	if result == HTTPRequest.RESULT_TLS_HANDSHAKE_ERROR and _use_own_roots():
+		busy = false
+		start()
+		return
 	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
 		_fail(TRY_AGAIN)
 		return
