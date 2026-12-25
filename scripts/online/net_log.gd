@@ -17,7 +17,7 @@ static func add(text: String) -> void:
 
 ## Everything worth sending, including the last lines of the match hosted on this PC.
 static func report() -> String:
-	var out: Array[String] = ["Class Shooter %s on %s" % [ProjectSettings.get_setting("application/config/version"), OS.get_name()]]
+	var out: Array[String] = ["%s %s on %s" % [About.title(), About.version(), OS.get_name()]]
 	out.append_array(lines)
 	var server := FileAccess.get_file_as_string("user://logs/server.log").split("\n", false)
 	if not server.is_empty():

@@ -5,10 +5,10 @@ V=$(sed -n 's/^config\/version="\(.*\)"/\1/p' /home/claude/class-shooter/project
 O=/home/claude/out; mkdir -p $O; S=$(mktemp -d /tmp/stage.XXXXXX); cd $S
 P=class-shooter-$V; mkdir $P; cd /home/claude/class-shooter
 tar cf - --exclude=.godot --exclude=.git --exclude=.gitignore --exclude='*.tmp' --exclude='maps/testroom*' --exclude='maps/showroom*' . | tar xf - -C $S/$P
-cd $S; zip -qr -9 $O/ClassShooter-$V-project.zip $P
-W="Class Shooter $V (Windows)"; L="Class Shooter $V (Linux)"; mkdir "$W" "$L"
-cp "/home/claude/builds/windows/Class Shooter.exe" "$W/"; cp /home/claude/builds/linux/ClassShooter.x86_64 "$L/"; chmod +x "$L/ClassShooter.x86_64"
-for d in "$W" "$L"; do cp /home/claude/out_howto.txt "$d/HOW TO PLAY.txt"; done
+cd $S; zip -qr -9 $O/ProjectDowntown-$V-project.zip $P
+W="Project Downtown $V (Windows)"; L="Project Downtown $V (Linux)"; mkdir "$W" "$L"
+cp "/home/claude/builds/windows/Project Downtown.exe" "$W/"; cp /home/claude/builds/linux/ProjectDowntown.x86_64 "$L/"; chmod +x "$L/ProjectDowntown.x86_64"
+for d in "$W" "$L"; do cp "/home/claude/class-shooter/HOW TO PLAY.txt" "$d/HOW TO PLAY.txt"; done
 sed -i 's/$/\r/' "$W/HOW TO PLAY.txt"
-zip -qr -9 $O/ClassShooter-$V-Windows.zip "$W"; zip -qr -9 $O/ClassShooter-$V-Linux.zip "$L"
-cd $O; ls -la ClassShooter-$V-*.zip; for z in ClassShooter-$V-*.zip; do unzip -tq $z; done; unzip -l ClassShooter-$V-Windows.zip | tail -5; unzip -Z ClassShooter-$V-Linux.zip | head -6
+zip -qr -9 $O/ProjectDowntown-$V-Windows.zip "$W"; zip -qr -9 $O/ProjectDowntown-$V-Linux.zip "$L"
+cd $O; ls -la ProjectDowntown-$V-*.zip; for z in ProjectDowntown-$V-*.zip; do unzip -tq $z; done; unzip -l ProjectDowntown-$V-Windows.zip | tail -5; unzip -Z ProjectDowntown-$V-Linux.zip | head -6

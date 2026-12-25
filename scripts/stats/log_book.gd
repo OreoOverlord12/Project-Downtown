@@ -3,7 +3,6 @@ extends RefCounted
 ## All matches this copy of the game was in, one small file each, on this PC only.
 
 const FOLDER := "user://logbook"
-const EXPORT_NAME := "ClassShooter-logbook.json"
 const SHORTEST := 20.0 ## matches we only looked into for a moment don't count
 
 
@@ -69,7 +68,7 @@ static func export() -> String:
 			break
 	if folder == "":
 		folder = ProjectSettings.globalize_path("user://")
-	var path := folder.path_join(EXPORT_NAME)
+	var path := folder.path_join(About.short() + "-logbook.json")
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f == null:
 		return ""

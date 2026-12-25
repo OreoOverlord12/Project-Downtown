@@ -3,7 +3,7 @@
 export VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json XDG_RUNTIME_DIR=/tmp/xdg
 : > /tmp/input.log; cd /home/claude/class-shooter
 timeout 150 godot --path . --resolution 640x360 --audio-driver Dummy --script /home/claude/tools/boot.gd -- --node=/home/claude/tools/input_watch.gd >> /tmp/input.log 2>&1 &
-sleep 14; W=$(xdotool search --name "Class Shooter" | tail -1); xdotool windowfocus $W 2>/dev/null
+sleep 14; W=$(xdotool search --name "Project Downtown" | tail -1); xdotool windowfocus $W 2>/dev/null
 k(){ echo ">> $*" >> /tmp/input.log; }
 k "click Practice"; xdotool mousemove 100 215 click 1; sleep 18
 k "key 1 (Jim)"; xdotool key 1; sleep 1.5; k "Enter = deploy"; xdotool key Return; sleep 2

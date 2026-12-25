@@ -1,11 +1,11 @@
-CLASS SHOOTER  (working title, test build)
+PROJECT DOWNTOWN  (working title, test build)
 
 STARTING
-  Windows: extract the zip, then double-click "Class Shooter.exe". Windows may say it
-           doesn't recognize the app, because this is a home-made test build without a
+  Windows: extract the zip, then double-click the game (the big file next to this one).
+           Windows may say it doesn't recognize the app, because this is a home-made test build without a
            paid certificate. Click "More info", then "Run anyway".
-  Linux:   extract the zip, then double-click ClassShooter.x86_64. If nothing happens,
-           right-click it > Properties > Permissions > "Allow executing file as program".
+  Linux:   extract the zip, then double-click the game (the big file next to this one).
+           If nothing happens, right-click it > Properties > Permissions > "Allow executing file as program".
 
 WAYS TO PLAY
   Quick Match            Joins an open game if there is one. Otherwise you host one with bots,

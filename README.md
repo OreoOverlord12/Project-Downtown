@@ -1,13 +1,15 @@
-# Class Shooter
+# Project Downtown
 
 A class-based shooter for Windows and Linux: two teams, four classes, one city block. Play online with friends, or practice against bots. *Working title, still in testing.*
 
 ## Download
 
-**[Get the newest version here](https://github.com/OreoOverlord12/Class-Shooter/releases/latest)**. Under "Assets", pick the file for your computer:
+**[Get the newest version here](https://github.com/OreoOverlord12/Project-Downtown/releases/latest)**. Under "Assets", pick the file for your computer:
 
-- **Windows:** `ClassShooter-…-Windows.zip`. Extract it, then double-click `Class Shooter.exe`. If Windows says it doesn't know the app, click "More info", then "Run anyway".
-- **Linux:** `ClassShooter-…-Linux.zip`. Extract it, then double-click `ClassShooter.x86_64`.
+- **Windows:** `ProjectDowntown-…-Windows.zip`. Extract it, then double-click `Project Downtown.exe`. If Windows says it doesn't know the app, click "More info", then "Run anyway".
+- **Linux:** `ProjectDowntown-…-Linux.zip`. Extract it, then double-click `ProjectDowntown.x86_64`.
+
+You can ignore the files that start with `update-`: the game gets those by itself.
 
 Nothing has to be installed. You only download it once: after that the game **updates itself** when it starts.
 

@@ -111,7 +111,7 @@ func show_home(message := "") -> void:
 	for side: String in ["top", "bottom"]:
 		_holder.add_theme_constant_override("margin_" + side, roundi(lerpf(12, 48, tight)))
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
-	col.add_child(Kit.label("Class Shooter", roundi(lerpf(40, 68, tight)), Kit.TEXT, Kit.bold))
+	col.add_child(Kit.label(About.title(), roundi(lerpf(40, 68, tight)), Kit.TEXT, Kit.bold))
 	var news := Kit.button("What's new", func() -> void: show_news())
 	news.custom_minimum_size.y = 32
 	news.add_theme_font_size_override("font_size", 19)

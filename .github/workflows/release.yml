@@ -47,4 +47,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           V=$(sed -n 's/^config\/version="\(.*\)"/\1/p' project.godot)
-          gh release create "v$V" ~/dist/ClassShooter-$V-*.zip ~/dist/update.json --target "$GITHUB_SHA" --latest --title "Class Shooter $V" --notes-file "extras/release/notes.md"
+          N=$(sed -n 's/^config\/name="\(.*\)"/\1/p' project.godot)
+          gh release create "v$V" ~/dist/*-$V*.zip ~/dist/update.json --target "$GITHUB_SHA" --latest --title "$N $V" --notes-file "extras/release/notes.md"

@@ -1,0 +1,25 @@
+class_name About
+extends RefCounted
+## What the game is called and where it lives.
+##
+## THE NAME IS IN ONE PLACE: config/name in project.godot. Everything in the game and the names of
+## the downloads come from there. To rename the game, change it there, run extras/release/build.sh,
+## and it says which texts (README and so on) still have the old one. Leave these alone:
+## - the save folder (custom_user_dir_name in project.godot), or everybody loses their settings
+## - the names inside the update zips (extras/release/build.sh), or old versions can't update
+
+## The project on GitHub. Old addresses keep forwarding after a rename there.
+const HOME := "https://github.com/OreoOverlord12/Project-Downtown"
+
+
+static func title() -> String:
+	return str(ProjectSettings.get_setting("application/config/name"))
+
+
+static func version() -> String:
+	return str(ProjectSettings.get_setting("application/config/version"))
+
+
+## For file names: "Project Downtown" -> "ProjectDowntown".
+static func short() -> String:
+	return title().replace(" ", "")

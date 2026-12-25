@@ -1,4 +1,4 @@
-cd /home/claude/builds/linux; X=./ClassShooter.x86_64
+cd /home/claude/builds/linux; X=./ProjectDowntown.x86_64
 timeout 60 $X --headless -- --server --port=25300 --bots=1 --team-size=8 --no-internet >/dev/null 2>&1 & 
 /home/claude/tools/lagrelay 25350 127.0.0.1 25300 140 25 2 2>/dev/null & R=$!
 sleep 2; cd /home/claude/class-shooter

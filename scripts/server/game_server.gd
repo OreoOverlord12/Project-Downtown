@@ -13,7 +13,7 @@ const CAR_HIT_RADIUS := 0.27
 
 class Options:
 	var port := GameConst.DEFAULT_PORT
-	var server_name := "Class Shooter"
+	var server_name := About.title()
 	var map_path := GameConst.CITY
 	var team_size := GameConst.MAX_TEAM ## how many real people fit on a team
 	var bot_fill := 6 ## bots fill each team up to this many players

@@ -1,6 +1,6 @@
 """The same numbers as LogStats and HeatMap, worked out separately from the raw files."""
 import json,glob,math,gzip,base64,struct,numpy as np
-P=[json.load(open(f)) for f in sorted(glob.glob('/root/.local/share/godot/app_userdata/Class Shooter/logbook/*.json'))]
+P=[json.load(open(f)) for f in sorted(glob.glob('/root/.local/share/Project Downtown/logbook/*.json'))]
 G=json.load(open('/tmp/stats_gd.json')); mean=lambda a: sum(a)/len(a) if a else None
 codes=sorted({p[0] for q in P for p in q['players'] if p[0]})
 L=[(q['players'][w][0],c,t,wh) for q in P for w,c,s,t,e,wh in q['lives']]; S=[(q['players'][w][0],c,n) for q in P for w,c,n in q['specials']]

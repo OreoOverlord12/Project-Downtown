@@ -1,4 +1,4 @@
-CLASS SHOOTER  (working title, test build)
+PROJECT DOWNTOWN  (working title, test build)
 ================================================
 
 OPENING THE PROJECT IN GODOT 4.8

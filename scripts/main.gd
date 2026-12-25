@@ -76,7 +76,7 @@ func _ready() -> void:
 	Graphics.menu_shown()
 	_clear_big_logs.call_deferred()
 	for a in args:
-		# Handy for shortcuts: "Class Shooter" -- --join=192.168.1.20:24777
+		# Handy for shortcuts: "Project Downtown" -- --join=192.168.1.20:24777
 		if a.begins_with("--join="):
 			_join(a.trim_prefix("--join="))
 		elif a == "--quick":

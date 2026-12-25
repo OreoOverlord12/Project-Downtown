@@ -79,7 +79,7 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	if not Graphics.leaving:
+	if not Graphics.leaving and not OldSaves.only_asked:
 		load_file()
 
 

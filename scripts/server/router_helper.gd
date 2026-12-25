@@ -205,10 +205,10 @@ func _ask_router(u: UPNP) -> void:
 	var ip := ""
 	if u.discover(2500, 2, "InternetGatewayDevice") == UPNP.UPNP_RESULT_SUCCESS and u.get_gateway() != null and u.get_gateway().is_valid_gateway():
 		ip = u.query_external_address()
-		var r := u.add_port_mapping(_port, _port, "Class Shooter", "UDP", 28800)
+		var r := u.add_port_mapping(_port, _port, About.title(), "UDP", 28800)
 		if r != UPNP.UPNP_RESULT_SUCCESS:
 			# Some routers only accept openings without an expiry time.
-			r = u.add_port_mapping(_port, _port, "Class Shooter", "UDP", 0)
+			r = u.add_port_mapping(_port, _port, About.title(), "UDP", 0)
 		result = State.OPENED if r == UPNP.UPNP_RESULT_SUCCESS else State.REFUSED
 	_router_done.call_deferred(result, ip, u)
 

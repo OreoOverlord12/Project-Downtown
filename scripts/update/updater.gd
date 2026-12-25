@@ -12,9 +12,9 @@ signal progress(part: float, text: String) ## 0..1
 signal failed(why: String)
 signal restarting
 
-const PAGE := "https://github.com/OreoOverlord12/Class-Shooter/releases/latest"
+const PAGE := About.HOME + "/releases/latest"
 const LIST := PAGE + "/download/update.json"
-const FILES := "https://github.com/OreoOverlord12/Class-Shooter/releases/download/v%s/%s"
+const FILES := About.HOME + "/releases/download/v%s/%s"
 const FOLDER := "user://update"
 const NOTES := FOLDER + "/state.cfg"
 const BIGGEST := 1_000_000_000
@@ -91,7 +91,7 @@ func _clean_up() -> void:
 		await get_tree().create_timer(1.0).timeout
 
 
-## A file next to the game: "Class Shooter.exe" -> "Class Shooter.new.exe".
+## A file next to the game: "Game.exe" -> "Game.new.exe".
 func _beside(what: String) -> String:
 	var end := ".exe" if OS.get_name() == "Windows" else ".x86_64"
 	return _exe.trim_suffix(end) + "." + what + end
@@ -262,7 +262,8 @@ func _unpack() -> String:
 		return BROKEN
 	var inside := ""
 	for f in zip.get_files():
-		if f.get_file() == ("Class Shooter.exe" if OS.get_name() == "Windows" else "ClassShooter.x86_64"):
+		# Whatever it's called: the name of the game can change.
+		if f.get_extension() == ("exe" if OS.get_name() == "Windows" else "x86_64"):
 			inside = f
 	var data := zip.read_file(inside) if inside != "" else PackedByteArray()
 	if data.size() < 1000000:
