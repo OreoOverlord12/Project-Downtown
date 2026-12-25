@@ -211,7 +211,7 @@ func _sound(page: Control) -> void:
 	_toggle(page, "Text chat", "chat", "Key: %s. Off hides all messages." % InputSetup.describe(InputSetup.binds("chat", InputSetup.KEYS)[0]) if not InputSetup.binds("chat", InputSetup.KEYS).is_empty() else "Off hides all messages.")
 	_section(page, "Proximity chat")
 	_choice(page, "Mode", ["Off", "Push to talk", "Always on"], "voice", "Range: %d m, both teams. Key: %s." % [int(GameConst.VOICE_REACH), InputSetup.hint("talk")])
-	_toggle(page, "Noise filter", "noise_filter", "Removes fans, hum and typing.")
+	_toggle(page, "Noise filter", "noise_filter", "Removes fans, hum and most typing.")
 	_slider(page, "Volume of others", "voice_volume", 0.0, 2.0, 0.1, _percent)
 	var test := MicTest.new()
 	page.add_child(Kit.setting_row("Microphone", _microphone_list(test)))
