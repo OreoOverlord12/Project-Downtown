@@ -81,11 +81,11 @@ func _draw() -> void:
 		_grenade_mark(c, at, d.grenade.radius)
 
 	var g := d.weapon(s.slot)
-	var hot := client.infrared_on()
+	var hot := client.infrared
 	if hot != _heat.visible:
 		_heat.visible = hot
 	if hot:
-		var glass := client.infrared_glass()
+		var glass := client.glass
 		var m := _heat.material as ShaderMaterial
 		m.set_shader_parameter("lens_at", glass[0] if not glass.is_empty() else Vector2.ZERO)
 		m.set_shader_parameter("lens_turn", CharacterModel.glass_turn(glass))

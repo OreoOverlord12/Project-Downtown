@@ -30,6 +30,7 @@ var _busy := 0.0
 var _sway := Vector2.ZERO
 var _air := 0.0
 var _land := 0.0
+const BRACE := Vector3(-0.93, -0.42, 0.12) ## the way from the left hand to the elbow while charging
 var _charge := 0.0
 var _slide := 0.0
 var _throw := 1.0 ## how far along a throw is, 1 = not throwing
@@ -317,16 +318,10 @@ func _hands(k: float, busy: float, up: float) -> void:
 		var fore := ((SHOULDER_L if s == 0 else SHOULDER_R) + low - at.origin).normalized()
 		var upper := Vector3(-0.2 if s == 0 else 0.2, -0.75, 0.6)
 		if s == 0 and _charge > 0.0:
-			# The left arm braced across in front, fist closed, elbow and shoulder first.
+			# Elbow out to the front, so the arm and the shoulder go first.
 			var brace := smoothstep(0.0, 1.0, _charge)
-			var stomp := absf(cos(_bob * 0.5)) * 0.020
-			var way := Vector3(-0.90, -0.10, -0.28)
-			at = WeaponModel.between(at, fist_at(Vector3(-0.010, -0.158 - stomp, -0.330), -way), brace, Vector3(-0.06, -0.03, 0.0))
-			fore = fore.lerp(way, brace).normalized()
+			fore = fore.lerp(BRACE, brace).normalized()
 			upper = upper.lerp(Vector3(-0.35, -0.45, 1.0), brace)
-			left.from = _model + "/l"
-			left.to = FIST
-			left.part = brace
 		var elbow := at.origin + fore * _j[arm + 1].distance_to(_j[arm + 2])
 		var shoulder := elbow + upper.normalized() * _j[arm].distance_to(_j[arm + 1])
 		_p[arm - 1] = shoulder - (_j[arm] - _j[arm - 1])

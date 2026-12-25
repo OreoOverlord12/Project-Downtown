@@ -44,18 +44,6 @@ static func bone_name(i: int) -> String:
 
 
 func hold(key: String) -> Hold:
-	if key == "fist/l" and not _holds.has(key):
-		# Like holding the SMG's front grip, only that nothing is in the way of the fingers.
-		var grip := hold("smg/l")
-		var fist := Hold.new()
-		fist.wrist = grip.wrist
-		for i in FINGERS:
-			# All four fingers bend like the middle one, which wraps around it best.
-			var q := grip.fingers[i if i < 3 else 6 + i % 3]
-			var angle := wrapf(q.get_angle(), -PI, PI)
-			var least := 0.3 if i < 3 else 1.25
-			fist.fingers.append(Quaternion(q.get_axis(), clampf(angle * 1.4, -1.6, 1.6) if absf(angle) > least else least * signf(angle)) if absf(angle) > 0.02 else q)
-		_holds[key] = fist
 	if not _holds.has(key):
 		var h := Hold.new()
 		var v: PackedFloat32Array = holds.get(key, PackedFloat32Array())

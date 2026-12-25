@@ -147,7 +147,7 @@ func show_home(message := "") -> void:
 	for item: Array in list:
 		var b := Kit.button(item[0], item[1], item[2])
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.custom_minimum_size.y = lerpf(33, 46, tight)
+		b.custom_minimum_size.y = lerpf(31, 46, tight)
 		b.add_theme_font_size_override("font_size", roundi(lerpf(21, 26, tight)))
 		buttons.add_child(b)
 	col.add_child(buttons)
@@ -157,6 +157,12 @@ func show_home(message := "") -> void:
 	name_row.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	col.add_child(name_row)
 	_holder.add_child(col)
+	for b: Button in buttons.get_children():
+		for state: String in ["normal", "hover", "pressed"]:
+			var box := b.get_theme_stylebox(state).duplicate() as StyleBoxFlat
+			box.content_margin_top = lerpf(2, 8, tight)
+			box.content_margin_bottom = box.content_margin_top
+			b.add_theme_stylebox_override(state, box)
 	show_no_answer(_no_answer)
 	Kit.focus_first(buttons)
 	home_shown.emit()

@@ -52,12 +52,12 @@ func _ready() -> void:
 	_find_places()
 	_at = clampi(_start, 0, _places.size() - 1)
 	var body := HBoxContainer.new()
-	body.add_theme_constant_override("separation", 24)
+	body.add_theme_constant_override("separation", 18)
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_child(body)
 	var left := Kit.scroller(_list)
 	left.size_flags_horizontal = Control.SIZE_FILL
-	left.custom_minimum_size.x = 250
+	left.custom_minimum_size.x = 212
 	body.add_child(left)
 	var right := Kit.column(8)
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -167,7 +167,7 @@ func _show() -> void:
 
 func _row(title: String, control: Control) -> Control:
 	var name_label := Kit.label(title, 21, Kit.DIM)
-	name_label.custom_minimum_size.x = 74
+	name_label.custom_minimum_size.x = 62
 	var line := Kit.line_of([name_label, control])
 	line.custom_minimum_size.y = 44
 	control.size_flags_vertical = Control.SIZE_SHRINK_CENTER

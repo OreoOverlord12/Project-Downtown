@@ -201,6 +201,8 @@ var _driving := false
 var _body_look := Vector2.ZERO ## where we looked before driving the car
 var _booms := {} ## our own explosions that we already showed
 var _bangs: Array[Array] = [] ## other people's Hellfire bullets, until their moment comes
+var infrared := false ## the picture is infrared in this frame, everywhere or only in "glass"
+var glass := PackedVector2Array()
 var _lean := 0.0 ## how far the view tips over while sliding
 var _turn_left := 0.0 ## how much further the view can turn right now, while Bob is charging
 var _slammed := {} ## people our charge already hit on this screen
@@ -1335,12 +1337,12 @@ func _on_slam(b: StreamPeerBuffer) -> void:
 func infrared_on() -> bool:
 	if not alive or state.ability_t <= 0 or defs[class_index].ability_type != ClassDef.Ability.HELLFIRE:
 		return false
-	return scoped() or not infrared_glass().is_empty()
+	return scoped() or not _infrared_glass().is_empty()
 
 
 ## The part of the screen that is infrared with a red dot sight: only what is behind its glass.
 ## Empty with a scope, where everything is.
-func infrared_glass() -> PackedVector2Array:
+func _infrared_glass() -> PackedVector2Array:
 	var g := defs[class_index].weapon(state.slot)
 	if scoped() or not g.scope or state.car_on or state.aim_amount(g) < 0.55:
 		return PackedVector2Array()
@@ -1877,12 +1879,12 @@ func _process(dt: float) -> void:
 	_turn_left = turn * dt + minf(_turn_left, turn * 0.02)
 	_look(dt)
 	var view := clock.view_tick() if clock.ready else 0.0
-	var heat := infrared_on()
-	var glass := infrared_glass() if heat else PackedVector2Array()
+	infrared = infrared_on()
+	glass = _infrared_glass() if infrared else PackedVector2Array()
 	for r: RemotePlayer in remotes.values():
 		r.show_at(view, dt, camera.global_position)
 		if r.model != null:
-			r.model.set_heat(heat and r.team != my_team() and not _decoys.has(r.id), glass) # copies are cold
+			r.model.set_heat(infrared and r.team != my_team() and not _decoys.has(r.id), glass) # copies are cold
 		if r.stepped:
 			r.stepped = false
 			var loud := -5.0 if r.class_index != 1 else -1.0

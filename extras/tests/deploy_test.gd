@@ -49,7 +49,7 @@ func _ready() -> void:
 	while c.state.pos.distance_to(from) < 14.0 and t < 100: await wait(0.1); t += 1
 	nav.cleanup()
 	c.input_override = Callable(); await key(KEY_C); await key(KEY_1); await key(KEY_ENTER); await wait(0.9); ok("away from home (%.0f m) it waits for the next life: now %s, next %s, message '%s'" % [c.state.pos.distance_to(from), c.defs[c.class_index].display_name, c.defs[c.next_class].display_name, main.hud._center.text], c.class_index == 3 and c.next_class == 0)
-	print("dead with the class screen open"); c.ask_respawn(); await wait(0.4); await key(KEY_C); await wait(0.2); ok("dead: '%s', '%s'" % [picker()._deploy.text, picker()._hint.text], not c.alive and picker()._hint.text.begins_with("Take"))
+	print("dead with the class screen open"); c.ask_respawn(); await wait(0.4); await key(KEY_C); await wait(0.2); ok("dead: '%s', '%s'" % [picker()._deploy.text, picker()._hint.text], not c.alive and picker()._hint.text.begins_with("You respawn when"))
 	await wait(4.0); ok("still not spawned after the countdown: " + picker()._deploy.text, not c.alive and main.overlay is ClassPicker); await key(KEY_2); await wait(0.5); ok("picking isn't deploying", not c.alive)
 	await key(KEY_ENTER); await wait(0.6); ok("Deploy: in at once as " + c.defs[c.class_index].display_name, c.alive and c.class_index == 1)
 	c.ask_respawn(); await wait(0.4); await key(KEY_C); await wait(3.0); await key(KEY_3); await key(KEY_ESCAPE); await wait(0.6); ok("closing without Deploy: back as " + c.defs[c.class_index].display_name, c.alive and c.class_index == 1)

@@ -55,7 +55,7 @@ IF JOINING DOESN'T WORK
      the game and start it again.
   2. Use the game code (five letters and numbers), not the address. It gets through more often.
      Joining can take a few seconds longer if your internet is one of the stricter kinds.
-  3. If it says that your internet and the host's are both too strict, let somebody else host.
+  3. If it says that both routers are strict, let somebody else host.
   4. Click "Copy connection report" (on the join page, or in the Esc menu when you host) and
      send that text to whoever is helping you. It says where it got stuck.
 
@@ -64,6 +64,7 @@ CONTROLS                 KEYBOARD AND MOUSE        CONTROLLER
   Look                   Mouse                     Right stick
   Sprint                 Shift (hold)              Left stick click (once)
   Crouch                 Ctrl (press once)         B (once)
+  Slide                  Crouch while sprinting    Crouch while sprinting
   Jump                   Space                     A
   Shoot                  Left mouse                Right trigger
   Aim                    Right mouse               Left trigger
@@ -77,17 +78,19 @@ CONTROLS                 KEYBOARD AND MOUSE        CONTROLLER
   Talk (voice)           V (hold)                  D-pad down (hold)
   Menu                   Esc                       Start / Menu
   Connection details     F3
-  All of these can be changed in Settings, and so can hold or press once.
+  All of these can be changed in Settings, and so can hold or toggle.
   Chat: type, then press Enter. Everybody sees it. Press Tab while typing to write only to your
   own team. Settings > Sound and more > "Text chat" hides it.
 
 VOICE CHAT
-  Hold V and talk. Everybody within about 30 meters hears you, friend or enemy, quieter the
+  Hold V and talk. Everybody within about 100 meters hears you, friend or enemy, quieter the
   further away they are. Whoever you hear shows up at the upper left, and so do you while others
   can hear you.
-  Settings > Sound and more > Voice chat: hold a key, always on, or off. There you can also pick
-  your microphone and try it out: you hear yourself the way others do.
-  Annoying people: Esc > Mute somebody. You don't hear or read them anymore.
+  Settings > Sound and more > Proximity chat: push to talk, always on, or off. There you can also
+  pick your microphone and test it: you hear yourself the way others do.
+  The noise filter takes out fans, hum and most typing. With "Always on" only speech goes out.
+  A TV or other people talking in the room still get through.
+  Annoying people: Esc > Mute players. You don't hear or read them anymore.
   Nobody hears you? On Windows, look at Settings > Privacy & security > Microphone, and let
   desktop apps use it.
 
@@ -97,6 +100,7 @@ THE CLASSES
          anything, and from 55 it's only static, but it still drives. One shot blows it up.
   Bob    Shotgun, loaded shell by shell. Lots of health, slow. Charge: knocks people
          aside, smashes doors and windows, and only a third of the damage gets through meanwhile.
+         He turns slowly while charging, and can't jump. He is the only one who can't slide.
   Tucker Fastest, SMG. Decoys: three weak copies of yourself that run around and shoot. One hit
          is enough to end one, and they all go when you die.
   James  Sniper rifle, fragile. One shot to the head kills anybody but Bob, who needs one more
@@ -104,6 +108,7 @@ THE CLASSES
          walls, and decoys have none) and rifle bullets explode. A hit kills anybody, except Bob: he only dies from
          the head. Near misses hurt and throw people around, and while you look through the scope,
          a bullet that misses somebody by a hand's width still curves onto them.
+  The Info button on each class shows all its numbers.
   After every spawn your special needs 10 seconds to charge before you can use it.
   You only hear your own RC car and the ones that are after you, not your teammates' cars.
   Everyone gets one grenade per life. It bounces, flies through windows, and goes off two and a
@@ -116,9 +121,19 @@ THE CLASSES
   walks over it. It's gone after 5 seconds.
   A small line below the crosshair tells you when you killed somebody, and when a teammate
   finished somebody you hurt.
+  Sliding: crouch while sprinting. A slide starts a bit faster than sprinting and lasts about a
+  second. You can shoot, aim and jump out of it.
   Click a class to select it, then press Deploy (or Enter). Below the classes you pick your look:
   younger or older, a skin color, and the number on your shirt.
   Name tags can be hidden or resized in Settings > Picture.
+
+WEAPONS
+  Main menu > Weapons, or the Weapons button on the class screen. Pick a sight for every gun. The
+  picture on the right shows what aiming with it looks like. Others see it on your gun.
+  Rifle, SMG and pistol: iron sights or a red dot. Shotgun: iron sights. The rifle also has a red
+  dot with 1.5x zoom. Sniper rifle: the scope, or a red dot without zoom; during Hellfire its
+  glass shows body heat. Red dots have 4 shapes and 5 colors.
+  Sights change only the look. Damage, spread and speed stay the same.
 
 STATS
   Main menu > Stats. The game keeps a logbook of every match you play, on your own PC. It shows
@@ -129,8 +144,8 @@ STATS
   "Save logbook to a file" puts everything into one file on your desktop, so you can send it.
 
 PICTURE AND SOUND
-  If the picture seems to split sideways while you turn: Settings > Picture > "Picture splits
-  when you turn" > "Stop it". That's the usual setting now, and it doesn't limit your frame rate.
+  If the picture seems to split sideways while you turn: Settings > Picture > "Screen tearing" >
+  "Off". That's the usual setting, and it doesn't limit your frame rate.
   Music and street sounds have their own sliders in Settings > Sound and more.
 
 WINDOWS AND DOORS

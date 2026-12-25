@@ -45,7 +45,7 @@ func run() -> void:
 		ok("%-16s breaks glass with %d" % [gun.display_name, n], n == [3, 1, 5, 1, 3][g])
 	sv.world.set_pane(pane, false); sv.players.clear(); var c := add(1, 0, 0, Vector3(pane.pos.x, 0.15, pane.pos.z + 6)); c.state.car_on = true; c.state.car_pos = Vector3(pane.pos.x, 0.12, pane.pos.z + 1.5); sv._car_blast(c, sv.defs[0], sv.tick, 0); ok("the car bomb breaks glass", pane.broken)
 	sv.world.set_pane(pane, false); sv.players.clear(); var low: SimWorld.Pane = null; for p in sv.world.panes: if p.pos.y - p.height * 0.5 < 1.1 and p.pos.z < -7 and absf(p.pos.z + 7.5) < 0.2 and p.kind == 1: low = p
-	var bob := add(1, 0, 1, Vector3(low.pos.x, 0.15, low.pos.z + 4.5)); (bob.brain as Still).yaw = 0; step(2); (bob.brain as Still).btn = PlayerCmd.ABILITY; step(4); (bob.brain as Still).btn = 0; step(60); ok("Bob's charge breaks glass (window %d)" % low.id, low.broken)
+	var bob := add(1, 0, 1, Vector3(low.pos.x, 0.15, low.pos.z + 4.5)); (bob.brain as Still).yaw = 0; step(15); (bob.brain as Still).btn = PlayerCmd.ABILITY; step(4); (bob.brain as Still).btn = 0; step(60); ok("Bob's charge breaks glass (window %d)" % low.id, low.broken)
 	printerr("Bob"); sv.players.clear(); bob = add(1, 0, 1, spot); var s := bob.state; var bb: Still = bob.brain; bb.yaw = -PI / 2; step(30); s.ammo = 4; bb.btn = PlayerCmd.RELOAD; step(2); bb.btn = 0; var t := 0; while s.ammo < 6 and t < 300: step(); t += 1
 	var t2 := 0; while s.reload_t > 0 and t2 < 200: step(); t2 += 1
 	ok("2 shells missing: %.2f s, then ready in %.2f s" % [t / 60.0, t2 / 60.0], t < 85 and t2 < 20)
