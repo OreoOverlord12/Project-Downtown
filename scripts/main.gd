@@ -74,6 +74,8 @@ func _ready() -> void:
 			_join(a.trim_prefix("--join="))
 		elif a == "--quick":
 			_quick_search()
+	if client == null and _quick == null and menu != null:
+		menu.show_unseen_news()
 
 
 ## Versions 0.4.0 and 0.5.0 kept writing the same error to their log files, which could get big.
@@ -231,6 +233,10 @@ func _open_menu(message := "") -> void:
 			_not_now = true
 			updater.cancel()
 			menu.show_home())
+		menu.home_shown.connect(func() -> void:
+			# Found while they were on another page of the menu.
+			if updater != null and updater.version != "" and not _not_now and not updater.tried_before and not updater.busy:
+				_offer_update.call_deferred())
 		add_child(menu)
 	menu.new_version = updater.version if updater != null else ""
 	menu.show_home(message)

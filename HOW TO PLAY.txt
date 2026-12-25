@@ -24,6 +24,8 @@ UPDATES
   never happens during a match. Your name, settings and stats stay. Without internet it just
   starts the way it is. If the game can't replace itself where it is, move its folder to
   your Documents or the desktop.
+  After an update the game shows what's new. "What's new" on the start page opens that again,
+  back to the very first version.
 
   Windows may ask about its firewall the first time you host. Click "Allow access", or
   nobody can join you.

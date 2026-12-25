@@ -16,6 +16,7 @@ const DEFAULTS := {
 	"look": -1, ## skin color and age, -1 = pick one on the first start
 	"number": -1, ## on the shirt, -1 = pick one on the first start
 	"rules": RULES,
+	"news_seen": "", ## the version whose "What's new" was last closed
 	"join_address": "",
 	"mouse_sensitivity": 2.5,
 	"invert_y": false,
@@ -121,6 +122,9 @@ func load_file() -> void:
 		if not is_equal_approx(old, 1.0):
 			values.name_size = clampf(snappedf(old / 0.4, 0.1), 0.5, 2.5)
 	values.rules = RULES
+	if values.news_seen == "":
+		# Somebody new has nothing to catch up on.
+		values.news_seen = News.BEFORE if have else str(ProjectSettings.get_setting("application/config/version"))
 	if values.player_name == "":
 		values.player_name = "Player"
 	if int(values.look) < 0 or int(values.look) >= GameConst.LOOKS:

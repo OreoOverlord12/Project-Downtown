@@ -10,6 +10,7 @@ signal cancel_connecting
 signal quit
 signal start_update
 signal stop_update
+signal home_shown
 
 const WIDTH := 560.0
 
@@ -26,6 +27,9 @@ var _lan_list: VBoxContainer
 var _lan_timer := 0.0
 var _join_field: LineEdit
 var new_version := "" ## set when there is one
+var _lights: ChristmasLights
+var _news := 0 ## which version's page is open
+var _news_from := -1 ## the first one they hadn't seen, when it opened by itself
 var _update_text: Label
 var _update_bar: ProgressBar
 var _update_buttons: HBoxContainer
@@ -53,6 +57,9 @@ func _ready() -> void:
 	_backing.offset_right = WIDTH + 144
 	_backing.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_backing)
+	if ChristmasLights.in_season():
+		_lights = ChristmasLights.new()
+		_root.add_child(_lights) # behind the texts and buttons
 	_holder.anchor_bottom = 1.0
 	_holder.offset_right = WIDTH + 96
 	for side: String in ["left", "top", "bottom"]:
@@ -101,7 +108,10 @@ func show_home(message := "") -> void:
 		_holder.add_theme_constant_override("margin_" + side, roundi(lerpf(12, 48, tight)))
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_child(Kit.label("Class Shooter", roundi(lerpf(40, 68, tight)), Kit.TEXT, Kit.bold))
-	col.add_child(Kit.label("Working title  ·  test build %s" % ProjectSettings.get_setting("application/config/version"), 21, Kit.DIM))
+	var news := Kit.button("What's new", func() -> void: show_news())
+	news.custom_minimum_size.y = 32
+	news.add_theme_font_size_override("font_size", 19)
+	col.add_child(Kit.line_of([Kit.label("Working title  ·  test build %s" % ProjectSettings.get_setting("application/config/version"), 21, Kit.DIM), news], 14))
 	if message != "":
 		var box := PanelContainer.new()
 		box.add_theme_stylebox_override("panel", Kit.box(Color(Kit.BAD, 0.16), 8, 16, 10, Color(Kit.BAD, 0.7)))
@@ -138,6 +148,69 @@ func show_home(message := "") -> void:
 	col.add_child(name_row)
 	_holder.add_child(col)
 	Kit.focus_first(buttons)
+	home_shown.emit()
+
+
+# --- What's new ---------------------------------------------------------------------------------
+
+## The start page button. Opens on the newest version.
+func show_news() -> void:
+	_news_from = -1
+	_open_news(News.all().size() - 1)
+
+
+## After an update: everything they haven't seen, oldest first.
+func show_unseen_news() -> void:
+	var from := News.first_unseen()
+	if from >= 0 and _page == "home":
+		_news_from = from
+		_open_news(from)
+
+
+func _open_news(at: int) -> void:
+	var list := News.all()
+	if at < 0 or at >= list.size():
+		return
+	_clear("news")
+	_news = at
+	var col := Kit.column(14)
+	var close := Kit.button("X", close_news)
+	close.custom_minimum_size.x = 48
+	close.tooltip_text = "Close"
+	col.add_child(Kit.line_of([Kit.label("What's new", 38, Kit.TEXT, Kit.bold), Kit.spacer(), close]))
+	var entry := list[at]
+	col.add_child(Kit.line_of([Kit.label(str(entry.version), 27, Kit.ACCENT, Kit.bold), Kit.label(str(entry.title), 27, Kit.TEXT, Kit.semi)], 12))
+	var body := Kit.column(12)
+	for text: Variant in entry.news:
+		var dot := Kit.label("•", 23, Kit.ACCENT, Kit.bold)
+		dot.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		body.add_child(Kit.line_of([dot, Kit.note(str(text), Kit.TEXT, 23)], 12))
+	col.add_child(Kit.scroller(body))
+	var back := Kit.button("Previous", _turn_page.bind(-1))
+	back.disabled = at == 0
+	var last := at == list.size() - 1
+	var next := Kit.button("Done" if last else "Next", close_news if last else _turn_page.bind(1), last or _news_from >= 0)
+	for b: Button in [back, next]:
+		b.custom_minimum_size.x = 120
+	var where := "%d of %d" % [at + 1, list.size()]
+	if _news_from >= 0 and at >= _news_from and list.size() - _news_from > 1:
+		where = "New since you last played: %d of %d" % [at - _news_from + 1, list.size() - _news_from]
+	var count := Kit.label(where, 19, Kit.DIM)
+	count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(Kit.line_of([back, count, next]))
+	_holder.add_child(col)
+	next.grab_focus.call_deferred(not InputSetup.using_pad)
+
+
+func _turn_page(by: int) -> void:
+	_open_news(_news + by)
+
+
+func close_news() -> void:
+	_news_from = -1
+	News.mark_seen()
+	show_home()
 
 
 func show_settings() -> void:
@@ -162,6 +235,8 @@ func _widen(on: bool) -> void:
 	_backing.offset_right = 0.0 if on else WIDTH + 144
 	_holder.anchor_right = 1.0 if on else 0.0
 	_holder.offset_right = 0.0 if on else WIDTH + 96
+	if _lights != null:
+		_lights.set_look(10.0 if on else 17.0, 0.0 if on or _page == "home" else WIDTH + 144)
 	for side: String in ["left", "top", "bottom"]:
 		_holder.add_theme_constant_override("margin_" + side, 28 if on else 48)
 	_holder.add_theme_constant_override("margin_right", 28 if on else 0)
@@ -281,7 +356,7 @@ func ask_name(go: Callable) -> void:
 
 ## Nobody is in the middle of something here.
 func is_idle() -> bool:
-	return _page in ["home", "update"]
+	return _page in ["home", "update"] or (_page == "news" and _news_from >= 0)
 
 
 func on_home() -> bool:
@@ -495,6 +570,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _page in ["host", "join", "name"]:
 			get_viewport().set_input_as_handled()
 			show_home()
+		elif _page == "news":
+			get_viewport().set_input_as_handled()
+			close_news()
 		elif _page == "connecting":
 			get_viewport().set_input_as_handled()
 			cancel_connecting.emit()

@@ -1,0 +1,69 @@
+[
+ {"version": "0.1.0", "title": "The first one", "news": [
+  "Four classes: Jim, Bob, Tucker and James.",
+  "Online matches between two teams, with bots to fill in.",
+  "A simple test map made of blocks."]},
+ {"version": "0.2.0", "title": "A real city", "news": [
+  "The test map made way for a city block with houses, shops and a diner you can walk into.",
+  "New movement: sprinting and crouching.",
+  "Everybody can aim down the sights and carries a pistol.",
+  "New specials: Jim's RC car with a bomb on it, Bob's charge and Tucker's decoy.",
+  "Quick Match, up to 8 players on a team, and your own choice of controls."]},
+ {"version": "0.2.1", "title": "Easier to join", "news": [
+  "Game codes: your friends type five letters and numbers to join you.",
+  "Pick your look: younger or older, and a skin color.",
+  "Name tags can be resized.",
+  "You can leave a match without closing the game.",
+  "Bob is chunkier."]},
+ {"version": "0.3.0", "title": "Breaking windows", "news": [
+  "Windows break, and you can jump through them.",
+  "Stronger guns, headshots, and no damage drop-off at any distance.",
+  "Bob loads his shotgun one shell at a time.",
+  "Tucker sends out three decoys. James sees body heat through his scope.",
+  "The RC car is faster and its picture gets static when it's far away.",
+  "A number on your shirt, and a Deploy button on the class screen.",
+  "50 kills win the match."]},
+ {"version": "0.4.0", "title": "Hellfire", "news": [
+  "James's new special: Hellfire, with body heat in the scope and exploding bullets.",
+  "Your own team is always blue and the enemies are always red.",
+  "Bots fill the match up to 6 on 6, and they no longer jitter up close.",
+  "You see your own shadow, and turning no longer splits the picture.",
+  "Music in the menus and during the match.",
+  "One shot blows up the RC car."]},
+ {"version": "0.5.0", "title": "Stats and heat maps", "news": [
+  "A Stats page: kills, classes, who beats who, and a heat map of where people go.",
+  "Killed players drop a small first aid kit.",
+  "Specials need 10 seconds to charge after you spawn.",
+  "Your own team is always on the left of the score.",
+  "The match-up between the classes got closer after lots of test matches."]},
+ {"version": "0.5.1", "title": "Three houses each", "news": [
+  "Each team has three houses, and you start in the safest one.",
+  "Decoys disappear after one hit and are cold in James's scope.",
+  "Railings on stairs and balconies stop you from falling through.",
+  "More recoil on the automatic rifle and the SMG.",
+  "Everybody has a number on the shirt."]},
+ {"version": "0.5.2", "title": "Grenades", "news": [
+  "One grenade per life for everybody.",
+  "The middle houses have a second floor with a balcony.",
+  "Text chat, and a small note when you get a kill or an assist.",
+  "You no longer hear your teammates' RC cars.",
+  "No more gun smoke in your sights, and damage numbers moved above the player.",
+  "Smaller names."]},
+ {"version": "0.5.3", "title": "Voice chat", "news": [
+  "Hold V to talk to the people near you. The further away, the quieter.",
+  "A microphone test in Settings > Sound and more.",
+  "You can mute somebody from the Esc menu."]},
+ {"version": "0.5.4", "title": "Getting everybody in", "news": [
+  "Friends with strict internet can join now.",
+  "You see your own grenade fly.",
+  "Automatic rifle: three headshots to kill instead of two.",
+  "SMG: shoots 25% faster. Shotgun: 24 pellets instead of 30.",
+  "Bob's charge does 120 damage instead of 80.",
+  "The RC car's picture is almost gone 45 meters away, and only static from 55."]},
+ {"version": "0.5.5", "title": "Automatic updates", "news": [
+  "The game gets new versions by itself when it starts."]},
+ {"version": "0.5.6", "title": "Merry Christmas!", "news": [
+  "This page! It opens after every update and shows what changed since you last played.",
+  "You can read about all the older versions too, back to the very first one.",
+  "Christmas lights on the menus. They come down after January 6."]}
+]

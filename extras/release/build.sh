@@ -5,6 +5,8 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."; ROOT=$PWD; GODOT=${GODOT:-godot}; OUT=${OUT:-$ROOT/../dist}; mkdir -p "$OUT"; OUT=$(cd "$OUT" && pwd)
 V=$(sed -n 's/^config\/version="\(.*\)"/\1/p' project.godot); echo "Version $V"
 [[ $V =~ ^[0-9]+(\.[0-9]+){1,3}$ ]]; [ "$(grep -c "\"$V.0\"" export_presets.cfg)" = 2 ] || { echo "export_presets.cfg has another version"; exit 1; }
+# The page on GitHub says the same as the "What's new" page in the game.
+python3 extras/release/notes.py "$V" > extras/release/notes.md
 S=$(mktemp -d); mkdir "$S/w" "$S/l" "$S/w/Class Shooter" "$S/l/Class Shooter"; W="$S/w/Class Shooter/Class Shooter.exe"; L="$S/l/Class Shooter/ClassShooter.x86_64"
 "$GODOT" --headless --path . --import > "$S/import.log" 2>&1 || true
 if grep -E "SCRIPT ERROR|Parse Error" "$S/import.log"; then exit 1; fi
