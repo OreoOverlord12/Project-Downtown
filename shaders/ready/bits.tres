@@ -1,0 +1,10 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/bits.gdshader" id="1_31xps"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_31xps")
+shader_parameter/team_color = null
+shader_parameter/heat = null
+shader_parameter/shield = null

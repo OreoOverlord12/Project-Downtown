@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="ClassDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/shared/class_def.gd" id="1"]
+[ext_resource type="Resource" path="res://weapons/sniper.tres" id="2"]
+[ext_resource type="Resource" path="res://weapons/pistol.tres" id="3"]
+[ext_resource type="Resource" path="res://weapons/grenade.tres" id="4"]
+
+[resource]
+script = ExtResource("1")
+primary = ExtResource("2")
+secondary = ExtResource("3")
+grenade = ExtResource("4")
+display_name = "James"
+description = "Fragile. One shot to the head kills anybody but Bob."
+body = "james"
+health = 110
+walk_speed = 4.7
+sprint_speed = 6.5
+body_radius = 0.28
+body_height = 1.84
+head_radius = 0.14
+ability_name = "Hellfire"
+ability_type = 3
+ability_text = "Your scope shows body heat. Bullets explode and near misses curve in. Any hit kills, except on Bob's body."
+ability_cooldown = 18.0
+ability_duration = 7.0
+ability_power = 200.0
+ability_speed = 115.0
+ability_range = 3.6
+homing_body = 0.1
+homing_head = 0.04

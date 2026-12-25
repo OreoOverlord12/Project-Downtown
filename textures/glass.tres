@@ -1,0 +1,9 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/glass.gdshader" id="1_o8g52"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_o8g52")
+shader_parameter/sky_low = Color(0.8, 0.87, 0.93, 1)
+shader_parameter/sky_high = Color(0.42, 0.6, 0.85, 1)

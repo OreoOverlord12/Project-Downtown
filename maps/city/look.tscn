@@ -1,0 +1,313 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/client/map_look.gd" id="1_ony74"]
+[ext_resource type="ImageTexture3D" path="res://maps/city/air_up.res" id="2_5u4h2"]
+[ext_resource type="ImageTexture3D" path="res://maps/city/air_down.res" id="3_a6yi0"]
+[ext_resource type="ArrayMesh" path="res://maps/city/redhouse_other.res" id="4_j2gw1"]
+[ext_resource type="ArrayMesh" path="res://maps/city/redyard_other.res" id="5_x3k5r"]
+[ext_resource type="ArrayMesh" path="res://maps/city/redleft_other.res" id="6_wsnvj"]
+[ext_resource type="ArrayMesh" path="res://maps/city/redright_other.res" id="7_mdt5x"]
+[ext_resource type="ArrayMesh" path="res://maps/city/bluehouse_other.res" id="8_agccf"]
+[ext_resource type="ArrayMesh" path="res://maps/city/blueyard_other.res" id="9_16hgv"]
+[ext_resource type="ArrayMesh" path="res://maps/city/blueleft_other.res" id="10_lsu86"]
+[ext_resource type="ArrayMesh" path="res://maps/city/blueright_other.res" id="11_cphk2"]
+[ext_resource type="ArrayMesh" path="res://maps/city/road0.res" id="12_a4npr"]
+[ext_resource type="ArrayMesh" path="res://maps/city/street0.res" id="13_qjl05"]
+[ext_resource type="ArrayMesh" path="res://maps/city/cars0.res" id="14_v788f"]
+[ext_resource type="ArrayMesh" path="res://maps/city/avenue0.res" id="15_3iupp"]
+[ext_resource type="ArrayMesh" path="res://maps/city/back0.res" id="16_1wdpv"]
+[ext_resource type="ArrayMesh" path="res://maps/city/redhouse.res" id="17_j8ord"]
+[ext_resource type="ArrayMesh" path="res://maps/city/redhouse_in.res" id="18_4mmee"]
+[ext_resource type="ArrayMesh" path="res://maps/city/redyard.res" id="19_r76r6"]
+[ext_resource type="ArrayMesh" path="res://maps/city/redleft.res" id="20_hhau8"]
+[ext_resource type="ArrayMesh" path="res://maps/city/redleft_in.res" id="21_0brvn"]
+[ext_resource type="ArrayMesh" path="res://maps/city/redright.res" id="22_5ha8n"]
+[ext_resource type="ArrayMesh" path="res://maps/city/redright_in.res" id="23_bne3v"]
+[ext_resource type="ArrayMesh" path="res://maps/city/far0.res" id="24_bmeo3"]
+[ext_resource type="ArrayMesh" path="res://maps/city/diner.res" id="25_606ns"]
+[ext_resource type="ArrayMesh" path="res://maps/city/diner_in.res" id="26_fvwq5"]
+[ext_resource type="ArrayMesh" path="res://maps/city/books.res" id="27_t3e2b"]
+[ext_resource type="ArrayMesh" path="res://maps/city/books_in.res" id="28_6anux"]
+[ext_resource type="ArrayMesh" path="res://maps/city/laundry.res" id="29_xc6nv"]
+[ext_resource type="ArrayMesh" path="res://maps/city/laundry_in.res" id="30_7r3yk"]
+[ext_resource type="ArrayMesh" path="res://maps/city/road1.res" id="31_ciy5w"]
+[ext_resource type="ArrayMesh" path="res://maps/city/street1.res" id="32_j4tc7"]
+[ext_resource type="ArrayMesh" path="res://maps/city/cars1.res" id="33_jvx72"]
+[ext_resource type="ArrayMesh" path="res://maps/city/avenue1.res" id="34_cyb4w"]
+[ext_resource type="ArrayMesh" path="res://maps/city/back1.res" id="35_jg788"]
+[ext_resource type="ArrayMesh" path="res://maps/city/bluehouse.res" id="36_pt23r"]
+[ext_resource type="ArrayMesh" path="res://maps/city/bluehouse_in.res" id="37_42j5r"]
+[ext_resource type="ArrayMesh" path="res://maps/city/blueyard.res" id="38_n58st"]
+[ext_resource type="ArrayMesh" path="res://maps/city/blueleft.res" id="39_axp87"]
+[ext_resource type="ArrayMesh" path="res://maps/city/blueleft_in.res" id="40_qk37v"]
+[ext_resource type="ArrayMesh" path="res://maps/city/blueright.res" id="41_a6r43"]
+[ext_resource type="ArrayMesh" path="res://maps/city/blueright_in.res" id="42_vo26d"]
+[ext_resource type="ArrayMesh" path="res://maps/city/far1.res" id="43_pqi5e"]
+[ext_resource type="ArrayMesh" path="res://maps/city/market.res" id="44_1wewj"]
+[ext_resource type="ArrayMesh" path="res://maps/city/market_in.res" id="45_oxken"]
+[ext_resource type="ArrayMesh" path="res://maps/city/records.res" id="46_nlhjb"]
+[ext_resource type="ArrayMesh" path="res://maps/city/records_in.res" id="47_nqx2f"]
+[ext_resource type="ArrayMesh" path="res://maps/city/coffee.res" id="48_wgvps"]
+[ext_resource type="ArrayMesh" path="res://maps/city/coffee_in.res" id="49_st3qq"]
+[ext_resource type="Shader" path="res://shaders/sky.gdshader" id="50_bc0mv"]
+[ext_resource type="Texture2D" path="res://textures/clouds.png" id="51_qp12i"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_rnbm4"]
+shader = ExtResource("50_bc0mv")
+shader_parameter/low = Color(0.78, 0.86, 0.92, 1)
+shader_parameter/high = Color(0.25, 0.47, 0.8, 1)
+shader_parameter/clouds = ExtResource("51_qp12i")
+
+[sub_resource type="Sky" id="Sky_s17ag"]
+sky_material = SubResource("ShaderMaterial_rnbm4")
+process_mode = 1
+radiance_size = 0
+
+[sub_resource type="Environment" id="Environment_mwssb"]
+background_mode = 2
+sky = SubResource("Sky_s17ag")
+ambient_light_source = 2
+ambient_light_color = Color(1, 1, 1, 1)
+ambient_light_energy = 0.35
+reflected_light_source = 1
+tonemap_mode = 2
+tonemap_white = 3.2
+fog_enabled = true
+fog_light_color = Color(0.7, 0.79, 0.88, 1)
+fog_density = 0.0012
+fog_sky_affect = 0.0
+adjustment_enabled = true
+adjustment_contrast = 1.07
+adjustment_saturation = 1.14
+
+[node name="Look" type="Node3D" unique_id=1403873680]
+script = ExtResource("1_ony74")
+air_up = ExtResource("2_5u4h2")
+air_down = ExtResource("3_a6yi0")
+air_min = Vector3(-59, -0.5, -31)
+air_size = Vector3(118, 8.75, 62)
+other_side = {
+"bluehouse": ExtResource("8_agccf"),
+"blueleft": ExtResource("10_lsu86"),
+"blueright": ExtResource("11_cphk2"),
+"blueyard": ExtResource("9_16hgv"),
+"redhouse": ExtResource("4_j2gw1"),
+"redleft": ExtResource("6_wsnvj"),
+"redright": ExtResource("7_mdt5x"),
+"redyard": ExtResource("5_x3k5r")
+}
+
+[node name="road0" type="MeshInstance3D" parent="." unique_id=957650647]
+cast_shadow = 0
+gi_mode = 0
+mesh = ExtResource("12_a4npr")
+
+[node name="street0" type="MeshInstance3D" parent="." unique_id=354651564]
+cast_shadow = 0
+gi_mode = 0
+mesh = ExtResource("13_qjl05")
+
+[node name="cars0" type="MeshInstance3D" parent="." unique_id=851832606]
+cast_shadow = 0
+gi_mode = 0
+mesh = ExtResource("14_v788f")
+
+[node name="avenue0" type="MeshInstance3D" parent="." unique_id=1520598973]
+cast_shadow = 0
+gi_mode = 0
+mesh = ExtResource("15_3iupp")
+
+[node name="back0" type="MeshInstance3D" parent="." unique_id=418536339]
+cast_shadow = 0
+gi_mode = 0
+mesh = ExtResource("16_1wdpv")
+
+[node name="redhouse" type="MeshInstance3D" parent="." unique_id=2128124670]
+cast_shadow = 0
+gi_mode = 0
+mesh = ExtResource("17_j8ord")
+
+[node name="redhouse_in" type="MeshInstance3D" parent="." unique_id=1796559749]
+cast_shadow = 0
+gi_mode = 0
+visibility_range_end = 60.0
+mesh = ExtResource("18_4mmee")
+
+[node name="redyard" type="MeshInstance3D" parent="." unique_id=1778209217]
+cast_shadow = 0
+gi_mode = 0
+mesh = ExtResource("19_r76r6")
+
+[node name="redleft" type="MeshInstance3D" parent="." unique_id=272510328]
+cast_shadow = 0
+gi_mode = 0
+mesh = ExtResource("20_hhau8")
+
+[node name="redleft_in" type="MeshInstance3D" parent="." unique_id=1580244893]
+cast_shadow = 0
+gi_mode = 0
+visibility_range_end = 60.0
+mesh = ExtResource("21_0brvn")
+
+[node name="redright" type="MeshInstance3D" parent="." unique_id=738110875]
+cast_shadow = 0
+gi_mode = 0
+mesh = ExtResource("22_5ha8n")
+
+[node name="redright_in" type="MeshInstance3D" parent="." unique_id=1872338168]
+cast_shadow = 0
+gi_mode = 0
+visibility_range_end = 60.0
+mesh = ExtResource("23_bne3v")
+
+[node name="far0" type="MeshInstance3D" parent="." unique_id=14106408]
+cast_shadow = 0
+gi_mode = 0
+mesh = ExtResource("24_bmeo3")
+
+[node name="diner" type="MeshInstance3D" parent="." unique_id=1153076027]
+cast_shadow = 0
+gi_mode = 0
+mesh = ExtResource("25_606ns")
+
+[node name="diner_in" type="MeshInstance3D" parent="." unique_id=2096900523]
+cast_shadow = 0
+gi_mode = 0
+visibility_range_end = 60.0
+mesh = ExtResource("26_fvwq5")
+
+[node name="books" type="MeshInstance3D" parent="." unique_id=1919233076]
+cast_shadow = 0
+gi_mode = 0
+mesh = ExtResource("27_t3e2b")
+
+[node name="books_in" type="MeshInstance3D" parent="." unique_id=1150571159]
+cast_shadow = 0
+gi_mode = 0
+visibility_range_end = 60.0
+mesh = ExtResource("28_6anux")
+
+[node name="laundry" type="MeshInstance3D" parent="." unique_id=32478936]
+cast_shadow = 0
+gi_mode = 0
+mesh = ExtResource("29_xc6nv")
+
+[node name="laundry_in" type="MeshInstance3D" parent="." unique_id=855018480]
+cast_shadow = 0
+gi_mode = 0
+visibility_range_end = 60.0
+mesh = ExtResource("30_7r3yk")
+
+[node name="road1" type="MeshInstance3D" parent="." unique_id=605601053]
+cast_shadow = 0
+gi_mode = 0
+mesh = ExtResource("31_ciy5w")
+
+[node name="street1" type="MeshInstance3D" parent="." unique_id=858007030]
+cast_shadow = 0
+gi_mode = 0
+mesh = ExtResource("32_j4tc7")
+
+[node name="cars1" type="MeshInstance3D" parent="." unique_id=2077223582]
+cast_shadow = 0
+gi_mode = 0
+mesh = ExtResource("33_jvx72")
+
+[node name="avenue1" type="MeshInstance3D" parent="." unique_id=989381076]
+cast_shadow = 0
+gi_mode = 0
+mesh = ExtResource("34_cyb4w")
+
+[node name="back1" type="MeshInstance3D" parent="." unique_id=2129813844]
+cast_shadow = 0
+gi_mode = 0
+mesh = ExtResource("35_jg788")
+
+[node name="bluehouse" type="MeshInstance3D" parent="." unique_id=1672741022]
+cast_shadow = 0
+gi_mode = 0
+mesh = ExtResource("36_pt23r")
+
+[node name="bluehouse_in" type="MeshInstance3D" parent="." unique_id=2137153205]
+cast_shadow = 0
+gi_mode = 0
+visibility_range_end = 60.0
+mesh = ExtResource("37_42j5r")
+
+[node name="blueyard" type="MeshInstance3D" parent="." unique_id=841485158]
+cast_shadow = 0
+gi_mode = 0
+mesh = ExtResource("38_n58st")
+
+[node name="blueleft" type="MeshInstance3D" parent="." unique_id=1640347713]
+cast_shadow = 0
+gi_mode = 0
+mesh = ExtResource("39_axp87")
+
+[node name="blueleft_in" type="MeshInstance3D" parent="." unique_id=1613858577]
+cast_shadow = 0
+gi_mode = 0
+visibility_range_end = 60.0
+mesh = ExtResource("40_qk37v")
+
+[node name="blueright" type="MeshInstance3D" parent="." unique_id=1784201471]
+cast_shadow = 0
+gi_mode = 0
+mesh = ExtResource("41_a6r43")
+
+[node name="blueright_in" type="MeshInstance3D" parent="." unique_id=1655879880]
+cast_shadow = 0
+gi_mode = 0
+visibility_range_end = 60.0
+mesh = ExtResource("42_vo26d")
+
+[node name="far1" type="MeshInstance3D" parent="." unique_id=179672282]
+cast_shadow = 0
+gi_mode = 0
+mesh = ExtResource("43_pqi5e")
+
+[node name="market" type="MeshInstance3D" parent="." unique_id=115985970]
+cast_shadow = 0
+gi_mode = 0
+mesh = ExtResource("44_1wewj")
+
+[node name="market_in" type="MeshInstance3D" parent="." unique_id=1379482093]
+cast_shadow = 0
+gi_mode = 0
+visibility_range_end = 60.0
+mesh = ExtResource("45_oxken")
+
+[node name="records" type="MeshInstance3D" parent="." unique_id=1723391110]
+cast_shadow = 0
+gi_mode = 0
+mesh = ExtResource("46_nlhjb")
+
+[node name="records_in" type="MeshInstance3D" parent="." unique_id=25478648]
+cast_shadow = 0
+gi_mode = 0
+visibility_range_end = 60.0
+mesh = ExtResource("47_nqx2f")
+
+[node name="coffee" type="MeshInstance3D" parent="." unique_id=638053764]
+cast_shadow = 0
+gi_mode = 0
+mesh = ExtResource("48_wgvps")
+
+[node name="coffee_in" type="MeshInstance3D" parent="." unique_id=1637584708]
+cast_shadow = 0
+gi_mode = 0
+visibility_range_end = 60.0
+mesh = ExtResource("49_st3qq")
+
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=235053532]
+transform = Transform3D(0.8526013, -0.38668543, 0.3514904, 0, 0.67262906, 0.73997986, -0.5225621, -0.6309078, 0.57348436, 0, 0, 0)
+light_color = Color(1, 0.9436378, 0.8496114, 1)
+light_energy = 1.62
+shadow_enabled = true
+shadow_bias = 0.05
+shadow_normal_bias = 1.2
+directional_shadow_mode = 0
+directional_shadow_max_distance = 45.0
+
+[node name="Sky" type="WorldEnvironment" parent="." unique_id=498935938]
+environment = SubResource("Environment_mwssb")

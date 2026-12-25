@@ -1,0 +1,129 @@
+CLASS SHOOTER  (working title, test build)
+
+STARTING
+  Windows: extract the zip, then double-click "Class Shooter.exe". Windows may say it
+           doesn't recognize the app, because this is a home-made test build without a
+           paid certificate. Click "More info", then "Run anyway".
+  Linux:   extract the zip, then double-click ClassShooter.x86_64. If nothing happens,
+           right-click it > Properties > Permissions > "Allow executing file as program".
+
+WAYS TO PLAY
+  Quick Match            Joins an open game if there is one. Otherwise you host one with bots,
+                         and the next person who presses Quick Match joins you.
+  Host a game            Press Esc in the match to see your game code, like K7PQ4, and tell it
+                         to your friends. You can also open it to anyone.
+  Join a friend          Type the game code. Games in your own home show up there by themselves.
+  Practice against bots  Nobody else can join.
+  Bots fill both teams up to 6 players. Real players take a bot's place, up to 8 on a team.
+  Your own team is always blue on your screen, and the others are red.
+  First team to 50 kills wins. When you host you can change all of that.
+  Everybody needs the same version of the game. Your name is at the bottom of the start page.
+
+UPDATES
+  The game looks for a new version when it starts, gets it, and starts again by itself. That
+  never happens during a match. Your name, settings and stats stay. Without internet it just
+  starts the way it is. If the game can't replace itself where it is, move its folder to
+  your Documents or the desktop.
+
+  Windows may ask about its firewall the first time you host. Click "Allow access", or
+  nobody can join you.
+  Quick Match, and a game that's open to anyone, let strangers in. Whoever joins a game you
+  host could find out your home's internet address, like with any game hosted at home.
+
+IF JOINING DOESN'T WORK
+  1. Make sure you both have the same version. The number is on the start page. If not, close
+     the game and start it again.
+  2. Use the game code (five letters and numbers), not the address. It gets through more often.
+     Joining can take a few seconds longer if your internet is one of the stricter kinds.
+  3. If it says that your internet and the host's are both too strict, let somebody else host.
+  4. Click "Copy connection report" (on the join page, or in the Esc menu when you host) and
+     send that text to whoever is helping you. It says where it got stuck.
+
+CONTROLS                 KEYBOARD AND MOUSE        CONTROLLER
+  Move                   W A S D                   Left stick
+  Look                   Mouse                     Right stick
+  Sprint                 Shift (hold)              Left stick click (once)
+  Crouch                 Ctrl (press once)         B (once)
+  Jump                   Space                     A
+  Shoot                  Left mouse                Right trigger
+  Aim                    Right mouse               Left trigger
+  Reload                 R                         X
+  Special ability        E                         Left bumper
+  Grenade                G                         Right bumper
+  Swap guns              1, 2 or mouse wheel       Y
+  Change class           C                         D-pad up
+  Scores                 Tab                       Back / View
+  Chat                   T
+  Talk (voice)           V (hold)                  D-pad down (hold)
+  Menu                   Esc                       Start / Menu
+  Connection details     F3
+  All of these can be changed in Settings, and so can hold or press once.
+  Chat: type, then press Enter. Everybody sees it. Press Tab while typing to write only to your
+  own team. Settings > Sound and more > "Text chat" hides it.
+
+VOICE CHAT
+  Hold V and talk. Everybody within about 30 meters hears you, friend or enemy, quieter the
+  further away they are. Whoever you hear shows up at the upper left, and so do you while others
+  can hear you.
+  Settings > Sound and more > Voice chat: hold a key, always on, or off. There you can also pick
+  your microphone and try it out: you hear yourself the way others do.
+  Annoying people: Esc > Mute somebody. You don't hear or read them anymore.
+  Nobody hears you? On Windows, look at Settings > Privacy & security > Microphone, and let
+  desktop apps use it.
+
+THE CLASSES
+  Jim    Automatic rifle. RC car: for 10 seconds you drive a little car with a bomb on it. The
+         picture gets worse the further away it is: from about 45 meters you can hardly see
+         anything, and from 55 it's only static, but it still drives. One shot blows it up.
+  Bob    Shotgun, loaded shell by shell. Lots of health, slow. Charge: knocks people
+         aside, smashes doors and windows, and only a third of the damage gets through meanwhile.
+  Tucker Fastest, SMG. Decoys: three weak copies of yourself that run around and shoot. One hit
+         is enough to end one, and they all go when you die.
+  James  Sniper rifle, fragile. One shot to the head kills anybody but Bob, who needs one more
+         to the body. Hellfire: for 7 seconds your scope shows body heat (not through
+         walls, and decoys have none) and rifle bullets explode. A hit kills anybody, except Bob: he only dies from
+         the head. Near misses hurt and throw people around, and while you look through the scope,
+         a bullet that misses somebody by a hand's width still curves onto them.
+  After every spawn your special needs 10 seconds to charge before you can use it.
+  You only hear your own RC car and the ones that are after you, not your teammates' cars.
+  Everyone gets one grenade per life. It bounces, flies through windows, and goes off two and a
+  half seconds after you throw it. It kills people right next to it, hurts up to 5 meters away,
+  and breaks doors and windows. Teammates are safe, but you aren't. A red sign on your screen
+  points to an enemy grenade that's close to you.
+  Everyone also carries the same pistol. Headshots do extra damage with every gun, and distance
+  doesn't make any gun weaker.
+  Whoever gets killed drops a little first aid kit: 35 health for the first one who's hurt and
+  walks over it. It's gone after 5 seconds.
+  A small line below the crosshair tells you when you killed somebody, and when a teammate
+  finished somebody you hurt.
+  Click a class to select it, then press Deploy (or Enter). Below the classes you pick your look:
+  younger or older, a skin color, and the number on your shirt.
+  Name tags can be hidden or resized in Settings > Picture.
+
+STATS
+  Main menu > Stats. The game keeps a logbook of every match you play, on your own PC. It shows
+  how the average player does with each class, who beats who, how far away the kills are, how
+  often the specials get used, and a heat map of where everybody goes, floor by floor.
+  There are no names in it, only a random code for every copy of the game. The code stays the
+  same when somebody changes their name, and nobody sees it during a match.
+  "Save logbook to a file" puts everything into one file on your desktop, so you can send it.
+
+PICTURE AND SOUND
+  If the picture seems to split sideways while you turn: Settings > Picture > "Picture splits
+  when you turn" > "Stop it". That's the usual setting now, and it doesn't limit your frame rate.
+  Music and street sounds have their own sliders in Settings > Sound and more.
+
+WINDOWS AND DOORS
+  Glass stops bullets until it breaks: one shotgun or sniper shot, or a few from the other guns.
+  Broken windows stay broken for the rest of the match, and you can jump through them, upstairs
+  too. Doors open by themselves.
+  Each team has three houses at its end of the street, and their doors only open for that team.
+  The middle one has an upstairs, with a balcony that looks down the street.
+  You start in the safest one: usually the middle one, or one next to it when enemies are close
+  to it, can see its doors, or just killed somebody there.
+
+RUNS SLOWLY?
+  Settings > Picture > Quick choice > Fastest. If that isn't enough, pick a lower Resolution
+  on the same page.
+
+Made with the free Godot Engine (license: godotengine.org/license).

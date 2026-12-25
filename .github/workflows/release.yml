@@ -1,0 +1,50 @@
+# Builds the game. Every change is built as a test; "Run workflow" also puts the version out for everyone.
+name: Release the game
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: release
+jobs:
+  build:
+    name: Build and check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Has this version been released already?
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(sed -n 's/^config\/version="\(.*\)"/\1/p' project.godot)
+          if gh release view "v$V" > /dev/null 2>&1; then echo "::error::Version $V is already out."; exit 1; fi
+      - name: Get Godot
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq xvfb mesa-vulkan-drivers libvulkan1 libasound2t64 libpulse0 zip
+          B=https://github.com/godotengine/godot/releases/download/4.8-stable
+          mkdir -p ~/godot && cd ~/godot
+          curl -fsSLO --retry 5 $B/Godot_v4.8-stable_linux.x86_64.zip
+          curl -fsSLO --retry 5 $B/Godot_v4.8-stable_export_templates.tpz
+          curl -fsSLO --retry 5 $B/SHA512-SUMS.txt
+          sha512sum -c --ignore-missing SHA512-SUMS.txt
+          unzip -q Godot_v4.8-stable_linux.x86_64.zip
+          T=~/.local/share/godot/export_templates/4.8.stable; mkdir -p "$T"
+          unzip -qj Godot_v4.8-stable_export_templates.tpz -d "$T"
+          rm ./*.tpz
+      - name: Build the game
+        env:
+          GODOT: /home/runner/godot/Godot_v4.8-stable_linux.x86_64
+          OUT: /home/runner/dist
+        run: bash extras/release/build.sh
+      - name: Put it out
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(sed -n 's/^config\/version="\(.*\)"/\1/p' project.godot)
+          gh release create "v$V" ~/dist/ClassShooter-$V-*.zip ~/dist/update.json --target "$GITHUB_SHA" --latest --title "Class Shooter $V" --notes-file "extras/release/notes.md"

@@ -1,0 +1,12 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/held_arms.gdshader" id="1_vlwfh"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_vlwfh")
+shader_parameter/team_color = null
+shader_parameter/heat = null
+shader_parameter/shield = null
+shader_parameter/skin = null
+shader_parameter/lens = null

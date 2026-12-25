@@ -1,0 +1,9 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/leaves.gdshader" id="1_afqom"]
+[ext_resource type="Texture2D" path="res://textures/leaves.res" id="2_klcsj"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_afqom")
+shader_parameter/leaves = ExtResource("2_klcsj")

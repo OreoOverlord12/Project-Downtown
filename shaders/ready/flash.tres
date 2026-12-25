@@ -1,0 +1,10 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/flash.gdshader" id="1_18x5a"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_18x5a")
+shader_parameter/lens = null
+shader_parameter/held = null
+shader_parameter/power = null

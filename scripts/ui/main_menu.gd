@@ -1,0 +1,504 @@
+class_name MainMenu
+extends CanvasLayer
+## Title screen, hosting, joining, and the "connecting" page.
+
+signal quick
+signal practice
+signal host(server_only: bool)
+signal join(address: String)
+signal cancel_connecting
+signal quit
+signal start_update
+signal stop_update
+
+const WIDTH := 560.0
+
+var _root := Control.new()
+var _panel := PanelContainer.new()
+var _holder := MarginContainer.new()
+var _page := ""
+var _backing := ColorRect.new()
+var _connect_text: Label
+var _connect_help: VBoxContainer
+var _lan: PacketPeerUDP
+var _lan_games := {}
+var _lan_list: VBoxContainer
+var _lan_timer := 0.0
+var _join_field: LineEdit
+var new_version := "" ## set when there is one
+var _update_text: Label
+var _update_bar: ProgressBar
+var _update_buttons: HBoxContainer
+
+
+func _ready() -> void:
+	layer = 10
+	_root.theme = Kit.theme()
+	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_root)
+	var fade := TextureRect.new()
+	var g := GradientTexture2D.new()
+	var grad := Gradient.new()
+	grad.offsets = PackedFloat32Array([0.0, 0.45, 0.85])
+	grad.colors = PackedColorArray([Color(Kit.INK, 0.94), Color(Kit.INK, 0.72), Color(Kit.INK, 0.0)])
+	g.gradient = grad
+	fade.texture = g
+	fade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(fade)
+	# Pages full of controls get a solid backing; the title page shows the characters.
+	_backing.color = Color(Kit.INK, 0.93)
+	_backing.anchor_bottom = 1.0
+	_backing.offset_right = WIDTH + 144
+	_backing.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_backing)
+	_holder.anchor_bottom = 1.0
+	_holder.offset_right = WIDTH + 96
+	for side: String in ["left", "top", "bottom"]:
+		_holder.add_theme_constant_override("margin_" + side, 48)
+	_holder.add_theme_constant_override("margin_right", 0)
+	_root.add_child(_holder)
+	show_home()
+
+
+func _clear(page: String) -> void:
+	_page = page
+	_widen(false)
+	_backing.visible = page != "home"
+	_stop_lan()
+	_connect_text = null
+	_connect_help = null
+	_lan_list = null
+	_join_field = null
+	for c in _holder.get_children():
+		c.queue_free()
+		_holder.remove_child(c)
+
+
+func _header(title: String, action: Button = null) -> Control:
+	var back := Kit.button("Back", show_home)
+	back.custom_minimum_size.x = 90
+	var items: Array = [Kit.label(title, 38, Kit.TEXT, Kit.bold), Kit.spacer(), back]
+	if action != null:
+		items.append(action)
+	return Kit.line_of(items)
+
+
+func _name_row() -> Control:
+	return Kit.setting_row("Your name", Kit.text_field(Settings.text("player_name"), "Player", func(s: String) -> void: Settings.put("player_name", s), 250))
+
+
+# --- Pages ----------------------------------------------------------------------------------------
+
+func show_home(message := "") -> void:
+	_clear("home")
+	# With large menu text there's less room, so everything moves closer together.
+	var room := get_viewport().get_visible_rect().size.y
+	var tight := clampf((room - 480.0) / 220.0, 0.0, 1.0)
+	var col := Kit.column(roundi(lerpf(4, 12, tight)))
+	for side: String in ["top", "bottom"]:
+		_holder.add_theme_constant_override("margin_" + side, roundi(lerpf(12, 48, tight)))
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_child(Kit.label("Class Shooter", roundi(lerpf(40, 68, tight)), Kit.TEXT, Kit.bold))
+	col.add_child(Kit.label("Working title  ·  test build %s" % ProjectSettings.get_setting("application/config/version"), 21, Kit.DIM))
+	if message != "":
+		var box := PanelContainer.new()
+		box.add_theme_stylebox_override("panel", Kit.box(Color(Kit.BAD, 0.16), 8, 16, 10, Color(Kit.BAD, 0.7)))
+		box.add_child(Kit.note(message, Kit.TEXT, 21))
+		col.add_child(box)
+	if new_version != "":
+		var get_it := Kit.button("Update to version %s" % new_version, func() -> void: start_update.emit())
+		get_it.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		col.add_child(get_it)
+	col.add_child(Kit.spacer(lerpf(1, 14, tight)))
+	var buttons := Kit.column(roundi(lerpf(4, 8, tight)))
+	buttons.custom_minimum_size.x = 340
+	buttons.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	var list := [
+		["Quick Match", func() -> void: quick.emit(), true],
+		["Host a game", show_host, false],
+		["Join a friend", func() -> void: show_join(), false],
+		["Practice against bots", func() -> void: practice.emit(), false],
+		["Stats", show_stats, false],
+		["Settings", show_settings, false],
+		["Quit", func() -> void: quit.emit(), false],
+	]
+	for item: Array in list:
+		var b := Kit.button(item[0], item[1], item[2])
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.custom_minimum_size.y = lerpf(36, 46, tight)
+		b.add_theme_font_size_override("font_size", roundi(lerpf(22, 26, tight)))
+		buttons.add_child(b)
+	col.add_child(buttons)
+	col.add_child(Kit.spacer(lerpf(1, 8, tight)))
+	var name_row := _name_row()
+	name_row.custom_minimum_size.x = 340
+	name_row.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	col.add_child(name_row)
+	_holder.add_child(col)
+	Kit.focus_first(buttons)
+
+
+func show_settings() -> void:
+	_clear("settings")
+	var page := SettingsPage.new()
+	page.finished.connect(func() -> void: show_home())
+	_holder.add_child(page)
+
+
+## The logbook needs the whole width of the screen.
+func show_stats() -> void:
+	_clear("stats")
+	_widen(true)
+	var page := StatsPage.new()
+	page.finished.connect(func() -> void: show_home())
+	_holder.add_child(page)
+
+
+func _widen(on: bool) -> void:
+	_backing.color.a = 0.975 if on else 0.93
+	_backing.anchor_right = 1.0 if on else 0.0
+	_backing.offset_right = 0.0 if on else WIDTH + 144
+	_holder.anchor_right = 1.0 if on else 0.0
+	_holder.offset_right = 0.0 if on else WIDTH + 96
+	for side: String in ["left", "top", "bottom"]:
+		_holder.add_theme_constant_override("margin_" + side, 28 if on else 48)
+	_holder.add_theme_constant_override("margin_right", 28 if on else 0)
+
+
+func show_host() -> void:
+	_clear("host")
+	var col := Kit.column(12)
+	var go := Kit.button("Start hosting", func() -> void:
+		Settings.save_file()
+		host.emit(false), true)
+	col.add_child(_header("Host a game", go))
+	var page := Kit.column(6)
+	page.add_child(_name_row())
+	page.add_child(Kit.setting_row("Who can join", Kit.choice(["Friends only", "Anyone"], 1 if Settings.flag("host_open") else 0, func(i: int) -> void: Settings.put("host_open", i == 1)), "Friends join with your game code. \"Anyone\" also lets people in who press Quick Match; they could find out your home's internet address."))
+	page.add_child(Kit.setting_row("Room for players", Kit.slider(Settings.num("host_team_size"), 1, GameConst.MAX_TEAM, 1, func(v: float) -> String: return "%d v %d" % [int(v), int(v)], func(v: float) -> void: Settings.put("host_team_size", int(v)))))
+	page.add_child(Kit.setting_row("Bots fill up to", Kit.slider(Settings.num("host_bot_fill"), 0, GameConst.MAX_TEAM, 1, func(v: float) -> String: return "%d v %d" % [int(v), int(v)] if v > 0.0 else "No bots", func(v: float) -> void: Settings.put("host_bot_fill", int(v))), "Real players take a bot's place when they join."))
+	page.add_child(Kit.setting_row("Bot skill", Kit.choice(["Easy", "Normal", "Hard"], int(Settings.num("host_bot_skill")), func(i: int) -> void: Settings.put("host_bot_skill", i))))
+	var goals := [25, 50, 75, 100, 0]
+	page.add_child(Kit.setting_row("Kills to win", Kit.choice(["25", "50", "75", "100", "No limit"], maxi(0, goals.find(int(Settings.num("host_score")))), func(i: int) -> void: Settings.put("host_score", goals[i]))))
+	var times := [5, 10, 15, 30, 0]
+	page.add_child(Kit.setting_row("Minutes per match", Kit.choice(["5", "10", "15", "30", "No limit"], maxi(0, times.find(int(Settings.num("host_minutes")))), func(i: int) -> void: Settings.put("host_minutes", times[i]))))
+	page.add_child(Kit.setting_row("Port", Kit.text_field(str(int(Settings.num("host_port"))), str(GameConst.DEFAULT_PORT), func(s: String) -> void:
+		if s.is_valid_int() and int(s) > 1023 and int(s) < 65536:
+			Settings.put("host_port", int(s)), 110), "Leave this alone unless another program uses it."))
+	page.add_child(Kit.spacer(10))
+	page.add_child(Kit.note("Once you're in, press %s to see the game code for your friends." % InputSetup.hint("menu")))
+	page.add_child(Kit.spacer(10))
+	var only := Kit.button("Run as a server only", func() -> void:
+		Settings.save_file()
+		host.emit(true))
+	page.add_child(Kit.setting_row("Not playing on this PC?", only, "Use a spare PC as the server and join it from yours."))
+	col.add_child(Kit.scroller(page))
+	_holder.add_child(col)
+	go.grab_focus.call_deferred(not InputSetup.using_pad)
+
+
+func show_join(message := "") -> void:
+	_clear("join")
+	var col := Kit.column(12)
+	_join_field = Kit.text_field(Settings.text("join_address"), "Game code, like K7PQ4", func(s: String) -> void: Settings.put("join_address", s.strip_edges()), 300)
+	_join_field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var go := Kit.button("Join", _join_typed, true)
+	go.custom_minimum_size.x = 100
+	_join_field.text_submitted.connect(func(_s: String) -> void: _join_typed())
+	col.add_child(_header("Join a friend", go))
+	if message != "":
+		var box := PanelContainer.new()
+		box.add_theme_stylebox_override("panel", Kit.box(Color(Kit.BAD, 0.16), 8, 16, 10, Color(Kit.BAD, 0.7)))
+		var inside := Kit.column(8)
+		inside.add_child(Kit.note(message, Kit.TEXT, 21))
+		var report: Button
+		report = Kit.button("Copy connection report", func() -> void:
+			DisplayServer.clipboard_set(NetLog.report())
+			report.text = "Copied. Paste it to whoever is helping you")
+		report.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		inside.add_child(report)
+		box.add_child(inside)
+		col.add_child(box)
+	col.add_child(_name_row())
+	col.add_child(Kit.spacer(4))
+	col.add_child(Kit.label("Game code or address from the host", 21, Kit.TEXT, Kit.semi))
+	var paste := Kit.button("Paste", func() -> void:
+		_join_field.text = DisplayServer.clipboard_get().strip_edges().left(80)
+		Settings.put("join_address", _join_field.text))
+	col.add_child(Kit.line_of([_join_field, paste]))
+	col.add_child(Kit.spacer(12))
+	col.add_child(Kit.label("Games on your home network", 21, Kit.TEXT, Kit.semi))
+	_lan_list = Kit.column(8)
+	_lan_list.add_child(Kit.note("Looking..."))
+	col.add_child(_lan_list)
+	_holder.add_child(col)
+	go.grab_focus.call_deferred(not InputSetup.using_pad)
+	_start_lan()
+
+
+func _join_typed() -> void:
+	var text := _join_field.text.strip_edges()
+	if text == "":
+		_join_field.grab_focus()
+		return
+	Settings.put("join_address", text)
+	Settings.save_file()
+	join.emit(text)
+
+
+## For people who haven't picked a name yet.
+func ask_name(go: Callable) -> void:
+	_clear("name")
+	var col := Kit.column(14)
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_child(Kit.label("Pick a name", 38, Kit.TEXT, Kit.bold))
+	col.add_child(Kit.note("This is what everyone else in the match sees. You can change it later in the main menu.", Kit.DIM, 21))
+	var field := Kit.text_field("", "Your name", func(_s: String) -> void: pass, 340)
+	field.max_length = 18
+	field.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	field.add_theme_font_size_override("font_size", 28)
+	col.add_child(field)
+	var done := func() -> void:
+		var typed := Wire.clean_name(field.text) if field.text.strip_edges() != "" else ""
+		if typed == "":
+			field.grab_focus()
+			return
+		Settings.put("player_name", typed)
+		Settings.save_file()
+		go.call()
+	field.text_submitted.connect(func(_s: String) -> void: done.call())
+	var ok := Kit.button("Continue", done, true)
+	ok.custom_minimum_size.x = 150
+	col.add_child(Kit.line_of([ok, Kit.button("Skip, stay \"Player\"", go)]))
+	_holder.add_child(col)
+	if InputSetup.using_pad:
+		ok.grab_focus.call_deferred()
+	else:
+		field.grab_focus.call_deferred()
+
+
+## Nobody is in the middle of something here.
+func is_idle() -> bool:
+	return _page in ["home", "update"]
+
+
+func on_home() -> bool:
+	return _page == "home"
+
+
+func on_update_page() -> bool:
+	return _page == "update"
+
+
+func show_update(version: String) -> void:
+	_clear("update")
+	var col := Kit.column(14)
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_child(Kit.label("New version: %s" % version, 38, Kit.TEXT, Kit.bold))
+	col.add_child(Kit.note("The game updates itself and then starts again. Your name, settings and stats stay.", Kit.DIM, 21))
+	_update_bar = ProgressBar.new()
+	_update_bar.max_value = 1.0
+	_update_bar.step = 0.001
+	_update_bar.show_percentage = false
+	_update_bar.custom_minimum_size = Vector2(0, 14)
+	_update_bar.add_theme_stylebox_override("background", Kit.box(Color(Kit.TEXT, 0.14), 6, 0, 0))
+	_update_bar.add_theme_stylebox_override("fill", Kit.box(Kit.ACCENT, 6, 0, 0))
+	col.add_child(_update_bar)
+	_update_text = Kit.note("Starting the download...", Kit.TEXT, 21)
+	col.add_child(_update_text)
+	var later := Kit.button("Not now", func() -> void: stop_update.emit())
+	_update_buttons = Kit.line_of([later])
+	col.add_child(_update_buttons)
+	_holder.add_child(col)
+	later.grab_focus.call_deferred(not InputSetup.using_pad)
+
+
+func update_progress(part: float, text: String) -> void:
+	if _page != "update":
+		return
+	_update_bar.value = part
+	_update_text.text = text
+	_update_buttons.visible = part < 0.91 # from there on it only takes a few seconds
+
+
+func update_failed(why: String) -> void:
+	_update_text.text = why
+	_update_bar.visible = false
+	for c in _update_buttons.get_children():
+		c.queue_free()
+	_update_buttons.visible = true
+	var again := Kit.button("Try again", func() -> void: start_update.emit(), true)
+	_update_buttons.add_child(again)
+	_update_buttons.add_child(Kit.button("Open the download page", func() -> void: OS.shell_open(Updater.PAGE)))
+	_update_buttons.add_child(Kit.button("Play this version", func() -> void: stop_update.emit()))
+	again.grab_focus.call_deferred(not InputSetup.using_pad)
+
+
+func show_connecting(text: String) -> void:
+	_clear("connecting")
+	var col := Kit.column(14)
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	_connect_text = Kit.note(text, Kit.TEXT, 30)
+	col.add_child(_connect_text)
+	_connect_help = Kit.column(12)
+	col.add_child(_connect_help)
+	var b := Kit.button("Cancel", func() -> void: cancel_connecting.emit())
+	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	b.custom_minimum_size.x = 130
+	col.add_child(b)
+	_holder.add_child(col)
+	b.grab_focus.call_deferred(not InputSetup.using_pad)
+
+
+func set_connecting_text(text: String) -> void:
+	if _connect_text != null:
+		_connect_text.text = text
+
+
+## The direct way in didn't work: show the code that lets the host open the door.
+func show_code(code: String, varies: bool) -> void:
+	if _connect_help == null:
+		return
+	for c in _connect_help.get_children():
+		c.queue_free()
+	set_connecting_text("The host's router isn't letting you in yet")
+	if code == "":
+		_connect_help.add_child(Kit.note("Check the address with the host, and that they're still in the game. I'll keep trying."))
+		return
+	_connect_help.add_child(Kit.note("Send this number to the host. They press Esc in the game, paste it under \"If the code doesn't work\", and you'll connect within a few seconds. Leave this window open."))
+	var field := Kit.text_field(code, "", func(_s: String) -> void: pass, 240)
+	field.editable = false
+	field.add_theme_font_size_override("font_size", 28)
+	var copy: Button
+	copy = Kit.button("Copy it", func() -> void:
+		DisplayServer.clipboard_set(code)
+		copy.text = "Copied", true)
+	_connect_help.add_child(Kit.line_of([field, copy]))
+	if varies:
+		_connect_help.add_child(Kit.note("Your internet is one of the stricter kinds, and those rarely get in with an address. Go back and type the host's game code instead (five letters and numbers): that way the game has more ways in.", Kit.ACCENT))
+
+
+# --- Server only ------------------------------------------------------------------------------------
+
+func show_server(server: GameServer, stop: Callable) -> void:
+	_clear("server")
+	var col := Kit.column(12)
+	var b := Kit.button("Stop server", stop, true)
+	col.add_child(Kit.line_of([Kit.label("Server running", 38, Kit.TEXT, Kit.bold), Kit.spacer(), b]))
+	var info := Kit.note("", Kit.TEXT, 22)
+	col.add_child(info)
+	var log_box := Kit.note("", Kit.DIM, 19)
+	col.add_child(Kit.spacer(6))
+	col.add_child(log_box)
+	_holder.add_child(col)
+	var lines: Array[String] = []
+	server.log_line.connect(func(t: String) -> void:
+		lines.append(t)
+		if lines.size() > 9:
+			lines.pop_front()
+		if is_instance_valid(log_box):
+			log_box.text = "\n".join(lines))
+	var timer := Timer.new()
+	timer.wait_time = 0.5
+	timer.autostart = true
+	col.add_child(timer)
+	timer.timeout.connect(func() -> void:
+		var people: Array[String] = []
+		for p: GameServer.Player in server.players.values():
+			if not p.is_bot:
+				people.append("%s (%d ms)" % [p.name, p.ping_ms])
+		var home: Array[String] = []
+		for ip in IP.get_local_addresses():
+			if ip.count(".") == 3 and RouterHelper._is_private(ip) and not ip.begins_with("127.") and not ip.begins_with("169."):
+				home.append("%s:%d" % [ip, server.opts.port])
+		info.text = "Game code:  %s%s\n\nOr by address. At home:  %s\nFrom the internet:  %s\n%s\n\nPlayers: %s" % [
+			server.code, "" if server.listing != null and server.listing.reached() > 0 else "  (only works in your home so far)",
+			" or ".join(home) if not home.is_empty() else "localhost",
+			server.join_address() if server.join_address() != "" else "(couldn't find your internet address)",
+			server.router.status_text() if server.router != null else "",
+			", ".join(people) if not people.is_empty() else "nobody yet"])
+	b.grab_focus.call_deferred(not InputSetup.using_pad)
+
+
+# --- Finding games at home ----------------------------------------------------------------------------
+
+func _start_lan() -> void:
+	_lan_games.clear()
+	_lan = PacketPeerUDP.new()
+	_lan.set_broadcast_enabled(true)
+	if _lan.bind(0, "0.0.0.0") != OK:
+		_lan = null
+	_lan_timer = 0.0
+
+
+func _stop_lan() -> void:
+	if _lan != null:
+		_lan.close()
+		_lan = null
+
+
+func _process(dt: float) -> void:
+	if _lan == null or _lan_list == null:
+		return
+	_lan_timer -= dt
+	if _lan_timer <= 0.0:
+		_lan_timer = 1.5
+		var q := "CSHOOT?".to_ascii_buffer()
+		var spots := {"255.255.255.255": true, "127.0.0.1": true}
+		for ip in IP.get_local_addresses():
+			if ip.count(".") == 3 and not ip.begins_with("127."):
+				spots[ip.get_slice(".", 0) + "." + ip.get_slice(".", 1) + "." + ip.get_slice(".", 2) + ".255"] = true
+		for ip: String in spots:
+			_lan.set_dest_address(ip, GameConst.LAN_PORT)
+			_lan.put_packet(q)
+		var now := Time.get_ticks_msec()
+		for key: String in _lan_games.keys():
+			if now - int(_lan_games[key].seen) > 5000:
+				_lan_games.erase(key)
+		_draw_lan()
+	while _lan.get_available_packet_count() > 0:
+		var parts := _lan.get_packet().get_string_from_utf8().split("\n")
+		var ip := _lan.get_packet_ip()
+		if parts.size() >= 4 and parts[0] == "CSHOOT!" and ip != "":
+			var key := "%s:%s" % [parts[1], parts[2]]
+			var is_new := not _lan_games.has(key)
+			# The same game may answer on several addresses; prefer a real one.
+			if is_new or String(_lan_games[key].ip).begins_with("127."):
+				_lan_games[key] = {"ip": ip, "port": int(parts[2]), "name": Wire.clean_name(parts[1]), "people": int(parts[3]), "seen": 0}
+			_lan_games[key].people = int(parts[3])
+			_lan_games[key].seen = Time.get_ticks_msec()
+			if is_new:
+				_draw_lan()
+
+
+func _draw_lan() -> void:
+	var signature := str(_lan_games.keys()) + str(_lan_games.values().map(func(g: Dictionary) -> int: return g.people))
+	if _lan_list.has_meta("shown") and _lan_list.get_meta("shown") == signature:
+		return
+	_lan_list.set_meta("shown", signature)
+	for c in _lan_list.get_children():
+		c.queue_free()
+	if _lan_games.is_empty():
+		_lan_list.add_child(Kit.note("None found yet. Still looking..."))
+	for g: Dictionary in _lan_games.values():
+		var b := Kit.button("%s   ·   %d playing" % [g.name, g.people], func() -> void:
+			Settings.save_file()
+			join.emit("%s:%d" % [g.ip, g.port]))
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		_lan_list.add_child(b)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel"):
+		if _page in ["host", "join", "name"]:
+			get_viewport().set_input_as_handled()
+			show_home()
+		elif _page == "connecting":
+			get_viewport().set_input_as_handled()
+			cancel_connecting.emit()
+
+
+func _exit_tree() -> void:
+	_stop_lan()

@@ -1,0 +1,2195 @@
+class_name GameClient
+extends Node3D
+## One player's view of the match: talks to the server, moves you instantly without
+## waiting for an answer, and shows everyone else.
+
+signal joined
+signal closed(reason: String)
+signal need_code(code: String, varies: bool)
+signal roster_changed
+signal match_changed
+signal host_info_changed
+signal spawned
+signal died(killer: String, cause: int, killer_class: int)
+signal decoy_popped
+signal assisted(victim: String)
+signal chat(who: String, team: int, team_only: bool, text: String)
+signal no_grenade ## tried to throw one without having any
+signal feed(killer: Entry, victim: Entry, cause: int, killer_class: int)
+signal hit(amount: int, flags: int, spot: Vector3, early: bool)
+signal hurt(amount: int, from: Vector3)
+signal healed(amount: int)
+signal denied
+signal kill_confirmed(victim: String)
+
+enum Status { IDLE, CONNECTING, GREETING, PLAYING, CLOSED }
+
+class Entry:
+	var id := 0
+	var name := ""
+	var team := 0
+	var class_index := 0
+	var look := 0
+	var number := Protocol.NO_NUMBER ## on the shirt
+	var deployed := false ## false while they're still picking a class
+	var is_bot := false
+	var is_host := false
+	var alive := false
+	var kills := 0
+	var deaths := 0
+	var damage := 0
+	var ping := 0
+	var stat_code := "" ## see PlayerCode; only for the logbook
+
+## One way of reaching the host, while we don't know which one works.
+class Line:
+	var host: ENetConnection
+	var peer: ENetPacketPeer
+	var address := ""
+	var port := 0
+	var from := 0 ## our own port, 0 = any
+	var at := 0 ## when we called
+	var frame := 0
+
+class Shot:
+	var tick := 0
+	var shooter := 0
+	var class_index := 0
+	var slot := 0
+	var eye := Vector3.ZERO
+	var yaw := 0.0
+	var pitch := 0.0
+	var shot_id := 0
+	var spread := 0.0
+
+const RING := 256
+const MASK := RING - 1
+const SIGNAL_CLEAR := 8.0 ## the RC car's picture is perfect up to here (meters from us)
+const SIGNAL_GONE := 55.0 ## and gone from here on; the map is 116 m long
+
+var status := Status.IDLE
+var my_id := 0
+var is_host := false
+var server_name := ""
+var defs: Array[ClassDef] = []
+var world := SimWorld.new()
+var map: GameMap
+var clock := ViewClock.new()
+var roster: Dictionary[int, Entry] = {}
+var remotes: Dictionary[int, RemotePlayer] = {}
+var effects: Effects
+var camera := Camera3D.new()
+var view_model := ViewModel.new()
+var _ways: Array[String] = [] ## every address the game might be at (Quick Match)
+var _way_port := 0
+var _six_port := 0
+var _lines: Array[Line] = [] ## calls that nobody has picked up yet
+
+## How to get past a strict router, see ManyDoors: open many doors if it's ours, knock on many
+## numbers if it's the host's.
+enum Past { NOTHING, OPEN, KNOCK }
+var past := Past.NOTHING
+var _public: Array = [] ## the host's internet address: [ip, port]
+var _many: ManyDoors
+var _knocker: PacketPeerUDP
+var _guesses := PackedInt32Array()
+var _number := 0
+var _again_at := 0
+var _way_time := 13000 ## how long to try
+var got_in := false ## true once we were in a match
+var _street: AudioStreamPlayer
+var _hiss: AudioStreamPlayer
+var _roof_check := 0.0
+var _indoors := false
+var _late_shell := 0.0 ## pump and bolt guns throw out the empty shell a bit later
+var doors: DoorViews
+var panes: PaneViews
+var grenades: GrenadeViews
+var voice := VoiceChat.new()
+var map_path := GameConst.CITY
+
+var phase := Protocol.Phase.PLAYING
+var scores: Array[int] = [0, 0]
+var phase_end_tick := 0
+var winner := -1
+var score_limit := 0
+var game_id := "" ## the same for everybody in this game
+var bot_skill := 1
+var match_no := 0
+var match_began := 0
+
+## The page of the logbook that is being written during this match.
+var mode := "" ## how we got here: quick, host, join or practice
+var log: MatchLog
+var _log_saved_at := 0
+var _map_check := 0
+var _numbers := ""
+var _own_numbers := false ## the host changed something about the classes or guns
+var _log_due := 0 ## when to save a match that just ended
+
+var host_state := 0
+var host_varies := false
+var host_port := 0
+var host_address := ""
+var host_code := "" ## what friends type to join
+var host_reached := 0 ## how many meeting points know about this game
+
+# Me
+var state := PlayerState.new()
+var alive := false
+var deployed := false ## in the match; before that we only watch while picking a class
+var is_protected := false
+var health := 0
+var class_index := 0
+var next_class := 0
+var spawn_count := -1
+var respawn_tick := 0
+var _choosing := false ## the class screen is open, and the server knows
+var yaw := 0.0
+var pitch := 0.0
+var seq := 0
+var tick_offset := 0
+var controls_on := true
+var typing := false ## writing a message: the keys don't move us meanwhile
+var warming_up := false
+var input_override: Callable ## used by automatic tests
+
+# Connection numbers for the F3 display and for testing
+var ping_ms := 0.0
+var loss_percent := 0.0
+var server_queue := 0
+var last_snapshot_at := 0.0
+var stat_corrections := 0
+var stat_correction_size := 0.0
+var stat_last_fix := ""
+var stat_replayed := 0
+var stat_early_hits := 0
+var stat_confirmed_hits := 0
+var stat_snapshots := 0
+var stat_missed := 0
+
+var _host: ENetConnection
+var _peer: ENetPacketPeer
+var _address := ""
+var _port := 0
+var _local_port := 0
+var _is_local := false
+var _token := ""
+var _player_name := ""
+var _want_class := 0
+var _attempt_at := 0
+var _began_at := 0
+var _asked_code := false
+var _code := ""
+var _code_varies := false
+var _helper: RouterHelper
+
+var _cmds: Array[PlayerCmd] = []
+var _states: Array[PlayerState] = []
+var _ev := SimEvents.new()
+var _scratch := SimEvents.new()
+var _server_state := PlayerState.new()
+var _last_snapshot := -1
+var _ack := 0
+var _prev_pos := Vector3.ZERO
+var _smooth := Vector3.ZERO ## hides small corrections
+var _step_smooth := 0.0 ## hides stair bumps
+var _decoys: Dictionary[int, int] = {} ## copies on the map, and whose they are
+var _my_car: CarView
+var _my_body: CharacterModel ## only casts our shadow; seen for real from the RC car
+var _my_body_key := []
+var _my_pose := CharacterModel.Pose.new()
+var _shade: GroundShade
+var _my_car_before := Vector3.ZERO
+var _my_car_yaw_before := 0.0
+var _driving := false
+var _body_look := Vector2.ZERO ## where we looked before driving the car
+var _booms := {} ## our own explosions that we already showed
+var _bangs: Array[Array] = [] ## other people's Hellfire bullets, until their moment comes
+var _slammed := {} ## people our charge already hit on this screen
+var _packs: Array[Node3D] = []
+var _drops: Dictionary[int, Node3D] = {} ## little first aid kits on the floor
+var _drop_ends: Dictionary[int, int] = {}
+var _shots: Array[Shot] = []
+var _early := {} ## shots where we already showed a hit marker
+var _kick := Vector2.ZERO ## where recoil has pushed the aim
+var _kick_goal := Vector2.ZERO ## where it is being pushed to; settles when we stop shooting
+var _burst := 0 ## shots since we last let go
+var _since_shot := 9.0
+var _punch := Vector2.ZERO ## view jolts that don't change the aim
+var _shake := 0.0
+var _fov := 95.0
+var _eye := GameConst.EYE_HEIGHT
+var _aim_on := false
+var _sprint_on := false
+var _crouch_on := false
+var _want_pistol := false
+var _stick_hold := 0.0
+var _look_speed := Vector2.ZERO
+var _step_distance := 0.0
+var _death_pos := Vector3.ZERO
+var _killer := 0
+var _loss_window := 0
+var _loss_missed := 0
+var aim_target: RemotePlayer
+
+
+func _ready() -> void:
+	for i in RING:
+		_cmds.append(PlayerCmd.new())
+		_states.append(PlayerState.new())
+	defs = ClassDef.load_all()
+	effects = Effects.new()
+	add_child(effects)
+	add_child(camera)
+	camera.near = 0.04
+	camera.far = 250.0
+	camera.add_child(view_model)
+	view_model.visible = false
+	camera.make_current()
+	voice.client = self
+	add_child(voice)
+	Settings.changed.connect(_on_settings)
+
+
+func _exit_tree() -> void:
+	_disconnect()
+	world.cleanup()
+
+
+# --- Connecting -----------------------------------------------------------------------
+
+
+## Splits "1.2.3.4:5678" into its parts.
+static func split_address(text: String) -> Array:
+	text = text.strip_edges().trim_prefix("udp://").trim_suffix("/")
+	if text.begins_with("["): # [2001:db8::1]:24777
+		var after := text.get_slice("]", 1).trim_prefix(":")
+		return [text.get_slice("]", 0).trim_prefix("["), int(after) if after.is_valid_int() else GameConst.DEFAULT_PORT]
+	if text.count(":") == 1:
+		var port := text.get_slice(":", 1).strip_edges()
+		return [text.get_slice(":", 0).strip_edges(), int(port) if port.is_valid_int() else 0]
+	return [text, GameConst.DEFAULT_PORT]
+
+
+static func is_local_address(ip: String) -> bool:
+	return ip == "localhost" or RouterHelper._is_private(ip)
+
+
+## Joins a game that Quick Match or a game code found. Tries every way in at the same time.
+func join_found(addresses: Array[String], from_port: int, from_six: int, player_name: String, wanted_class: int) -> void:
+	_ways = addresses
+	_way_port = from_port
+	_six_port = from_six
+	var first := split_address(addresses[0])
+	join(first[0], first[1], player_name, wanted_class)
+
+
+func join(address: String, port: int, player_name: String, wanted_class: int, token := "") -> void:
+	_address = address
+	_port = port
+	_player_name = player_name
+	_want_class = wanted_class
+	_token = token
+	_is_local = is_local_address(address)
+	status = Status.CONNECTING
+	_began_at = Time.get_ticks_msec()
+	map = (load(map_path) as PackedScene).instantiate() as GameMap
+	add_child(map)
+	map.load_look()
+	map.match_brightness()
+	_show_sides()
+	world.setup(get_world_3d())
+	map.add_doors(world)
+	map.add_windows(world)
+	effects.world = world
+	doors = DoorViews.new()
+	add_child(doors)
+	doors.setup(map, world, effects)
+	panes = PaneViews.new()
+	add_child(panes)
+	panes.setup(map, world, effects)
+	grenades = GrenadeViews.new()
+	add_child(grenades)
+	grenades.setup(world, effects)
+	_make_packs()
+	if DisplayServer.get_name() != "headless":
+		_shade = GroundShade.new()
+		add_child(_shade)
+		_shade.setup(world)
+	_on_settings()
+	camera.look_at_from_position(map.view_from, map.view_to)
+	if _ways.is_empty():
+		_ways = [address if ":" not in address else "[%s]" % address]
+		_ways[0] += ":%d" % port
+	if _way_port > 0:
+		_local_port = _way_port
+	elif not _is_local:
+		# Find out how the host's router will see us, in case it needs to let us in.
+		_local_port = randi_range(31000, 59000)
+		_helper = RouterHelper.new()
+		add_child(_helper)
+		_code = await _helper.find_external_address(_local_port, _stun_override(), 1.6)
+		_code_varies = _helper.mapping_varies
+		if status != Status.CONNECTING:
+			return
+		_began_at = Time.get_ticks_msec()
+		if _code != "" and _code.get_slice(":", 0) == address:
+			# That's our own address: the host is in this house, and most routers don't let you
+			# in from the inside. Find the way over the home network instead.
+			NetLog.add("That address is this home's own, so I'm looking on the home network")
+			var lan := LanFinder.new()
+			lan.found.connect(func(g: Dictionary) -> void:
+				if int(g.port) == port and status == Status.CONNECTING:
+					_add_way("%s:%d" % [g.ip, g.port]))
+			add_child(lan)
+	NetLog.add("Trying to join %s" % ", ".join(_ways))
+	for w in _ways:
+		var parts := split_address(w)
+		if ":" not in String(parts[0]) and not is_local_address(parts[0]):
+			_public = parts
+			if past == Past.KNOCK:
+				continue # they answer at another number for everybody, so that one is no use
+		_open_line(w)
+	if _public.is_empty():
+		past = Past.NOTHING
+
+
+## Lets automatic tests use their own address server.
+func _stun_override() -> Array[String]:
+	var out: Array[String] = []
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--stun="):
+			out.assign(Array(a.trim_prefix("--stun=").split(",", false)))
+	return out
+
+
+func _add_way(spot: String) -> void:
+	if spot not in _ways:
+		_ways.append(spot)
+		NetLog.add("Also trying %s" % spot)
+		_open_line(spot)
+
+
+func _open_line(spot: String, from := 0) -> void:
+	var l := Line.new()
+	var parts := split_address(spot)
+	l.address = parts[0]
+	l.port = parts[1]
+	if from > 0:
+		l.from = from
+	elif ":" in l.address:
+		l.from = _six_port
+	elif not is_local_address(l.address):
+		l.from = _local_port
+	_lines.append(l)
+	_dial(l)
+
+
+## One attempt over one way in. Every attempt gets a brand new connection: throwing away only
+## the unanswered call and keeping the rest can crash the engine (Godot 4.8).
+func _dial(l: Line) -> void:
+	if l.host != null:
+		l.host.destroy()
+	l.at = Time.get_ticks_msec()
+	l.frame = Engine.get_process_frames()
+	l.host = ENetConnection.new()
+	l.peer = null
+	var bind := "*" if ":" in l.address else "0.0.0.0"
+	var err := ERR_CANT_CREATE
+	if l.from > 0:
+		err = l.host.create_host_bound(bind, l.from, 1, GameConst.CHANNELS)
+	if err != OK:
+		err = l.host.create_host_bound(bind, 0, 1, GameConst.CHANNELS)
+	if err == OK:
+		l.peer = l.host.connect_to_host(l.address, l.port, GameConst.CHANNELS, GameConst.PROTOCOL_VERSION)
+	if l.peer == null:
+		l.host = null
+
+
+func _drop_lines() -> void:
+	if _many != null:
+		_many.close()
+		_many = null
+	if _knocker != null:
+		_knocker.close()
+		_knocker = null
+	for l in _lines:
+		if l.host != null:
+			l.host.destroy()
+	_lines.clear()
+
+
+## Somebody picked up: keep this line and hang up the others.
+func _use_line(l: Line) -> void:
+	_host = l.host
+	_peer = l.peer
+	_address = l.address
+	l.host = null
+	_drop_lines()
+	NetLog.add("The host answered at %s after %.1f s" % [_address, (Time.get_ticks_msec() - _began_at) / 1000.0])
+	_greet()
+
+
+## Our part of getting past a strict router. The host does the other half at the same time.
+func _find_door(now: int) -> void:
+	if past == Past.OPEN:
+		if _many == null:
+			if now - _began_at > 700 and now >= _again_at: # most of the time we just walk in
+				_many = ManyDoors.new()
+				_many.open(_public[0], _public[1])
+				NetLog.add("My router is strict, so I'm opening %d doors" % _many.count())
+			return
+		var door := _many.poll()
+		if door > 0:
+			NetLog.add("The host found one of my doors after %.1f s" % ((now - _began_at) / 1000.0))
+			_many.close()
+			_many = null
+			_again_at = now + 8000 # if that one doesn't work after all
+			_open_line("%s:%d" % _public, door)
+	elif past == Past.KNOCK:
+		if _knocker == null:
+			_knocker = PacketPeerUDP.new()
+			_knocker.bind(_local_port, "0.0.0.0")
+			_guesses = ManyDoors.guesses(_public[1])
+			NetLog.add("The host's router is strict, so I'm knocking on %d doors" % _guesses.size())
+		for i in 6:
+			_knocker.set_dest_address(_public[0], _guesses[_number])
+			_knocker.put_packet(ManyDoors.knock())
+			_number = (_number + 1) % _guesses.size()
+		while _knocker.get_available_packet_count() > 0:
+			var data := _knocker.get_packet()
+			if data == ManyDoors.knock(ManyDoors.THIS_ONE) and _knocker.get_packet_ip() == _public[0]:
+				var door := _knocker.get_packet_port()
+				NetLog.add("The host told me which door after %.1f s" % ((now - _began_at) / 1000.0))
+				_knocker.close()
+				_knocker = null
+				past = Past.NOTHING
+				_way_time = 32000
+				_open_line("%s:%d" % [_public[0], door], _local_port)
+				return
+
+
+func _connect_step() -> void:
+	var now := Time.get_ticks_msec()
+	if status == Status.CONNECTING:
+		if past != Past.NOTHING:
+			_way_time = 32000
+			_find_door(now)
+		elif _lines.is_empty():
+			return # still finding out our own address
+		for l in _lines:
+			if l.host != null and l.host.service(0)[0] == ENetConnection.EVENT_CONNECT:
+				_use_line(l)
+				return
+			# Count pictures too: a PC that is busy loading may need a while just to listen.
+			if now - l.at > (900 if is_local_address(l.address) else 2400) and Engine.get_process_frames() - l.frame > 4:
+				_dial(l)
+		if past == Past.NOTHING and _lines.all(func(l: Line) -> bool: return l.host == null):
+			_close("\"%s\" is not an address I can connect to." % _address)
+			return
+		if not _is_local and _way_port == 0 and not _asked_code and now - _began_at > 5000:
+			_asked_code = true
+			need_code.emit(_code, _code_varies)
+		var limit := 35000 if _is_local else 300000
+		if _way_port > 0:
+			limit = _way_time
+		if now - _began_at > limit:
+			NetLog.add("Nobody answered")
+			_close("Nobody answered at %s." % _address)
+	elif status == Status.GREETING and now - _attempt_at > 12000:
+		NetLog.add("The host stopped answering")
+		_close("The host stopped answering.")
+
+
+func _disconnect() -> void:
+	_drop_lines()
+	if _host != null:
+		if _peer != null and _peer.get_state() == ENetPacketPeer.STATE_CONNECTED:
+			# Let the last messages out before hanging up.
+			_peer.peer_disconnect_later()
+			for i in 8:
+				_host.service(8)
+				if _peer.get_state() != ENetPacketPeer.STATE_CONNECTED and _peer.get_state() != ENetPacketPeer.STATE_DISCONNECT_LATER:
+					break
+			if _peer.is_active():
+				_peer.peer_disconnect_now()
+				_host.flush()
+		_host.destroy()
+	_host = null
+	_peer = null
+
+
+func _close(reason: String) -> void:
+	if status == Status.CLOSED:
+		return
+	status = Status.CLOSED
+	_close_log()
+	_disconnect()
+	closed.emit(reason)
+
+
+func leave() -> void:
+	status = Status.CLOSED
+	_close_log()
+	_disconnect()
+
+
+func _close_log() -> void:
+	_save_log()
+	log = null
+
+
+## Tells the host who we are.
+func _greet() -> void:
+	_peer.throttle_configure(5000, 32, 0)
+	_peer.set_timeout(32, 12000, 45000)
+	status = Status.GREETING
+	_attempt_at = Time.get_ticks_msec()
+	var b := Wire.message(Protocol.C.HELLO)
+	b.put_u16(GameConst.PROTOCOL_VERSION)
+	_map_check = map.fingerprint()
+	b.put_u32(_map_check)
+	Wire.put_text(b, _player_name)
+	Wire.put_text(b, _token)
+	b.put_u8(_want_class)
+	b.put_u8(int(Settings.num("look")))
+	b.put_u8(wanted_number())
+	Wire.put_text(b, PlayerCode.mine())
+	_send(GameConst.CH_CONTROL, b)
+
+
+func _poll() -> void:
+	while _host != null:
+		var event := _host.service(0)
+		var type: int = event[0]
+		if type == ENetConnection.EVENT_NONE or type == ENetConnection.EVENT_ERROR:
+			break
+		if event[1] != _peer:
+			continue
+		if type == ENetConnection.EVENT_DISCONNECT:
+			if status == Status.PLAYING:
+				_close("Lost the connection to the host.")
+			else:
+				_close("The host closed the connection.")
+			return
+		elif type == ENetConnection.EVENT_RECEIVE:
+			var data := _peer.get_packet()
+			if data.size() > 0:
+				_on_message(data)
+
+
+func _send(channel: int, b: StreamPeerBuffer, reliable := true) -> void:
+	if _peer != null and _peer.get_state() == ENetPacketPeer.STATE_CONNECTED:
+		_peer.send(channel, b.data_array, ENetPacketPeer.FLAG_RELIABLE if reliable else 0)
+
+
+## Puts one of everything in front of the camera for a moment, behind the loading screen.
+## Graphics drivers prepare things the first time they're drawn, and this gets that out of
+## the way so the first shot or explosion of the match doesn't stutter.
+func warm_up() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	warming_up = true
+	var shelf := Node3D.new()
+	camera.add_child(shelf)
+	var before := camera.transform
+	camera.look_at_from_position(map.view_from, map.view_to)
+	shelf.position = Vector3(0, -0.8, -7)
+	var x := -4.5
+	for team in 2:
+		for i in defs.size():
+			var m := CharacterModel.create(i, defs[i], team, i, i * 7)
+			shelf.add_child(m)
+			m.position = Vector3(x, -0.6, 0)
+			m.set_glow(0.5)
+			x += 1.2
+	for i in defs.size():
+		var hand := ViewModel.new()
+		camera.add_child(hand)
+		hand.set_weapon(i, defs[i], defs[i].primary, my_team(), my_look())
+		hand.fire(1.0, 0.5)
+		hand.update(0.001, state, defs[i].primary, Vector2.ZERO)
+		hand.position.x = -0.3 + i * 0.2
+		hand.reparent(shelf)
+	var car := CarView.create(0)
+	shelf.add_child(car)
+	var tag := RemotePlayer.new()
+	shelf.add_child(tag)
+	tag.setup(0, defs)
+	tag.visible = true
+	tag.set_info("Name", 0, true)
+	var calm := 0
+	var began := Time.get_ticks_msec()
+	for frame in 90:
+		effects.show_everything(shelf.global_position + Vector3(0, 1.0, 0), Vector3(0, 0, 2))
+		var t := Time.get_ticks_msec()
+		await get_tree().process_frame
+		calm = calm + 1 if Time.get_ticks_msec() - t < 60 else 0
+		if (frame > 8 and calm >= 4) or Time.get_ticks_msec() - began > 6000:
+			break
+	effects.clear()
+	shelf.queue_free()
+	camera.transform = before
+	warming_up = false
+
+
+# --- Requests to the server --------------------------------------------------------------
+
+
+## Picks a class and goes in. During a match it takes effect at home, or with the next respawn.
+func deploy(index: int) -> void:
+	next_class = index
+	deployed = true
+	var b := Wire.message(Protocol.C.DEPLOY)
+	b.put_u8(index)
+	_send(GameConst.CH_CONTROL, b)
+
+
+## The server waits with our respawn for as long as the class screen is open.
+func say_choosing(on: bool) -> void:
+	if on == _choosing or status != Status.PLAYING:
+		return
+	_choosing = on
+	var b := Wire.message(Protocol.C.CHOOSING)
+	b.put_u8(1 if on else 0)
+	_send(GameConst.CH_CONTROL, b)
+
+
+func choose_team(team: int) -> void:
+	var b := Wire.message(Protocol.C.CHOOSE_TEAM)
+	b.put_u8(team)
+	_send(GameConst.CH_CONTROL, b)
+
+
+func ask_respawn() -> void:
+	_send(GameConst.CH_CONTROL, Wire.message(Protocol.C.RESPAWN))
+
+
+func let_in(address: String) -> void:
+	var b := Wire.message(Protocol.C.LET_IN)
+	Wire.put_text(b, address)
+	_send(GameConst.CH_CONTROL, b)
+
+
+func restart_match() -> void:
+	_send(GameConst.CH_CONTROL, Wire.message(Protocol.C.RESTART))
+
+
+func close_server() -> void:
+	_send(GameConst.CH_CONTROL, Wire.message(Protocol.C.CLOSE_SERVER))
+	if _host != null:
+		_host.flush()
+
+
+# --- Messages from the server ---------------------------------------------------------------
+
+
+func _on_message(data: PackedByteArray) -> void:
+	var b := Wire.reader(data)
+	match b.get_u8():
+		Protocol.S.WELCOME: _on_welcome(b)
+		Protocol.S.REJECT: _close(Wire.get_text(b))
+		Protocol.S.BYE: _close(Wire.get_text(b))
+		Protocol.S.ROSTER: _on_roster(b)
+		Protocol.S.MATCH: _on_match(b)
+		Protocol.S.SNAPSHOT: _on_snapshot(b)
+		Protocol.S.DEATH: _on_death(b)
+		Protocol.S.HIT: _on_hit(b)
+		Protocol.S.HURT: _on_hurt(b)
+		Protocol.S.HEAL:
+			healed.emit(b.get_u16())
+			Sfx.play("heal")
+		Protocol.S.BLAST: _on_blast(b)
+		Protocol.S.DOOR: _on_door(b)
+		Protocol.S.DECOY: _on_decoy(b)
+		Protocol.S.DECOY_END: _on_decoy_end(b)
+		Protocol.S.SLAM: _on_slam(b)
+		Protocol.S.PACK: _on_pack(b)
+		Protocol.S.PANE: panes.on_hit(b)
+		Protocol.S.PANES: panes.on_all(b)
+		Protocol.S.GRENADE: _on_grenade(b)
+		Protocol.S.ASSIST: _on_assist(b.get_u8())
+		Protocol.S.CHAT: _on_chat(b)
+		Protocol.S.VOICE:
+			var who := b.get_u8()
+			var number := b.get_u16()
+			voice.hear(who, number, data.slice(4))
+		Protocol.S.DROP: _on_drop(b)
+		Protocol.S.DROP_TAKEN: _on_drop_taken(b.get_u16())
+		Protocol.S.SPECIAL:
+			var who := b.get_u8()
+			if log != null:
+				log.special(who, b.get_u8())
+		Protocol.S.HOST_INFO:
+			host_state = b.get_u8()
+			host_varies = b.get_u8() == 1
+			host_port = b.get_u16()
+			host_address = Wire.get_text(b)
+			host_code = Wire.get_text(b)
+			host_reached = b.get_u8()
+			host_info_changed.emit()
+
+
+func _on_welcome(b: StreamPeerBuffer) -> void:
+	NetLog.add("In the match")
+	my_id = b.get_u8()
+	b.get_u32()
+	is_host = b.get_u8() == 1
+	server_name = Wire.get_text(b)
+	game_id = Wire.get_text(b)
+	bot_skill = b.get_u8()
+	var size := b.get_u32()
+	var usual := ClassDef.numbers_code(defs)
+	if size <= b.get_available_bytes():
+		var raw: PackedByteArray = b.get_data(size)[1]
+		var values: Variant = bytes_to_var(raw)
+		if values is Array:
+			for i in mini(values.size(), defs.size()):
+				if values[i] is Dictionary:
+					defs[i].apply_dict(values[i])
+	_numbers = ClassDef.numbers_code(defs)
+	_own_numbers = _numbers != usual
+	status = Status.PLAYING
+	got_in = true
+	last_snapshot_at = ViewClock.now()
+	joined.emit()
+
+
+func _on_roster(b: StreamPeerBuffer) -> void:
+	var seen := {}
+	for i in b.get_u8():
+		var e := Entry.new()
+		e.id = b.get_u8()
+		var flags := b.get_u8()
+		e.is_bot = (flags & 1) != 0
+		e.is_host = (flags & 2) != 0
+		e.alive = (flags & 4) != 0
+		e.deployed = (flags & 8) != 0
+		e.team = b.get_u8() & 1
+		e.class_index = mini(b.get_u8(), defs.size() - 1)
+		e.look = b.get_u8() % GameConst.LOOKS
+		e.number = b.get_u8()
+		e.kills = b.get_u16()
+		e.deaths = b.get_u16()
+		e.damage = b.get_u16()
+		e.ping = b.get_u16()
+		e.name = Wire.get_text(b)
+		if not e.is_bot:
+			e.stat_code = PlayerCode.clean(Wire.get_text(b))
+		roster[e.id] = e
+		seen[e.id] = true
+	for id: int in roster.keys():
+		if not seen.has(id):
+			roster.erase(id)
+			if remotes.has(id) and not _decoys.has(id):
+				remotes[id].queue_free()
+				remotes.erase(id)
+	_log_people()
+	_take_side()
+	for e: Entry in roster.values():
+		if e.id != my_id:
+			_remote(e.id).set_look(e.look, e.number)
+			_remote(e.id).set_info(e.name, e.team, e.team == my_team())
+	if alive:
+		view_model.set_weapon(class_index, defs[class_index], defs[class_index].weapon(state.slot), my_team(), my_look())
+	roster_changed.emit()
+
+
+## Our own team is always the blue one on this screen, and the others are red.
+func _take_side() -> void:
+	if not roster.has(my_id) or my_team() == GameConst.my_side:
+		return
+	GameConst.my_side = my_team()
+	for r: RemotePlayer in remotes.values():
+		r.recolor()
+	view_model.forget()
+	_my_body_key = []
+	if _my_car != null:
+		_my_car.queue_free()
+		_my_car = null
+	_show_sides()
+	match_changed.emit()
+
+
+func _show_sides() -> void:
+	if map == null:
+		return
+	for n in map.get_children():
+		if n is MapLook:
+			(n as MapLook).swap_houses(GameConst.my_side != GameConst.TEAM_BLUE)
+
+
+func _remote(id: int) -> RemotePlayer:
+	if not remotes.has(id):
+		var r := RemotePlayer.new()
+		add_child(r)
+		r.setup(id, defs)
+		if roster.has(id):
+			r.team = roster[id].team
+			r.look = roster[id].look
+			r.number = roster[id].number
+			r.set_info(roster[id].name, roster[id].team, roster[id].team == my_team())
+		elif _decoys.has(id) and roster.has(_decoys[id]):
+			var owner := roster[_decoys[id]]
+			r.team = owner.team
+			r.look = owner.look
+			r.number = owner.number
+			r.set_info(owner.name + "'s decoy" if owner.team == my_team() else owner.name, owner.team, owner.team == my_team(), true)
+		remotes[id] = r
+	return remotes[id]
+
+
+func my_look() -> int:
+	return roster[my_id].look if roster.has(my_id) else 0
+
+
+func my_number() -> int:
+	return roster[my_id].number if roster.has(my_id) else Protocol.NO_NUMBER
+
+
+## The shirt number from the settings.
+static func wanted_number() -> int:
+	return clampi(int(Settings.num("number")), 0, 99)
+
+
+## Tells everyone about our face, skin color and shirt number.
+func send_look() -> void:
+	var b := Wire.message(Protocol.C.LOOK)
+	b.put_u8(int(Settings.num("look")))
+	b.put_u8(wanted_number())
+	_send(GameConst.CH_CONTROL, b)
+
+
+func my_team() -> int:
+	return roster[my_id].team if roster.has(my_id) else 0
+
+
+func _on_match(b: StreamPeerBuffer) -> void:
+	var before := phase
+	phase = b.get_u8() as Protocol.Phase
+	scores = [b.get_u16(), b.get_u16()]
+	phase_end_tick = b.get_u32()
+	winner = b.get_8()
+	score_limit = b.get_u16()
+	var number := b.get_u16()
+	if number != match_no:
+		for id: int in _drops.keys():
+			_drop_gone(id)
+		grenades.forget()
+	match_no = number
+	match_began = b.get_u32()
+	_log_match()
+	if phase == Protocol.Phase.ENDED and before == Protocol.Phase.PLAYING:
+		Sfx.play("win" if winner == my_team() else "lose")
+	match_changed.emit()
+
+
+# --- The logbook -------------------------------------------------------------------------
+
+
+## Every match gets its own page. It starts when we come in or when the next match begins.
+func _log_match() -> void:
+	if log != null and log.match_no != match_no:
+		_save_log(match_began) # over, or the host started again in the middle of it
+		log = null
+	if log == null and phase == Protocol.Phase.PLAYING:
+		log = MatchLog.new()
+		log.key = "%s-%d" % [game_id, match_no]
+		log.match_no = match_no
+		log.map_path = map_path
+		log.map_check = _map_check
+		log.plan = MapPlan.of(map_path)
+		log.began = match_began
+		log.goal = score_limit
+		log.mode = mode
+		log.bot_skill = bot_skill
+		log.numbers = _numbers
+		log.own_numbers = _own_numbers
+		for d in defs:
+			log.class_names.append(d.display_name)
+		_log_saved_at = Time.get_ticks_msec()
+		_log_people()
+	elif log != null and phase == Protocol.Phase.ENDED and not log.over:
+		log.finish(winner)
+		_log_due = Time.get_ticks_msec() + 1500
+
+
+func _log_people() -> void:
+	if log == null:
+		return
+	for e: Entry in roster.values():
+		log.player(e.id, e.stat_code, e.is_bot, e.team)
+	log.only(roster.keys())
+
+
+func _save_log(until := 0x7FFFFFFF) -> void:
+	_log_due = 0
+	_log_saved_at = Time.get_ticks_msec()
+	if log != null and log.seconds() >= LogBook.SHORTEST:
+		LogBook.save(log, until)
+
+
+## The match clock as this screen shows it.
+func seconds_left() -> int:
+	if phase_end_tick == 0 or _last_snapshot < 0:
+		return -1
+	return maxi(0, ceili((phase_end_tick - _last_snapshot) * GameConst.DT))
+
+
+func respawn_seconds() -> float:
+	return maxf(0.0, (respawn_tick - _last_snapshot) * GameConst.DT)
+
+
+func _on_snapshot(b: StreamPeerBuffer) -> void:
+	var tick := b.get_u32()
+	if tick <= _last_snapshot or status != Status.PLAYING:
+		return
+	_count_loss(tick)
+	_last_snapshot = tick
+	last_snapshot_at = ViewClock.now()
+	stat_snapshots += 1
+	clock.on_snapshot(tick)
+
+	var ack := b.get_u32()
+	var echo := b.get_u16()
+	var held := b.get_u8()
+	server_queue = b.get_u8()
+	if ack > 0:
+		var rtt := float(((Time.get_ticks_msec() & 0xFFFF) - echo) & 0xFFFF) - held
+		if rtt >= 0.0 and rtt < 5000.0:
+			ping_ms = rtt if ping_ms == 0.0 else lerpf(ping_ms, rtt, 0.1)
+	var flags := b.get_u8()
+	var now_alive := (flags & 1) != 0
+	is_protected = (flags & 2) != 0
+	var spawns := b.get_u8()
+	var cls := b.get_u8()
+	next_class = b.get_u8()
+	health = b.get_u16()
+	var spawn_yaw := b.get_u16() * TAU / 65536.0
+	respawn_tick = b.get_u32()
+	if now_alive:
+		_server_state.read(b)
+	_ack = ack
+	tick_offset = tick - ack
+	var fresh := now_alive and (not alive or spawns != spawn_count)
+	if fresh:
+		spawn_count = spawns
+		class_index = cls
+	if log != null:
+		if now_alive:
+			log.saw(tick, my_id, spawns, cls, _server_state.pos, _server_state.on_ground)
+		else:
+			log.saw_dead(tick, my_id)
+	if now_alive:
+		_reconcile(ack, fresh)
+	if fresh:
+		_on_spawn(spawn_yaw)
+	elif not now_alive and alive:
+		_on_my_death(0, 0, 0)
+
+	for i in b.get_u8():
+		var id := b.get_u8()
+		var f := b.get_u16()
+		if not (f & Protocol.F_ALIVE):
+			if log != null:
+				log.saw_dead(tick, id)
+			if remotes.has(id):
+				remotes[id].push_dead()
+			continue
+		var smp := RemotePlayer.Sample.new()
+		var r_spawn := b.get_u8()
+		var r_class := b.get_u8()
+		smp.tick = tick
+		smp.flags = f
+		smp.crouch = GameConst.crouch_amount(f >> Protocol.F_CROUCH_SHIFT)
+		smp.pos = Wire.get_place(b)
+		smp.vel = Wire.get_vel(b)
+		smp.yaw = b.get_u16() * TAU / 65536.0
+		smp.pitch = b.get_8() * (PI * 0.5) / 127.0
+		var hp := b.get_u8()
+		if f & Protocol.F_CAR:
+			smp.car = Wire.get_place(b)
+			smp.car_yaw = b.get_u16() * TAU / 65536.0
+		if r_class < defs.size() and (roster.has(id) or _decoys.has(id)):
+			_remote(id).push(smp, r_spawn, r_class, hp)
+			if log != null:
+				log.saw(tick, id, r_spawn, r_class, smp.pos, (f & Protocol.F_GROUND) != 0)
+
+	for i in b.get_u8():
+		var shot := Shot.new()
+		shot.tick = tick
+		shot.shooter = b.get_u8()
+		var which := b.get_u8()
+		shot.class_index = which & 127
+		shot.slot = which >> 7
+		shot.eye = Wire.get_place(b)
+		shot.yaw = b.get_u16() * TAU / 65536.0
+		shot.pitch = b.get_16() * (PI * 0.5) / 32767.0
+		shot.shot_id = b.get_u32()
+		shot.spread = b.get_u8() / 10.0
+		if shot.class_index < defs.size():
+			_shots.append(shot)
+
+
+func _count_loss(tick: int) -> void:
+	if _last_snapshot < 0:
+		return
+	var missed := (tick - _last_snapshot) / GameConst.SNAPSHOT_EVERY - 1
+	_loss_window += missed + 1
+	_loss_missed += missed
+	stat_missed += missed
+	if _loss_window >= 150:
+		loss_percent = 100.0 * _loss_missed / _loss_window
+		_loss_window = 0
+		_loss_missed = 0
+
+
+# --- Prediction --------------------------------------------------------------------------
+
+
+## Compares what the server says happened with what we guessed, and replays our newer
+## inputs on top of the server's answer if the guess was off.
+func _reconcile(ack: int, force: bool) -> void:
+	var known := ack > 0 and seq - ack < RING - 2 and _cmds[ack & MASK].seq == ack
+	if not force and known and _states[ack & MASK].matches(_server_state):
+		return
+	var before := state.pos
+	if not force:
+		stat_corrections += 1
+		if known:
+			stat_last_fix = _states[ack & MASK].difference(_server_state)
+			stat_correction_size = maxf(stat_correction_size, _states[ack & MASK].pos.distance_to(_server_state.pos))
+	state.copy_from(_server_state)
+	if known:
+		_states[ack & MASK].copy_from(_server_state)
+	var d := defs[class_index]
+	var from := maxi(ack + 1, seq - RING + 2)
+	for s in range(from, seq + 1):
+		var i := s & MASK
+		if _cmds[i].seq != s:
+			continue
+		Sim.step(state, _cmds[i], d, world, s + tick_offset, _scratch)
+		_states[i].copy_from(state)
+		stat_replayed += 1
+	if force:
+		_smooth = Vector3.ZERO
+		_step_smooth = 0.0
+		_prev_pos = state.pos
+		return
+	var shift := state.pos - before
+	_prev_pos += shift
+	_smooth -= shift
+	if _smooth.length() > 2.5:
+		_smooth = Vector3.ZERO
+
+
+func _physics_process(_dt: float) -> void:
+	_poll()
+	if status == Status.CONNECTING or status == Status.GREETING:
+		_connect_step()
+		return
+	if status != Status.PLAYING or _last_snapshot < 0:
+		return
+	seq += 1
+	var i := seq & MASK
+	var c := _cmds[i]
+	_fill_cmd(c)
+	_prev_pos = state.pos
+	_my_car_before = state.car_pos
+	_my_car_yaw_before = state.car_yaw
+	var d := defs[class_index]
+	var tick := seq + tick_offset
+	if alive:
+		var was_grounded := state.on_ground
+		var y := state.pos.y
+		Sim.step(state, c, d, world, tick, _ev)
+		if was_grounded and state.on_ground and absf(state.pos.y - y) > 0.12:
+			_step_smooth = clampf(_step_smooth + y - state.pos.y, -0.6, 0.6)
+			_prev_pos.y += state.pos.y - y
+		_react(c, d)
+	grenades.step_mine(tick) # they keep flying when we die
+	_states[i].copy_from(state)
+	_send_input()
+
+
+func _fill_cmd(c: PlayerCmd) -> void:
+	c.seq = seq
+	c.move_x = 0
+	c.move_y = 0
+	c.buttons = 0
+	c.set_view_tick(clock.view_tick())
+	if input_override.is_valid():
+		input_override.call(self, c)
+	elif controls_on and not typing:
+		var move := Input.get_vector("move_left", "move_right", "move_back", "move_forward")
+		c.move_x = clampi(roundi(move.x * 127.0), -127, 127)
+		c.move_y = clampi(roundi(move.y * 127.0), -127, 127)
+		for pair: Array in [["jump", PlayerCmd.JUMP], ["fire", PlayerCmd.FIRE], ["ability", PlayerCmd.ABILITY], ["reload", PlayerCmd.RELOAD], ["grenade", PlayerCmd.GRENADE]]:
+			# "just pressed" catches clicks shorter than one tick.
+			if Input.is_action_pressed(pair[0]) or Input.is_action_just_pressed(pair[0]):
+				c.buttons |= pair[1]
+		_held_buttons(c, move)
+	if _want_pistol:
+		c.buttons |= PlayerCmd.PISTOL
+	var aim := _aim_angles()
+	c.set_look(aim.x, aim.y)
+
+
+func _send_input() -> void:
+	var b := Wire.message(Protocol.C.INPUT)
+	b.put_u32(seq)
+	b.put_u16(Time.get_ticks_msec() & 0xFFFF)
+	var n := mini(GameConst.CMD_REDUNDANCY, seq)
+	b.put_u8(n)
+	for k in n:
+		_cmds[(seq - n + 1 + k) & MASK].write(b)
+	_send(GameConst.CH_INPUT, b, false)
+	if _host != null:
+		_host.flush()
+
+
+## Sprint, crouch and aim can each work by holding or by pressing once.
+func _held_buttons(c: PlayerCmd, move: Vector2) -> void:
+	var sprint_hit := Input.is_action_just_pressed("sprint")
+	var device := "pad_" if InputSetup.using_pad else ""
+	if Settings.flag(device + "crouch_toggle"):
+		if Input.is_action_just_pressed("crouch"):
+			_crouch_on = not _crouch_on
+			_sprint_on = false
+		elif sprint_hit or Input.is_action_just_pressed("jump"):
+			_crouch_on = false
+	else:
+		_crouch_on = Input.is_action_pressed("crouch")
+	if Settings.flag(device + "sprint_toggle"):
+		if sprint_hit:
+			_sprint_on = not _sprint_on
+		if move.y < 0.3 or Input.is_action_just_pressed("aim"):
+			_sprint_on = false
+	else:
+		_sprint_on = Input.is_action_pressed("sprint")
+	if Settings.flag(device + "aim_toggle"):
+		if Input.is_action_just_pressed("aim"):
+			_aim_on = not _aim_on
+		if state.reload_t > 0 or state.draw_t > 0 or state.car_on or sprint_hit:
+			_aim_on = false
+	else:
+		_aim_on = Input.is_action_pressed("aim") or Input.is_action_just_pressed("aim")
+	if _crouch_on:
+		c.buttons |= PlayerCmd.CROUCH
+	if _sprint_on:
+		c.buttons |= PlayerCmd.SPRINT
+	if _aim_on:
+		c.buttons |= PlayerCmd.AIM
+
+
+## Where the shots go: the way we look, plus recoil.
+func _aim_angles() -> Vector2:
+	return Vector2(wrapf(yaw + _kick.x, -PI, PI), clampf(pitch + _kick.y, -1.55, 1.55))
+
+
+## Picking up or putting down the RC car's controller changes what we look at.
+func _switch_view() -> void:
+	_driving = state.car_on
+	_stop_kick()
+	_aim_on = false
+	if _driving:
+		_body_look = Vector2(yaw, pitch)
+		pitch = -0.22
+		if _my_car == null:
+			_my_car = CarView.create(my_team())
+			add_child(_my_car)
+		_my_car.visible = true
+		_my_car.place(state.car_pos, state.car_yaw)
+		_my_car_before = state.car_pos
+		_my_car_yaw_before = state.car_yaw
+	else:
+		yaw = _body_look.x
+		pitch = _body_look.y
+		if _my_car != null:
+			_my_car.visible = false
+			_my_car.silence()
+
+
+## Bob's charge on our own screen: feel the hit right away.
+func _predict_slams(d: ClassDef, c: PlayerCmd) -> void:
+	var ahead := Vector3(-sin(c.yaw()), 0.0, -cos(c.yaw()))
+	for r: RemotePlayer in remotes.values():
+		if r.team == my_team() or not r.shown or _slammed.has(r.id):
+			continue
+		var gap := r.pos_at(c.view_tick()) - state.pos
+		if absf(gap.y) > 1.5:
+			continue
+		gap.y = 0.0
+		if gap.length() < d.body_radius + defs[r.class_index].body_radius + 0.4 and (gap.length() < 0.3 or gap.normalized().dot(ahead) > -0.1):
+			_slammed[r.id] = true
+			_show_slam(r.shown_pos + Vector3(0, 1.1, 0), true)
+
+
+func _show_slam(spot: Vector3, mine: bool) -> void:
+	effects.slam(spot)
+	Sfx.play_at("slam", spot, 3.0, 1.0, 0.06)
+	if mine:
+		_shake = minf(_shake + 0.5, 1.0)
+
+
+# --- Cars, doors and decoys ------------------------------------------------------------------
+
+## The server will tell us about this one too, a moment later.
+func _showed_boom() -> void:
+	_booms[seq] = true
+	if _booms.size() > 20:
+		_booms.erase(_booms.keys()[0])
+
+
+func _show_explosion(pos: Vector3, radius: float) -> void:
+	effects.explosion(pos, radius)
+	Sfx.play_at("explosion", pos, 5.0, 1.0, 0.08)
+	var gap := camera.global_position.distance_to(pos)
+	if gap < radius * 4.0:
+		_shake = minf(_shake + 0.55 * (1.0 - gap / (radius * 4.0)), 1.0)
+
+
+func _on_blast(b: StreamPeerBuffer) -> void:
+	var owner := b.get_u8()
+	var shot := b.get_u32()
+	var kind := b.get_u8()
+	var at := b.get_u32()
+	var pos := Wire.get_vec3(b)
+	var radius := b.get_float()
+	if kind > 0:
+		# Our own: we already showed it, unless somebody else set it off.
+		if owner == my_id and shot != 0 and kind != 3 and _booms.has(shot):
+			return
+		if kind == 3:
+			grenades.blew_up(shot)
+		if kind == 2 and owner != my_id:
+			_bangs.append([at, pos, radius]) # together with the shot, which shows a moment later
+		else:
+			_show_explosion(pos, radius)
+	else:
+		effects.fizzle(pos)
+		Sfx.play_at("car_break", pos, 0.0, 1.0, 0.08)
+
+
+func say_chat(text: String, team_only: bool) -> void:
+	text = Wire.clean_text(text, Protocol.CHAT_LENGTH)
+	if text == "":
+		return
+	var b := Wire.message(Protocol.C.CHAT)
+	b.put_u8(1 if team_only else 0)
+	Wire.put_text(b, text)
+	_send(GameConst.CH_CONTROL, b)
+
+
+func send_voice(number: int, data: PackedByteArray) -> void:
+	var b := Wire.message(Protocol.C.VOICE)
+	b.put_u16(number)
+	b.put_data(data)
+	_send(GameConst.CH_VOICE, b, false)
+
+
+func want_voices(on: bool) -> void:
+	var b := Wire.message(Protocol.C.VOICES)
+	b.put_u8(1 if on else 0)
+	_send(GameConst.CH_CONTROL, b)
+
+
+func _on_chat(b: StreamPeerBuffer) -> void:
+	var from := b.get_u8()
+	var team_only := b.get_u8() == 1
+	var text := Wire.clean_text(Wire.get_text(b), Protocol.CHAT_LENGTH)
+	if roster.has(from) and text != "" and not voice.is_muted(from):
+		chat.emit(roster[from].name, roster[from].team, team_only, text)
+
+
+## A teammate finished somebody we had just hurt.
+func _on_assist(victim: int) -> void:
+	if roster.has(victim):
+		Sfx.play("kill", -13.0, 1.25)
+		assisted.emit(roster[victim].name)
+
+
+func _on_grenade(b: StreamPeerBuffer) -> void:
+	var g := Grenade.new()
+	g.id = b.get_u16()
+	g.owner = b.get_u8()
+	g.seq = b.get_u32()
+	g.thrown_at = b.get_u32()
+	g.fuse = b.get_u16()
+	g.pos = Wire.get_vec3(b)
+	g.before = g.pos
+	g.vel = Wire.get_vec3(b).limit_length(80.0)
+	if not roster.has(g.owner):
+		return
+	g.team = roster[g.owner].team
+	grenades.on_thrown(g, my_id, GameConst.team_color(g.team))
+	if g.owner != my_id and remotes.has(g.owner):
+		remotes[g.owner].throw((g.thrown_at - clock.view_tick()) * GameConst.DT)
+
+
+func _on_door(b: StreamPeerBuffer) -> void:
+	var id := b.get_u16()
+	var what := b.get_u8()
+	var tick := b.get_u32()
+	doors.on_message(id, what & 127, -1.0 if (what & 128) else 1.0, tick)
+
+
+func _on_decoy(b: StreamPeerBuffer) -> void:
+	var id := b.get_u8()
+	var owner := b.get_u8()
+	_decoys[id] = owner
+	if remotes.has(id):
+		remotes[id].queue_free()
+		remotes.erase(id)
+
+
+func _on_decoy_end(b: StreamPeerBuffer) -> void:
+	var id := b.get_u8()
+	var pos := Wire.get_vec3(b)
+	_decoys.erase(id)
+	if remotes.has(id):
+		var r := remotes[id]
+		var at := r.shown_pos if r.shown else pos
+		effects.shimmer(at, 1.7)
+		Sfx.play_at("decoy_pop", at, 0.0)
+		r.queue_free()
+		remotes.erase(id)
+
+
+func _on_slam(b: StreamPeerBuffer) -> void:
+	var by := b.get_u8()
+	var victim := b.get_u8()
+	var spot := Wire.get_vec3(b)
+	if by == my_id and _slammed.has(victim):
+		return
+	_show_slam(spot, by == my_id or victim == my_id)
+
+
+## True while James looks through his scope during Hellfire, which shows body heat.
+func infrared_on() -> bool:
+	return alive and state.ability_t > 0 and defs[class_index].ability_type == ClassDef.Ability.HELLFIRE and scoped()
+
+
+## True while the full-screen scope picture should be up.
+func scoped() -> bool:
+	if not alive or state.car_on:
+		return false
+	var g := defs[class_index].weapon(state.slot)
+	return g.scope and state.aim_amount(g) > 0.9
+
+
+## Horizontal field of view while aiming this gun. A gun set to 66 zooms the same amount
+## no matter what field of view the player likes.
+static func aim_view(g: WeaponDef) -> float:
+	var zoom := tan(deg_to_rad(95.0) * 0.5) / tan(deg_to_rad(g.aim_fov) * 0.5)
+	return rad_to_deg(2.0 * atan(tan(deg_to_rad(Settings.num("fov")) * 0.5) / zoom))
+
+
+## How badly the RC car's picture is disturbed: 0 near us, 1 when there is nothing left but snow.
+## Steering always works.
+func signal_lost() -> float:
+	if not alive or not state.car_on:
+		return 0.0
+	return clampf((state.car_pos.distance_to(state.pos) - SIGNAL_CLEAR) / (SIGNAL_GONE - SIGNAL_CLEAR), 0.0, 1.0)
+
+
+## The view from just behind the little car.
+func _chase_car(_dt: float, jolt: Vector3) -> void:
+	var at := _my_car.position + Vector3(0, 0.38, 0)
+	var basis := Basis(Vector3.UP, yaw + jolt.y) * Basis(Vector3.RIGHT, clampf(pitch, -1.2, 0.35) + jolt.x)
+	var spot := at + basis * Vector3(0, 0.28, 1.45)
+	if world.ray_world(at, spot + (spot - at).normalized() * 0.15):
+		spot = at + (world.ray_pos - at) * 0.86
+	camera.position = spot
+	camera.basis = basis
+
+
+## Sounds, flashes and effects for what we just did, without waiting for the server.
+func _react(c: PlayerCmd, d: ClassDef) -> void:
+	var ev := _ev
+	var g := d.weapon(state.slot)
+	if ev.jumped:
+		Sfx.play("jump", -12.0, 1.0, 0.05)
+	if ev.landed > 6.0:
+		view_model.land(ev.landed)
+		Sfx.play("land", clampf(-16.0 + ev.landed, -12.0, -2.0), 1.0, 0.05)
+	if ev.switched:
+		view_model.set_weapon(class_index, defs[class_index], g, my_team(), my_look())
+		view_model.raise(g.draw_time)
+		_aim_on = false
+		Sfx.play("switch", -10.0, 1.0, 0.03)
+	if ev.reload_started:
+		if g.one_at_a_time:
+			Sfx.play("switch", -14.0, 1.1, 0.03)
+		else:
+			view_model.reload(g.reload_time)
+			Sfx.play("reload", -7.0, 1.9 / maxf(g.reload_time, 0.3) if g.reload_time < 1.7 else 1.0)
+	if ev.shell_in:
+		Sfx.play("shell_in", -6.0, 1.0, 0.05)
+	if ev.pumped:
+		view_model.pump(g.close_ticks(true) * GameConst.DT)
+		Sfx.play("pump", -5.0, 1.0, 0.03)
+	if ev.reload_finished and not g.one_at_a_time:
+		Sfx.play("reload_done", -7.0)
+	if ev.dry_fire:
+		Sfx.play("dry", -10.0)
+	if ev.ability_denied:
+		denied.emit()
+		Sfx.play("denied", -10.0)
+	if ev.no_grenade:
+		no_grenade.emit()
+		Sfx.play("denied", -10.0)
+	if ev.throw_started:
+		view_model.throw(Loadout.THROW_TICKS * GameConst.DT)
+		Sfx.play("grenade_pin", -9.0, 1.0, 0.04)
+		if _my_body != null:
+			_my_body.throw((Loadout.THROW_TICKS - Loadout.THROW_LEAVES) * GameConst.DT)
+	if ev.thrown:
+		var n := Grenade.throw(state, c, d.grenade, world, c.view_tick())
+		n.owner = my_id
+		n.team = my_team()
+		n.seq = seq
+		grenades.throw_mine(n, GameConst.team_color(my_team()))
+		Sfx.play("throw", -7.0, 1.0, 0.06)
+	if ev.fired:
+		# The aim climbs a little with every shot, and wanders sideways in a long burst: first
+		# one way, then back the other way. A gun keeps its habits, so you can learn them.
+		var steady := lerpf(1.0, 0.72, GameConst.crouch_amount(state.crouch))
+		_kick_goal.y += deg_to_rad(g.kick_up) * steady * randf_range(0.88, 1.12)
+		_kick_goal.x += deg_to_rad(g.kick_side) * steady * (sin(_burst * 0.55 + 0.4) * 0.85 + randf_range(-0.4, 0.4))
+		_burst += 1
+		_since_shot = 0.0
+		view_model.fire(g.kick_up, g.fire_interval)
+		if view_model.visible:
+			if g.model in ["shotgun", "sniper"]:
+				_late_shell = minf(g.fire_interval * 0.4, 0.4)
+			else:
+				effects.shell(view_model.shell_position(), camera.global_basis.x, false)
+		effects.flash(state.eye() - camera.global_basis.z * 0.7, Color(1.0, 0.78, 0.45), 1.3, 5.0, 0.05)
+		Sfx.play("shot_" + g.model, -5.0, 1.0, 0.03)
+		_draw_bullets(my_id, my_team(), state.eye(), c.yaw(), c.pitch(), Ballistics.shot_seed(my_id, seq), ev.spread, g, _my_muzzle(), c.view_tick())
+	if ev.charge_started:
+		_slammed.clear()
+		_shake = minf(_shake + 0.35, 1.0)
+		Sfx.play("charge", -3.0)
+	if state.charging:
+		_predict_slams(d, c)
+	if ev.charge_crashed:
+		_shake = 1.0
+		Sfx.play("crash", -2.0)
+	if ev.decoy:
+		effects.shimmer(state.pos, d.body_height)
+		Sfx.play("decoy", -4.0)
+	if ev.hellfire:
+		Sfx.play("infrared", -8.0)
+		Sfx.play("hellfire", -3.0)
+	if ev.car_started:
+		Sfx.play("car_down", -4.0)
+	if ev.car_bump > 2.5:
+		Sfx.play_at("car_bump", state.car_pos, clampf(-20.0 + ev.car_bump * 2.0, -16.0, -2.0), 1.0, 0.15)
+	if ev.car_boom:
+		_showed_boom()
+		_show_explosion(RcCar.middle(state.car_pos), d.ability_range)
+	if state.car_on != _driving:
+		_switch_view()
+
+
+func _my_muzzle() -> Vector3:
+	if view_model.visible:
+		return view_model.muzzle_position()
+	var basis := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)
+	return state.eye() + basis * Vector3(0.0, -0.06, -0.6)
+
+
+func _draw_bullets(shooter: int, shooter_team: int, eye: Vector3, p_yaw: float, p_pitch: float, shot_id: int, spread: float, g: WeaponDef, muzzle: Vector3, view: float) -> void:
+	var dirs := Ballistics.directions(p_yaw, p_pitch, shot_id, spread, g.pellets)
+	var got_one := false
+	var to_head := {} ## how many hit whom, and how many of those in the head
+	var to_body := {}
+	var many := g.pellets > 6
+	var ricochet := false
+	var glass := false
+	var fire := false ## James's Hellfire
+	if shooter == my_id:
+		fire = Loadout.bullets_explode(state, defs[class_index])
+		if Loadout.bullets_bend(state, defs[class_index]):
+			dirs[0] = _bend(eye, dirs[0], g, view)
+	elif remotes.has(shooter):
+		fire = g.scope and (remotes[shooter].shown_flags & Protocol.F_HELLFIRE) != 0
+	for n in dirs.size():
+		var dir := dirs[n]
+		var solid := world.ray(eye, eye + dir * g.max_range, view)
+		if solid and world.ray_door != 0 and shooter == my_id and doors.is_open(world.ray_door):
+			solid = world.ray_past_doors(eye, eye + dir * g.max_range)
+		var stop := world.ray_pos
+		var normal := world.ray_normal
+		var door := world.ray_door
+		var pane := world.ray_pane
+		var surface := MapSolids.Surface.GLASS as int if pane != 0 else (map.surface_at(world.ray_body, world.ray_part) if solid else 0)
+		var reach := eye.distance_to(stop)
+		var who: RemotePlayer = null
+		var car_spot := Vector3.INF
+		var head := false
+		for r: RemotePlayer in remotes.values():
+			if r.id == shooter or r.team == shooter_team or r.class_index < 0 or not r.has_position(view):
+				continue
+			var t := Ballistics.ray_player(eye, dir, r.pos_at(view), defs[r.class_index], r.crouch_at(view))
+			if t < reach:
+				reach = t
+				who = r
+				head = Ballistics.hit_head
+			if r.car_shown():
+				t = Ballistics.ray_sphere(eye, dir, RcCar.middle(r.car_pos()), GameServer.CAR_HIT_RADIUS)
+				if t < reach:
+					reach = t
+					who = null
+					car_spot = eye + dir * t
+		if shooter != my_id and shooter_team != my_team() and alive:
+			reach = minf(reach, Ballistics.ray_player(eye, dir, state.pos, defs[class_index], GameConst.crouch_amount(state.crouch)))
+		var end := eye + dir * reach
+		if not many or n % 4 == 0:
+			effects.tracer(muzzle, end, g.scope, many, fire)
+		if fire and shooter == my_id and (solid or who != null or car_spot != Vector3.INF):
+			_showed_boom()
+			_show_explosion(end - dir * 0.08, defs[class_index].ability_range)
+		if car_spot != Vector3.INF:
+			effects.impact(car_spot, -dir, MapSolids.Surface.METAL, not many)
+		elif who != null:
+			if not many or n % 3 == 0:
+				effects.body_hit(end, dir, who.team)
+			if not (who.shown_flags & Protocol.F_PROTECTED):
+				got_one = true
+				to_body[who.id] = int(to_body.get(who.id, 0)) + 1
+				if head and g.headshot_multiplier > 1.0:
+					to_head[who.id] = int(to_head.get(who.id, 0)) + 1
+		elif solid and end.is_equal_approx(stop):
+			effects.impact(end, normal, surface, not many or n % 5 == 0, door != 0, pane)
+			if pane != 0:
+				if not glass:
+					glass = true
+					Sfx.play_at("glass_hit", stop, -4.0, 1.0, 0.12)
+			elif not ricochet and (many or g.scope or randf() < 0.3):
+				ricochet = true
+				Sfx.play_at("hit_wood" if surface == MapSolids.Surface.WOOD else "ricochet", stop, -12.0, 1.0, 0.2)
+	if shooter == my_id and got_one and phase == Protocol.Phase.PLAYING:
+		# Don't make far-away players wait for the round trip to know they hit.
+		var got_head := false
+		for id: int in to_head:
+			got_head = got_head or Ballistics.is_headshot(to_head[id] * g.headshot_multiplier, to_body[id] - to_head[id] + to_head[id] * g.headshot_multiplier)
+		stat_early_hits += 1
+		_early[seq] = true
+		if _early.size() > 60:
+			_early.erase(_early.keys()[0])
+		hit.emit(0, Protocol.HIT_HEAD if got_head else 0, Vector3.ZERO, true)
+		if Settings.flag("hit_sound"):
+			Sfx.play("hit_head" if got_head else "hit", -6.0, 1.0, 0.02)
+
+
+## Where our Hellfire bullet really goes. The server works it out the same way.
+func _bend(eye: Vector3, dir: Vector3, g: WeaponDef, view: float) -> Vector3:
+	var solid := func(a: Vector3, b: Vector3) -> bool:
+		return world.ray(a, b, view) and (world.ray_door == 0 or not doors.is_open(world.ray_door) or world.ray_past_doors(a, b))
+	var reach := eye.distance_to(world.ray_pos) if solid.call(eye, eye + dir * g.max_range) else g.max_range
+	var feet := PackedVector3Array()
+	var sizes: Array[ClassDef] = []
+	var downs := PackedFloat32Array()
+	for r: RemotePlayer in remotes.values():
+		if r.team != my_team() and r.class_index >= 0 and not _decoys.has(r.id) and r.has_position(view):
+			feet.append(r.pos_at(view))
+			sizes.append(defs[r.class_index])
+			downs.append(r.crouch_at(view))
+	var d := defs[class_index]
+	return Ballistics.bend(eye, dir, reach, feet, sizes, downs, d.homing_body, d.homing_head, solid)
+
+
+func _on_hit(b: StreamPeerBuffer) -> void:
+	var victim := b.get_u8()
+	var amount := b.get_u16()
+	var flags := b.get_u8()
+	var spot := Wire.get_vec3(b)
+	var shot := b.get_u32()
+	var early := _early.has(shot)
+	if victim != 0 and not (flags & Protocol.HIT_SPLASH):
+		stat_confirmed_hits += 1
+	hit.emit(amount, flags, _number_spot(victim, spot), false)
+	if flags & Protocol.HIT_DECOY:
+		Sfx.play("decoy_pop", -5.0)
+		decoy_popped.emit()
+	elif flags & Protocol.HIT_CAR:
+		if Settings.flag("hit_sound"):
+			Sfx.play("hit_wall", -6.0, 1.0, 0.02)
+	elif (flags & Protocol.HIT_ARMOR) and not (flags & Protocol.HIT_KILL):
+		Sfx.play("blocked", -13.0, 1.25, 0.04)
+	elif flags & Protocol.HIT_KILL:
+		Sfx.play("kill", -3.0)
+		if roster.has(victim):
+			kill_confirmed.emit(roster[victim].name)
+	elif flags & Protocol.HIT_BLOCKED:
+		Sfx.play("blocked", -8.0)
+	elif not early and Settings.flag("hit_sound"):
+		Sfx.play("hit_head" if flags & Protocol.HIT_HEAD else "hit", -6.0, 1.0, 0.02)
+
+
+## Where the damage number of a hit goes: above the head of whoever got hit, so it never
+## covers them.
+func _number_spot(victim: int, spot: Vector3) -> Vector3:
+	if remotes.has(victim):
+		var r := remotes[victim]
+		if r.class_index >= 0 and Vector2(r.shown_pos.x - spot.x, r.shown_pos.z - spot.z).length() < 3.0:
+			spot.y = maxf(spot.y, r.shown_pos.y + defs[r.class_index].height(r.shown_crouch))
+			return spot + Vector3(0, 0.3, 0)
+	return spot + Vector3(0, 0.6, 0)
+
+
+func _on_hurt(b: StreamPeerBuffer) -> void:
+	b.get_u8()
+	var amount := b.get_u16()
+	var from := Wire.get_vec3(b)
+	_shake = minf(_shake + amount / 160.0, 1.0)
+	_punch.x -= deg_to_rad(minf(amount * 0.04, 2.0))
+	hurt.emit(amount, from)
+	Sfx.play("hurt", clampf(-14.0 + amount * 0.12, -12.0, -3.0), 1.0, 0.08)
+
+
+# --- Living and dying -----------------------------------------------------------------------
+
+
+func _on_spawn(spawn_yaw: float) -> void:
+	alive = true
+	_killer = 0
+	yaw = spawn_yaw
+	pitch = 0.0
+	_stop_kick()
+	_punch = Vector2.ZERO
+	_shake = 0.0
+	_aim_on = false
+	_sprint_on = false
+	_crouch_on = false
+	_want_pistol = false
+	_driving = false
+	if _my_car != null:
+		_my_car.visible = false
+		_my_car.silence()
+	view_model.set_weapon(class_index, defs[class_index], defs[class_index].primary, my_team(), my_look())
+	view_model.raise(0.35)
+	Sfx.play("spawn", -8.0)
+	spawned.emit()
+
+
+func _on_my_death(killer: int, cause: int, killer_class: int) -> void:
+	if not alive:
+		return
+	alive = false
+	if _driving:
+		yaw = _body_look.x
+		pitch = _body_look.y
+	_driving = false
+	if _my_car != null:
+		_my_car.visible = false
+		_my_car.silence()
+	_death_pos = state.pos
+	_killer = killer
+	var killer_name := roster[killer].name if roster.has(killer) and killer != my_id else ""
+	_leave_my_body()
+	Sfx.play("death", -4.0)
+	died.emit(killer_name, cause, killer_class)
+
+
+## Our own body: it casts our shadow on the ground, gun and all. The body itself only shows
+## while we look back at it from the RC car.
+func _show_my_body(dt: float, f: float) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var there := alive and (Settings.num("shadows") > 0.0 or _driving)
+	if _my_body != null:
+		_my_body.visible = there
+	if not there:
+		return
+	var key := [class_index, my_team(), my_look(), my_number()]
+	if _my_body == null or key != _my_body_key:
+		if _my_body != null:
+			_my_body.queue_free()
+		_my_body_key = key
+		_my_body = CharacterModel.create(class_index, defs[class_index], my_team(), my_look(), my_number())
+		_my_body.set_shadow_only(true)
+		add_child(_my_body)
+	_my_body.position = _prev_pos.lerp(state.pos, f) + _smooth + Vector3(0, _step_smooth, 0)
+	var facing := _body_look if _driving else Vector2(yaw, pitch)
+	_my_body.rotation.y = facing.x
+	_my_pose.vel = state.vel.rotated(Vector3.UP, -facing.x)
+	_my_pose.on_ground = state.on_ground
+	_my_pose.pitch = facing.y
+	_my_pose.crouch = GameConst.crouch_amount(state.crouch)
+	_my_pose.flags = state.shown_flags()
+	_my_body.animate(dt, _my_pose, 0.0)
+	_my_body.set_shadow_only(not _driving or camera.global_position.distance_to(_my_body.position + Vector3(0, 1.0, 0)) < 1.7)
+
+
+## The soft dark patches under everybody's feet.
+func _draw_shade() -> void:
+	if _shade == null:
+		return
+	_shade.visible = Settings.num("shadows") > 0.0
+	if not _shade.visible:
+		return
+	_shade.begin(camera.global_position)
+	if _my_body != null and _my_body.visible:
+		_shade.person(my_id, _my_body.position, state.on_ground, _my_body.sole(0), _my_body.sole(1))
+	if _driving and _my_car != null:
+		_shade.thing(_my_car.global_position, 1.5, 0.95, 0.0 if state.car_ground else 1.6)
+	for r: RemotePlayer in remotes.values():
+		if not r.shown or r.model == null:
+			continue
+		_shade.person(r.id, r.shown_pos, (r.shown_flags & Protocol.F_GROUND) != 0, r.model.sole(0), r.model.sole(1))
+		if r.car_shown():
+			_shade.thing(r.car_pos(), 1.5, 0.95, 0.6)
+	for pack in _packs:
+		if pack.visible:
+			_shade.thing(pack.global_position - Vector3(0, pack.position.y, 0), 1.4, 0.85)
+	for spin: Node3D in _drops.values():
+		_shade.thing((spin.get_parent() as Node3D).global_position, 0.95, 0.8)
+	for at in grenades.places():
+		_shade.thing(at - Vector3(0, Grenade.RADIUS, 0), 0.45, 0.9, 2.5)
+	for b in effects.fallen():
+		_shade.thing(b.middle(), 1.9, 0.95 * b.still_there(), 0.9)
+	_shade.finish()
+
+
+## Nobody sees their own body until it falls, so make one in the pose we were in.
+func _leave_my_body() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var body := CharacterModel.create(class_index, defs[class_index], my_team(), my_look(), my_number())
+	add_child(body)
+	body.position = state.pos
+	body.rotation.y = yaw
+	var pose := CharacterModel.Pose.new()
+	pose.vel = state.vel.rotated(Vector3.UP, -yaw)
+	pose.on_ground = state.on_ground
+	pose.pitch = pitch
+	pose.crouch = GameConst.crouch_amount(state.crouch)
+	pose.flags = Protocol.F_ALIVE | (Protocol.F_GROUND if state.on_ground else 0) | (Protocol.F_PISTOL if state.slot == 1 else 0)
+	for i in 8:
+		body.animate(0.03, pose, 0.0)
+	effects.fall_down(body, state.vel, state.vel * 0.3 + Vector3(randf_range(-1, 1), 0.4, randf_range(-1, 1)))
+	body.queue_free()
+
+
+func _on_death(b: StreamPeerBuffer) -> void:
+	var victim := b.get_u8()
+	var killer := b.get_u8()
+	var cause := b.get_u8()
+	var killer_class := b.get_u8()
+	var pos := Wire.get_vec3(b)
+	var push := Wire.get_vel(b)
+	var how := b.get_u8()
+	var victim_class := b.get_u8()
+	if log != null:
+		log.death(victim, victim_class, killer, killer_class, cause, how, Wire.get_place(b), pos)
+		if victim == my_id and Time.get_ticks_msec() - _log_saved_at > 60000:
+			_save_log() # now and then while we wait for the respawn, in case the game gets cut off
+	if victim == my_id:
+		if alive:
+			_on_my_death(killer, cause, killer_class)
+		else:
+			_killer = killer
+			died.emit(roster[killer].name if roster.has(killer) and killer != my_id else "", cause, killer_class)
+	elif remotes.has(victim):
+		var r := remotes[victim]
+		if r.class_index >= 0 and cause != Protocol.Kill.SWITCHED:
+			var at := r.shown_pos if r.shown else pos
+			if r.shown:
+				effects.fall_down(r.model, r.shown_vel * 0.8, push * 0.6)
+			Sfx.play_at("death", at, 0.0)
+		r.push_dead()
+	if roster.has(victim) and cause != Protocol.Kill.SWITCHED:
+		feed.emit(roster.get(killer), roster[victim], cause, killer_class)
+
+
+# --- Health packs ----------------------------------------------------------------------------------
+
+
+func _make_packs() -> void:
+	for t in map.get_health_packs():
+		_packs.append(_first_aid(t.origin))
+
+
+## A first aid kit with a green ring around it. Returns the part that turns.
+func _first_aid(at: Vector3) -> Node3D:
+	var n := Node3D.new()
+	n.position = at
+	add_child(n)
+	var spin := Node3D.new()
+	spin.position = Vector3(0, 0.12, 0)
+	n.add_child(spin)
+	Things.add(spin, "first_aid", Things.material(Color.WHITE))
+	var ring := MeshInstance3D.new()
+	var disc := PlaneMesh.new()
+	disc.size = Vector2(1.5, 1.5)
+	ring.mesh = disc
+	var glow := ShaderMaterial.new()
+	glow.shader = load("res://shaders/ring.gdshader")
+	ring.material_override = glow
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ring.position = Vector3(0, -0.10, 0)
+	spin.add_child(ring)
+	return spin
+
+
+## Somebody got killed and left a little one behind.
+func _on_drop(b: StreamPeerBuffer) -> void:
+	var id := b.get_u16()
+	_drop_gone(id)
+	_drop_ends[id] = b.get_u32()
+	var spin := _first_aid(Wire.get_place(b))
+	(spin.get_parent() as Node3D).scale = Vector3.ONE * 0.01
+	_drops[id] = spin
+
+
+func _on_drop_taken(id: int) -> void:
+	if _drops.has(id):
+		var at := _drops[id].global_position
+		effects.sparkle(at - Vector3(0, 0.05, 0), Color(0.35, 0.95, 0.5), 6)
+		Sfx.play_at("pickup", at, -7.0, 1.25)
+		_drop_gone(id)
+
+
+func _drop_gone(id: int) -> void:
+	if _drops.has(id):
+		_drops[id].get_parent().queue_free()
+		_drops.erase(id)
+		_drop_ends.erase(id)
+
+
+## They pop up, turn, and blink during their last second.
+func _show_drops(dt: float, view: float) -> void:
+	for id: int in _drops.keys():
+		var left := (_drop_ends[id] - view) * GameConst.DT
+		if left <= 0.0:
+			_drop_gone(id)
+			continue
+		var spin := _drops[id]
+		var n := spin.get_parent() as Node3D
+		n.scale = Vector3.ONE * move_toward(n.scale.x, 0.6, dt * 3.5)
+		spin.rotation.y += dt * 1.6
+		n.visible = left > 1.2 or fmod(left, 0.24) > 0.09
+
+
+func _on_pack(b: StreamPeerBuffer) -> void:
+	var i := b.get_u8()
+	var there := b.get_u8() == 1
+	if i >= _packs.size():
+		return
+	var spin := _packs[i]
+	if spin.visible and not there:
+		effects.sparkle(spin.global_position - Vector3(0, 0.1, 0), Color(0.35, 0.95, 0.5))
+		Sfx.play_at("pickup", spin.global_position, -4.0)
+	spin.visible = there
+
+
+# --- Drawing each frame ---------------------------------------------------------------------------------
+
+
+func _process(dt: float) -> void:
+	_poll()
+	if status != Status.PLAYING:
+		return
+	_look(dt)
+	var view := clock.view_tick() if clock.ready else 0.0
+	var heat := infrared_on()
+	for r: RemotePlayer in remotes.values():
+		r.show_at(view, dt, camera.global_position)
+		if r.model != null:
+			r.model.set_heat(heat and r.team != my_team() and not _decoys.has(r.id)) # copies are cold
+		if r.stepped:
+			r.stepped = false
+			var loud := -5.0 if r.class_index != 1 else -1.0
+			if r.shown_crouch > 0.5:
+				loud -= 10.0
+			elif r.shown_flags & (Protocol.F_SPRINT | Protocol.F_CHARGE):
+				loud += 3.0
+			if r.shown_pos.distance_squared_to(camera.global_position) < 2500.0:
+				Sfx.play_at(_step_name(r.shown_pos), r.shown_pos, loud, 1.0 if r.class_index != 1 else 0.78, 0.08)
+		if r.take_spawn_effect() and r.decoy_of_someone == false:
+			effects.sparkle(r.shown_pos, GameConst.team_color(r.team).lightened(0.3), 6)
+	while not _shots.is_empty() and _shots[0].tick <= view:
+		_play_shot(_shots.pop_front(), view)
+	while not _bangs.is_empty() and float(_bangs[0][0]) <= view:
+		var bang: Array = _bangs.pop_front()
+		_show_explosion(bang[1], bang[2])
+	var f := Engine.get_physics_interpolation_fraction()
+	if _driving and _my_car != null:
+		_my_car.place(_my_car_before.lerp(state.car_pos, f), lerp_angle(_my_car_yaw_before, state.car_yaw, f))
+		_my_car.run(dt, state.car_vel, state.car_ground, true)
+		_my_car.set_hurry(state.ability_t * GameConst.DT)
+	doors.update(dt, view, state if alive else null)
+	panes.update(view)
+	for pack in _packs:
+		pack.rotation.y += dt * 0.9
+		pack.position.y = 0.13 + sin(ViewClock.now() * 2.2 + pack.global_position.x) * 0.03
+	_show_drops(dt, view)
+	grenades.update(dt, view, f)
+	if _late_shell > 0.0:
+		_late_shell -= dt
+		if _late_shell <= 0.0 and alive and view_model.visible:
+			effects.shell(view_model.shell_position(), camera.global_basis.x, defs[class_index].primary.model == "shotgun")
+	_update_camera(dt, f)
+	_show_my_body(dt, f)
+	_draw_shade()
+	if _log_due > 0 and Time.get_ticks_msec() > _log_due:
+		_save_log()
+	_find_aim_target(view)
+	_hear_street(dt)
+	_hear_static(dt)
+
+
+## Footsteps sound like whatever is underfoot.
+func _step_name(at: Vector3) -> String:
+	if world.ray_floor(at + Vector3(0, 0.3, 0), at - Vector3(0, 0.5, 0)):
+		match map.surface_at(world.ray_body, world.ray_part):
+			MapSolids.Surface.WOOD: return "step_wood%d" % randi_range(1, 3)
+			MapSolids.Surface.CARPET, MapSolids.Surface.GRASS, MapSolids.Surface.DIRT, MapSolids.Surface.SOFT: return "step_soft%d" % randi_range(1, 3)
+	return "step%d" % randi_range(1, 4)
+
+
+## Hiss from the RC car's radio, louder the further away it is.
+func _hear_static(dt: float) -> void:
+	var lost := signal_lost()
+	if _hiss == null:
+		if lost <= 0.0:
+			return
+		_hiss = AudioStreamPlayer.new()
+		_hiss.stream = Sfx.looping("static")
+		_hiss.volume_db = -50.0
+		add_child(_hiss)
+	if lost > 0.0 and not _hiss.playing and _hiss.stream != null:
+		_hiss.play()
+	var want := lerpf(-34.0, -13.0, lost) + linear_to_db(maxf(Settings.num("effects_volume"), 0.0001)) if lost > 0.0 else -60.0
+	_hiss.volume_db = move_toward(_hiss.volume_db, want, dt * 90.0)
+	if _hiss.playing and lost <= 0.0 and _hiss.volume_db <= -55.0:
+		_hiss.stop()
+
+
+## The street outside: louder in the open, softer indoors.
+func _hear_street(dt: float) -> void:
+	if _street == null:
+		_street = AudioStreamPlayer.new()
+		_street.stream = Sfx.looping("street")
+		_street.volume_db = -50.0
+		add_child(_street)
+		if _street.stream != null:
+			_street.play()
+	_roof_check -= dt
+	if _roof_check <= 0.0:
+		_roof_check = 0.3
+		var eye := camera.global_position
+		_indoors = world.ray_world(eye, eye + Vector3(0, 14, 0))
+	var want := linear_to_db(maxf(Settings.num("ambience"), 0.0001)) - (15.0 if _indoors else 5.0)
+	_street.volume_db = move_toward(_street.volume_db, want, dt * 30.0)
+
+
+func _play_shot(s: Shot, view: float) -> void:
+	var g := defs[s.class_index].weapon(s.slot)
+	var from := s.eye
+	var team := 0
+	if remotes.has(s.shooter):
+		var r := remotes[s.shooter]
+		team = r.team
+		if r.model != null:
+			r.model.fire()
+		if r.shown:
+			from = r.muzzle()
+	elif roster.has(s.shooter):
+		team = roster[s.shooter].team
+	Sfx.play_at("shot_" + g.model, from, 2.0, 1.0, 0.04)
+	var dir := PlayerCmd.dir_from_angles(s.yaw, s.pitch)
+	effects.muzzle_flash(from, dir, g.pellets > 1 or g.scope)
+	if camera.global_position.distance_squared_to(from) < 400.0:
+		effects.shell(from - dir * 0.5, Vector3(-dir.z, 0, dir.x), g.model == "shotgun")
+	_draw_bullets(s.shooter, team, s.eye, s.yaw, s.pitch, s.shot_id, s.spread, g, from, view)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not controls_on or not alive:
+		return
+	if event is InputEventMouseMotion:
+		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+			# Same scale as Counter-Strike and Team Fortress 2: 0.022 degrees per mouse step.
+			var speed := deg_to_rad(0.022) * Settings.num("mouse_sensitivity") * _zoom_factor()
+			var move: Vector2 = (event as InputEventMouseMotion).screen_relative
+			_turn(-move.x * speed, -move.y * speed * (-1.0 if Settings.flag("invert_y") else 1.0))
+	elif event.is_action_pressed("weapon_1"):
+		_want_pistol = false
+	elif event.is_action_pressed("weapon_2"):
+		_want_pistol = true
+	elif event.is_action_pressed("swap_gun"):
+		_want_pistol = not _want_pistol
+
+
+## Aiming down the sights slows the view by exactly as much as it zooms in, times the
+## player's own setting.
+func _zoom_factor() -> float:
+	if state.car_on:
+		return 0.8
+	var g := defs[class_index].weapon(state.slot)
+	var up := state.aim_amount(g)
+	if up <= 0.0:
+		return 1.0
+	var zoom := tan(deg_to_rad(Settings.num("fov")) * 0.5) / tan(deg_to_rad(aim_view(g)) * 0.5)
+	return lerpf(1.0, Settings.num("aim_sensitivity") / zoom, up)
+
+
+func _turn(by_yaw: float, by_pitch: float) -> void:
+	yaw = wrapf(yaw + by_yaw, -PI, PI)
+	pitch = clampf(pitch + by_pitch, -1.54, 1.54)
+	# Pulling down against the recoil uses it up, instead of ending below the target.
+	if by_pitch < 0.0 and _kick_goal.y > 0.0:
+		var used := minf(_kick_goal.y, -by_pitch)
+		_kick_goal.y -= used
+		_kick.y -= used
+		pitch += used
+	_look_speed += Vector2(-by_yaw, by_pitch)
+
+
+## While we keep shooting the aim stays up, so holding the trigger means pulling down. Let go
+## and it settles back.
+func _settle_kick(dt: float) -> void:
+	_since_shot += dt
+	var g := defs[class_index].weapon(state.slot)
+	var shooting := _since_shot < minf(g.fire_interval, 0.2) + 0.07
+	if not shooting:
+		_burst = 0
+	_kick_goal *= exp(-(1.1 if shooting else 8.0) * dt)
+	_kick += (_kick_goal - _kick) * (1.0 - exp(-38.0 * dt))
+
+
+func _stop_kick() -> void:
+	_kick = Vector2.ZERO
+	_kick_goal = Vector2.ZERO
+	_burst = 0
+
+
+func _look(dt: float) -> void:
+	if not controls_on or not alive:
+		return
+	var stick := Input.get_vector("look_left", "look_right", "look_down", "look_up", clampf(Settings.num("stick_deadzone"), 0.02, 0.6))
+	var size := stick.length()
+	if size <= 0.0:
+		_stick_hold = 0.0
+		return
+	# Gentle near the middle for aiming, fast at the edge for turning around.
+	var curve := pow(size, 1.9) / size
+	_stick_hold = _stick_hold + dt if size > 0.96 else 0.0
+	var boost := 1.0 + clampf((_stick_hold - 0.2) * 1.5, 0.0, 0.6)
+	var speed := curve * boost * _zoom_factor() * dt
+	if Settings.flag("aim_assist") and aim_target != null and size < 0.99:
+		speed *= 0.52
+	_turn(-stick.x * Settings.num("stick_sensitivity_x") * speed, stick.y * Settings.num("stick_sensitivity_y") * speed * (-1.0 if Settings.flag("stick_invert_y") else 1.0))
+
+
+static func vertical_fov(horizontal: float) -> float:
+	return rad_to_deg(2.0 * atan(tan(deg_to_rad(horizontal) * 0.5) * 9.0 / 16.0))
+
+
+func _update_camera(dt: float, f: float) -> void:
+	if warming_up:
+		return
+	_smooth *= exp(-11.0 * dt)
+	_step_smooth *= exp(-13.0 * dt)
+	_punch *= exp(-13.0 * dt)
+	_settle_kick(dt)
+	_shake = move_toward(_shake, 0.0, dt * 1.8)
+	var d := defs[class_index]
+	var g := d.weapon(state.slot)
+	var up := smoothstep(0.0, 1.0, state.aim_amount(g)) if alive else 0.0
+	var want := Settings.num("fov")
+	if alive and state.car_on:
+		want = 88.0
+	elif up > 0.0:
+		want = lerpf(want, aim_view(g), up)
+	elif alive and state.charging:
+		want += 12.0
+	elif alive and state.sprinting:
+		want += 3.0
+	_fov = lerpf(_fov, want, 1.0 - exp(-(30.0 if up > 0.0 else 12.0) * dt))
+	camera.fov = vertical_fov(_fov)
+	if alive:
+		var jolt := Vector3.ZERO
+		if Settings.flag("camera_shake") and _shake > 0.0:
+			var t := ViewClock.now() * 34.0
+			jolt = Vector3(sin(t * 1.1), sin(t * 1.7 + 1.0), sin(t * 1.3 + 2.0)) * _shake * _shake * 0.035
+		if state.car_on and _my_car != null:
+			_chase_car(dt, jolt)
+			view_model.visible = false
+			_look_speed = Vector2.ZERO
+			return
+		_eye = lerpf(_eye, GameConst.eye_height(state.crouch), 1.0 - exp(-28.0 * dt))
+		camera.position = _prev_pos.lerp(state.pos, f) + _smooth + Vector3(0, _eye + _step_smooth, 0)
+		var aim := _aim_angles()
+		camera.basis = Basis(Vector3.UP, aim.x + _punch.y + jolt.y) * Basis(Vector3.RIGHT, aim.y + _punch.x + jolt.x) * Basis(Vector3.BACK, jolt.z)
+		view_model.visible = not scoped()
+		view_model.update(dt, state, g, _look_speed / maxf(dt, 0.001) * 0.05)
+		var speed := Vector2(state.vel.x, state.vel.z).length()
+		if state.on_ground and speed > 2.0:
+			_step_distance += speed * dt
+			if _step_distance > 2.1 + speed * 0.09:
+				_step_distance = 0.0
+				var loud := -17.0 if class_index != 1 else -12.0
+				if state.crouch > 0:
+					loud -= 9.0
+				elif state.sprinting or state.charging:
+					loud += 4.0
+				Sfx.play(_step_name(state.pos), loud, 1.0 if class_index != 1 else 0.78, 0.08)
+	elif spawn_count >= 0:
+		view_model.visible = false
+		var look_at := _death_pos + Vector3(0, 0.6, 0)
+		var toward := Vector3(sin(yaw), 0, cos(yaw))
+		if remotes.has(_killer) and remotes[_killer].shown:
+			var gap := remotes[_killer].shown_pos - _death_pos
+			gap.y = 0.0
+			if gap.length() > 0.5:
+				toward = -gap.normalized()
+			look_at = remotes[_killer].shown_pos + Vector3(0, 1.2, 0)
+		var from := _death_pos + Vector3(0, 1.4, 0)
+		var spot := from + toward * 3.2 + Vector3(0, 1.3, 0)
+		if world.ray(from, spot, _last_snapshot):
+			spot = from + (world.ray_pos - from) * 0.85
+		camera.position = camera.position.lerp(spot, 1.0 - exp(-6.0 * dt))
+		if camera.position.distance_to(look_at) > 0.3:
+			var face := Basis.looking_at(look_at - camera.position, Vector3.UP)
+			camera.basis = camera.basis.orthonormalized().slerp(face, 1.0 - exp(-7.0 * dt))
+	_look_speed = Vector2.ZERO
+
+
+func _find_aim_target(view: float) -> void:
+	aim_target = null
+	if not alive or state.car_on:
+		return
+	var eye := camera.global_position
+	var aim := _aim_angles()
+	var dir := PlayerCmd.dir_from_angles(aim.x, aim.y)
+	var best := INF
+	for r: RemotePlayer in remotes.values():
+		if not r.shown or r.class_index < 0 or r.team == my_team():
+			continue
+		var d := defs[r.class_index]
+		var tall := d.height(r.shown_crouch)
+		var to := r.shown_pos + Vector3(0, tall * 0.55, 0) - eye
+		var along := to.dot(dir)
+		if along < 1.0 or along > 80.0 or along > best:
+			continue
+		var off := to - dir * along
+		if Vector2(off.x, off.z).length() < d.body_radius + 0.25 and absf(off.y) < tall * 0.55 + 0.15:
+			if not world.ray(eye, eye + to, view):
+				best = along
+				aim_target = r
+
+
+func _on_settings() -> void:
+	effects.amount = [0.45, 0.75, 1.0][clampi(int(Settings.num("quality")), 0, 2)]
+
+
+## Seconds since the server last said anything.
+func silence() -> float:
+	return ViewClock.now() - last_snapshot_at if status == Status.PLAYING else 0.0

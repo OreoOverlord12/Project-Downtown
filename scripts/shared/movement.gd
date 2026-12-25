@@ -1,0 +1,160 @@
+class_name Movement
+extends RefCounted
+## How players move. The player's own game runs this instantly when they press a key, and
+## the server runs the exact same code to decide what really happened.
+##
+## Everything here must depend only on the arguments - no randomness, no clocks.
+
+static var _m := Mover.new()
+
+
+static func step(s: PlayerState, c: PlayerCmd, d: ClassDef, w: SimWorld, _tick: int, ev: SimEvents) -> void:
+	var pressed := c.buttons & ~s.buttons
+	var m := _m
+	m.pos = s.pos
+	m.vel = s.vel
+	m.on_ground = s.on_ground
+	m.step_height = GameConst.STEP_HEIGHT
+
+	# While driving the RC car, the player just stands there.
+	var driving := s.car_on or s.stow_t > 0
+
+	# Which way does the player want to go?
+	var wish := Vector3.ZERO
+	var amount := 0.0
+	if not driving:
+		wish = Vector3(c.move_x / 127.0, 0.0, -c.move_y / 127.0)
+		amount = wish.length()
+		if amount > 1.0:
+			wish /= amount
+			amount = 1.0
+		elif amount > 0.001:
+			wish /= amount
+		wish = wish.rotated(Vector3.UP, c.yaw())
+	_crouch(s, c, w, wish)
+
+	# Sprinting only works forwards, standing up, and not while aiming.
+	var aiming := (c.buttons & PlayerCmd.AIM) != 0 and s.reload_t == 0 and s.draw_t == 0
+	s.sprinting = (c.buttons & PlayerCmd.SPRINT) != 0 and c.move_y > 40 and absi(c.move_x) <= c.move_y + 10 \
+		and not aiming and s.crouch == 0 and not driving and not s.charging
+
+	var gun := d.weapon(s.slot)
+	var speed := d.sprint_speed if s.sprinting else d.walk_speed
+	speed *= lerpf(1.0, GameConst.CROUCH_SPEED, GameConst.crouch_amount(s.crouch))
+	speed *= lerpf(1.0, gun.aim_speed, s.aim_amount(gun))
+	speed *= amount
+
+	# A blast threw us upwards: we're airborne now.
+	if m.on_ground and m.vel.y > 1.5:
+		m.on_ground = false
+		s.coyote = 0
+
+	# Jumping. Pressing slightly early, or just after running off an edge, still counts.
+	if (pressed & PlayerCmd.JUMP) and not driving:
+		s.jump_buffer = GameConst.JUMP_BUFFER_TICKS
+	elif s.jump_buffer > 0:
+		s.jump_buffer -= 1
+	if m.on_ground:
+		s.coyote = GameConst.COYOTE_TICKS
+	elif s.coyote > 0:
+		s.coyote -= 1
+	if s.jump_buffer > 0 and s.coyote > 0:
+		m.vel.y = GameConst.JUMP_SPEED
+		m.on_ground = false
+		s.coyote = 0
+		s.jump_buffer = 0
+		ev.jumped = true
+
+	if s.charging:
+		# Straight ahead, wherever the player looks.
+		var ahead := Vector3(-sin(c.yaw()), 0.0, -cos(c.yaw())) * d.ability_speed
+		var flat := Vector3(m.vel.x, 0.0, m.vel.z).move_toward(ahead, 100.0 * GameConst.DT)
+		m.vel = Vector3(flat.x, m.vel.y, flat.z)
+	elif m.on_ground:
+		var flat := Vector3(m.vel.x, 0.0, m.vel.z)
+		var now := flat.length()
+		if now > 0.0001:
+			var drop := maxf(now, GameConst.STOP_SPEED) * GameConst.GROUND_FRICTION * GameConst.DT
+			flat *= maxf(now - drop, 0.0) / now
+		m.vel = Mover.accelerate(flat, wish, speed, GameConst.GROUND_ACCEL)
+	else:
+		m.vel = Mover.accelerate(m.vel, wish, speed, GameConst.AIR_ACCEL)
+	if not m.on_ground:
+		m.vel.y = maxf(m.vel.y - GameConst.GRAVITY * GameConst.DT, -GameConst.MAX_FALL_SPEED)
+		if amount > 0.3 and not driving:
+			_climb_through(m, w, wish)
+
+	var before := m.pos
+	var expected := Vector2(m.vel.x, m.vel.z).length() * GameConst.DT
+	m.move(w)
+	s.pos = m.pos
+	s.vel = m.vel
+	s.on_ground = m.on_ground
+	ev.landed = m.landed
+
+	if s.charging:
+		# Running into something solid ends it.
+		var moved := Vector2(m.pos.x - before.x, m.pos.z - before.z).length()
+		if expected > 0.015 and moved < expected * 0.4:
+			s.charge_blocked += 1
+			if s.charge_blocked >= 3:
+				s.charging = false
+				s.ability_t = 0
+				s.charge_blocked = 0
+				ev.charge_ended = true
+				ev.charge_crashed = true
+		else:
+			s.charge_blocked = 0
+
+	if s.car_on:
+		RcCar.step(s, c, pressed, d, w, ev)
+
+
+static func _crouch(s: PlayerState, c: PlayerCmd, w: SimWorld, wish: Vector3) -> void:
+	if ((c.buttons & PlayerCmd.CROUCH) and not s.charging) or _duck_through(s, w, wish):
+		s.crouch = mini(s.crouch + 1, GameConst.CROUCH_TICKS)
+	elif s.crouch > 0:
+		# Only stand up if there's room above.
+		w.use_hull(SimWorld.Hull.CROUCH, s.team, s.charging)
+		if w.sweep(s.pos, Vector3(0.0, GameConst.HULL_HEIGHT - GameConst.HULL_CROUCHED, 0.0)):
+			s.crouch = mini(s.crouch + 1, GameConst.CROUCH_TICKS)
+		else:
+			s.crouch -= 1
+	w.use_hull(SimWorld.Hull.CROUCH if s.crouch > 0 else SimWorld.Hull.STAND, s.team, s.charging)
+
+
+## Jumping at a broken window: get the feet over the sill, and don't let the wall below it take
+## away all the speed. So it works from any distance, not only with a perfect run-up.
+static func _climb_through(m: Mover, w: SimWorld, wish: Vector3) -> void:
+	var p := w.window_ahead(m.pos, wish)
+	if p == null:
+		return
+	var up := p.pos.y - p.height * 0.5 + 0.05 - m.pos.y # the sill, seen from the feet
+	if up > 0.5:
+		return
+	if up > 0.0:
+		m.vel.y = maxf(m.vel.y, sqrt(2.0 * GameConst.GRAVITY * up) + 0.35)
+	else:
+		var speed := m.vel.dot(wish)
+		if speed < 3.4:
+			m.vel += wish * (3.4 - speed)
+
+
+## In the air, with something at head height ahead and an opening below it: pull the head in.
+## That way a normal jump goes through a broken window.
+static func _duck_through(s: PlayerState, w: SimWorld, wish: Vector3) -> bool:
+	if s.on_ground:
+		return false
+	var ahead := Vector3(s.vel.x, 0.0, s.vel.z)
+	var speed := ahead.length()
+	ahead = ahead / speed if speed > 1.0 else wish
+	if ahead == Vector3.ZERO:
+		return false
+	w.use_hull(SimWorld.Hull.STAND, s.team, s.charging)
+	# Under a low ceiling the head gets stuck before the feet are over the sill.
+	if w.window_ahead(s.pos, wish) != null and w.sweep(s.pos, Vector3(0.0, 0.06, 0.0)):
+		return true
+	if not w.sweep(s.pos, ahead * (0.35 + speed * 0.05)):
+		return false
+	w.use_hull(SimWorld.Hull.CROUCH, s.team, s.charging)
+	return not w.sweep(s.pos, ahead * (0.75 + speed * 0.05))

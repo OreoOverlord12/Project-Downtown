@@ -1,0 +1,88 @@
+class_name Protocol
+extends RefCounted
+## Names for every kind of network message.
+
+enum C { ## sent by players
+	HELLO = 1,
+	INPUT,
+	DEPLOY, ## picked a class and pressed Deploy
+	CHOOSE_TEAM,
+	RESPAWN,
+	LET_IN, ## host only: open the router for a friend's address
+	RESTART, ## host only: start a new match
+	CLOSE_SERVER, ## host only
+	LOOK, ## face, age and skin color, and the number on the shirt
+	CHOOSING, ## opened (1) or closed (0) the class screen; nobody respawns while it's open
+	CHAT, ## wrote something, to everybody (0) or the own team (1)
+	VOICE, ## 40 ms of talking, see VoiceCode
+	VOICES, ## wants to hear others (1) or not (0)
+}
+
+enum S { ## sent by the server
+	WELCOME = 1,
+	REJECT,
+	ROSTER,
+	MATCH,
+	SNAPSHOT,
+	DEATH,
+	HIT,
+	HURT,
+	HEAL,
+	BLAST, ## an RC car, a grenade or a Hellfire bullet went off, or a car lost its driver
+	DOOR,
+	DECOY, ## somebody sent out a copy of themselves
+	DECOY_END,
+	SLAM, ## Bob ran into someone
+	PACK,
+	HOST_INFO,
+	BYE,
+	PANE, ## a window got hit, or broke
+	PANES, ## all windows that aren't like new, for someone who just joined or a new match
+	SPECIAL, ## somebody used their ability
+	DROP, ## a little first aid kit lies on the floor for a few seconds
+	DROP_TAKEN,
+	GRENADE, ## somebody threw one
+	ASSIST, ## a teammate finished somebody you had just hurt
+	CHAT,
+	VOICE, ## somebody nearby is talking
+}
+
+enum Phase { PLAYING, ENDED }
+
+# What other players are doing, in a snapshot
+const F_ALIVE := 1
+const F_GROUND := 2
+const F_RELOAD := 4
+const F_AIM := 8
+const F_SPRINT := 16
+const F_PROTECTED := 32
+const F_PISTOL := 64
+const F_CHARGE := 128
+const F_CAR := 256 ## holding the controller, with the car's position added
+const F_HELLFIRE := 512
+const F_CROUCH_SHIFT := 12 ## how far down they are, 0..15, in the top four bits
+
+# How somebody died
+enum Kill { GUN, PISTOL, HEADSHOT, CAR, CHARGE, FALL, SWITCHED, HELLFIRE, GRENADE }
+
+# More about a death, for the logbook
+const HOW_HEAD := 1
+const HOW_PISTOL := 2
+const HOW_HELLFIRE := 4
+const HOW_DECOY := 8 ## one of Tucker's copies did it
+const HOW_LATE := 16 ## they did it to themselves, but somebody had hurt them just before
+
+# Flags in a HIT message
+const HIT_HEAD := 1
+const HIT_KILL := 2
+const HIT_BLOCKED := 4
+const HIT_CAR := 8
+const HIT_SPLASH := 16
+const HIT_DECOY := 32 ## that kill was only a copy
+const HIT_ARMOR := 64 ## most of it bounced off Bob while he was charging
+
+const NO_NUMBER := 255 ## nothing on the shirt
+const CHAT_LENGTH := 120 ## longest message somebody can write
+
+# States in a DOOR message
+enum DoorState { CLOSED, OPEN, BROKEN }

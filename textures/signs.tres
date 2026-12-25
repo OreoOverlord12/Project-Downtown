@@ -1,0 +1,9 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/props.gdshader" id="1_06hcu"]
+[ext_resource type="Texture2DArray" path="res://textures/signs.res" id="2_7gug6"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_06hcu")
+shader_parameter/surfaces = ExtResource("2_7gug6")

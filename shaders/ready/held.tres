@@ -1,0 +1,13 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/held.gdshader" id="1_l3osk"]
+[ext_resource type="Texture2DArray" path="res://textures/surfaces.res" id="2_6mmnj"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_l3osk")
+shader_parameter/team_color = null
+shader_parameter/heat = null
+shader_parameter/shield = null
+shader_parameter/surfaces = ExtResource("2_6mmnj")
+shader_parameter/lens = null

@@ -1,0 +1,59 @@
+extends SceneTree
+# Bot matches as fast as the PC can, written down with the game's own logbook code.
+#   --secs=1500 --skill=1 --size=6 --out=/tmp/bal/a --port=24811 --people=0 (this many bots pretend to be real players) --set=james.ability_cooldown=18,tucker.primary.kick_up=0.3
+class Watch extends GameServer:
+	var log: MatchLog; var out := ""; var pages := 0; var people := 0; var codes := {}; var fixed: Array[String] = []
+	func _fresh() -> void:
+		log = MatchLog.new(); log.key = "%s-%d" % [game_id, match_no]; log.match_no = match_no; log.map_path = opts.map_path; log.plan = MapPlan.of(opts.map_path); log.began = match_began; log.goal = opts.score_limit; log.mode = "test"; log.bot_skill = opts.bot_skill; log.numbers = ClassDef.numbers_code(defs)
+		for d in defs: log.class_names.append(d.display_name)
+	func save() -> void:
+		if log == null or log.seconds() < 20.0: return
+		var page := log.page(); MatchLog.add_places(page, log.places); pages += 1
+		var f := FileAccess.open("%s_%03d.json" % [out, pages], FileAccess.WRITE); f.store_string(JSON.stringify(page)); f.close()
+	func _broadcast(ch: int, b: StreamPeerBuffer) -> void:
+		var r := Wire.reader(b.data_array)
+		match r.get_u8():
+			Protocol.S.MATCH:
+				if log != null and log.match_no != match_no: save(); log = null
+				if log == null and phase == Protocol.Phase.PLAYING: _fresh(); _people()
+				elif phase == Protocol.Phase.ENDED and not log.over: log.finish(winner)
+			Protocol.S.SPECIAL:
+				if log != null: var who := r.get_u8(); log.special(who, r.get_u8())
+			Protocol.S.DEATH:
+				if log != null: var v := r.get_u8(); var k := r.get_u8(); var c := r.get_u8(); var kc := r.get_u8(); var at := Wire.get_vec3(r); Wire.get_vel(r); var how := r.get_u8(); var vc := r.get_u8(); log.death(v, vc, k, kc, c, how, Wire.get_place(r), at)
+		super(ch, b)
+	func _people() -> void:
+		var ids := []
+		for p: Player in players.values():
+			if p.decoy_of != 0: continue
+			ids.append(p.id)
+			if not codes.has(p.id): codes[p.id] = fixed[codes.size()] if codes.size() < people else ""
+			log.player(p.id, codes[p.id], codes[p.id] == "", p.team)
+		log.only(ids)
+	func _send_roster() -> void: if log != null: _people(); super()
+	func _send_snapshots() -> void:
+		if log != null:
+			for p: Player in players.values():
+				if p.decoy_of != 0: continue
+				if p.alive: log.saw(tick, p.id, p.spawn_count, p.class_index, p.state.pos, p.state.on_ground)
+				else: log.saw_dead(tick, p.id)
+		super()
+var args := {}
+func _initialize() -> void:
+	for a in OS.get_cmdline_user_args(): args[a.get_slice("=", 0).trim_prefix("--")] = a.substr(a.find("=") + 1)
+	run.call_deferred()
+func run() -> void:
+	var sv := Watch.new(); get_root().add_child(sv); var o := GameServer.Options.new(); o.local_only = true; o.port = int(args.get("port", "24811")); o.bot_skill = int(args.get("skill", "1")); o.bot_fill = int(args.get("size", "6")); o.score_limit = int(args.get("goal", "50")); o.time_limit_minutes = 15
+	sv.out = args.get("out", "/tmp/bal/x"); sv.people = int(args.get("people", "0")); DirAccess.make_dir_recursive_absolute(sv.out.get_base_dir())
+	var rng := RandomNumberGenerator.new(); rng.seed = 77
+	for i in 16:
+		var t := ""
+		for k in 8: t += PlayerCode.SIGNS[rng.randi() % 32]
+		sv.fixed.append(t)
+	await sv.start(o); sv.set_physics_process(false); var names := ["jim", "bob", "tucker", "james"]
+	for q: String in String(args.get("set", "")).split(",", false):
+		var path := q.get_slice("=", 0).split("."); var r: Resource = sv.defs[names.find(path[0])]; for i in range(1, path.size() - 1): r = r.get(path[i])
+		var was: Variant = r.get(path[-1]); r.set(path[-1], type_convert(q.get_slice("=", 1).to_float(), typeof(was))); print("set ", path, " ", was, " -> ", r.get(path[-1]))
+	for i in 5: await physics_frame
+	var t0 := Time.get_ticks_usec(); var secs := int(args.get("secs", "600")); for i in secs * 60: sv._physics_process(1.0 / 60)
+	sv.save(); print("sim %d s in %.0f s, %d pages, last scores %s" % [secs, (Time.get_ticks_usec() - t0) / 1e6, sv.pages, sv.scores]); sv.stop(); sv.queue_free(); await process_frame; quit()

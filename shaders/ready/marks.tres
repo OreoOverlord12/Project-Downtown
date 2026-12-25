@@ -1,0 +1,9 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/marks.gdshader" id="1_sx2yk"]
+[ext_resource type="Texture2D" path="res://textures/marks.png" id="2_c7lop"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_sx2yk")
+shader_parameter/marks = ExtResource("2_c7lop")

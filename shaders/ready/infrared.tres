@@ -1,0 +1,6 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/infrared.gdshader" id="1_5dqx3"]
+
+[resource]
+shader = ExtResource("1_5dqx3")

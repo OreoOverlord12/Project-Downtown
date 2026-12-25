@@ -1,0 +1,170 @@
+class_name OpenListing
+extends Node
+## Makes a hosted game findable. Friends find it with its game code; if it's open to anyone,
+## Quick Match finds it too. Listens at PeerJS and at the message boards at the same time, so
+## it doesn't matter if one of them is down.
+
+const SLOTS := 12
+const LETTERS := "ACDEFGHJKLMNPQRTUVWXY3479" ## nothing that looks like something else
+
+var server: GameServer
+var code := ""
+var game_id := "" ## the same game found in two ways is still one game
+var slot := 0
+
+var _brokers: Array[Broker] = [] ## [for the code, for Quick Match]
+var _boards: Array[RelayPoint] = []
+var _addresses: Array[String] = []
+var _retry := {} ## meeting point -> when to try again
+var _try := 1
+var _answered := 0.0
+var _reached := -1
+
+
+static func new_code() -> String:
+	var out := ""
+	for b in Crypto.new().generate_random_bytes(5):
+		out += LETTERS[b % LETTERS.length()]
+	return out
+
+
+## Is this something a host's screen could have shown as a game code?
+static func is_code(text: String) -> bool:
+	if text.length() != 5:
+		return false
+	for c in text.to_upper():
+		if c not in LETTERS:
+			return false
+	return true
+
+
+func setup(p_server: GameServer, p_code: String, p_game_id: String) -> void:
+	server = p_server
+	code = p_code
+	game_id = p_game_id
+	for i in (2 if server.opts.open_to_all else 1):
+		var b := Broker.new()
+		if server.opts.broker != "":
+			b.address = server.opts.broker
+		b.opened.connect(_on_opened.bind(i))
+		b.id_taken.connect(_on_taken.bind(b, i))
+		b.closed.connect(func() -> void: _retry[b] = Time.get_ticks_msec() + 8000)
+		b.note.connect(func(type: String, from: String, data: Dictionary) -> void:
+			if type == "OFFER" and from != "":
+				var a := _answer(data, i == 0)
+				if not a.is_empty():
+					b.send("ANSWER", from, a))
+		_brokers.append(b)
+		_begin(b)
+	for address in RelayPoint.boards():
+		var r := RelayPoint.new()
+		r.opened.connect(func() -> void: server.say("Findable at %s." % r.name))
+		r.closed.connect(func() -> void: _retry[r] = Time.get_ticks_msec() + 8000)
+		r.note.connect(_on_board_note.bind(r))
+		_boards.append(r)
+		_addresses.append(address)
+		_begin(r)
+
+
+func _begin(p: RefCounted) -> void:
+	_retry.erase(p)
+	if p is Broker:
+		(p as Broker).open(Broker.code_name(code) if _brokers.find(p) <= 0 else Broker.lobby_name(_try))
+	else:
+		var topics: Array[String] = [RelayPoint.code_topic(code)]
+		if server.opts.open_to_all:
+			topics.append(RelayPoint.open_topic(server.map_print()))
+		(p as RelayPoint).open(_addresses[_boards.find(p)], topics)
+
+
+func _on_opened(i: int) -> void:
+	if i == 0:
+		server.say("Findable at PeerJS.")
+	else:
+		slot = _try
+		server.say("Open to Quick Match at PeerJS (place %d)." % slot)
+
+
+func _on_taken(b: Broker, i: int) -> void:
+	var wait := 8000
+	if i > 0:
+		_try += 1
+		wait = 50
+		if _try > SLOTS:
+			_try = 1
+			wait = 20000
+	_retry[b] = Time.get_ticks_msec() + wait
+
+
+func reached() -> int:
+	var n := 0
+	for r in _boards:
+		n += int(r.is_open)
+	return n + int(_brokers[0].is_open) if not _brokers.is_empty() else n
+
+
+func _process(dt: float) -> void:
+	_answered = maxf(0.0, _answered - dt * 5.0)
+	var now := Time.get_ticks_msec()
+	for b in _brokers:
+		b.poll()
+	for r in _boards:
+		r.poll()
+	for p: RefCounted in _retry.keys():
+		if now >= int(_retry[p]):
+			_begin(p)
+	if reached() != _reached:
+		_reached = reached()
+		server.meeting_changed()
+
+
+func _on_board_note(topic: String, data: Dictionary, r: RelayPoint) -> void:
+	var from := str(data.get("from", ""))
+	if str(data.get("t", "")) != "ask" or from.length() != 16 or not from.is_valid_hex_number():
+		return
+	var a := _answer(data, topic == RelayPoint.code_topic(code))
+	if not a.is_empty():
+		a["t"] = "answer"
+		r.send(RelayPoint.reply_topic(from), a)
+
+
+func _answer(data: Dictionary, by_code: bool) -> Dictionary:
+	_answered += 1.0
+	if _answered > 40.0:
+		return {} # somebody is flooding us
+	var full := server.human_count() >= server.seats()
+	var same: bool = int(data.get("version", 0)) == GameConst.PROTOCOL_VERSION and int(data.get("map", 0)) == server.map_print()
+	if same and not full:
+		for key: String in ["address", "six"]:
+			var theirs := QuickMatch.clean_address(data.get(key, ""), false)
+			if theirs != "":
+				server.let_in(theirs, 30)
+		var spot := QuickMatch.clean_address(data.get("address", ""), false)
+		var opened := server.router.state == RouterHelper.State.OPENED
+		if spot == "":
+			pass
+		elif server.router.mapping_varies and not opened:
+			if not bool(data.get("varies", false)): # with two strict routers there's no way
+				server.open_doors(spot, 40)
+		elif bool(data.get("strict", false)):
+			# If our router opened the port, they'll most likely just walk in.
+			server.knock_for(spot, 40, 3.0 if opened else 0.0)
+	return {
+		"ok": same and not full,
+		"why": "" if same and not full else ("full" if same else "version"),
+		"game": game_id,
+		"address": server.join_address(),
+		"six": server.external_six,
+		"local": server.local_addresses(),
+		"people": server.human_count(),
+		"seats": server.seats(),
+		"varies": server.router.mapping_varies and server.router.state != RouterHelper.State.OPENED,
+		"by_code": by_code,
+	}
+
+
+func _exit_tree() -> void:
+	for b in _brokers:
+		b.close()
+	for r in _boards:
+		r.close()

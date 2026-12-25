@@ -1,0 +1,305 @@
+class_name ViewModel
+extends Posable
+## Your own arms and gun at the bottom of the screen. Purely for looks.
+
+const LENS := 58.0 ## must match "lens" in shaders/held.gdshaderinc
+const SHOULDER_R := Vector3(0.215, -0.265, 0.10)
+const SHOULDER_L := Vector3(-0.175, -0.285, 0.06)
+## When the throwing hand is where, and how far it's tipped back. It leaves the hand at 0.375.
+const THROW: Array[Array] = [[0.0, Vector3(-0.10, -0.36, -0.28), 0.2], [0.13, Vector3(-0.15, -0.31, -0.29), 0.4], [0.27, Vector3(-0.215, -0.045, -0.285), 0.95],
+	[0.375, Vector3(-0.085, 0.020, -0.490), -0.25], [0.50, Vector3(-0.015, -0.110, -0.540), -0.95], [0.72, Vector3(-0.070, -0.330, -0.420), -1.0], [1.0, Vector3(-0.10, -0.36, -0.30), -0.6]]
+
+var weapon: WeaponModel
+var _class := -1
+var _team := -1
+var _skin := 2
+var _model := ""
+var _guns := {}
+var _mesh: MeshInstance3D
+var _raise_speed := 4.0
+var _raise := 0.0
+var _kick := 0.0
+var _kick_side := 0.0
+var _reload := 0.0
+var _reload_total := 0.0
+var _loading := 0.0 ## 1 while shells are going in
+var _bob := 0.0
+var _bob_size := 0.0
+var _run := 0.0
+var _busy := 0.0
+var _sway := Vector2.ZERO
+var _air := 0.0
+var _land := 0.0
+var _charge := 0.0
+var _throw := 1.0 ## how far along a throw is, 1 = not throwing
+var _throw_time := 0.5
+var _grenade: Node3D
+var _flash := MeshInstance3D.new()
+var _flash_time := 0.0
+var _breath := 0.0
+var _gun := Transform3D.IDENTITY
+
+
+func _init() -> void:
+	var q := QuadMesh.new()
+	q.size = Vector2(0.34, 0.34)
+	_flash.mesh = q
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/flash.gdshader")
+	m.set_shader_parameter("held", true)
+	_flash.material_override = m
+	_flash.extra_cull_margin = 4.0
+	_flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_flash.visible = false
+	add_child(_flash)
+
+
+## Puts a gun in our hands. Does nothing if it's already there.
+func set_weapon(class_index: int, d: ClassDef, g: WeaponDef, team: int, skin := 2) -> void:
+	if class_index != _class or team != _team or skin != _skin:
+		_class = class_index
+		_team = team
+		_skin = skin
+		_model = ""
+		for w: WeaponModel in _guns.values():
+			w.queue_free()
+		_guns.clear()
+		if _bones != null:
+			_bones.queue_free()
+		_make_bones(PersonData.of(d))
+		_mesh = MeshInstance3D.new()
+		_mesh.mesh = _data.arms
+		_mesh.skin = _data.skin()
+		_bones.add_child(_mesh)
+		_mesh.skeleton = NodePath("..")
+		_mesh.custom_aabb = AABB(Vector3(-3, -3, -3), Vector3(6, 6, 6))
+		_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var m := ShaderMaterial.new()
+		m.shader = load("res://shaders/held_arms.gdshader")
+		m.set_shader_parameter("sheet", _data.sheet)
+		m.set_shader_parameter("team_color", GameConst.cloth_color(team))
+		m.set_shader_parameter("skin", CharacterModel.SKINS[posmod(skin, CharacterModel.SKINS.size())])
+		_mesh.material_override = m
+	if g.model == _model:
+		return
+	_model = g.model
+	if weapon != null and is_instance_valid(weapon):
+		weapon.reload_over()
+		weapon.visible = false
+	if not _guns.has(g.model):
+		var w := WeaponModel.create(g.model, team, true)
+		w.shell_turn = 1.10
+		add_child(w)
+		_guns[g.model] = w
+	weapon = _guns[g.model]
+	weapon.visible = true
+	_reload_total = 0.0
+
+
+## Makes everything again next time, in the right color.
+func forget() -> void:
+	_class = -1
+
+
+## Brings the gun up from below. Only for spawning and switching guns.
+func raise(seconds: float) -> void:
+	_raise = 1.0
+	_raise_speed = 1.0 / maxf(seconds, 0.05)
+	_reload_total = 0.0
+	if weapon != null:
+		weapon.reload_over()
+
+
+## Where the barrel ends, moved so that it lines up with what the main camera shows.
+func muzzle_position() -> Vector3:
+	var cam := get_parent() as Camera3D
+	if weapon == null or cam == null:
+		return global_position
+	var at := _gun * weapon.muzzle
+	var k := tan(deg_to_rad(cam.fov) * 0.5) / tan(deg_to_rad(LENS) * 0.5)
+	return cam.global_transform * Vector3(at.x * k, at.y * k, at.z)
+
+
+## Same for the place where empty shells fly out.
+func shell_position() -> Vector3:
+	var cam := get_parent() as Camera3D
+	if weapon == null or cam == null:
+		return global_position
+	var at := _gun * Vector3(0.03, 0.055, -0.05)
+	var k := tan(deg_to_rad(cam.fov) * 0.5) / tan(deg_to_rad(LENS) * 0.5)
+	return cam.global_transform * Vector3(at.x * k, at.y * k, at.z)
+
+
+func fire(strength: float, interval: float) -> void:
+	_kick = minf(_kick + 0.35 + strength * 0.22, 1.25)
+	_kick_side = randf_range(-1.0, 1.0)
+	_flash_time = 0.045
+	_flash.rotation.z = randf() * TAU
+	_flash.scale = Vector3.ONE * randf_range(0.8, 1.25) * (1.35 if _model == "shotgun" or _model == "sniper" else 1.0)
+	_busy = 0.4
+	if weapon != null:
+		weapon.fire(interval)
+
+
+func reload(seconds: float) -> void:
+	_reload = 0.0
+	_reload_total = seconds
+
+
+## The pump at the end of loading an empty shotgun. The hand needs a moment to get there.
+func pump(seconds: float) -> void:
+	if weapon != null:
+		weapon.work_it(seconds * 0.95)
+
+
+func throw(seconds: float) -> void:
+	_throw = 0.0
+	_throw_time = seconds
+	_busy = seconds + 0.1
+	_reload_total = 0.0
+	if weapon != null:
+		weapon.reload_over()
+	if _grenade == null:
+		_grenade = Node3D.new()
+		add_child(_grenade)
+		var m := Things.add(_grenade, "grenade", Things.material(GameConst.cloth_color(_team), true))
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.extra_cull_margin = 4.0
+	else:
+		(_grenade.get_child(0) as MeshInstance3D).material_override = Things.material(GameConst.cloth_color(_team), true)
+
+
+func land(speed: float) -> void:
+	_land = clampf(speed / 14.0, 0.0, 1.0)
+
+
+func update(dt: float, s: PlayerState, g: WeaponDef, look: Vector2) -> void:
+	if weapon == null:
+		return
+	weapon.animate(dt)
+	var speed := Vector2(s.vel.x, s.vel.z).length()
+	_kick = move_toward(_kick, 0.0, dt * 6.5)
+	_raise = move_toward(_raise, 0.0, dt * _raise_speed)
+	_land = move_toward(_land, 0.0, dt * 4.0)
+	_busy = maxf(_busy - dt, 0.0)
+	_air = lerpf(_air, 0.0 if s.on_ground else clampf(s.vel.y * 0.12, -1.0, 1.0), 1.0 - exp(-8.0 * dt))
+	_bob_size = move_toward(_bob_size, clampf(speed / 6.0, 0.0, 1.15) if s.on_ground else 0.0, dt * 5.0)
+	_bob += dt * (4.0 + speed * 1.25)
+	_breath += dt
+	_sway = _sway.lerp((look * 6.0).limit_length(0.8), 1.0 - exp(-9.0 * dt))
+	_run = move_toward(_run, 1.0 if s.sprinting and speed > 1.0 and _busy <= 0.0 and s.reload_t == 0 else 0.0, dt * 5.0)
+	_charge = move_toward(_charge, 1.0 if s.charging else 0.0, dt * 8.0)
+	var k := 0.0
+	if _reload_total > 0.0:
+		_reload += dt / _reload_total
+		if _reload >= 1.0 or s.reload_t == 0 and _reload > 0.08:
+			_reload_total = 0.0
+			weapon.reload_over()
+		else:
+			k = _reload
+	var tuck := smoothstep(0.0, 0.14, k) * (1.0 - smoothstep(0.84, 1.0, k)) if k > 0.0 else 0.0
+	if g.one_at_a_time:
+		# Tipped over for as long as shells go in, and how far this shell has come.
+		_loading = move_toward(_loading, 1.0 if s.reload_t > 0 and not s.closing else 0.0, dt * 5.5)
+		k = clampf(1.0 - float(s.reload_t) / g.reload_ticks(), 0.0, 1.0) if s.reload_t > 0 and not s.closing else 0.0
+		tuck = smoothstep(0.0, 1.0, _loading)
+	else:
+		_loading = 0.0
+	var up := smoothstep(0.0, 1.0, s.aim_amount(g))
+	var loose := 1.0 - up * 0.85
+	# Resting place, and right in front of the eye while aiming.
+	var rest := Vector3(0.150, -0.200, -0.330)
+	var far := 0.185
+	match _model:
+		"shotgun": rest = Vector3(0.150, -0.190, -0.320); far = 0.235
+		"smg": rest = Vector3(0.140, -0.185, -0.350); far = 0.225
+		"sniper": rest = Vector3(0.155, -0.205, -0.315); far = 0.09
+		"pistol": rest = Vector3(0.085, -0.150, -0.420); far = 0.400
+	var sights := Vector3(0, 0, -far) - weapon.sight
+	if _model == "shotgun":
+		sights.y -= 0.006
+	elif _model == "pistol":
+		sights.y -= 0.004
+	var at := rest.lerp(sights, up)
+	var turn := Vector3(0.012, 0.035, 0.0) * (1.0 - up)
+	# Walking, breathing, looking around, jumping and landing.
+	at += Vector3(cos(_bob * 0.5) * 0.010, -absf(sin(_bob * 0.5)) * 0.010, 0.0) * _bob_size * loose
+	at += Vector3(sin(_breath * 0.9) * 0.0012, sin(_breath * 1.7) * 0.0020, 0.0) * loose
+	at += Vector3(-_sway.x * 0.022, _sway.y * 0.022, 0.0) * loose
+	turn += Vector3(_sway.y * 0.05, -_sway.x * 0.07, -_sway.x * 0.05) * loose
+	at.y += (-_land * 0.040 - _air * 0.014) * loose
+	turn.x += (_air * 0.05 - _land * 0.05) * loose
+	# Running: the gun drops across the body and swings along.
+	var run := smoothstep(0.0, 1.0, maxf(_run * (1.0 - up), _charge))
+	if run > 0.0:
+		var swing := sin(_bob * 0.5)
+		var low := Vector3(0.125, -0.165, -0.360) if _model != "pistol" else Vector3(0.120, -0.190, -0.390)
+		at = at.lerp(low + Vector3(swing * 0.022, -absf(cos(_bob * 0.5)) * 0.018, 0.0), run)
+		turn = turn.lerp(Vector3(-0.30, 0.62, 0.20) + Vector3(0.0, swing * 0.06, swing * 0.05) if _model != "pistol" else Vector3(-0.62, 0.20, 0.10), run)
+		at.y -= _charge * 0.05
+	# Reloading: tip the gun so the other hand can get at it.
+	at += (Vector3(-0.040, 0.080, -0.010) if _model != "shotgun" else Vector3(-0.05, 0.085, -0.03)) * tuck
+	turn += (Vector3(0.20, 0.22, -0.55) if _model != "shotgun" else Vector3(0.12, 0.35, -1.15)) * tuck
+	if g.one_at_a_time: # a nudge as the shell goes in
+		at.y += tuck * exp(-pow((k - 0.95) / 0.06, 2.0)) * 0.010
+	elif k > 0.0: # a little shove as the magazine comes out and goes in
+		var shove := exp(-pow((k - 0.20) / 0.035, 2.0)) - exp(-pow((k - 0.68) / 0.03, 2.0)) * 1.3
+		at.y -= shove * 0.012
+		turn.x -= shove * 0.05
+	# Working the pump or bolt.
+	var work := weapon.work()
+	if work > 0.0:
+		var w := sin(work * PI)
+		turn += Vector3(0.05, -0.02, 0.10 if _model == "sniper" else 0.05) * w * (1.0 - up * 0.6)
+		at.y -= 0.010 * w * loose
+	# One hand off for a throw: the gun sags and leans.
+	_throw = minf(_throw + dt / _throw_time, 1.0)
+	var sag := smoothstep(0.0, 0.16, _throw) * (1.0 - smoothstep(0.72, 1.0, _throw))
+	at += Vector3(0.030, -0.060, 0.030) * sag
+	turn += Vector3(-0.10, -0.16, -0.30) * sag
+	# Recoil and switching.
+	at += Vector3(0.0, _kick * 0.004, _kick * lerpf(0.050, 0.030, up))
+	turn += Vector3(_kick * lerpf(0.075, 0.022, up), 0.0, _kick_side * _kick * 0.035)
+	at.y -= _raise * 0.32
+	turn.x -= _raise * 0.75
+	_gun = Transform3D(Basis(Vector3.UP, turn.y) * Basis(Vector3.RIGHT, turn.x) * Basis(Vector3.BACK, turn.z), at)
+	weapon.transform = _gun
+	_hands(k, tuck if g.one_at_a_time else (1.0 if k > 0.0 else 0.0), up)
+	_flash_time -= dt
+	_flash.visible = _flash_time > 0.0
+	if _flash.visible:
+		_flash.position = _gun * (weapon.muzzle + Vector3(0, 0, -0.03))
+		# Much weaker through the sights, or you couldn't see what you're shooting at.
+		(_flash.material_override as ShaderMaterial).set_shader_parameter("power", lerpf(1.0, 0.25, up))
+
+
+func _hands(k: float, busy: float, up: float) -> void:
+	var body := Basis.IDENTITY
+	var left := weapon.left_hand(_data, k, busy)
+	var right := weapon.right_hand(_data)
+	if _throw < 1.0:
+		_grenade.transform = weapon.throwing_hand(_data, _throw, _gun, THROW, left)
+	if _grenade != null:
+		_grenade.visible = _throw > 0.05 and _throw < 0.375
+	for i in PersonData.BODY:
+		_g[i] = body
+	var low := Vector3(0.0, -up * 0.02 - _raise * 0.25, up * 0.02)
+	for s in 2:
+		var arm := B.ARM_L if s == 0 else B.ARM_R
+		var at := _gun * (left.at if s == 0 else right.at)
+		# The hands always reach the gun, however far away it is: the forearm comes from where
+		# the shoulder would be, and the upper arm hangs below the picture.
+		var fore := ((SHOULDER_L if s == 0 else SHOULDER_R) + low - at.origin).normalized()
+		var elbow := at.origin + fore * _j[arm + 1].distance_to(_j[arm + 2])
+		var shoulder := elbow + Vector3(-0.2 if s == 0 else 0.2, -0.75, 0.6).normalized() * _j[arm].distance_to(_j[arm + 1])
+		_p[arm - 1] = shoulder - (_j[arm] - _j[arm - 1])
+		_reach(s, at, elbow - shoulder, body, 0.0)
+	_bend_fingers(0, left)
+	_bend_fingers(1, right)
+	# The arms don't hang on a body here, so place both shoulders directly.
+	_bones.set_bone_pose_rotation(B.HIPS, Quaternion.IDENTITY)
+	for q: int in [B.CLAV_L, B.CLAV_R]:
+		_bones.set_bone_pose_position(q, _p[q] - (_j[B.CHEST] - _j[B.HIPS]) - _j[B.HIPS])
+		_bones.set_bone_pose_rotation(q, Quaternion.IDENTITY)
+		for i in range(q + 1, q + 4):
+			_bones.set_bone_pose_rotation(i, (_g[i - 1].transposed() * _g[i]).get_rotation_quaternion())
