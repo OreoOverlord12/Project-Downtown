@@ -7,7 +7,7 @@ func go() -> void:
 		var e := h.service(10)
 		if e[0] == ENetConnection.EVENT_CONNECT: break
 	var map: GameMap = load(GameConst.CITY).instantiate(); get_root().add_child(map)
-	var b := Wire.message(Protocol.C.HELLO); b.put_u16(GameConst.PROTOCOL_VERSION); b.put_u32(map.fingerprint()); Wire.put_text(b, "Fuzz\u202e[b]<x>\n"); Wire.put_text(b, ""); b.put_u8(200); b.put_u8(231); b.put_u8(222)
+	var b := Wire.message(Protocol.C.HELLO); b.put_u16(GameConst.PROTOCOL_VERSION); b.put_u32(map.fingerprint()); Wire.put_text(b, "Fuzz\u202e[b]<x>\n"); Wire.put_text(b, ""); b.put_u8(200); b.put_u8(231); b.put_u8(222); for q in [255, 9, 3, 200, 1]: b.put_u8(q)
 	pr.send(0, b.data_array, 1)
 	print("map ", map.fingerprint(), " state ", pr.get_state())
 	var sent := 0; var alive_msgs := 0
