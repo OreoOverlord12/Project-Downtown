@@ -398,11 +398,11 @@ func _on_quick_found(games: Array[Dictionary], reached: bool) -> void:
 		if why == "full":
 			_no_luck("That game is full.")
 		elif why == "version":
-			_no_luck("You and the host have different versions of the game. Both of you: close the game and start it again, then it gets the newest version by itself.")
+			_no_luck("Your version and the host's are different. Restart the game on both PCs to update.")
 		elif not reached:
-			_no_luck("I couldn't reach any of the meeting points. Check your internet connection, or join with the host's address instead.")
+			_no_luck("No connection to the game code service. Check your internet, or join with the host's address.")
 		else:
-			_no_luck("No game has that code right now. Check it with the host, and that they're still in the match.")
+			_no_luck("No match found with this code.")
 		return
 	if games.is_empty():
 		# Keeps our claim at the meeting point until our own game is listed there.
@@ -415,7 +415,7 @@ func _on_quick_found(games: Array[Dictionary], reached: bool) -> void:
 	else:
 		_quick.queue_free()
 		_quick = null
-	_quick_note = "" if reached else "I couldn't reach any of the meeting points for Quick Match, so only people in your home can find this game."
+	_quick_note = "" if reached else "No connection to Quick Match. Only players in your home network can join."
 	_try_next_game()
 
 
@@ -424,21 +424,21 @@ func _try_next_game() -> void:
 		if _mode == Mode.CODE_JOIN:
 			if not _again and not _quick_hard:
 				# Maybe the match has moved on to another host in the meantime.
-				_quick_search("Still trying to get into the game...", _code, true)
+				_quick_search("Still connecting...", _code, true)
 				return
-			_no_luck("I found the game, but your internet and the host's are both too strict to reach each other. Let somebody else in your group host." if _quick_hard else
-				"I found the game, but couldn't get through to it. Try again, or let somebody else host.")
+			_no_luck("Match found, but both routers are strict. Somebody else has to host." if _quick_hard else
+				"Match found, but no connection. Try again, or let somebody else host.")
 			return
 		if _moving_on and not _again:
 			_quick_search("Joining...", "", true)
 			return
 		if _quick_failed:
-			_quick_note = "I found a match but couldn't get through to it."
+			_quick_note = "Match found, but no connection."
 		_start_game(Mode.QUICK_HOST)
 		return
 	var g: Dictionary = _quick_games.pop_front()
 	_quick_failed = true
-	menu.show_connecting("Found it! Joining..." if _mode == Mode.CODE_JOIN else "Found a match with %d %s. Joining..." % [g.people, "player" if int(g.people) == 1 else "players"])
+	menu.show_connecting("Match found. Joining..." if _mode == Mode.CODE_JOIN else "Match found with %d %s. Joining..." % [g.people, "player" if int(g.people) == 1 else "players"])
 	var ways: Array[String] = []
 	ways.assign(Array(g.addresses as PackedStringArray))
 	_quick_hard = g.hard
@@ -461,11 +461,11 @@ func _no_luck(message: String) -> void:
 
 func _join(address: String) -> void:
 	if OpenListing.is_code(address.strip_edges()):
-		_quick_search("Looking for the game with code %s..." % address.strip_edges().to_upper(), address.strip_edges().to_upper())
+		_quick_search("Searching for code %s..." % address.strip_edges().to_upper(), address.strip_edges().to_upper())
 		return
 	var parts := GameClient.split_address(address)
 	if String(parts[0]) == "" or int(parts[1]) <= 0:
-		menu.show_home("\"%s\" isn't a game code or an address." % address)
+		menu.show_home("\"%s\" is not a game code or an address." % address)
 		return
 	_mode = Mode.JOIN
 	menu.show_connecting("Connecting to %s..." % parts[0])
@@ -550,10 +550,10 @@ func _on_host_info() -> void:
 		return
 	if _mode == Mode.QUICK_HOST:
 		_told_host = true
-		hud.toast("%sYou're hosting this one, with bots.\nAnyone who presses Quick Match can join you." % ("Nobody else is playing right now.\n" if _quick_note == "" else _quick_note + "\n"))
+		hud.toast("%sYou are the host. Players join through Quick Match." % ("No open matches found.\n" if _quick_note == "" else _quick_note + "\n"))
 	elif client.host_reached > 0:
 		_told_host = true
-		hud.toast("Your game code is  %s\nFriends pick \"Join a friend\" and type it in." % client.host_code)
+		hud.toast("Game code:  %s\nFriends enter it under \"Join a friend\"." % client.host_code)
 
 
 func _on_closed(reason: String) -> void:
@@ -561,7 +561,7 @@ func _on_closed(reason: String) -> void:
 		_not_there.call_deferred() # the next host didn't work out, so on to the one after
 		return
 	if server_pid > 0 and not _server_alive() and _server_exit == 3:
-		reason = "Port %d is already in use on this PC. Close the other game, or pick another port under \"Host a game\"." % int(Settings.num("host_port"))
+		reason = "Port %d is already in use on this PC. Close the other program, or change the port under \"Host a game\"." % int(Settings.num("host_port"))
 	var was_in := client != null and client.got_in
 	_moving_on = _moving_on or reason == Protocol.MOVING
 	if _mode == Mode.CODE_JOIN and not was_in and not _quitting:
@@ -578,7 +578,7 @@ func _after_quick(was_in: bool) -> void:
 	_drop_client()
 	_open_menu()
 	if was_in:
-		_quick_search("The host left. Looking for another match...")
+		_quick_search("The host left. Searching for another match...")
 	else:
 		_try_next_game()
 
@@ -715,7 +715,7 @@ func _process(_dt: float) -> void:
 		client.server_died()
 	_update_cover()
 	if client.status == GameClient.Status.CONNECTING and server_pid > 0 and not _server_alive():
-		client._close("The server stopped before you could join. Details are in the server.log file.")
+		client._close("The server stopped. Details: server.log")
 
 
 func _grab_mouse() -> void:
@@ -752,7 +752,7 @@ func _open_picker() -> void:
 			# If we're still at the base the switch happens right away and this never shows.
 			await get_tree().create_timer(0.7).timeout
 			if client != null and hud != null and client.alive and client.class_index != i and client.next_class == i:
-				hud.say("You'll be %s when you respawn" % client.defs[i].display_name, "", 2.5))
+				hud.say("%s after respawn" % client.defs[i].display_name, "", 2.5))
 	p.look_changed.connect(func() -> void:
 		Settings.save_file()
 		client.send_look())
@@ -804,7 +804,7 @@ func _on_moving(step: Protocol.Move, heir: int, gen: int) -> void:
 			var list: Array[int] = [heir]
 			_start_move(HostMove.Why.LEAVING, list, gen)
 			if hud != null:
-				hud.say("The host is leaving", ("Your PC takes over in a moment" if _move.is_me else "%s takes over in a moment" % _move.name_of(heir)), 6.0)
+				hud.say("The host is leaving", ("Your PC takes over" if _move.is_me else "%s takes over" % _move.name_of(heir)), 6.0)
 		Protocol.Move.NOW:
 			if _move == null:
 				_start_move(HostMove.Why.LOST, client.heirs_left(), gen)
@@ -817,7 +817,7 @@ func _on_moving(step: Protocol.Move, heir: int, gen: int) -> void:
 		Protocol.Move.ELSEWHERE:
 			_start_move(HostMove.Why.RETURN, [] as Array[int], gen)
 			if hud != null:
-				hud.say("The others are in another match now", "Trying to get you there...", 12.0)
+				hud.say("The others moved to another host", "Connecting...", 12.0)
 
 
 func _on_host_lost(only_us: bool) -> void:
@@ -827,7 +827,7 @@ func _on_host_lost(only_us: bool) -> void:
 		_start_move(HostMove.Why.RETURN, [] as Array[int], client.gen)
 		_move.may_return()
 		if hud != null:
-			hud.say("Your connection is gone", "Trying to get you back in...", 40.0)
+			hud.say("Connection lost", "Reconnecting...", 40.0)
 	else:
 		_start_move(HostMove.Why.LOST, client.heirs_left(), client.gen + 1)
 		_show_cover()
@@ -951,9 +951,9 @@ func _after_move() -> void:
 	client.host_info_changed.connect(_on_host_info)
 	_told_host = true
 	if client.is_host and _move.is_cut_off():
-		hud.toast("You're on your own for now.\nWhen your internet is back, you'll join the others again.", 14.0)
+		hud.toast("Offline. Playing with bots.\nReconnects when your internet is back.", 14.0)
 	elif client.is_host:
-		hud.toast("You're hosting now.\nThe game code is still  %s" % client.game_code, 14.0)
+		hud.toast("You are the host now.\nGame code (unchanged):  %s" % client.game_code, 14.0)
 	elif _move.heir != 0:
 		hud.toast("%s is hosting now." % _move.name_of(_move.heir), 8.0)
 	else:
@@ -986,16 +986,16 @@ func _on_move_failed(why: HostMove.Why) -> void:
 	if why == HostMove.Why.RETURN and client != null and client.status == GameClient.Status.PLAYING and not client.is_cut():
 		_end_move() # then stay here, with the bots
 		if hud != null:
-			hud.say("I couldn't reach the others", "You can keep playing here.", 5.0)
+			hud.say("The others can't be reached", "The match continues here.", 5.0)
 		return
 	var quick := _mode in [Mode.QUICK_JOIN, Mode.QUICK_HOST]
 	if _move != null and _move.log != null:
 		if _move.log.seconds() >= LogBook.SHORTEST:
 			LogBook.save(_move.log)
 		_move.log = null
-	_end_match.call_deferred("" if quick else ("Your connection to the match broke, and I couldn't get you back in." if why == HostMove.Why.RETURN else "The host is gone, and I couldn't reach anybody else to go on with the match."))
+	_end_match.call_deferred("" if quick else ("Connection to the match lost." if why == HostMove.Why.RETURN else "The host left and no other player could be reached."))
 	if quick and not _quitting:
-		_quick_search.call_deferred("The host is gone. Looking for another match...")
+		_quick_search.call_deferred("The host is gone. Searching for another match...")
 
 
 func _on_never_mind() -> void:
@@ -1042,11 +1042,11 @@ func _update_cover() -> void:
 		if _move.why == HostMove.Why.RETURN:
 			_cover.say("Found the others", "Joining them...")
 		elif _move.is_cut_off():
-			_cover.say("Your internet seems to be gone", "Going on with bots until it's back...")
+			_cover.say("No internet connection", "Continuing with bots...")
 		elif _move.is_me:
-			_cover.say(title, "Your PC takes over. One moment...")
+			_cover.say(title, "Your PC takes over...")
 		elif _move.heir != 0:
-			_cover.say(title, "%s takes over. One moment..." % _move.name_of(_move.heir))
+			_cover.say(title, "%s takes over..." % _move.name_of(_move.heir))
 		else:
 			_cover.say(title, "Looking for the others...")
 	elif client != null and client.status == GameClient.Status.PLAYING:

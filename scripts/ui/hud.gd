@@ -90,7 +90,7 @@ func _ready() -> void:
 	client.decoy_popped.connect(func() -> void: say("That was only a decoy", "", 1.6))
 	client.kill_confirmed.connect(func(who: String) -> void: _note("Killed %s" % who, Color.WHITE))
 	client.assisted.connect(func(who: String) -> void: _note("Assist: %s" % who, Color(0.78, 0.84, 0.92)))
-	client.voice.no_microphone.connect(func() -> void: say("No microphone found", "Pick one in Settings > Sound and more", 3.0))
+	client.voice.no_microphone.connect(func() -> void: say("No microphone found", "Settings > Sound and more", 3.0))
 	client.match_changed.connect(_on_match)
 	_on_match()
 

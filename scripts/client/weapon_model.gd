@@ -16,6 +16,11 @@ const BOLT_WAY := 0.080
 var model := ""
 var muzzle := Vector3.ZERO ## where bullets leave, from the grip
 var sight := Vector3.ZERO ## what you look over or through
+var far := 0.18 ## how far that is from the eye while aiming
+var shoulder := 0.0 ## the same place on every sight, for holding the gun up to the eye
+var glass := Vector3.ZERO ## the opening of a red dot sight: half its width and height
+var deep := 0.0 ## and how far its front edge is behind the back one
+var aimer: MeshInstance3D ## the sight that is on it
 var mag: MeshInstance3D
 var pump: MeshInstance3D
 var slide: MeshInstance3D
@@ -28,7 +33,7 @@ var _work_total := 0.5
 var _hot := false
 
 
-static func create(p_model: String, team: int, held := false) -> WeaponModel:
+static func create(p_model: String, team: int, held := false, with_sight := 0) -> WeaponModel:
 	var w := WeaponModel.new()
 	w.model = p_model if p_model in ["rifle", "shotgun", "smg", "sniper", "pistol", "controller"] else "rifle"
 	var mat := Things.material(GameConst.cloth_color(team), held)
@@ -43,13 +48,23 @@ static func create(p_model: String, team: int, held := false) -> WeaponModel:
 		w.shell.visible = false
 	w.muzzle = body.mesh.get_meta("muzzle", Vector3(0, 0, -0.5))
 	w.sight = body.mesh.get_meta("sight", Vector3(0, 0.09, 0))
+	w.shoulder = w.sight.z
+	# On the pistol it rides on the slide.
+	w.aimer = Things.add(w.slide if w.slide != null else w as Node3D, Sights.model(w.model, with_sight), mat)
+	if w.aimer != null:
+		w.sight = w.aimer.mesh.get_meta("sight", w.sight)
+		w.far = (w.aimer.mesh.get_meta("far", Vector3(w.far, 0, 0)) as Vector3).x
+		w.glass = w.aimer.mesh.get_meta("glass", Vector3.ZERO)
+		w.deep = (w.aimer.mesh.get_meta("deep", Vector3.ZERO) as Vector3).x
 	if held:
-		for n in w.get_children():
+		for n in w.find_children("*", "MeshInstance3D", true, false):
 			(n as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			(n as MeshInstance3D).extra_cull_margin = 4.0
 	return w
 
 
+## While looked at through the infrared scope. In a red dot sight only the part behind the glass
+## is infrared, so nothing changes then.
 func set_heat(on: bool) -> void:
 	_hot = on
 	for n in get_children():
@@ -113,7 +128,7 @@ func throwing_hand(data: PersonData, k: float, gun: Transform3D, path: Array[Arr
 	g.from = model + "/l"
 	g.to = "smg/l"
 	g.part = away * lerpf(1.0, 0.55, smoothstep(0.34, 0.42, k)) # opens as the grenade leaves
-	g.at = gun.affine_inverse() * _between(gun * g.at, hand, away, Vector3(-0.03, -0.05, 0.0))
+	g.at = gun.affine_inverse() * between(gun * g.at, hand, away, Vector3(-0.03, -0.05, 0.0))
 	return held
 
 
@@ -128,7 +143,7 @@ func right_hand(data: PersonData) -> Grab:
 		g.part = smoothstep(0.0, 0.2, work()) * (1.0 - smoothstep(0.85, 1.0, work()))
 		var on := data.hold(g.to).wrist
 		on.origin.z += pulled() * BOLT_WAY
-		g.at = _between(g.at, on, g.part, Vector3(0.03, 0.0, 0.03))
+		g.at = between(g.at, on, g.part, Vector3(0.03, 0.0, 0.03))
 	return g
 
 
@@ -159,7 +174,7 @@ func left_hand(data: PersonData, k: float, busy: float) -> Grab:
 		var way := Vector3(-0.055, -0.20, 0.10) * away + Vector3(0.0, 0.018, -0.045) * push
 		on.origin += way
 		g.part = busy
-		g.at = _between(g.at, on, busy, Vector3(-0.02, -0.05, 0.0))
+		g.at = between(g.at, on, busy, Vector3(-0.02, -0.05, 0.0))
 		shell.visible = busy > 0.8 and k > 0.18 and not _hot
 		shell.position = middle + way
 		return g
@@ -170,7 +185,7 @@ func left_hand(data: PersonData, k: float, busy: float) -> Grab:
 	var there := data.hold(g.to).wrist
 	there.origin += gone
 	g.part = smoothstep(0.0, 0.16, k) * (1.0 - smoothstep(0.78, 0.95, k)) * busy
-	g.at = _between(g.at, there, g.part, Vector3(-0.02, -0.06, 0.02))
+	g.at = between(g.at, there, g.part, Vector3(-0.02, -0.06, 0.02))
 	if mag != null:
 		mag.position = gone if k > 0.18 and k < 0.70 else Vector3.ZERO
 		mag.visible = not (k > 0.36 and k < 0.48) and not _hot
@@ -179,7 +194,7 @@ func left_hand(data: PersonData, k: float, busy: float) -> Grab:
 
 ## On the way from one place to another a hand swings a little wide, so it doesn't pass
 ## through the gun.
-static func _between(a: Transform3D, b: Transform3D, t: float, wide: Vector3) -> Transform3D:
+static func between(a: Transform3D, b: Transform3D, t: float, wide: Vector3) -> Transform3D:
 	if t <= 0.0:
 		return a
 	if t >= 1.0:

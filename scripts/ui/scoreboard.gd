@@ -43,7 +43,7 @@ func show_result(winner: int, seconds: int) -> void:
 	if _result.visible:
 		_result.text = ("Your team wins" if winner == client.my_team() else "The other team wins") if winner >= 0 else "It's a tie"
 		_result.add_theme_color_override("font_color", GameConst.team_color(winner).lightened(0.25) if winner >= 0 else Color.WHITE)
-		_next.text = "New match in %d" % seconds if seconds > 0 else "New match in a moment"
+		_next.text = "New match in %d" % seconds if seconds > 0 else "New match soon"
 
 
 func refresh() -> void:

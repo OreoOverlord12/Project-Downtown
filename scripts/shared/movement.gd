@@ -31,6 +31,7 @@ static func step(s: PlayerState, c: PlayerCmd, d: ClassDef, w: SimWorld, _tick: 
 		elif amount > 0.001:
 			wish /= amount
 		wish = wish.rotated(Vector3.UP, c.yaw())
+	_slide(s, c, pressed, d, m, driving, ev)
 	_crouch(s, c, w, wish)
 
 	# Sprinting only works forwards, standing up, and not while aiming.
@@ -50,7 +51,9 @@ static func step(s: PlayerState, c: PlayerCmd, d: ClassDef, w: SimWorld, _tick: 
 		s.coyote = 0
 
 	# Jumping. Pressing slightly early, or just after running off an edge, still counts.
-	if (pressed & PlayerCmd.JUMP) and not driving:
+	if s.charging:
+		s.jump_buffer = 0 # no jumping while charging
+	elif (pressed & PlayerCmd.JUMP) and not driving:
 		s.jump_buffer = GameConst.JUMP_BUFFER_TICKS
 	elif s.jump_buffer > 0:
 		s.jump_buffer -= 1
@@ -63,13 +66,26 @@ static func step(s: PlayerState, c: PlayerCmd, d: ClassDef, w: SimWorld, _tick: 
 		m.on_ground = false
 		s.coyote = 0
 		s.jump_buffer = 0
+		s.slide_t = 0
 		ev.jumped = true
 
 	if s.charging:
-		# Straight ahead, wherever the player looks.
-		var ahead := Vector3(-sin(c.yaw()), 0.0, -cos(c.yaw())) * d.ability_speed
+		# Straight ahead. Where the player looks steers it, but he's too heavy to turn quickly.
+		var off := wrapi(c.yaw_q - s.charge_yaw, -32768, 32768)
+		s.charge_yaw = (s.charge_yaw + clampi(off, -d.turn_step(), d.turn_step())) & 0xFFFF
+		var ahead := charge_ahead(s) * d.ability_speed
 		var flat := Vector3(m.vel.x, 0.0, m.vel.z).move_toward(ahead, 100.0 * GameConst.DT)
 		m.vel = Vector3(flat.x, m.vel.y, flat.z)
+	elif m.on_ground and s.slide_t > 0:
+		# It gets slower evenly, down to walking while crouched.
+		var flat := Vector3(m.vel.x, 0.0, m.vel.z)
+		var now := flat.length()
+		if amount > 0.3 and now > 0.1:
+			var turn := flat.signed_angle_to(wish, Vector3.UP)
+			if absf(turn) < 2.0:
+				flat = flat.rotated(Vector3.UP, clampf(turn, -GameConst.SLIDE_STEER, GameConst.SLIDE_STEER))
+		var drop := (d.sprint_speed * GameConst.SLIDE_BOOST - d.walk_speed * GameConst.CROUCH_SPEED) / GameConst.SLIDE_TICKS
+		m.vel = flat * (maxf(now - drop, 0.0) / maxf(now, 0.001))
 	elif m.on_ground:
 		var flat := Vector3(m.vel.x, 0.0, m.vel.z)
 		var now := flat.length()
@@ -110,8 +126,37 @@ static func step(s: PlayerState, c: PlayerCmd, d: ClassDef, w: SimWorld, _tick: 
 		RcCar.step(s, c, pressed, d, w, ev)
 
 
+## The way Bob runs while charging.
+static func charge_ahead(s: PlayerState) -> Vector3:
+	var yaw := s.charge_yaw * TAU / 65536.0
+	return Vector3(-sin(yaw), 0.0, -cos(yaw))
+
+
+## Crouching while sprinting starts a slide. So does landing from a jump with both held down.
+static func _slide(s: PlayerState, c: PlayerCmd, pressed: int, d: ClassDef, m: Mover, driving: bool, ev: SimEvents) -> void:
+	if s.slide_wait > 0:
+		s.slide_wait -= 1
+	var flat := Vector3(m.vel.x, 0.0, m.vel.z)
+	var speed := flat.length()
+	if s.slide_t > 0:
+		s.slide_t -= 1
+		var let_go := (c.buttons & PlayerCmd.CROUCH) == 0 and s.slide_t < GameConst.SLIDE_TICKS - GameConst.SLIDE_LEAST
+		if driving or let_go or speed < d.walk_speed * GameConst.CROUCH_SPEED * 0.8:
+			s.slide_t = 0
+		return
+	if not s.slides or s.slide_wait > 0 or driving or s.charging or not m.on_ground or speed < d.sprint_speed * 0.7:
+		return
+	var both := PlayerCmd.CROUCH | PlayerCmd.SPRINT
+	var landing := s.coyote < GameConst.COYOTE_TICKS and (c.buttons & both) == both and c.move_y > 40
+	if (s.sprinting and (pressed & PlayerCmd.CROUCH)) or landing:
+		s.slide_t = GameConst.SLIDE_TICKS
+		s.slide_wait = GameConst.SLIDE_TICKS + GameConst.SLIDE_PAUSE
+		m.vel = flat / speed * d.sprint_speed * GameConst.SLIDE_BOOST + Vector3(0.0, m.vel.y, 0.0)
+		ev.slid = true
+
+
 static func _crouch(s: PlayerState, c: PlayerCmd, w: SimWorld, wish: Vector3) -> void:
-	if ((c.buttons & PlayerCmd.CROUCH) and not s.charging) or _duck_through(s, w, wish):
+	if ((c.buttons & PlayerCmd.CROUCH) and not s.charging) or s.slide_t > 0 or _duck_through(s, w, wish):
 		s.crouch = mini(s.crouch + 1, GameConst.CROUCH_TICKS)
 	elif s.crouch > 0:
 		# Only stand up if there's room above.

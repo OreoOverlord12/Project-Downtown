@@ -44,7 +44,7 @@ func _ready() -> void:
 		if crashed:
 			_forget_start()
 		if bool(_note("vulkan", "tell", false)):
-			message = "The game didn't start right last time, so it uses OpenGL now."
+			message = "The last start failed. OpenGL is active now."
 			_notes.erase_section_key("vulkan", "tell")
 			_save()
 		if mode == Mode.VULKAN and FileAccess.file_exists(OVERRIDE) and not again:
@@ -96,12 +96,12 @@ func should_be_opengl(choice: Mode) -> bool:
 ## One line for the settings page.
 func explain() -> String:
 	if not in_opengl():
-		return "Now: Vulkan, the best one for most PCs."
+		return "Active: Vulkan."
 	if mode == Mode.AUTOMATIC:
 		match str(_note("learned", "why", "")):
-			"old": return "Now: OpenGL, because it works better with this graphics card."
-			"crash": return "Now: OpenGL, because Vulkan didn't work on this PC."
-	return "Now: OpenGL."
+			"old": return "Active: OpenGL (recommended for this graphics card)."
+			"crash": return "Active: OpenGL (Vulkan failed on this PC)."
+	return "Active: OpenGL."
 
 
 ## "1.0.56" -> 1.0. Zero if this isn't Vulkan (Windows can also use Direct3D).

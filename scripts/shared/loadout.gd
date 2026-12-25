@@ -151,6 +151,9 @@ static func _ability(s: PlayerState, c: PlayerCmd, pressed: int, d: ClassDef, w:
 	if s.ability_cd > 0 or s.stow_t > 0 or s.throw_t > 0:
 		ev.ability_denied = true
 		return
+	if d.ability_type == ClassDef.Ability.CHARGE and not s.on_ground and s.coyote == 0:
+		ev.ability_denied = true # not out of a jump
+		return
 	s.ability_t = d.duration_ticks()
 	s.ability_cd = d.cooldown_ticks()
 	match d.ability_type:
@@ -163,6 +166,7 @@ static func _ability(s: PlayerState, c: PlayerCmd, pressed: int, d: ClassDef, w:
 			ev.car_started = true
 		ClassDef.Ability.CHARGE:
 			s.charging = true
+			s.charge_yaw = c.yaw_q
 			s.charge_blocked = 0
 			s.aim_t = 0
 			ev.charge_started = true
@@ -183,7 +187,7 @@ static func spread_degrees(s: PlayerState, g: WeaponDef) -> float:
 		hip *= GameConst.SPREAD_SPRINT
 	elif s.vel.x * s.vel.x + s.vel.z * s.vel.z > 2.0:
 		hip *= GameConst.SPREAD_MOVE
-	var steady := lerpf(1.0, GameConst.SPREAD_CROUCH, GameConst.crouch_amount(s.crouch))
+	var steady := lerpf(1.0, GameConst.SPREAD_CROUCH, GameConst.crouch_amount(s.crouch)) if s.slide_t == 0 else 1.0
 	var up := s.aim_amount(g)
 	return lerpf(hip, aimed, up * up) * steady + s.heat * 0.01 * lerpf(1.0, 0.6, up) * steady
 

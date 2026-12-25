@@ -105,10 +105,10 @@ func show_home(message := "") -> void:
 	_clear("home")
 	# With large menu text there's less room, so everything moves closer together.
 	var room := get_viewport().get_visible_rect().size.y - (110.0 if message != "" else 0.0)
-	var tight := clampf((room - 480.0) / 220.0, 0.0, 1.0)
-	var col := Kit.column(roundi(lerpf(4, 12, tight)))
+	var tight := clampf((room - 500.0) / 260.0, 0.0, 1.0)
+	var col := Kit.column(roundi(lerpf(3, 12, tight)))
 	for side: String in ["top", "bottom"]:
-		_holder.add_theme_constant_override("margin_" + side, roundi(lerpf(12, 48, tight)))
+		_holder.add_theme_constant_override("margin_" + side, roundi(lerpf(10, 48, tight)))
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_child(Kit.label(About.title(), roundi(lerpf(40, 68, tight)), Kit.TEXT, Kit.bold))
 	var news := Kit.button("What's new", func() -> void: show_news())
@@ -131,7 +131,7 @@ func show_home(message := "") -> void:
 	col.add_child(_no_answer_row)
 	_no_answer_gaps = [Kit.spacer(lerpf(1, 14, tight)), Kit.spacer(lerpf(1, 8, tight))]
 	col.add_child(_no_answer_gaps[0])
-	var buttons := Kit.column(roundi(lerpf(4, 8, tight)))
+	var buttons := Kit.column(roundi(lerpf(3, 8, tight)))
 	buttons.custom_minimum_size.x = 340
 	buttons.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	var list := [
@@ -139,6 +139,7 @@ func show_home(message := "") -> void:
 		["Host a game", show_host, false],
 		["Join a friend", func() -> void: show_join(), false],
 		["Practice against bots", func() -> void: practice.emit(), false],
+		["Weapons", show_weapons, false],
 		["Stats", show_stats, false],
 		["Settings", show_settings, false],
 		["Quit", func() -> void: quit.emit(), false],
@@ -146,8 +147,8 @@ func show_home(message := "") -> void:
 	for item: Array in list:
 		var b := Kit.button(item[0], item[1], item[2])
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.custom_minimum_size.y = lerpf(36, 46, tight)
-		b.add_theme_font_size_override("font_size", roundi(lerpf(22, 26, tight)))
+		b.custom_minimum_size.y = lerpf(33, 46, tight)
+		b.add_theme_font_size_override("font_size", roundi(lerpf(21, 26, tight)))
 		buttons.add_child(b)
 	col.add_child(buttons)
 	col.add_child(_no_answer_gaps[1])
@@ -230,6 +231,14 @@ func show_settings() -> void:
 	_holder.add_child(page)
 
 
+func show_weapons() -> void:
+	_clear("weapons")
+	_widen(true)
+	var page := WeaponsPage.create(ClassDef.load_all(), GameConst.TEAM_BLUE, int(Settings.num("class_index")))
+	page.finished.connect(func() -> void: show_home())
+	_holder.add_child(page)
+
+
 ## The logbook needs the whole width of the screen.
 func show_stats() -> void:
 	_clear("stats")
@@ -261,9 +270,9 @@ func show_host() -> void:
 	col.add_child(_header("Host a game", go))
 	var page := Kit.column(6)
 	page.add_child(_name_row())
-	page.add_child(Kit.setting_row("Who can join", Kit.choice(["Friends only", "Anyone"], 1 if Settings.flag("host_open") else 0, func(i: int) -> void: Settings.put("host_open", i == 1)), "Friends join with your game code. \"Anyone\" also lets people in who press Quick Match; they could find out your home's internet address."))
-	page.add_child(Kit.setting_row("Room for players", Kit.slider(Settings.num("host_team_size"), 1, GameConst.MAX_TEAM, 1, func(v: float) -> String: return "%d v %d" % [int(v), int(v)], func(v: float) -> void: Settings.put("host_team_size", int(v)))))
-	page.add_child(Kit.setting_row("Bots fill up to", Kit.slider(Settings.num("host_bot_fill"), 0, GameConst.MAX_TEAM, 1, func(v: float) -> String: return "%d v %d" % [int(v), int(v)] if v > 0.0 else "No bots", func(v: float) -> void: Settings.put("host_bot_fill", int(v))), "Real players take a bot's place when they join."))
+	page.add_child(Kit.setting_row("Who can join", Kit.choice(["Friends only", "Anyone"], 1 if Settings.flag("host_open") else 0, func(i: int) -> void: Settings.put("host_open", i == 1)), "Friends join with the game code. Anyone also opens it to Quick Match. Players can find out the host's internet address."))
+	page.add_child(Kit.setting_row("Match size", Kit.slider(Settings.num("host_team_size"), 1, GameConst.MAX_TEAM, 1, func(v: float) -> String: return "%d v %d" % [int(v), int(v)], func(v: float) -> void: Settings.put("host_team_size", int(v)))))
+	page.add_child(Kit.setting_row("Bots fill up to", Kit.slider(Settings.num("host_bot_fill"), 0, GameConst.MAX_TEAM, 1, func(v: float) -> String: return "%d v %d" % [int(v), int(v)] if v > 0.0 else "No bots", func(v: float) -> void: Settings.put("host_bot_fill", int(v))), "Players replace bots."))
 	page.add_child(Kit.setting_row("Bot skill", Kit.choice(["Easy", "Normal", "Hard"], int(Settings.num("host_bot_skill")), func(i: int) -> void: Settings.put("host_bot_skill", i))))
 	var goals := [25, 50, 75, 100, 0]
 	page.add_child(Kit.setting_row("Kills to win", Kit.choice(["25", "50", "75", "100", "No limit"], maxi(0, goals.find(int(Settings.num("host_score")))), func(i: int) -> void: Settings.put("host_score", goals[i]))))
@@ -271,14 +280,14 @@ func show_host() -> void:
 	page.add_child(Kit.setting_row("Minutes per match", Kit.choice(["5", "10", "15", "30", "No limit"], maxi(0, times.find(int(Settings.num("host_minutes")))), func(i: int) -> void: Settings.put("host_minutes", times[i]))))
 	page.add_child(Kit.setting_row("Port", Kit.text_field(str(int(Settings.num("host_port"))), str(GameConst.DEFAULT_PORT), func(s: String) -> void:
 		if s.is_valid_int() and int(s) > 1023 and int(s) < 65536:
-			Settings.put("host_port", int(s)), 110), "Leave this alone unless another program uses it."))
+			Settings.put("host_port", int(s)), 110), "Change only if another program uses it."))
 	page.add_child(Kit.spacer(10))
-	page.add_child(Kit.note("Once you're in, press %s to see the game code for your friends." % InputSetup.hint("menu")))
+	page.add_child(Kit.note("The game code is in the match menu (%s)." % InputSetup.hint("menu")))
 	page.add_child(Kit.spacer(10))
 	var only := Kit.button("Run as a server only", func() -> void:
 		Settings.save_file()
 		host.emit(true))
-	page.add_child(Kit.setting_row("Not playing on this PC?", only, "Use a spare PC as the server and join it from yours."))
+	page.add_child(Kit.setting_row("Server only", only, "Runs a match without playing on this PC."))
 	col.add_child(Kit.scroller(page))
 	_holder.add_child(col)
 	go.grab_focus.call_deferred(not InputSetup.using_pad)
@@ -301,7 +310,7 @@ func show_join(message := "") -> void:
 		var report: Button
 		report = Kit.button("Copy connection report", func() -> void:
 			DisplayServer.clipboard_set(NetLog.report())
-			report.text = "Copied. Paste it to whoever is helping you")
+			report.text = "Copied")
 		report.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		inside.add_child(report)
 		box.add_child(inside)
@@ -339,7 +348,7 @@ func ask_name(go: Callable) -> void:
 	var col := Kit.column(14)
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_child(Kit.label("Pick a name", 38, Kit.TEXT, Kit.bold))
-	col.add_child(Kit.note("This is what everyone else in the match sees. You can change it later in the main menu.", Kit.DIM, 21))
+	col.add_child(Kit.note("Shown to all players. Can be changed in the main menu.", Kit.DIM, 21))
 	var field := Kit.text_field("", "Your name", func(_s: String) -> void: pass, 340)
 	field.max_length = 18
 	field.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -382,7 +391,7 @@ func show_update(version: String) -> void:
 	var col := Kit.column(14)
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_child(Kit.label("New version: %s" % version, 38, Kit.TEXT, Kit.bold))
-	col.add_child(Kit.note("The game updates itself and then starts again. Your name, settings and stats stay.", Kit.DIM, 21))
+	col.add_child(Kit.note("The game updates and restarts. Name, settings and stats are kept.", Kit.DIM, 21))
 	_update_bar = ProgressBar.new()
 	_update_bar.max_value = 1.0
 	_update_bar.step = 0.001
@@ -458,11 +467,11 @@ func show_code(code: String, varies: bool) -> void:
 		return
 	for c in _connect_help.get_children():
 		c.queue_free()
-	set_connecting_text("The host's router isn't letting you in yet")
+	set_connecting_text("The host's router is blocking the connection")
 	if code == "":
-		_connect_help.add_child(Kit.note("Check the address with the host, and that they're still in the game. I'll keep trying."))
+		_connect_help.add_child(Kit.note("Check that the address is right and the match is still running. Retrying..."))
 		return
-	_connect_help.add_child(Kit.note("Send this number to the host. They press Esc in the game, paste it under \"If the code doesn't work\", and you'll connect within a few seconds. Leave this window open."))
+	_connect_help.add_child(Kit.note("Send this number to the host. The host pastes it in the match menu (Esc) under \"If the code doesn't work\". Keep this window open."))
 	var field := Kit.text_field(code, "", func(_s: String) -> void: pass, 240)
 	field.editable = false
 	field.add_theme_font_size_override("font_size", 28)
@@ -472,7 +481,7 @@ func show_code(code: String, varies: bool) -> void:
 		copy.text = "Copied", true)
 	_connect_help.add_child(Kit.line_of([field, copy]))
 	if varies:
-		_connect_help.add_child(Kit.note("Your internet is one of the stricter kinds, and those rarely get in with an address. Go back and type the host's game code instead (five letters and numbers): that way the game has more ways in.", Kit.ACCENT))
+		_connect_help.add_child(Kit.note("Your router is strict, so an address rarely works. Use the host's 5-character game code instead.", Kit.ACCENT))
 
 
 # --- Server only ------------------------------------------------------------------------------------
@@ -509,9 +518,9 @@ func show_server(server: GameServer, stop: Callable) -> void:
 			if ip.count(".") == 3 and RouterHelper._is_private(ip) and not ip.begins_with("127.") and not ip.begins_with("169."):
 				home.append("%s:%d" % [ip, server.opts.port])
 		info.text = "Game code:  %s%s\n\nOr by address. At home:  %s\nFrom the internet:  %s\n%s\n\nPlayers: %s" % [
-			server.code, "" if server.listing != null and server.listing.reached() > 0 else "  (only works in your home so far)",
+			server.code, "" if server.listing != null and server.listing.reached() > 0 else "  (home network only so far)",
 			" or ".join(home) if not home.is_empty() else "localhost",
-			server.join_address() if server.join_address() != "" else "(couldn't find your internet address)",
+			server.join_address() if server.join_address() != "" else "(not found)",
 			server.router.status_text() if server.router != null else "",
 			", ".join(people) if not people.is_empty() else "nobody yet"])
 	b.grab_focus.call_deferred(not InputSetup.using_pad)
@@ -576,7 +585,7 @@ func _draw_lan() -> void:
 	for c in _lan_list.get_children():
 		c.queue_free()
 	if _lan_games.is_empty():
-		_lan_list.add_child(Kit.note("None found yet. Still looking..."))
+		_lan_list.add_child(Kit.note("None found. Searching..."))
 	for g: Dictionary in _lan_games.values():
 		var b := Kit.button("%s   ·   %d playing" % [g.name, g.people], func() -> void:
 			Settings.save_file()

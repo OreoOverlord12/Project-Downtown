@@ -32,7 +32,9 @@ var _team := 0
 var _mesh: MeshInstance3D
 var _mat: ShaderMaterial
 var _guns := {}
+var _sights := PackedByteArray() ## what is on the guns, see Sights
 var _heat := false
+var _lens := Vector4.ZERO ## where on the screen the heat shows, zero for everywhere
 var _glow := 0.0
 
 var _phase := 0.0
@@ -51,6 +53,7 @@ var _since_shot := 9.0
 var _aim := 0.0
 var _sprint := 0.0
 var _charge := 0.0
+var _slide := 0.0
 var _car := 0.0
 var _reload := 0.0
 var _reload_k := 0.0
@@ -65,8 +68,9 @@ static func is_older(look: int) -> bool:
 	return look >= SKINS.size()
 
 
-static func create(p_class: int, d: ClassDef, team: int, look := 2, number := Protocol.NO_NUMBER) -> CharacterModel:
+static func create(p_class: int, d: ClassDef, team: int, look := 2, number := Protocol.NO_NUMBER, sights := PackedByteArray()) -> CharacterModel:
 	var m := CharacterModel.new()
+	m._sights = sights
 	m.class_index = p_class
 	m._build(d, team, look, number)
 	return m
@@ -102,10 +106,10 @@ func _hold(model: String) -> void:
 		weapon.visible = false
 		weapon.reload_over()
 	if not _guns.has(model):
-		var w := WeaponModel.create(model, _team)
+		var w := WeaponModel.create(model, _team, false, Sights.of(_sights, model))
 		add_child(w)
 		_guns[model] = w
-		w.set_heat(_heat)
+		w.set_heat(_heat and _lens == Vector4.ZERO)
 		if shadow_only:
 			_shade_only(w, true)
 	weapon = _guns[model]
@@ -133,7 +137,7 @@ func _advance(dt: float, pose: Pose) -> void:
 	var flags := pose.flags
 	var before := _phase
 	_phase = fposmod(_phase + dt * _cadence() * (1.0 if _moving > 0.0 else 0.0), 1.0)
-	last_step = pose.on_ground and speed > 1.0 and (floorf(before * 2.0) != floorf(_phase * 2.0))
+	last_step = pose.on_ground and speed > 1.0 and (flags & Protocol.F_SLIDE) == 0 and (floorf(before * 2.0) != floorf(_phase * 2.0))
 	# Hips turn towards the way they run; walking backwards they turn the other way.
 	var want := 0.0
 	if speed > 0.6:
@@ -170,6 +174,7 @@ func _advance(dt: float, pose: Pose) -> void:
 	_aim = move_toward(_aim, 1.0 if flags & Protocol.F_AIM else 0.0, dt * 6.0)
 	_sprint = move_toward(_sprint, 1.0 if (flags & Protocol.F_SPRINT) != 0 and not busy else 0.0, dt * 5.5)
 	_charge = move_toward(_charge, 1.0 if flags & Protocol.F_CHARGE else 0.0, dt * 9.0)
+	_slide = move_toward(_slide, 1.0 if flags & Protocol.F_SLIDE else 0.0, dt * 6.5)
 	_car = move_toward(_car, 1.0 if flags & Protocol.F_CAR else 0.0, dt * 5.0)
 	_pistol = move_toward(_pistol, 1.0 if flags & Protocol.F_PISTOL else 0.0, dt * 6.0)
 	var gun := _def.weapon(1 if flags & Protocol.F_PISTOL else 0)
@@ -188,23 +193,29 @@ func _advance(dt: float, pose: Pose) -> void:
 
 ## Double steps per second.
 func _cadence() -> float:
-	return clampf(0.75 + _speed * 0.195, 0.9, 2.35)
+	return lerpf(clampf(0.75 + _speed * 0.195, 0.9, 2.35), 1.55, _charge) # big heavy steps while charging
 
 
 func _set_pose(pose: Pose) -> void:
 	var crouch := smoothstep(0.0, 1.0, pose.crouch)
 	var pitch := pose.pitch
-	var run := clampf(_speed / 6.0, 0.0, 1.0) * _moving
+	var slide := smoothstep(0.0, 1.0, _slide)
+	var charge := smoothstep(0.0, 1.0, _charge)
+	var run := clampf(_speed / 6.0, 0.0, 1.0) * _moving * (1.0 - slide)
 	var ahead := -_dir.z ## 1 while running forward, -1 backward
 	var step := sin(_phase * TAU)
 	var two_hands := 1.0 - _pistol * 0.75
 	# --- body
 	var feet := angle_difference(rotation.y, _feet_yaw)
 	var hips_yaw := feet * 0.55 + _hip_yaw * _moving * 0.8 + step * 0.10 * run
-	var lean := (0.05 + 0.13 * run * maxf(ahead, -0.3) + 0.12 * _sprint) * (1.0 - crouch) + crouch * 0.42 + _charge * 0.42 + _land * 0.18 - _air * 0.04
+	var lean := (0.05 + 0.13 * run * maxf(ahead, -0.3) + 0.12 * _sprint) * (1.0 - crouch) + crouch * 0.42 + _land * 0.18 - _air * 0.04
+	lean = lerpf(lerpf(lean, -0.30, slide), 0.74, charge)
 	var side := -_dir.x * run * 0.07
 	var chest_yaw := lerpf(lerpf(-0.42 * two_hands, -0.10, _car), -0.10, _sprint) - step * 0.16 * run * (0.35 + 0.65 * _sprint)
-	chest_yaw = lerpf(chest_yaw, 0.85, _charge)
+	# Charging: the left shoulder goes first, and the whole body rocks with every step.
+	chest_yaw = lerpf(chest_yaw, -0.92 - step * 0.10, charge)
+	hips_yaw = lerpf(hips_yaw, -0.28 + step * 0.12, charge)
+	side += step * 0.10 * charge
 	if _throw < 1.0: # wind up, and put the shoulder into it
 		chest_yaw += 0.55 * smoothstep(0.0, 0.22, _throw) * (1.0 - smoothstep(0.24, 0.40, _throw)) - 0.45 * smoothstep(0.26, 0.42, _throw) * (1.0 - smoothstep(0.55, 1.0, _throw))
 	var up_down := pitch * (0.42 if pitch > 0.0 else 0.50) * (1.0 - _car)
@@ -213,12 +224,12 @@ func _set_pose(pose: Pose) -> void:
 	_g[B.CHEST] = Basis(Vector3.UP, chest_yaw) * Basis(Vector3.RIGHT, -lean * 1.05 + up_down + sin(_breath) * 0.010) * Basis(Vector3.BACK, side)
 	var look := pitch * 0.85 - _car * 0.55
 	var tilt := -0.13 * _aim * two_hands
-	_g[B.HEAD] = Basis(Vector3.UP, lerpf(0.0, 0.25, _charge)) * Basis(Vector3.RIGHT, look - _charge * 0.15) * Basis(Vector3.BACK, tilt)
+	_g[B.HEAD] = Basis(Vector3.UP, -0.10 * charge) * Basis(Vector3.RIGHT, look - charge * 0.12) * Basis(Vector3.BACK, tilt - charge * 0.12)
 	_g[B.NECK] = _g[B.CHEST].slerp(_g[B.HEAD], 0.5)
 	# --- the hips go wherever they must for the head to be in the right place
 	var o := _g[B.HIPS] * (_j[B.SPINE] - _j[B.HIPS]) + _g[B.SPINE] * (_j[B.CHEST] - _j[B.SPINE]) + _g[B.CHEST] * (_j[B.NECK] - _j[B.CHEST]) + _g[B.NECK] * (_j[B.HEAD] - _j[B.NECK]) + _g[B.HEAD] * HEAD_MIDDLE
 	var head_y := _def.height(pose.crouch) - _def.head_radius * 1.05
-	var bounce := (absf(cos(_phase * TAU)) - 0.6) * 0.045 * run * (1.0 - crouch * 0.6) - _land * 0.07
+	var bounce := (absf(cos(_phase * TAU)) - 0.6) * lerpf(0.045, 0.085, charge) * run * (1.0 - crouch * 0.6) - _land * 0.07
 	var hip := Vector3(-o.x, maxf(head_y + bounce - o.y, 0.30), -o.z - 0.02)
 	_p[B.HIPS] = hip
 	for i: int in [B.SPINE, B.CHEST, B.NECK, B.HEAD, B.CLAV_L, B.CLAV_R]:
@@ -231,8 +242,10 @@ func _set_pose(pose: Pose) -> void:
 
 func _legs(pose: Pose, crouch: float, run: float, hips_yaw: float, feet: float) -> void:
 	var duty := lerpf(0.60, 0.34, clampf((_speed - 1.5) / 4.0, 0.0, 1.0))
-	var half := minf(_speed * duty / _cadence() * 0.5, 0.52 - crouch * 0.14)
-	var lift := lerpf(0.09, 0.30, clampf((_speed - 1.5) / 5.0, 0.0, 1.0)) * (1.0 - crouch * 0.5)
+	var half := minf(_speed * duty / _cadence() * 0.5, lerpf(0.52, 0.60, _charge) - crouch * 0.14)
+	var lift := lerpf(0.09, 0.30, clampf((_speed - 1.5) / 5.0, 0.0, 1.0)) * (1.0 - crouch * 0.5) * (1.0 - 0.45 * _charge)
+	var slide := smoothstep(0.0, 1.0, _slide)
+	var slide_turn := Basis(Vector3.UP, clampf(atan2(-_dir.x, -_dir.z), -1.2, 1.2))
 	var ground_yaw := lerpf(feet, _hip_yaw, _moving)
 	var turn := Basis(Vector3.UP, ground_yaw)
 	var ankle := _j[B.FOOT_L].y
@@ -277,6 +290,15 @@ func _legs(pose: Pose, crouch: float, run: float, hips_yaw: float, feet: float) 
 			at = at.lerp(Vector3(hang.x, 0.0, hang.z), _air)
 			height = lerpf(height, maxf(hang.y - ankle, 0.0), _air)
 			heel = lerpf(heel, 0.35 if s == 0 else 0.8, _air)
+		# Charging, the weight is behind the shoulder, so the feet push from further back.
+		at += Vector3(0.0, 0.0, 0.16 * _charge)
+		# Sliding: the right leg out in front with the toes up, the left one folded under the body.
+		if slide > 0.0:
+			var there := _p[B.HIPS] + slide_turn * (Vector3(-0.16, 0.0, -0.24) if s == 0 else Vector3(0.10, 0.0, -0.80))
+			at = at.lerp(Vector3(there.x, 0.0, there.z), slide)
+			height = lerpf(height, 0.02 if s == 0 else 0.03, slide)
+			heel = lerpf(heel, 0.10 if s == 0 else -0.75, slide)
+			yaw = lerpf(yaw, slide_turn.get_euler().y + (0.5 if s == 0 else -0.15), slide)
 		var tip := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -heel)
 		_g[foot] = tip
 		_g[toe] = Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -heel * (0.15 if height < 0.02 else 0.8))
@@ -285,6 +307,8 @@ func _legs(pose: Pose, crouch: float, run: float, hips_yaw: float, feet: float) 
 		var flat := Basis(Vector3.UP, yaw) * ball
 		var target := Vector3(at.x, ankle + height, at.z) + flat - tip * ball
 		var knee := Basis(Vector3.UP, lerpf(hips_yaw, yaw, 0.6)) * Vector3(sg * (0.10 + crouch * (0.10 if s == 0 else -0.02)), 0.15 - crouch * (0.0 if s == 0 else 0.5), -1.0)
+		if slide > 0.0:
+			knee = knee.lerp(slide_turn * (Vector3(-0.75, 0.8, -0.6) if s == 0 else Vector3(0.15, 1.0, -0.2)), slide)
 		_two_bones(thigh, shin, foot, target, knee, _leg_rest, s * 2)
 		_p[toe] = _p[foot] + _g[foot] * (_j[toe] - _j[foot])
 
@@ -306,18 +330,18 @@ func _hands(pitch: float, step: float, run: float, crouch: float) -> void:
 		var sights: Vector3
 		if pistol:
 			hip = chest + aim * Vector3(0.07, 0.06, -0.47)
-			sights = eye + aim * (Vector3(0.012, -0.012, -0.44) - weapon.sight)
+			sights = eye + aim * (Vector3(0.012, -0.012, -0.44) - Vector3(0, weapon.sight.y, weapon.shoulder))
 		else:
 			hip = shoulder + aim * Vector3(-0.055, -0.115, -0.295)
-			sights = eye + aim * (Vector3(0.030, -0.005, -0.11) - weapon.sight)
+			sights = eye + aim * (Vector3(0.030, -0.005, -0.11) - Vector3(0, weapon.sight.y, weapon.shoulder))
 		var at := hip.lerp(sights, smoothstep(0.0, 1.0, _aim))
 		var turn := aim
 		if _reload > 0.0:
 			# Out in front, tipped towards the other hand.
 			turn = turn * Basis(Vector3.RIGHT, 0.22 * _reload) * Basis(Vector3.BACK, (-0.45 if shotgun else 0.30) * _reload)
 			at += (Vector3(-0.03, 0.0, -0.13) if shotgun else Vector3(-0.02, -0.03, -0.05)) * _reload
-		if _sprint > 0.0 or _charge > 0.0:
-			var carry := maxf(_sprint, _charge)
+		if _sprint > 0.0:
+			var carry := _sprint
 			var across := _g[B.CHEST] * (Basis(Vector3.UP, 0.95) * Basis(Vector3.RIGHT, -0.42 if not pistol else -0.9))
 			var hold := chest + _g[B.CHEST] * Vector3(0.115 + step * 0.03 * run, -0.17, -0.27 + step * 0.02 * run)
 			if pistol:
@@ -325,6 +349,12 @@ func _hands(pitch: float, step: float, run: float, crouch: float) -> void:
 				hold = chest + _g[B.CHEST] * Vector3(0.10, -0.10 + step * 0.03, -0.30)
 			turn = Basis(turn.get_rotation_quaternion().slerp(across.get_rotation_quaternion(), smoothstep(0.0, 1.0, carry)))
 			at = at.lerp(hold, smoothstep(0.0, 1.0, carry))
+		if _charge > 0.0:
+			# Low at the right side, in one hand.
+			var tuck := smoothstep(0.0, 1.0, _charge)
+			var held := Basis(Vector3.UP, 0.12) * Basis(Vector3.RIGHT, 0.16 + step * 0.07) * Basis(Vector3.BACK, -0.20)
+			turn = Basis(turn.get_rotation_quaternion().slerp(held.get_rotation_quaternion(), tuck))
+			at = at.lerp(shoulder + Vector3(0.20, -0.47 + step * 0.02, -0.06), tuck)
 		at += turn * Vector3(0.0, 0.010 * _kick, 0.055 * _kick)
 		turn = turn * Basis(Vector3.RIGHT, 0.075 * _kick)
 		at += Vector3(step * 0.006, absf(step) * 0.010, 0.0) * run * (1.0 - _aim * 0.6)
@@ -338,7 +368,19 @@ func _hands(pitch: float, step: float, run: float, crouch: float) -> void:
 		for q in THROW:
 			way.append([q[0], from + Basis(Vector3.RIGHT, pitch * 0.6) * (q[1] as Vector3), q[2]])
 		weapon.throwing_hand(_data, _throw, gun, way, left)
-	_reach(0, gun * left.at, Vector3(-0.55 - crouch * 0.2, -1.0, 0.15), _g[B.CHEST])
+	var hold := gun * left.at
+	var elbow := Vector3(-0.55 - crouch * 0.2, -1.0, 0.15)
+	if _charge > 0.0 and not car:
+		# The left arm in front of the chest, fist closed, elbow first.
+		var brace := smoothstep(0.0, 1.0, _charge)
+		var fist := chest + _g[B.CHEST] * Vector3(0.12, 0.03, -0.27)
+		var from := _p[B.CLAV_L] + _g[B.CHEST] * (_j[B.ARM_L] - _j[B.CLAV_L])
+		hold = WeaponModel.between(hold, fist_at(fist, fist - from - Vector3(0.0, 0.0, -0.35)), brace, Vector3(-0.05, 0.0, -0.05))
+		elbow = elbow.lerp(Vector3(-0.45, -0.25, -1.0), brace)
+		left.from = weapon.model + "/l"
+		left.to = FIST
+		left.part = brace
+	_reach(0, hold, elbow, _g[B.CHEST])
 	_reach(1, gun * right.at, Vector3(0.75, -1.0, 0.30) if not car else Vector3(0.6, -1.0, 0.2), _g[B.CHEST])
 	_bend_fingers(0, left)
 	_bend_fingers(1, right)
@@ -373,7 +415,7 @@ func set_shadow_only(on: bool) -> void:
 
 
 static func _shade_only(w: WeaponModel, on: bool) -> void:
-	for n in w.get_children():
+	for n in w.find_children("*", "MeshInstance3D", true, false):
 		if n is MeshInstance3D:
 			(n as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if on else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
@@ -384,12 +426,30 @@ func sole(side: int) -> Vector3:
 	return basis * (_p[b] + _g[b] * Vector3(0, -_j[b].y, -0.05))
 
 
-## Glowing hot, for the infrared scope.
-func set_heat(on: bool) -> void:
-	if on == _heat:
+## Glowing hot, for the infrared scope. With "glass" only inside of that part of the screen, see
+## ViewModel.glass_on_screen().
+func set_heat(on: bool, glass := PackedVector2Array()) -> void:
+	var lens := glass_turn(glass)
+	if on and lens != Vector4.ZERO:
+		_mat.set_shader_parameter("lens_at", glass[0])
+	if on == _heat and (lens == _lens or not on):
 		return
 	_heat = on
+	_lens = lens
 	_mat.set_shader_parameter("heat", 1.0 if on else 0.0)
+	_mat.set_shader_parameter("lens_turn", lens)
+	for w: WeaponModel in _guns.values():
+		w.set_heat(on and lens == Vector4.ZERO)
+
+
+## Turns a place on the screen into a place on the glass, from -1 to 1 both ways.
+static func glass_turn(glass: PackedVector2Array) -> Vector4:
+	if glass.size() < 3:
+		return Vector4.ZERO
+	var size := glass[1].cross(glass[2])
+	if absf(size) < 1e-7:
+		return Vector4.ZERO
+	return Vector4(glass[2].y, -glass[2].x, -glass[1].y, glass[1].x) / size
 
 
 func muzzle_position() -> Vector3:

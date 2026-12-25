@@ -1,6 +1,6 @@
 class_name MicTest
 extends VBoxContainer
-## The "Try your microphone" part of the settings: a meter, and your own voice coming back the way
+## The "Test microphone" part of the settings: a meter, and your own voice coming back the way
 ## others hear it.
 
 var _button: Button
@@ -19,7 +19,7 @@ func _ready() -> void:
 	add_theme_constant_override("separation", 6)
 	_player.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
 	add_child(_player)
-	_button = Kit.button("Try your microphone", _flip)
+	_button = Kit.button("Test microphone", _flip)
 	_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_meter.show_percentage = false
 	_meter.max_value = 1.0
@@ -52,14 +52,14 @@ func start() -> void:
 	var mic := VoiceMic.new()
 	if not mic.open():
 		VoiceChat.paused = false
-		_say("I can't get to a microphone. Is it plugged in, and picked above? On Windows also check Settings > Privacy & security > Microphone.", Kit.ACCENT)
+		_say("No microphone available. Check the plug and the selection above. Windows: Settings > Privacy & security > Microphone.", Kit.ACCENT)
 		return
 	_mic = mic
 	_speaker = VoiceSpeaker.new(_player)
 	_heard = false
 	_since = 0.0
 	_button.text = "Stop"
-	_say("Say something. You hear yourself a moment later, the way others do. Best with headphones.", Kit.DIM)
+	_say("Speak now. Your voice plays back the way others hear it. Use headphones.", Kit.DIM)
 
 
 func stop() -> void:
@@ -70,7 +70,7 @@ func stop() -> void:
 	_speaker = null
 	_player.stop()
 	_meter.value = 0.0
-	_button.text = "Try your microphone"
+	_button.text = "Test microphone"
 	VoiceChat.paused = false
 	_say("", Kit.DIM)
 
@@ -106,6 +106,6 @@ func _process(dt: float) -> void:
 	_since += dt
 	if _mic.speaking and not _heard:
 		_heard = true
-		_say("I can hear you. That's how you sound to others.", Kit.GOOD)
+		_say("Voice detected.", Kit.GOOD)
 	elif not _heard and _since > 7.0:
-		_say("Nothing but silence so far. Pick another microphone above, or check that yours isn't muted.", Kit.ACCENT)
+		_say("No sound. Check the selection above and whether the microphone is muted.", Kit.ACCENT)

@@ -1,6 +1,6 @@
 class_name VoiceChat
 extends Node
-## Talking to people nearby. Hold the talk key and everybody within about 30 meters hears you,
+## Talking to people nearby. Hold the talk key and everybody within about 100 meters hears you,
 ## friend or enemy, quieter the further away they are.
 
 enum Mode { OFF, HOLD, ALWAYS }
@@ -10,8 +10,8 @@ class Voice:
 	var place: AudioStreamPlayer3D
 	var pos := Vector3.ZERO
 
-const NEAR := 12.0 ## the loudest up to about here
-const FAR := 31.0 ## nothing left to hear from here on
+const NEAR := 18.0 ## the loudest up to about here; from there on half as loud at twice the distance
+const EDGE := 12.0 ## meters; over the last few it fades out, so nobody gets cut off
 const TAIL := 0.25 ## goes on for a moment after letting go of the key
 const SHOW := 0.5 ## seconds a name stays on the screen after somebody stops talking
 
@@ -65,7 +65,9 @@ func _process(dt: float) -> void:
 		if client.remotes.has(id) and client.remotes[id].shown:
 			v.pos = client.remotes[id].shown_pos + Vector3(0, 1.6, 0)
 		v.place.global_position = v.pos
-		v.place.volume_db = volume
+		var far := v.pos.distance_to(client.camera.global_position)
+		var fade := linear_to_db(clampf((GameConst.VOICE_REACH - far) / EDGE, 0.0001, 1.0))
+		v.place.volume_db = volume + fade
 		v.place.max_db = volume
 		v.speaker.update(dt)
 
@@ -107,7 +109,7 @@ func hear(id: int, number: int, data: PackedByteArray) -> void:
 		v.place = AudioStreamPlayer3D.new()
 		v.place.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
 		v.place.unit_size = NEAR
-		v.place.max_distance = FAR
+		v.place.max_distance = 0.0
 		v.place.attenuation_filter_cutoff_hz = 20500.0
 		v.place.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
 		add_child(v.place)

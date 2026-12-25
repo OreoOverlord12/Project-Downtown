@@ -33,7 +33,7 @@ func status_text() -> String:
 		State.REFUSED:
 			return "The router refused to open a port."
 		State.DOUBLE:
-			return "There's a second router or a shared address in the way."
+			return "A second router or a shared address blocks the port."
 	return "Asking the router to open a port..."
 
 

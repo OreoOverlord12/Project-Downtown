@@ -165,6 +165,26 @@ static func spacer(height := 0.0) -> Control:
 	return c
 
 
+## For lists that get built again when something in them is pressed: which button in there has the
+## focus, and giving it to the same one in the new list. Without this a controller gets lost.
+static func focus_place(c: Control) -> int:
+	var who := c.get_viewport().gui_get_focus_owner() if c.is_inside_tree() else null
+	return c.find_children("*", "Button", true, false).find(who) if who != null else -1
+
+
+static func focus_again(c: Control, place: int) -> void:
+	var all := c.find_children("*", "Button", true, false)
+	if place >= 0 and place < all.size():
+		(all[place] as Button).grab_focus(not InputSetup.using_pad)
+
+
+## Takes everything out of a container.
+static func empty(c: Node) -> void:
+	for n in c.get_children():
+		c.remove_child(n)
+		n.queue_free()
+
+
 static func column(gap := 10) -> VBoxContainer:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", gap)

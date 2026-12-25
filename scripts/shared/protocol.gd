@@ -57,7 +57,7 @@ enum S { ## sent by the server
 }
 
 ## A host says this to somebody who wants in at the wrong moment. The game looks again by itself then.
-const MOVING := "The match is moving to another host right now. Try again in a moment."
+const MOVING := "The match is moving to another host. Try again soon."
 
 ## The match goes to another host: the number of the next one comes along.
 enum Move {
@@ -80,6 +80,7 @@ const F_PISTOL := 64
 const F_CHARGE := 128
 const F_CAR := 256 ## holding the controller, with the car's position added
 const F_HELLFIRE := 512
+const F_SLIDE := 1024
 const F_CROUCH_SHIFT := 12 ## how far down they are, 0..15, in the top four bits
 
 # How somebody died

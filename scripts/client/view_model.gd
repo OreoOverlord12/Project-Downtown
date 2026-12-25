@@ -31,6 +31,7 @@ var _sway := Vector2.ZERO
 var _air := 0.0
 var _land := 0.0
 var _charge := 0.0
+var _slide := 0.0
 var _throw := 1.0 ## how far along a throw is, 1 = not throwing
 var _throw_time := 0.5
 var _grenade: Node3D
@@ -55,7 +56,7 @@ func _init() -> void:
 
 
 ## Puts a gun in our hands. Does nothing if it's already there.
-func set_weapon(class_index: int, d: ClassDef, g: WeaponDef, team: int, skin := 2) -> void:
+func set_weapon(class_index: int, d: ClassDef, g: WeaponDef, team: int, skin := 2, sight := 0) -> void:
 	if class_index != _class or team != _team or skin != _skin:
 		_class = class_index
 		_team = team
@@ -80,18 +81,19 @@ func set_weapon(class_index: int, d: ClassDef, g: WeaponDef, team: int, skin := 
 		m.set_shader_parameter("team_color", GameConst.cloth_color(team))
 		m.set_shader_parameter("skin", CharacterModel.SKINS[posmod(skin, CharacterModel.SKINS.size())])
 		_mesh.material_override = m
-	if g.model == _model:
+	var key := "%s/%d" % [g.model, sight]
+	if g.model == _model and weapon == _guns.get(key):
 		return
 	_model = g.model
 	if weapon != null and is_instance_valid(weapon):
 		weapon.reload_over()
 		weapon.visible = false
-	if not _guns.has(g.model):
-		var w := WeaponModel.create(g.model, team, true)
+	if not _guns.has(key):
+		var w := WeaponModel.create(g.model, team, true, sight)
 		w.shell_turn = 1.10
 		add_child(w)
-		_guns[g.model] = w
-	weapon = _guns[g.model]
+		_guns[key] = w
+	weapon = _guns[key]
 	weapon.visible = true
 	_reload_total = 0.0
 
@@ -128,6 +130,23 @@ func shell_position() -> Vector3:
 	var at := _gun * Vector3(0.03, 0.055, -0.05)
 	var k := tan(deg_to_rad(cam.fov) * 0.5) / tan(deg_to_rad(LENS) * 0.5)
 	return cam.global_transform * Vector3(at.x * k, at.y * k, at.z)
+
+
+## Where the opening of a red dot sight is on the screen: its middle, and the way from there to
+## its right and its lower edge, all as parts of the screen. Nothing if the gun has no such sight.
+func glass_on_screen() -> PackedVector2Array:
+	var cam := get_parent() as Camera3D
+	if weapon == null or cam == null or weapon.glass == Vector3.ZERO:
+		return PackedVector2Array()
+	var screen := cam.get_viewport().get_visible_rect().size
+	var tall := tan(deg_to_rad(LENS) * 0.5)
+	var spots := PackedVector2Array()
+	for v: Vector3 in [Vector3.ZERO, Vector3(weapon.glass.x, 0, 0), Vector3(0, -weapon.glass.y, 0)]:
+		var p := _gun * (weapon.sight + v + Vector3(0, 0, -weapon.deep * 0.35))
+		spots.append(Vector2(p.x / -p.z / tall * screen.y / screen.x, -p.y / -p.z / tall) * 0.5 + Vector2(0.5, 0.5))
+	spots[1] -= spots[0]
+	spots[2] -= spots[0]
+	return spots
 
 
 func fire(strength: float, interval: float) -> void:
@@ -188,7 +207,8 @@ func update(dt: float, s: PlayerState, g: WeaponDef, look: Vector2) -> void:
 	_breath += dt
 	_sway = _sway.lerp((look * 6.0).limit_length(0.8), 1.0 - exp(-9.0 * dt))
 	_run = move_toward(_run, 1.0 if s.sprinting and speed > 1.0 and _busy <= 0.0 and s.reload_t == 0 else 0.0, dt * 5.0)
-	_charge = move_toward(_charge, 1.0 if s.charging else 0.0, dt * 8.0)
+	_charge = move_toward(_charge, 1.0 if s.charging else 0.0, dt * 6.0)
+	_slide = move_toward(_slide, 1.0 if s.slide_t > 0 else 0.0, dt * 6.0)
 	var k := 0.0
 	if _reload_total > 0.0:
 		_reload += dt / _reload_total
@@ -209,17 +229,12 @@ func update(dt: float, s: PlayerState, g: WeaponDef, look: Vector2) -> void:
 	var loose := 1.0 - up * 0.85
 	# Resting place, and right in front of the eye while aiming.
 	var rest := Vector3(0.150, -0.200, -0.330)
-	var far := 0.185
 	match _model:
-		"shotgun": rest = Vector3(0.150, -0.190, -0.320); far = 0.235
-		"smg": rest = Vector3(0.140, -0.185, -0.350); far = 0.225
-		"sniper": rest = Vector3(0.155, -0.205, -0.315); far = 0.09
-		"pistol": rest = Vector3(0.085, -0.150, -0.420); far = 0.400
-	var sights := Vector3(0, 0, -far) - weapon.sight
-	if _model == "shotgun":
-		sights.y -= 0.006
-	elif _model == "pistol":
-		sights.y -= 0.004
+		"shotgun": rest = Vector3(0.150, -0.190, -0.320)
+		"smg": rest = Vector3(0.140, -0.185, -0.350)
+		"sniper": rest = Vector3(0.155, -0.205, -0.315)
+		"pistol": rest = Vector3(0.085, -0.150, -0.420)
+	var sights := Vector3(0, 0, -weapon.far) - weapon.sight
 	var at := rest.lerp(sights, up)
 	var turn := Vector3(0.012, 0.035, 0.0) * (1.0 - up)
 	# Walking, breathing, looking around, jumping and landing.
@@ -230,13 +245,23 @@ func update(dt: float, s: PlayerState, g: WeaponDef, look: Vector2) -> void:
 	at.y += (-_land * 0.040 - _air * 0.014) * loose
 	turn.x += (_air * 0.05 - _land * 0.05) * loose
 	# Running: the gun drops across the body and swings along.
-	var run := smoothstep(0.0, 1.0, maxf(_run * (1.0 - up), _charge))
+	var run := smoothstep(0.0, 1.0, _run * (1.0 - up))
 	if run > 0.0:
 		var swing := sin(_bob * 0.5)
 		var low := Vector3(0.125, -0.165, -0.360) if _model != "pistol" else Vector3(0.120, -0.190, -0.390)
 		at = at.lerp(low + Vector3(swing * 0.022, -absf(cos(_bob * 0.5)) * 0.018, 0.0), run)
 		turn = turn.lerp(Vector3(-0.30, 0.62, 0.20) + Vector3(0.0, swing * 0.06, swing * 0.05) if _model != "pistol" else Vector3(-0.62, 0.20, 0.10), run)
-		at.y -= _charge * 0.05
+	# Sliding: the gun leans over with the body.
+	if _slide > 0.0:
+		var over := smoothstep(0.0, 1.0, _slide) * loose
+		at += Vector3(-0.025, -0.012, 0.015) * over
+		turn += Vector3(0.03, 0.05, 0.30) * over
+	# Charging: the gun is tucked in on the right, and every heavy step shakes it.
+	var charge := smoothstep(0.0, 1.0, _charge)
+	if charge > 0.0:
+		var stomp := absf(cos(_bob * 0.5))
+		at = at.lerp(Vector3(0.225, -0.205 - stomp * 0.022, -0.270 + stomp * 0.010), charge)
+		turn = turn.lerp(Vector3(0.62 + stomp * 0.05, -0.02, -0.16 + sin(_bob * 0.5) * 0.05), charge)
 	# Reloading: tip the gun so the other hand can get at it.
 	at += (Vector3(-0.040, 0.080, -0.010) if _model != "shotgun" else Vector3(-0.05, 0.085, -0.03)) * tuck
 	turn += (Vector3(0.20, 0.22, -0.55) if _model != "shotgun" else Vector3(0.12, 0.35, -1.15)) * tuck
@@ -290,8 +315,20 @@ func _hands(k: float, busy: float, up: float) -> void:
 		# The hands always reach the gun, however far away it is: the forearm comes from where
 		# the shoulder would be, and the upper arm hangs below the picture.
 		var fore := ((SHOULDER_L if s == 0 else SHOULDER_R) + low - at.origin).normalized()
+		var upper := Vector3(-0.2 if s == 0 else 0.2, -0.75, 0.6)
+		if s == 0 and _charge > 0.0:
+			# The left arm braced across in front, fist closed, elbow and shoulder first.
+			var brace := smoothstep(0.0, 1.0, _charge)
+			var stomp := absf(cos(_bob * 0.5)) * 0.020
+			var way := Vector3(-0.90, -0.10, -0.28)
+			at = WeaponModel.between(at, fist_at(Vector3(-0.010, -0.158 - stomp, -0.330), -way), brace, Vector3(-0.06, -0.03, 0.0))
+			fore = fore.lerp(way, brace).normalized()
+			upper = upper.lerp(Vector3(-0.35, -0.45, 1.0), brace)
+			left.from = _model + "/l"
+			left.to = FIST
+			left.part = brace
 		var elbow := at.origin + fore * _j[arm + 1].distance_to(_j[arm + 2])
-		var shoulder := elbow + Vector3(-0.2 if s == 0 else 0.2, -0.75, 0.6).normalized() * _j[arm].distance_to(_j[arm + 1])
+		var shoulder := elbow + upper.normalized() * _j[arm].distance_to(_j[arm + 1])
 		_p[arm - 1] = shoulder - (_j[arm] - _j[arm - 1])
 		_reach(s, at, elbow - shoulder, body, 0.0)
 	_bend_fingers(0, left)

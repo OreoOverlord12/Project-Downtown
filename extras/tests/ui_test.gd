@@ -35,7 +35,7 @@ func _ready() -> void:
 	await open_page(1); b = slot("Jump", 0); await bring(b); click(center(b)); await frames(2); key(KEY_F); await frames(5); page._on_save(); await frames(2)
 	var e := InputEventKey.new(); e.physical_keycode = KEY_F; e.pressed = true; ok("after Save the game listens to F", InputMap.event_is_action(e, "jump")); e.physical_keycode = KEY_SPACE; ok("and not to Space", not InputMap.event_is_action(e, "jump"))
 	Settings.binds.clear(); Settings.load_file(); ok("saved in the file", InputSetup.binds("jump", 0) == ["k:F"])
-	await open_page(1); for q: Button in page.find_children("*", "Button", true, false): if q.text.begins_with("Put these back"): await bring(q); click(center(q)); break
+	await open_page(1); for q: Button in page.find_children("*", "Button", true, false): if q.text == "Reset to default": await bring(q); click(center(q)); break
 	await frames(4); ok("reset button", InputSetup.binds("jump", 0) == ["k:Space"]); page._on_save()
 	print("controller"); await open_page(2); b = slot("Reload", 0); await bring(b); click(center(b)); await frames(2); var j := InputEventJoypadButton.new(); j.button_index = JOY_BUTTON_RIGHT_SHOULDER; j.pressed = true; get_viewport().push_input(j, true); await frames(5); ok("reload on RB: " + str(InputSetup.binds("reload", 1)), InputSetup.binds("reload", 1) == ["b:10"])
 	b = slot("Jump", 1); await bring(b); click(center(b)); await frames(2); var a := InputEventJoypadMotion.new(); a.axis = JOY_AXIS_TRIGGER_LEFT; a.axis_value = 0.9; get_viewport().push_input(a, true); await frames(5); ok("trigger can be used: " + page._notice.text, InputSetup.binds("jump", 1) == ["b:0", "a:4+"] and InputSetup.binds("aim", 1).is_empty()); page._on_cancel()

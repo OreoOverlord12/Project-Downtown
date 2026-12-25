@@ -3,9 +3,16 @@ shader_type canvas_item;
 // magenta while it's on) turn into hot orange shapes. Heads are drawn in violet and turn into
 // a bright red. Nothing else in the city has such colors.
 
+uniform vec2 lens_at = vec2(0.0); // where the glass of a red dot sight is, see people.gdshaderinc
+uniform vec4 lens_turn = vec4(0.0);
 uniform sampler2D screen : hint_screen_texture, filter_linear, repeat_disable;
 
 void fragment() {
+	vec2 p = SCREEN_UV - lens_at;
+	vec2 q = abs(vec2(dot(lens_turn.xy, p), dot(lens_turn.zw, p)));
+	if (max(q.x, q.y) >= 1.0) {
+		discard;
+	}
 	vec3 c = textureLod(screen, SCREEN_UV, 0.0).rgb;
 	float hot = smoothstep(0.12, 0.45, min(c.r, c.b) - c.g);
 	float light = dot(c, vec3(0.3, 0.59, 0.11));

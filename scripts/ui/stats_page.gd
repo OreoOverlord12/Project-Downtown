@@ -267,7 +267,7 @@ func _draw() -> void:
 	_view = null
 	_summary.text = ""
 	if _pages.is_empty():
-		_holder.add_child(_empty("Nothing here yet.\nPlay a match, and it shows up here as soon as it's over or you leave it."))
+		_holder.add_child(_empty("No matches yet.\nEvery match is added when it ends."))
 		return
 	var n := _stats.people.size()
 	_summary.text = "%d %s  ·  %s  ·  %d real %s" % [_stats.matches, "match" if _stats.matches == 1 else "matches", _long_time(_stats.seconds), n, "player" if n == 1 else "players"]
@@ -303,10 +303,10 @@ func _players() -> Array[LogStats.Player]:
 
 func _whose() -> String:
 	if _who == LogStats.Who.BOTS:
-		return "All bots counted together."
+		return "All bots together."
 	if _code != "":
 		return "Only player %s." % PlayerCode.pretty(_code)
-	return "Every player counts the same, however much they played."
+	return "Average per player."
 
 
 func _classes_tab(page: Control) -> void:
@@ -318,21 +318,21 @@ func _classes_tab(page: Control) -> void:
 		rows.append(["All classes" if c < 0 else _stats.classes[c], _two(r.kd_people), _two(r.kd_bots), _two(r.per_minute), _clock(r.life),
 			str(r.spawns), _percent(r.picked) if c >= 0 else "", _percent(r.heads), _percent(r.wins)])
 	page.add_child(_table([["", ""],
-		["K/D, players", "Kills for every death in fights with real players"],
-		["K/D, bots", "Kills for every death in fights with bots"],
+		["K/D, players", "Kills per death against real players"],
+		["K/D, bots", "Kills per death against bots"],
 		["Kills/min", "While alive"],
-		["Time alive", "How long they last after a spawn"],
-		["Spawns", "How often this class was played, all players together"],
-		["Picked", "How often they go for this class when they spawn"],
-		["Headshots", "Part of the kills with a gun"],
-		["Wins", "Finished matches in which this was the class they played most"]], rows, 0))
+		["Time alive", "Average time from spawn to death"],
+		["Spawns", "All players together"],
+		["Picked", "Share of all spawns"],
+		["Headshots", "Share of gun kills"],
+		["Wins", "Finished matches with this as the most played class"]], rows, 0))
 	page.add_child(Kit.spacer(6))
-	page.add_child(_title("Specials", "How often they get used, and how many kills one of them brings."))
+	page.add_child(_title("Specials", "Use and kills per use."))
 	rows = []
 	for c in _stats.classes.size():
 		var r := _stats.row(players, _against, c)
 		rows.append([_stats.classes[c], _left(String(_specials.get(_stats.classes[c], ""))), "every %s" % _clock(r.use_every) if not is_nan(r.use_every) else "-", _two(r.per_use)])
-	page.add_child(_table([["", ""], ["", ""], ["Used", "Counting only the time they were alive"], ["Kills per use", ""]], rows, -1, [1.0, 1.0, 1.0, 1.0], true))
+	page.add_child(_table([["", ""], ["", ""], ["Used", "Only time alive"], ["Kills per use", ""]], rows, -1, [1.0, 1.0, 1.0, 1.0], true))
 
 
 func _kills_tab(page: Control) -> void:
@@ -344,7 +344,7 @@ func _kills_tab(page: Control) -> void:
 	var left := Kit.column(6)
 	left.custom_minimum_size.x = 500
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left.add_child(_title("Who beats who", "How often the class on the left wins. Every fight counts the same."))
+	left.add_child(_title("Who beats who", "Win rate of the class on the left."))
 	var grid := GridContainer.new()
 	grid.columns = _stats.classes.size() + 1
 	grid.add_theme_constant_override("h_separation", 3)
@@ -425,7 +425,7 @@ func _duel(f: Vector2i, mirror: bool) -> Control:
 func _heat_tab(page: Control) -> void:
 	var plan := MapPlan.of(_map)
 	if plan == null:
-		page.add_child(_empty("There's no picture of this map."))
+		page.add_child(_empty("No picture of this map."))
 		return
 	_floor = clampi(_floor, 0, plan.floor_names.size() - 1)
 	var line := HBoxContainer.new()
@@ -547,22 +547,22 @@ func _point_at(spot: Vector2) -> void:
 		_here.text = "Nothing to show for this choice."
 		return
 	if spot == Vector2.INF:
-		_here.text = ["Point at a spot to see how much of their time they spend there.", "Point at a spot to see how often somebody walks through.",
-			"Where they stood when they got a kill, without RC cars, decoys and grenades. Point at a spot to count.", "Where they died. Point at a spot to count."][_show]
+		_here.text = ["Point at a spot: share of time spent there.", "Point at a spot: times walked through.",
+			"Position of the shooter. Guns only. Point at a spot to count.", "Position of the victim. Point at a spot to count."][_show]
 		return
 	var n := _heat.around(_heat_grid, spot.x, spot.y, HeatView.REACH)
 	match _show:
-		HeatMap.Show.TIME: _here.text = "%.1f%% of their time is spent within %d meters of here." % [100.0 * n / all, int(HeatView.REACH)]
-		HeatMap.Show.PATHS: _here.text = "Somebody walked through here about %d times." % roundi(_heat.around(_heat_grid, spot.x, spot.y, 0.9) / 3.2)
-		HeatMap.Show.KILLS: _here.text = "%d of %d kills were made within %d meters of here." % [roundi(n), roundi(all), int(HeatView.REACH)]
-		HeatMap.Show.DEATHS: _here.text = "%d of %d deaths were within %d meters of here." % [roundi(n), roundi(all), int(HeatView.REACH)]
+		HeatMap.Show.TIME: _here.text = "%.1f%% of the time within %d m." % [100.0 * n / all, int(HeatView.REACH)]
+		HeatMap.Show.PATHS: _here.text = "Walked through about %d times." % roundi(_heat.around(_heat_grid, spot.x, spot.y, 0.9) / 3.2)
+		HeatMap.Show.KILLS: _here.text = "%d of %d kills within %d m." % [roundi(n), roundi(all), int(HeatView.REACH)]
+		HeatMap.Show.DEATHS: _here.text = "%d of %d deaths within %d m." % [roundi(n), roundi(all), int(HeatView.REACH)]
 
 
 # --- Players ----------------------------------------------------------------------------------------
 
 
 func _players_tab(page: Control) -> void:
-	page.add_child(_title("Players", "Every copy of the game has its own random code. It stays the same when somebody changes their name, and nobody sees it during a match. Click one to see only them."))
+	page.add_child(_title("Players", "Every player has a random code that doesn't depend on the name. Click a code to filter."))
 	var list := _stats.people.values()
 	list.sort_custom(func(a: LogStats.Player, b: LogStats.Player) -> bool: return a.matches > b.matches)
 	var rows: Array[Array] = []
@@ -580,9 +580,9 @@ func _players_tab(page: Control) -> void:
 		pick.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		rows.append([pick, str(p.matches), _long_time(_stats.total(p).ticks * GameConst.DT), _stats.classes[f] if f >= 0 else "-", _two(r.kd_people), _two(r.kd_bots), _two(r.per_minute), _percent(r.wins)])
 	if rows.is_empty():
-		page.add_child(Kit.note("No real players in these matches."))
+		page.add_child(Kit.note("No real players."))
 		return
-	page.add_child(_table([["Code", ""], ["Matches", ""], ["Time played", "While alive, all matches together"], ["Plays most", ""], ["K/D, players", ""], ["K/D, bots", ""], ["Kills/min", "While alive"], ["Wins", ""]], rows))
+	page.add_child(_table([["Code", ""], ["Matches", ""], ["Time played", "Time alive"], ["Plays most", ""], ["K/D, players", ""], ["K/D, bots", ""], ["Kills/min", "While alive"], ["Wins", ""]], rows))
 
 
 # --- Building blocks ---------------------------------------------------------------------------------
@@ -686,7 +686,7 @@ static func _long_time(seconds: float) -> String:
 
 func _on_save() -> void:
 	_saved_to = LogBook.export()
-	_notice.text = "Saved as %s in this folder: %s" % [_saved_to.get_file(), _saved_to.get_base_dir()] if _saved_to != "" else "That didn't work. Is the disk full?"
+	_notice.text = "Saved as %s in this folder: %s" % [_saved_to.get_file(), _saved_to.get_base_dir()] if _saved_to != "" else "Saving failed. Check the disk space."
 	_show_file.visible = _saved_to != ""
 	(_notice.get_parent() as Control).visible = true
 

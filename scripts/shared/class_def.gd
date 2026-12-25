@@ -19,6 +19,8 @@ enum Ability { RC_CAR, CHARGE, DECOY, HELLFIRE }
 @export_range(1.0, 20.0, 0.1) var walk_speed := 5.0
 ## Speed while holding sprint.
 @export_range(1.0, 20.0, 0.1) var sprint_speed := 7.0
+## Crouching while sprinting starts a slide.
+@export var can_slide := true
 ## Size of the area bullets can hit. Bigger is easier to hit.
 @export_range(0.2, 1.0, 0.01) var body_radius := 0.30
 @export_range(1.0, 2.5, 0.01) var body_height := 1.80
@@ -49,6 +51,8 @@ enum Ability { RC_CAR, CHARGE, DECOY, HELLFIRE }
 @export var ability_range := 4.0
 ## Decoy: how many copies run off at once.
 @export_range(1, 5, 1) var ability_count := 1
+## Charge: how fast the way he runs can be turned, in degrees per second. 0 means no limit.
+@export_range(0.0, 720.0, 1.0) var ability_turn := 0.0
 ## Charge: how much damage you shrug off while it lasts. 0.667 means only a third gets through.
 @export_range(0.0, 1.0, 0.001) var ability_armor := 0.0
 ## Hellfire: a shot through the scope that misses somebody's body by less than this many meters
@@ -72,6 +76,11 @@ func first_wait_ticks() -> int:
 
 func duration_ticks() -> int:
 	return maxi(1, roundi(ability_duration * GameConst.TICK_RATE))
+
+
+## How far a charge can turn per tick, in the units of PlayerCmd.yaw_q.
+func turn_step() -> int:
+	return roundi(ability_turn / 360.0 * 65536.0 * GameConst.DT) if ability_turn > 0.0 else 32768
 
 
 func height(crouch: float) -> float:

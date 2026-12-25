@@ -15,6 +15,7 @@ const DEFAULTS := {
 	"class_index": 0,
 	"look": -1, ## skin color and age, -1 = pick one on the first start
 	"number": -1, ## on the shirt, -1 = pick one on the first start
+	"sights": {}, ## what is on which gun, see Sights
 	"rules": RULES,
 	"news_seen": "", ## the version whose "What's new" was last closed
 	"join_address": "",
@@ -43,6 +44,7 @@ const DEFAULTS := {
 	"chat": true,
 	"voice": 1, ## 0 = off, 1 = hold a key to talk, 2 = always on
 	"voice_volume": 1.0,
+	"noise_filter": true,
 	"microphone": "", ## empty = whatever the computer uses
 	"window_mode": 1, ## 0 = window, 1 = full screen
 	"sync": Sync.NO_TEARING,

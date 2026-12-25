@@ -31,7 +31,7 @@ void fragment() {
 	}
 	ALBEDO = shown(c);
 	EMISSION = shown(e);
-	if (heat > 0.5) {
+	if (looks_hot(SCREEN_UV)) {
 		// Pure magenta: the infrared filter turns this into a hot shape. Heads are more of a
 		// violet, which it shows as bright red.
 		float warm = 0.55 + 0.45 * clamp(dot(NORMAL, VIEW), 0.0, 1.0);

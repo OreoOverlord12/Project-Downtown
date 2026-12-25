@@ -18,6 +18,15 @@ global uniform vec3 air_size;
 
 uniform vec4 team_color : source_color = vec4(1.0);
 uniform float heat = 0.0; // 1 while seen through the infrared scope
+// With an infrared red dot sight only what is behind its glass looks hot. Zeros: everything.
+uniform vec2 lens_at = vec2(0.0);
+uniform vec4 lens_turn = vec4(0.0);
+
+bool looks_hot(vec2 screen_spot) {
+	vec2 p = screen_spot - lens_at;
+	vec2 q = abs(vec2(dot(lens_turn.xy, p), dot(lens_turn.zw, p)));
+	return heat > 0.5 && max(q.x, q.y) < 1.0;
+}
 uniform float shield = 0.0; // 1 right after spawning
 varying vec3 air_spot;
 varying vec3 paint;

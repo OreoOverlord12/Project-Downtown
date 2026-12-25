@@ -22,10 +22,10 @@ const BIGGEST := 1_000_000_000
 const ROOTS := "res://scripts/update/roots.crt"
 const YES := 42 ## the answer to "are you version so-and-so?"
 
-const TRY_AGAIN := "The download didn't work. Check your internet connection and try again."
-const BROKEN := "The download arrived damaged, so I threw it away. Your game is still fine."
-const NO_PLACE := "I can't replace the game in this folder. Move the game's folder somewhere like Documents or the desktop, or download the new version yourself."
-const NO_START := "The new version doesn't start on this computer, so I kept the one you have."
+const TRY_AGAIN := "Download failed. Check your internet and try again."
+const BROKEN := "The download was damaged and has been deleted. The installed game is unchanged."
+const NO_PLACE := "No permission to change this folder. Move the game to Documents or the desktop, or download the new version from the website."
+const NO_START := "The new version doesn't start on this PC. The old one was kept."
 
 var version := "" ## the newest one, if it's newer than ours
 var busy := false
@@ -276,7 +276,7 @@ func _unpack() -> String:
 	out.close()
 	if not stored or FileAccess.get_size(fresh) != data.size():
 		DirAccess.remove_absolute(fresh)
-		return "There isn't enough room on the disk for the new version."
+		return "Not enough disk space for the update."
 	if OS.get_name() == "Linux":
 		FileAccess.set_unix_permissions(fresh, FileAccess.UNIX_READ_OWNER | FileAccess.UNIX_WRITE_OWNER | FileAccess.UNIX_EXECUTE_OWNER
 			| FileAccess.UNIX_READ_GROUP | FileAccess.UNIX_EXECUTE_GROUP | FileAccess.UNIX_READ_OTHER | FileAccess.UNIX_EXECUTE_OTHER)
@@ -335,7 +335,7 @@ func _installed(why: String) -> void:
 		args.append_array(OS.get_cmdline_user_args())
 	if OS.create_process(_exe, args) <= 0:
 		busy = false
-		failed.emit("The new version is in place. Close the game and start it again.")
+		failed.emit("Update installed. Restart the game.")
 		return
 	restarting.emit()
 

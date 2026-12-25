@@ -5,7 +5,7 @@ extends Control
 
 signal deployed(index: int)
 signal cancelled
-signal look_changed
+signal look_changed ## or what is on a gun
 
 var _defs: Array[ClassDef]
 var _team := 0
@@ -22,6 +22,8 @@ var _cards: Array[Button] = []
 var _swatches: Array[Button] = []
 var _views: Array[SubViewport] = []
 var _pose := CharacterModel.Pose.new()
+var _center := CenterContainer.new()
+var _on_top: Control ## the weapons page or a class's numbers
 
 
 static func create(defs: Array[ClassDef], team: int, current: int, look: int, first := false) -> ClassPicker:
@@ -41,7 +43,7 @@ func _ready() -> void:
 	shade.color = Color(Kit.INK, 0.72)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(shade)
-	var center := CenterContainer.new()
+	var center := _center
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
 	var col := Kit.column(14)
@@ -57,11 +59,18 @@ func _ready() -> void:
 	col.add_child(_look_row())
 	_deploy = Kit.button("Deploy", _go, true)
 	_deploy.custom_minimum_size = Vector2(320, 62)
-	_deploy.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_deploy.add_theme_font_size_override("font_size", 32)
-	col.add_child(_deploy)
-	var how := "Press 1-4 or click to pick, Enter to deploy." if not InputSetup.using_pad else "A picks, X deploys."
-	how += " You can switch any time with %s." % InputSetup.hint("pick_class") if _first else " Changes right away at your base, anywhere else with your next respawn."
+	var weapons := Kit.button("Weapons", _open_weapons)
+	weapons.custom_minimum_size = Vector2(150, 62)
+	weapons.add_theme_font_size_override("font_size", 26)
+	var balance := Kit.spacer(62) # keeps Deploy in the middle
+	balance.size_flags_horizontal = Control.SIZE_FILL
+	balance.custom_minimum_size.x = 150
+	var line := Kit.line_of([balance, _deploy, weapons], 14)
+	line.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_child(line)
+	var how := "1-4: pick. Enter: deploy." if not InputSetup.using_pad else "A: pick. X: deploy. Y: info."
+	how += " %s: switch class later." % InputSetup.hint("pick_class") if _first else " Changes at once in your base, otherwise on respawn."
 	_how = how
 	_hint = Kit.label(how, 20, Kit.DIM)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -98,7 +107,7 @@ func show_waiting(dead: bool, seconds: float) -> void:
 	if left == _seconds:
 		return
 	_seconds = left
-	_hint.text = "Take your time. You won't go back in until you press Deploy." if dead else _how
+	_hint.text = "You respawn when you press Deploy." if dead else _how
 	_name_button()
 
 
@@ -109,7 +118,7 @@ func _go() -> void:
 func _card(i: int) -> Control:
 	var d := _defs[i]
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(278, 436)
+	b.custom_minimum_size = Vector2(278, 404)
 	b.add_theme_stylebox_override("focus", Kit.outline(Color(Kit.TEXT, 0.75), 10) if InputSetup.using_pad else StyleBoxEmpty.new())
 	b.pressed.connect(func() -> void:
 		Sfx.play("ui_click")
@@ -134,13 +143,63 @@ func _card(i: int) -> Control:
 	v.add_child(_meter("Speed", (d.sprint_speed - 4.4) / 5.1, "%.1f" % d.sprint_speed))
 	v.add_child(Kit.spacer(2))
 	v.add_child(Kit.label(d.primary.display_name, 20, Kit.DIM, Kit.semi))
-	v.add_child(Kit.label(d.ability_name, 20, Kit.TEXT, Kit.semi))
-	var n := Kit.note(d.ability_text, Kit.DIM, 17)
+	var info := Kit.button("Info", func() -> void: _open_info(i))
+	info.custom_minimum_size = Vector2(62, 28)
+	info.add_theme_font_size_override("font_size", 18)
+	for state: String in ["normal", "hover", "pressed"]:
+		info.add_theme_stylebox_override(state, Kit.box(Kit.FIELD_HOVER if state == "normal" else Kit.LINE, 14, 12, 1, Color(Kit.DIM, 0.6)))
+	v.add_child(Kit.line_of([Kit.label(d.ability_name, 20, Kit.TEXT, Kit.semi), Kit.spacer(), info]))
+	var n := Kit.note(d.ability_text, Kit.DIM, 18)
 	n.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	n.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	v.add_child(n)
 	for c in v.find_children("*", "Control", true, false):
 		(c as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+	info.mouse_filter = Control.MOUSE_FILTER_STOP
 	return b
+
+
+# --- Pages on top of this one ------------------------------------------------------------------
+
+func _open_info(i: int) -> void:
+	if _on_top != null:
+		return
+	var page := ClassInfo.create(_defs[i])
+	page.closed.connect(_close_top)
+	_put_on_top(page)
+
+
+func _open_weapons() -> void:
+	if _on_top != null:
+		return
+	var back := ColorRect.new()
+	back.color = Kit.INK
+	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var room := MarginContainer.new()
+	room.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for side: String in ["left", "right", "top", "bottom"]:
+		room.add_theme_constant_override("margin_" + side, 28)
+	back.add_child(room)
+	var page := WeaponsPage.create(_defs, _team, _current)
+	page.saved.connect(func() -> void: _set_look(_look))
+	page.finished.connect(_close_top)
+	room.add_child(page)
+	_put_on_top(back)
+
+
+## Nothing behind it can get the focus while it's open.
+func _put_on_top(page: Control) -> void:
+	_on_top = page
+	add_child(page)
+	_center.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
+
+
+func _close_top() -> void:
+	if _on_top != null:
+		_center.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_INHERITED
+		_on_top.queue_free()
+		_on_top = null
+		_cards[_current].grab_focus(not InputSetup.using_pad)
 
 
 ## Younger or older, the skin color and the number on the shirt. The same for every class.
@@ -205,7 +264,7 @@ func _set_look(look: int) -> void:
 	_paint_swatches()
 	for i in _models.size():
 		var old := _models[i]
-		var m := CharacterModel.create(i, _defs[i], _team, _look, GameClient.wanted_number())
+		var m := CharacterModel.create(i, _defs[i], _team, _look, GameClient.wanted_number(), MySights.all())
 		old.get_parent().add_child(m)
 		m.rotation = old.rotation
 		old.queue_free()
@@ -261,7 +320,7 @@ func _portrait(i: int, d: ClassDef) -> Control:
 	env.environment.ambient_light_color = Color(0.75, 0.80, 0.90)
 	env.environment.ambient_light_energy = 0.55
 	world.add_child(env)
-	var model := CharacterModel.create(i, d, _team, _look, GameClient.wanted_number())
+	var model := CharacterModel.create(i, d, _team, _look, GameClient.wanted_number(), MySights.all())
 	_pose.flags = Protocol.F_ALIVE | Protocol.F_GROUND
 	world.add_child(model)
 	model.rotation.y = 0.5
@@ -281,11 +340,17 @@ func _process(dt: float) -> void:
 ## Enter always deploys, even while a class or another button is highlighted. Only the number
 ## box keeps it for itself.
 func _input(event: InputEvent) -> void:
+	if _on_top != null:
+		return
 	var go := false
 	if event is InputEventKey and event.pressed and not event.echo:
 		go = (event as InputEventKey).keycode in [KEY_ENTER, KEY_KP_ENTER] and not _number_field.has_focus()
 	elif event is InputEventJoypadButton and event.pressed:
 		go = (event as InputEventJoypadButton).button_index == JOY_BUTTON_X
+		if (event as InputEventJoypadButton).button_index == JOY_BUTTON_Y:
+			get_viewport().set_input_as_handled()
+			_open_info(_current)
+			return
 	if go:
 		get_viewport().set_input_as_handled()
 		Sfx.play("ui_click")
@@ -293,6 +358,8 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _on_top != null:
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var n: int = (event as InputEventKey).physical_keycode - KEY_1
 		if n >= 0 and n < _defs.size():

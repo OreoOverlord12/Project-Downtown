@@ -8,7 +8,9 @@ const MOST_GAIN := 14.0
 const LEAST := 0.0022 ## quieter than this is never speech
 const STAND_OUT := 2.6 ## speech is this much louder than the room
 const START := 2 ## pieces in a row that have to be loud, so a click of the mouse isn't speech
-const HOLD := 10 ## pieces that still count after it gets quiet, so words keep their endings
+const VOWEL := 0.60 ## with the noise filter, two of the last three pieces need a vowel this clear
+const KEEP := 4 ## pieces from just before the speech that go out as well, so no word loses its start
+const HOLD := 14 ## pieces that still count after it gets quiet, so words keep their endings
 const WINDOW := 20 ## pieces; the noise of the room is the quietest moment of the last few windows
 const MOST_WAITING := 0.24 ## seconds; after a hiccup, older sound than this is dropped
 
@@ -27,6 +29,9 @@ var _voice := 0.05 ## how loud it is when somebody does
 var _gain := 2.0
 var _hold := 0
 var _run := 0
+var _filter := NoiseFilter.new()
+var _flow := PackedFloat32Array() ## the finished sound; its end belongs to the next piece as well
+var _vowels := 0 ## one bit for each of the last pieces
 var _kept: Array[PackedByteArray] = [] ## what came just before the speech, so no word loses its start
 
 
@@ -58,6 +63,10 @@ func open() -> bool:
 	_kept.clear()
 	_hold = 0
 	_run = 0
+	_vowels = 0
+	_filter = NoiseFilter.new()
+	_flow.clear()
+	_flow.resize(VoiceCode.LEAD * 2)
 	speaking = false
 	return true
 
@@ -94,7 +103,7 @@ func listen(on: bool, by_itself := false) -> Array[PackedByteArray]:
 		_raw = _raw.slice(_block)
 		if by_itself and not speaking:
 			_kept.append(data)
-			if _kept.size() > START:
+			if _kept.size() > (KEEP if Settings.flag("noise_filter") else START):
 				_kept.pop_front()
 		elif by_itself or on:
 			out.append_array(_kept)
@@ -104,26 +113,20 @@ func listen(on: bool, by_itself := false) -> Array[PackedByteArray]:
 
 
 func _make(raw: PackedVector2Array) -> PackedByteArray:
-	var x := convert_rate(raw, VoiceCode.PIECE + _margin * 2)
+	var x := convert_rate(raw, VoiceCode.PIECE + _margin * 2).slice(_margin, _margin + VoiceCode.PIECE)
+	var filtered := Settings.flag("noise_filter")
+	var room := 0.0
+	if filtered:
+		_measure_room(_loudness(x))
+		room = _noise
+		x = _filter.clean(x)
+	_flow.append_array(x)
 	# How loud is it?
-	var sum := 0.0
-	for i in range(_margin, _margin + VoiceCode.PIECE):
-		sum += x[i] * x[i]
-	var loud := sqrt(sum / VoiceCode.PIECE)
-	# People leave little gaps when they talk, so the quietest moment is the noise of the room.
-	_lows[-1] = minf(_lows[-1], loud)
-	_window += 1
-	if _window >= WINDOW:
-		_window = 0
-		_lows.pop_front()
-		_lows.append(loud)
-	_noise = minf(_lows.min(), 0.05)
-	_run = _run + 1 if loud > maxf(_noise * STAND_OUT, LEAST) else 0
-	if _run >= START or (_run > 0 and _hold > 0):
-		_hold = HOLD
-		_voice = lerpf(_voice, loud, 0.20 if loud > _voice else 0.03)
-	elif _hold > 0:
-		_hold -= 1
+	var loud := _loudness(x)
+	if filtered:
+		_notice_vowels(loud, room)
+	else:
+		_notice_loudness(loud)
 	speaking = _hold > 0
 	# Quiet microphones get louder, loud ones quieter, a little at a time and never too much.
 	var goal := clampf(GOAL / maxf(_voice, 0.001), 0.5, MOST_GAIN)
@@ -134,7 +137,7 @@ func _make(raw: PackedVector2Array) -> PackedByteArray:
 	pcm.resize(VoiceCode.WHOLE * 2)
 	var step := (_gain - gain) / VoiceCode.WHOLE
 	for i in VoiceCode.WHOLE:
-		var v := x[_margin - VoiceCode.LEAD + i] * gain
+		var v := _flow[i] * gain
 		gain += step
 		# Sudden loud bits get pressed down gently instead of crackling.
 		if v > 0.5:
@@ -142,7 +145,48 @@ func _make(raw: PackedVector2Array) -> PackedByteArray:
 		elif v < -0.5:
 			v = 0.45 * exp((0.5 + v) / 0.45) - 0.95
 		pcm.encode_s16(i * 2, int(v * 32767.0))
+	_flow = _flow.slice(VoiceCode.PIECE)
 	return VoiceCode.pack(pcm)
+
+
+## With the noise filter: it's speech once there are vowels in it.
+func _notice_vowels(loud: float, room: float) -> void:
+	var clear := _filter.voiced > VOWEL and loud > maxf(LEAST * 0.6, room * 0.80)
+	_vowels = (_vowels << 1 | int(clear)) & 7
+	if _vowels in [3, 5, 6, 7] or (_hold > 0 and clear):
+		_hold = HOLD
+		_voice = lerpf(_voice, loud, 0.20 if loud > _voice else 0.03)
+	elif _hold > 0:
+		_hold -= 1
+
+
+## Without it: whatever is louder than the room for a moment.
+func _notice_loudness(loud: float) -> void:
+	_measure_room(loud)
+	_run = _run + 1 if loud > maxf(_noise * STAND_OUT, LEAST) else 0
+	if _run >= START or (_run > 0 and _hold > 0):
+		_hold = HOLD
+		_voice = lerpf(_voice, loud, 0.20 if loud > _voice else 0.03)
+	elif _hold > 0:
+		_hold -= 1
+
+
+static func _loudness(sound: PackedFloat32Array) -> float:
+	var sum := 0.0
+	for v in sound:
+		sum += v * v
+	return sqrt(sum / sound.size())
+
+
+func _measure_room(loud: float) -> void:
+	# People leave little gaps when they talk, so the quietest moment is the noise of the room.
+	_lows[-1] = minf(_lows[-1], loud)
+	_window += 1
+	if _window >= WINDOW:
+		_window = 0
+		_lows.pop_front()
+		_lows.append(loud)
+	_noise = minf(_lows.min(), 0.05)
 
 
 ## Makes "count" samples in one channel out of a recording with any number of samples per second.

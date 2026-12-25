@@ -5,6 +5,7 @@ extends RefCounted
 
 var jumped := false
 var landed := 0.0 ## fall speed, 0 if we didn't land
+var slid := false ## a slide began
 
 var fired := false
 var spread := 0.0 ## of that shot, in degrees
@@ -33,6 +34,7 @@ var car_bump := 0.0
 func clear() -> void:
 	jumped = false
 	landed = 0.0
+	slid = false
 	fired = false
 	spread = 0.0
 	dry_fire = false

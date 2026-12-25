@@ -12,6 +12,9 @@ var coyote := 0
 var jump_buffer := 0
 var crouch := 0 ## 0 = standing .. CROUCH_TICKS = all the way down
 var sprinting := false
+var slides := false ## whether this player can slide at all: some classes and all bots don't
+var slide_t := 0 ## ticks left of a slide
+var slide_wait := 0 ## ticks until the next one can begin
 
 var slot := 0 ## 0 = main gun, 1 = pistol
 var ammo := 0 ## in the main gun
@@ -34,6 +37,7 @@ var ability_t := 0 ## time left of a running ability
 
 # Bob's charge
 var charging := false
+var charge_yaw := 0 ## which way he runs, 0..65535 like in PlayerCmd
 var charge_blocked := 0
 
 # Jim's RC car
@@ -55,6 +59,9 @@ func reset(p_pos: Vector3, d: ClassDef, p_team: int) -> void:
 	jump_buffer = 0
 	crouch = 0
 	sprinting = false
+	slides = d.can_slide
+	slide_t = 0
+	slide_wait = 0
 	slot = 0
 	ammo = d.primary.magazine
 	pistol_ammo = d.secondary.magazine
@@ -72,6 +79,7 @@ func reset(p_pos: Vector3, d: ClassDef, p_team: int) -> void:
 	ability_cd = d.first_wait_ticks()
 	ability_t = 0
 	charging = false
+	charge_yaw = 0
 	charge_blocked = 0
 	car_on = false
 	car_pos = Vector3.ZERO
@@ -91,6 +99,9 @@ func copy_from(o: PlayerState) -> void:
 	jump_buffer = o.jump_buffer
 	crouch = o.crouch
 	sprinting = o.sprinting
+	slides = o.slides
+	slide_t = o.slide_t
+	slide_wait = o.slide_wait
 	slot = o.slot
 	ammo = o.ammo
 	pistol_ammo = o.pistol_ammo
@@ -108,6 +119,7 @@ func copy_from(o: PlayerState) -> void:
 	ability_cd = o.ability_cd
 	ability_t = o.ability_t
 	charging = o.charging
+	charge_yaw = o.charge_yaw
 	charge_blocked = o.charge_blocked
 	car_on = o.car_on
 	car_pos = o.car_pos
@@ -147,6 +159,7 @@ func shown_flags() -> int:
 	if slot == 1: flags |= Protocol.F_PISTOL
 	if charging: flags |= Protocol.F_CHARGE
 	if car_on: flags |= Protocol.F_CAR
+	if slide_t > 0: flags |= Protocol.F_SLIDE
 	return flags
 
 
@@ -154,11 +167,13 @@ func write(b: StreamPeerBuffer) -> void:
 	Wire.put_vec3(b, pos)
 	Wire.put_vec3(b, vel)
 	b.put_u16((1 if on_ground else 0) | (2 if sprinting else 0) | (4 if slot == 1 else 0) | (8 if charging else 0) | (16 if car_on else 0) | (32 if car_ground else 0) | (64 if team == 1 else 0)
-		| (128 if closing else 0) | (256 if pump else 0))
+		| (128 if closing else 0) | (256 if pump else 0) | (512 if slides else 0))
 	b.put_u16(buttons)
 	b.put_u8(coyote)
 	b.put_u8(jump_buffer)
 	b.put_u8(crouch)
+	b.put_u8(slide_t)
+	b.put_u8(slide_wait)
 	b.put_u8(ammo)
 	b.put_u8(pistol_ammo)
 	b.put_u8(mini(draw_t, 255))
@@ -173,6 +188,7 @@ func write(b: StreamPeerBuffer) -> void:
 	b.put_u16(ability_cd)
 	b.put_u16(ability_t)
 	b.put_u8(charge_blocked)
+	b.put_u16(charge_yaw)
 	b.put_u8(stow_t)
 	if car_on:
 		Wire.put_vec3(b, car_pos)
@@ -193,10 +209,13 @@ func read(b: StreamPeerBuffer) -> void:
 	team = 1 if (flags & 64) else 0
 	closing = (flags & 128) != 0
 	pump = (flags & 256) != 0
+	slides = (flags & 512) != 0
 	buttons = b.get_u16()
 	coyote = b.get_u8()
 	jump_buffer = b.get_u8()
 	crouch = b.get_u8()
+	slide_t = b.get_u8()
+	slide_wait = b.get_u8()
 	ammo = b.get_u8()
 	pistol_ammo = b.get_u8()
 	draw_t = b.get_u8()
@@ -211,6 +230,7 @@ func read(b: StreamPeerBuffer) -> void:
 	ability_cd = b.get_u16()
 	ability_t = b.get_u16()
 	charge_blocked = b.get_u8()
+	charge_yaw = b.get_u16()
 	stow_t = b.get_u8()
 	if car_on:
 		car_pos = Wire.get_vec3(b)
@@ -222,13 +242,13 @@ func read(b: StreamPeerBuffer) -> void:
 func matches(o: PlayerState) -> bool:
 	return pos.distance_squared_to(o.pos) < 0.0001 \
 		and vel.distance_squared_to(o.vel) < 0.01 \
-		and on_ground == o.on_ground and crouch == o.crouch and sprinting == o.sprinting \
+		and on_ground == o.on_ground and crouch == o.crouch and sprinting == o.sprinting and slide_t == o.slide_t and slide_wait == o.slide_wait \
 		and slot == o.slot and draw_t == o.draw_t \
 		and ammo == o.ammo and pistol_ammo == o.pistol_ammo \
 		and fire_cd == o.fire_cd and pistol_cd == o.pistol_cd and stow_t == o.stow_t and reload_t == o.reload_t and closing == o.closing and pump == o.pump and aim_t == o.aim_t and heat == o.heat \
 		and grenades == o.grenades and throw_t == o.throw_t \
 		and ability_cd == o.ability_cd and ability_t == o.ability_t \
-		and charging == o.charging and car_on == o.car_on \
+		and charging == o.charging and charge_yaw == o.charge_yaw and car_on == o.car_on \
 		and (not car_on or (car_pos.distance_squared_to(o.car_pos) < 0.0004 and absf(wrapf(car_yaw - o.car_yaw, -PI, PI)) < 0.02))
 
 

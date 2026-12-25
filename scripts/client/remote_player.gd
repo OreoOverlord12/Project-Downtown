@@ -34,11 +34,13 @@ var shown_crouch := 0.0
 var decoy_of_someone := false
 var look := 0 ## skin color and age; a decoy copies its owner
 var number := Protocol.NO_NUMBER ## on the shirt
+var sights := PackedByteArray() ## on their guns, see Sights
 
 var model: CharacterModel
 var _samples: Array[Sample] = []
 var _label := Label3D.new()
 var _car: CarView
+var slid := false ## just started sliding; the same
 var stepped := false ## a foot just came down; the game plays the sound and clears this
 var _pose := CharacterModel.Pose.new()
 var _defs: Array[ClassDef]
@@ -89,10 +91,11 @@ static func _tag_size() -> float:
 	return Settings.num("name_size") if Settings.flag("tags") else 0.0
 
 
-func set_look(p_look: int, p_number: int) -> void:
-	if p_look != look or p_number != number:
+func set_look(p_look: int, p_number: int, p_sights: PackedByteArray) -> void:
+	if p_look != look or p_number != number or p_sights != sights:
 		look = p_look
 		number = p_number
+		sights = p_sights
 		_rebuild()
 
 
@@ -116,7 +119,7 @@ func _rebuild() -> void:
 		model = null
 	if class_index < 0:
 		return
-	model = CharacterModel.create(class_index, _defs[class_index], team, look, number)
+	model = CharacterModel.create(class_index, _defs[class_index], team, look, number, sights)
 	add_child(model)
 	_label.position = Vector3(0, _defs[class_index].body_height + 0.35, 0)
 
@@ -213,6 +216,7 @@ func show_at(view_tick: float, dt: float, eye_pos: Vector3) -> void:
 	shown_yaw = lerp_angle(a.yaw, b.yaw, t)
 	shown_pitch = lerpf(a.pitch, b.pitch, t)
 	shown_crouch = lerpf(a.crouch, b.crouch, t)
+	slid = slid or ((a.flags & Protocol.F_SLIDE) != 0 and (shown_flags & Protocol.F_SLIDE) == 0)
 	shown_flags = a.flags
 	if not shown:
 		shown = true

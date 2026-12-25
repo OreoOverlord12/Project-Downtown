@@ -4,7 +4,7 @@ extends RefCounted
 ## Anything in here must be the same on both sides, so change it and re-export for everyone.
 
 ## Bump this whenever the network messages change, so old and new versions refuse to mix.
-const PROTOCOL_VERSION := 11
+const PROTOCOL_VERSION := 12
 const LOOKS := 12 ## six skin colors, younger and older
 
 const TICK_RATE := 60
@@ -48,6 +48,13 @@ const COYOTE_TICKS := 6
 const JUMP_BUFFER_TICKS := 8
 const CROUCH_SPEED := 0.52 ## fraction of walking speed
 
+# --- Sliding: crouching while sprinting ---
+const SLIDE_TICKS := 60 ## how long a slide lasts
+const SLIDE_BOOST := 1.18 ## how fast it starts, as a fraction of sprinting speed
+const SLIDE_PAUSE := 45 ## ticks after it until the next one
+const SLIDE_LEAST := 14 ## ticks; letting go of crouch ends it early, but not earlier than this
+const SLIDE_STEER := 0.012 ## how far it can be steered per tick, in radians (about 40 degrees a second)
+
 # --- Accuracy (multiplied with each gun's own spread) ---
 const SPREAD_SPRINT := 2.0
 const SPREAD_AIR := 1.8
@@ -72,7 +79,8 @@ const MATCH_END_TICKS := 720
 const HEALTH_PACK_TICKS := 900
 const DROP_HEAL := 35 ## the little first aid kit that somebody leaves behind when they get killed
 const DROP_TICKS := 300 ## how long it lies there
-const VOICE_REACH := 32.0 ## meters; who is further away doesn't get to hear you
+const VOICE_REACH := 102.0 ## meters; who is further away doesn't get to hear you
+const MOST_VOICES := 5 ## how many people somebody can hear at once: the closest ones
 const ASSIST_TICKS := 600 ## hurting somebody this long before a teammate gets them is an assist
 const DOOR_STAY_OPEN_TICKS := 150
 const DOOR_REPAIR_TICKS := 2700

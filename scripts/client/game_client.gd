@@ -33,6 +33,7 @@ class Entry:
 	var class_index := 0
 	var look := 0
 	var number := Protocol.NO_NUMBER ## on the shirt
+	var sights := PackedByteArray() ## see Sights
 	var deployed := false ## false while they're still picking a class
 	var is_bot := false
 	var is_host := false
@@ -200,6 +201,8 @@ var _driving := false
 var _body_look := Vector2.ZERO ## where we looked before driving the car
 var _booms := {} ## our own explosions that we already showed
 var _bangs: Array[Array] = [] ## other people's Hellfire bullets, until their moment comes
+var _lean := 0.0 ## how far the view tips over while sliding
+var _turn_left := 0.0 ## how much further the view can turn right now, while Bob is charging
 var _slammed := {} ## people our charge already hit on this screen
 var _packs: Array[Node3D] = []
 var _drops: Dictionary[int, Node3D] = {} ## little first aid kits on the floor
@@ -392,7 +395,7 @@ func _connect_step() -> void:
 			_greet()
 			return
 		if caller.is_hopeless():
-			_close("\"%s\" is not an address I can connect to." % _address)
+			_close("\"%s\" is not a valid address." % _address)
 			return
 		if not _is_local and _way_port == 0 and not _asked_code and now - _began_at > 5000:
 			_asked_code = true
@@ -405,7 +408,7 @@ func _connect_step() -> void:
 			_close("Nobody answered at %s." % _address)
 	elif status == Status.GREETING and now - _attempt_at > 12000:
 		NetLog.add("The host stopped answering")
-		_close("The host stopped answering.")
+		_close("The host doesn't respond.")
 
 
 func _disconnect() -> void:
@@ -461,6 +464,7 @@ func _greet() -> void:
 	b.put_u8(_want_class)
 	b.put_u8(int(Settings.num("look")))
 	b.put_u8(wanted_number())
+	Sights.write(b, MySights.all())
 	Wire.put_text(b, PlayerCode.mine())
 	Wire.put_text(b, secret())
 	_send(GameConst.CH_CONTROL, b)
@@ -487,7 +491,7 @@ func _poll() -> void:
 				_cut = true # maybe the host is gone, or it's just us: _watch_host() finds out
 				return
 			elif status == Status.PLAYING:
-				_close("Lost the connection to the host.")
+				_close("Connection to the host lost.")
 			else:
 				_close("The host closed the connection.")
 			return
@@ -525,7 +529,7 @@ func warm_up() -> void:
 	for i in defs.size():
 		var hand := ViewModel.new()
 		camera.add_child(hand)
-		hand.set_weapon(i, defs[i], defs[i].primary, my_team(), my_look())
+		hand.set_weapon(i, defs[i], defs[i].primary, my_team(), my_look(), MySights.of(defs[i].primary.model))
 		hand.fire(1.0, 0.5)
 		hand.update(0.001, state, defs[i].primary, Vector2.ZERO)
 		hand.position.x = -0.3 + i * 0.2
@@ -715,6 +719,7 @@ func _on_roster(b: StreamPeerBuffer) -> void:
 		e.class_index = mini(b.get_u8(), defs.size() - 1)
 		e.look = b.get_u8() % GameConst.LOOKS
 		e.number = b.get_u8()
+		e.sights = Sights.read(b)
 		e.kills = b.get_u16()
 		e.deaths = b.get_u16()
 		e.damage = b.get_u16()
@@ -734,11 +739,18 @@ func _on_roster(b: StreamPeerBuffer) -> void:
 	_take_side()
 	for e: Entry in roster.values():
 		if e.id != my_id:
-			_remote(e.id).set_look(e.look, e.number)
+			_remote(e.id).set_look(e.look, e.number, e.sights)
 			_remote(e.id).set_info(e.name, e.team, e.team == my_team())
 	if alive:
-		view_model.set_weapon(class_index, defs[class_index], defs[class_index].weapon(state.slot), my_team(), my_look())
+		_show_gun()
 	roster_changed.emit()
+
+
+## Puts the right gun with the right sight into our own hands.
+func _show_gun(slot := state.slot) -> void:
+	if alive:
+		var g := defs[class_index].weapon(slot)
+		view_model.set_weapon(class_index, defs[class_index], g, my_team(), my_look(), MySights.of(g.model))
 
 
 ## Our own team is always the blue one on this screen, and the others are red.
@@ -774,12 +786,14 @@ func _remote(id: int) -> RemotePlayer:
 			r.team = roster[id].team
 			r.look = roster[id].look
 			r.number = roster[id].number
+			r.sights = roster[id].sights
 			r.set_info(roster[id].name, roster[id].team, roster[id].team == my_team())
 		elif _decoys.has(id) and roster.has(_decoys[id]):
 			var owner := roster[_decoys[id]]
 			r.team = owner.team
 			r.look = owner.look
 			r.number = owner.number
+			r.sights = owner.sights
 			r.set_info(owner.name + "'s decoy" if owner.team == my_team() else owner.name, owner.team, owner.team == my_team(), true)
 		remotes[id] = r
 	return remotes[id]
@@ -798,12 +812,14 @@ static func wanted_number() -> int:
 	return clampi(int(Settings.num("number")), 0, 99)
 
 
-## Tells everyone about our face, skin color and shirt number.
+## Tells everyone about our face, skin color, shirt number and what is on our guns.
 func send_look() -> void:
 	var b := Wire.message(Protocol.C.LOOK)
 	b.put_u8(int(Settings.num("look")))
 	b.put_u8(wanted_number())
+	Sights.write(b, MySights.all())
 	_send(GameConst.CH_CONTROL, b)
+	_show_gun() # our own gun changes right away
 
 
 func my_team() -> int:
@@ -1162,7 +1178,7 @@ func _switch_view() -> void:
 
 ## Bob's charge on our own screen: feel the hit right away.
 func _predict_slams(d: ClassDef, c: PlayerCmd) -> void:
-	var ahead := Vector3(-sin(c.yaw()), 0.0, -cos(c.yaw()))
+	var ahead := Movement.charge_ahead(state)
 	for r: RemotePlayer in remotes.values():
 		if r.team == my_team() or not r.shown or _slammed.has(r.id):
 			continue
@@ -1315,9 +1331,20 @@ func _on_slam(b: StreamPeerBuffer) -> void:
 	_show_slam(spot, by == my_id or victim == my_id)
 
 
-## True while James looks through his scope during Hellfire, which shows body heat.
+## True while James looks through his scope or red dot during Hellfire, which shows body heat.
 func infrared_on() -> bool:
-	return alive and state.ability_t > 0 and defs[class_index].ability_type == ClassDef.Ability.HELLFIRE and scoped()
+	if not alive or state.ability_t <= 0 or defs[class_index].ability_type != ClassDef.Ability.HELLFIRE:
+		return false
+	return scoped() or not infrared_glass().is_empty()
+
+
+## The part of the screen that is infrared with a red dot sight: only what is behind its glass.
+## Empty with a scope, where everything is.
+func infrared_glass() -> PackedVector2Array:
+	var g := defs[class_index].weapon(state.slot)
+	if scoped() or not g.scope or state.car_on or state.aim_amount(g) < 0.55:
+		return PackedVector2Array()
+	return view_model.glass_on_screen()
 
 
 ## True while the full-screen scope picture should be up.
@@ -1325,13 +1352,13 @@ func scoped() -> bool:
 	if not alive or state.car_on:
 		return false
 	var g := defs[class_index].weapon(state.slot)
-	return g.scope and state.aim_amount(g) > 0.9
+	return g.scope and Sights.kind(g.model, MySights.of(g.model)) == Sights.Kind.SCOPE and state.aim_amount(g) > 0.9
 
 
 ## Horizontal field of view while aiming this gun. A gun set to 66 zooms the same amount
 ## no matter what field of view the player likes.
 static func aim_view(g: WeaponDef) -> float:
-	var zoom := tan(deg_to_rad(95.0) * 0.5) / tan(deg_to_rad(g.aim_fov) * 0.5)
+	var zoom := tan(deg_to_rad(95.0) * 0.5) / tan(deg_to_rad(Sights.view(g, MySights.of(g.model))) * 0.5)
 	return rad_to_deg(2.0 * atan(tan(deg_to_rad(Settings.num("fov")) * 0.5) / zoom))
 
 
@@ -1364,7 +1391,7 @@ func _react(c: PlayerCmd, d: ClassDef) -> void:
 		view_model.land(ev.landed)
 		Sfx.play("land", clampf(-16.0 + ev.landed, -12.0, -2.0), 1.0, 0.05)
 	if ev.switched:
-		view_model.set_weapon(class_index, defs[class_index], g, my_team(), my_look())
+		_show_gun()
 		view_model.raise(g.draw_time)
 		_aim_on = false
 		Sfx.play("switch", -10.0, 1.0, 0.03)
@@ -1418,6 +1445,8 @@ func _react(c: PlayerCmd, d: ClassDef) -> void:
 		effects.flash(state.eye() - camera.global_basis.z * 0.7, Color(1.0, 0.78, 0.45), 1.3, 5.0, 0.05)
 		Sfx.play("shot_" + g.model, -5.0, 1.0, 0.03)
 		_draw_bullets(my_id, my_team(), state.eye(), c.yaw(), c.pitch(), Ballistics.shot_seed(my_id, seq), ev.spread, g, _my_muzzle(), c.view_tick())
+	if ev.slid:
+		Sfx.play("slide", -12.0, 1.0, 0.08)
 	if ev.charge_started:
 		_slammed.clear()
 		_shake = minf(_shake + 0.35, 1.0)
@@ -1620,7 +1649,7 @@ func _on_spawn(spawn_yaw: float) -> void:
 	if _my_car != null:
 		_my_car.visible = false
 		_my_car.silence()
-	view_model.set_weapon(class_index, defs[class_index], defs[class_index].primary, my_team(), my_look())
+	_show_gun(0)
 	view_model.raise(0.35)
 	Sfx.play("spawn", -8.0)
 	spawned.emit()
@@ -1655,12 +1684,12 @@ func _show_my_body(dt: float, f: float) -> void:
 		_my_body.visible = there
 	if not there:
 		return
-	var key := [class_index, my_team(), my_look(), my_number()]
+	var key := [class_index, my_team(), my_look(), my_number(), MySights.all()]
 	if _my_body == null or key != _my_body_key:
 		if _my_body != null:
 			_my_body.queue_free()
 		_my_body_key = key
-		_my_body = CharacterModel.create(class_index, defs[class_index], my_team(), my_look(), my_number())
+		_my_body = CharacterModel.create(class_index, defs[class_index], my_team(), my_look(), my_number(), MySights.all())
 		_my_body.set_shadow_only(true)
 		add_child(_my_body)
 	_my_body.position = _prev_pos.lerp(state.pos, f) + _smooth + Vector3(0, _step_smooth, 0)
@@ -1709,7 +1738,7 @@ func _draw_shade() -> void:
 func _leave_my_body() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
-	var body := CharacterModel.create(class_index, defs[class_index], my_team(), my_look(), my_number())
+	var body := CharacterModel.create(class_index, defs[class_index], my_team(), my_look(), my_number(), MySights.all())
 	add_child(body)
 	body.position = state.pos
 	body.rotation.y = yaw
@@ -1844,13 +1873,16 @@ func _process(dt: float) -> void:
 	_poll()
 	if status != Status.PLAYING:
 		return
+	var turn := deg_to_rad(defs[class_index].ability_turn)
+	_turn_left = turn * dt + minf(_turn_left, turn * 0.02)
 	_look(dt)
 	var view := clock.view_tick() if clock.ready else 0.0
 	var heat := infrared_on()
+	var glass := infrared_glass() if heat else PackedVector2Array()
 	for r: RemotePlayer in remotes.values():
 		r.show_at(view, dt, camera.global_position)
 		if r.model != null:
-			r.model.set_heat(heat and r.team != my_team() and not _decoys.has(r.id)) # copies are cold
+			r.model.set_heat(heat and r.team != my_team() and not _decoys.has(r.id), glass) # copies are cold
 		if r.stepped:
 			r.stepped = false
 			var loud := -5.0 if r.class_index != 1 else -1.0
@@ -1860,6 +1892,11 @@ func _process(dt: float) -> void:
 				loud += 3.0
 			if r.shown_pos.distance_squared_to(camera.global_position) < 2500.0:
 				Sfx.play_at(_step_name(r.shown_pos), r.shown_pos, loud, 1.0 if r.class_index != 1 else 0.78, 0.08)
+				if r.shown_flags & Protocol.F_CHARGE:
+					Sfx.play_at("stomp", r.shown_pos, 2.0, 1.0, 0.08)
+		if r.slid:
+			r.slid = false
+			Sfx.play_at("slide", r.shown_pos, -3.0, 1.0, 0.08)
 		if r.take_spawn_effect() and r.decoy_of_someone == false:
 			effects.sparkle(r.shown_pos, GameConst.team_color(r.team).lightened(0.3), 6)
 	while not _shots.is_empty() and _shots[0].tick <= view:
@@ -1990,6 +2027,10 @@ func _zoom_factor() -> float:
 
 
 func _turn(by_yaw: float, by_pitch: float) -> void:
+	if alive and state.charging and defs[class_index].ability_turn > 0.0:
+		# The view can't turn any faster than Bob himself does.
+		by_yaw = clampf(by_yaw, -_turn_left, _turn_left)
+		_turn_left -= absf(by_yaw)
 	yaw = wrapf(yaw + by_yaw, -PI, PI)
 	pitch = clampf(pitch + by_pitch, -1.54, 1.54)
 	# Pulling down against the recoil uses it up, instead of ending below the target.
@@ -2059,6 +2100,8 @@ func _update_camera(dt: float, f: float) -> void:
 		want = lerpf(want, aim_view(g), up)
 	elif alive and state.charging:
 		want += 12.0
+	elif alive and state.slide_t > 0:
+		want += 5.0
 	elif alive and state.sprinting:
 		want += 3.0
 	_fov = lerpf(_fov, want, 1.0 - exp(-(30.0 if up > 0.0 else 12.0) * dt))
@@ -2073,17 +2116,24 @@ func _update_camera(dt: float, f: float) -> void:
 			view_model.visible = false
 			_look_speed = Vector2.ZERO
 			return
+		_lean = lerpf(_lean, 0.045 * (1.0 - up) if state.slide_t > 0 and Settings.flag("camera_shake") else 0.0, 1.0 - exp(-9.0 * dt))
 		_eye = lerpf(_eye, GameConst.eye_height(state.crouch), 1.0 - exp(-28.0 * dt))
 		camera.position = _prev_pos.lerp(state.pos, f) + _smooth + Vector3(0, _eye + _step_smooth, 0)
 		var aim := _aim_angles()
-		camera.basis = Basis(Vector3.UP, aim.x + _punch.y + jolt.y) * Basis(Vector3.RIGHT, aim.y + _punch.x + jolt.x) * Basis(Vector3.BACK, jolt.z)
+		camera.basis = Basis(Vector3.UP, aim.x + _punch.y + jolt.y) * Basis(Vector3.RIGHT, aim.y + _punch.x + jolt.x) * Basis(Vector3.BACK, jolt.z + _lean)
 		view_model.visible = not scoped()
 		view_model.update(dt, state, g, _look_speed / maxf(dt, 0.001) * 0.05)
 		var speed := Vector2(state.vel.x, state.vel.z).length()
 		if state.on_ground and speed > 2.0:
 			_step_distance += speed * dt
-			if _step_distance > 2.1 + speed * 0.09:
+			if state.slide_t > 0:
 				_step_distance = 0.0
+			elif _step_distance > 2.1 + speed * 0.09:
+				_step_distance = 0.0
+				if state.charging:
+					_shake = maxf(_shake, 0.42)
+					_step_smooth -= 0.035
+					Sfx.play("stomp", -9.0, 1.0, 0.08)
 				var loud := -17.0 if class_index != 1 else -12.0
 				if state.crouch > 0:
 					loud -= 9.0

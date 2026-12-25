@@ -3,6 +3,7 @@ extends Node3D
 ## A skeleton posed by code. Shared by the people you see and your own two arms.
 
 const B := PersonData.Bone
+const FIST := "fist/l"
 
 var _data: PersonData
 var _bones: Skeleton3D
@@ -91,6 +92,12 @@ func _reach(s: int, at: Transform3D, pole: Vector3, chest: Basis, help := 0.10) 
 	var twist := Quaternion(along.x * part, along.y * part, along.z * part, q.w)
 	if twist.length_squared() > 0.0001:
 		_g[fore] = Basis(Quaternion.IDENTITY.slerp(twist.normalized(), 0.55)) * _g[fore]
+
+
+## The left hand as a fist at some place, with the forearm coming from the direction "along".
+func fist_at(place: Vector3, along: Vector3) -> Transform3D:
+	var rest := (_j[B.HAND_L] - _j[B.FORE_L]).normalized()
+	return Transform3D(Basis(Quaternion(rest, along.normalized())), place)
 
 
 ## Bends the fingers of one hand. While it moves from one hold to another it opens up on the way.

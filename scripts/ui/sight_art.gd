@@ -1,0 +1,48 @@
+class_name SightArt
+extends RefCounted
+## Draws what glows inside a sight. Used in the match and on the weapons page.
+
+
+## A red dot (which can have other shapes and colors) in the middle of its glass.
+static func dot(on: CanvasItem, c: Vector2, shape: int, color: Color, k := 1.0) -> void:
+	var soft := Color(color, 0.26) if color.s > 0.1 else Color(0.0, 0.0, 0.0, 0.34) # white needs an edge
+	var bright := color.lerp(Color.WHITE, 0.12)
+	match shape:
+		Sights.Shape.CIRCLE:
+			on.draw_arc(c, 15.0 * k, 0.0, TAU, 40, soft, 5.0 * k, true)
+			on.draw_arc(c, 15.0 * k, 0.0, TAU, 40, bright, 2.0 * k, true)
+			on.draw_circle(c, 3.6 * k, soft)
+			on.draw_circle(c, 1.7 * k, bright)
+		Sights.Shape.CROSS:
+			for v: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+				on.draw_line(c + v * 4.0 * k, c + v * 14.0 * k, soft, 5.0 * k)
+				on.draw_line(c + v * 5.0 * k, c + v * 13.0 * k, bright, 2.0 * k)
+			on.draw_circle(c, 1.3 * k, bright)
+		Sights.Shape.ARROW:
+			# The tip is where the bullets go.
+			for part: Array in [[5.0, soft], [2.4, bright]]:
+				on.draw_polyline(PackedVector2Array([c + Vector2(-9.0, 10.0) * k, c + Vector2(0.0, 0.5) * k, c + Vector2(9.0, 10.0) * k]), part[1], float(part[0]) * k, true)
+		_:
+			on.draw_circle(c, 4.2 * k, soft)
+			on.draw_circle(c, 2.0 * k, bright)
+
+
+## The picture through James's scope.
+static func scope(on: CanvasItem, c: Vector2, size: Vector2, hot: bool, on_target: bool) -> void:
+	var r := size.y * 0.42
+	var dark := Color(0.01, 0.012, 0.016, 1.0)
+	# A thick ring drawn so its inside edge is the lens.
+	var reach := size.length() * 0.6
+	on.draw_arc(c, r + reach * 0.5, 0, TAU, 96, dark, reach)
+	on.draw_arc(c, r, 0, TAU, 128, Color(0, 0, 0, 0.9), 6.0, true)
+	var gap := minf(26.0, r * 0.2)
+	var line := Color(0.75, 0.95, 1.0, 0.75) if hot else Color(0, 0, 0, 0.85)
+	on.draw_line(c - Vector2(r, 0), c - Vector2(gap, 0), line, 2.0)
+	on.draw_line(c + Vector2(gap, 0), c + Vector2(r, 0), line, 2.0)
+	on.draw_line(c + Vector2(0, gap), c + Vector2(0, r), line, 2.0)
+	on.draw_line(c - Vector2(0, r), c - Vector2(0, gap), line, 2.0)
+	on.draw_line(c - Vector2(gap, 0), c + Vector2(gap, 0), Color(0, 0, 0, 0.55), 1.0)
+	on.draw_line(c - Vector2(0, gap), c + Vector2(0, gap), Color(0, 0, 0, 0.55), 1.0)
+	on.draw_circle(c, 2.4, Color(1.0, 0.25, 0.18))
+	if on_target:
+		on.draw_arc(c, 9.0, 0, TAU, 28, Color(1.0, 0.35, 0.25, 0.9), 1.6, true)

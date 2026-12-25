@@ -84,10 +84,15 @@ func _draw() -> void:
 	var hot := client.infrared_on()
 	if hot != _heat.visible:
 		_heat.visible = hot
+	if hot:
+		var glass := client.infrared_glass()
+		var m := _heat.material as ShaderMaterial
+		m.set_shader_parameter("lens_at", glass[0] if not glass.is_empty() else Vector2.ZERO)
+		m.set_shader_parameter("lens_turn", CharacterModel.glass_turn(glass))
 	if s.car_on:
 		_car_sight(c, d, s)
 	elif client.scoped():
-		_scope(c, hot)
+		SightArt.scope(self, c, size, hot, client.aim_target != null)
 	else:
 		_crosshair(c, g, s)
 
@@ -118,10 +123,8 @@ func _tick(a: Vector2, b: Vector2, color: Color) -> void:
 func _crosshair(c: Vector2, g: WeaponDef, s: PlayerState) -> void:
 	var color := Color(1.0, 0.42, 0.34) if client.aim_target != null else Color(0.96, 0.98, 1.0)
 	var up := s.aim_amount(g)
-	if up > 0.85 and g.model in ["rifle", "smg"]:
-		# The dot inside the gun's own sight.
-		draw_circle(c, 4.2, Color(1.0, 0.16, 0.10, 0.28))
-		draw_circle(c, 2.0, Color(1.0, 0.22, 0.14))
+	if up > 0.85 and Sights.kind(g.model, MySights.of(g.model)) == Sights.Kind.DOT:
+		SightArt.dot(self, c, MySights.shape(g.model), Sights.COLORS[MySights.color(g.model)])
 	if s.draw_t > 0 or s.stow_t > 0:
 		return
 	color.a = clampf(1.0 - up * 1.6, 0.0, 1.0)
@@ -165,26 +168,6 @@ func _car_sight(c: Vector2, d: ClassDef, s: PlayerState) -> void:
 	for i in 5:
 		var tall := 7.0 + i * 5.0
 		draw_rect(Rect2(corner + Vector2(i * 10.0, -tall), Vector2(7.0, tall)), Color(1, 1, 1, 0.9 if i < bars else 0.22))
-
-
-func _scope(c: Vector2, hot: bool) -> void:
-	var r := size.y * 0.42
-	var dark := Color(0.01, 0.012, 0.016, 1.0)
-	# A thick ring drawn so its inside edge is the lens.
-	var reach := size.length() * 0.6
-	draw_arc(c, r + reach * 0.5, 0, TAU, 96, dark, reach)
-	draw_arc(c, r, 0, TAU, 128, Color(0, 0, 0, 0.9), 6.0, true)
-	var line := Color(0.75, 0.95, 1.0, 0.75) if hot else Color(0, 0, 0, 0.85)
-	draw_line(c - Vector2(r, 0), c - Vector2(26, 0), line, 2.0)
-	draw_line(c + Vector2(26, 0), c + Vector2(r, 0), line, 2.0)
-	draw_line(c + Vector2(0, 26), c + Vector2(0, r), line, 2.0)
-	draw_line(c - Vector2(0, r), c - Vector2(0, 26), line, 2.0)
-	draw_line(c - Vector2(26, 0), c + Vector2(26, 0), Color(0, 0, 0, 0.55), 1.0)
-	draw_line(c - Vector2(0, 26), c + Vector2(0, 26), Color(0, 0, 0, 0.55), 1.0)
-	var on_target := client.aim_target != null
-	draw_circle(c, 2.4, Color(1.0, 0.25, 0.18))
-	if on_target:
-		draw_arc(c, 9.0, 0, TAU, 28, Color(1.0, 0.35, 0.25, 0.9), 1.6, true)
 
 
 func _damage_arc(c: Vector2, a: Dictionary) -> void:

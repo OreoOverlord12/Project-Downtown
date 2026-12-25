@@ -47,6 +47,7 @@ class Player:
 	var next_class := 0
 	var look := 0 ## see CharacterModel: skin color and age, chosen by the player
 	var number := Protocol.NO_NUMBER ## on the shirt
+	var sights := PackedByteArray() ## on their guns, only for others to see
 	var stat_code := "" ## see PlayerCode; only for logbooks
 	var proof := "" ## so we recognize them when they come back, see Baton
 	var deployed := false ## has picked a class; until then they only watch
@@ -91,6 +92,7 @@ class Player:
 	var hears_voices := false
 	var voice_room := 0.0 ## how many pieces of talking they can send right away
 	var voice_at := 0
+	var voices_near: Dictionary[int, Vector2i] = {} ## who talks close to them: how far (in cm), and when last
 
 	var car_hp := 0.0 ## 1 = fine, 0 = it blows up
 	var slammed: Array[int] = [] ## who this charge already hit
@@ -585,6 +587,7 @@ func _on_message(peer: ENetPacketPeer, data: PackedByteArray) -> void:
 		Protocol.C.LOOK:
 			p.look = b.get_u8() % GameConst.LOOKS
 			p.number = clean_number(b.get_u8())
+			p.sights = Sights.read(b)
 			_roster_dirty = true
 		Protocol.C.CHOOSING:
 			p.choosing = b.get_u8() != 0
@@ -650,8 +653,22 @@ func _on_voice(p: Player, data: PackedByteArray) -> void:
 			var far := o.state.pos.distance_to(p.state.pos)
 			if o.state.car_on: # they listen from their car
 				far = minf(far, o.state.car_pos.distance_to(p.state.pos))
-			if far < GameConst.VOICE_REACH:
+			if far < GameConst.VOICE_REACH and _has_ear_for(o, p, far, now):
 				o.peer.send(GameConst.CH_VOICE, out, 0)
+
+
+## With half the match talking at the same time, everybody only hears the closest ones. That keeps
+## it understandable, and it keeps the host's internet free for the match.
+func _has_ear_for(o: Player, p: Player, far: float, now: int) -> bool:
+	var cm := roundi(far * 100.0)
+	o.voices_near[p.id] = Vector2i(cm, now)
+	var closer := 0
+	for id: int in o.voices_near.keys():
+		if now - o.voices_near[id].y > 400:
+			o.voices_near.erase(id)
+		elif o.voices_near[id].x < cm:
+			closer += 1
+	return closer < GameConst.MOST_VOICES
 
 
 func _reject(peer: ENetPacketPeer, why: String) -> void:
@@ -670,13 +687,14 @@ func _on_hello(peer: ENetPacketPeer, b: StreamPeerBuffer) -> void:
 	var wanted_class := b.get_u8()
 	var look := b.get_u8()
 	var number := b.get_u8()
+	var sights := Sights.read(b)
 	var stat_code := PlayerCode.clean(Wire.get_text(b))
 	var proof := Baton.proof_of(Wire.get_text(b).left(64))
 	if version != GameConst.PROTOCOL_VERSION:
-		_reject(peer, "You and the host have different versions of the game. Both of you: close the game and start it again, then it gets the newest version by itself.")
+		_reject(peer, "Your version and the host's are different. Restart the game on both PCs to update.")
 		return
 	if map_print != _map_print:
-		_reject(peer, "Your map is different from the host's. Close the game and start it again, then it gets the newest version by itself.")
+		_reject(peer, "Your map and the host's are different. Restart the game on both PCs to update.")
 		return
 	if handing_over or _moved_at > 0:
 		_reject(peer, Protocol.MOVING)
@@ -700,6 +718,7 @@ func _on_hello(peer: ENetPacketPeer, b: StreamPeerBuffer) -> void:
 	p.next_class = p.class_index
 	p.look = look % GameConst.LOOKS
 	p.number = clean_number(number)
+	p.sights = sights
 	p.stat_code = stat_code if stat_code != "" else PlayerCode.fresh()
 	p.team = _smaller_team()
 	if seat != null:
@@ -1340,7 +1359,7 @@ func _blast_message(p: Player, center: Vector3, radius: float, seq: int, kind: i
 
 func _charge_hits(p: Player, d: ClassDef, view: float, c: PlayerCmd) -> void:
 	var s := p.state
-	var ahead := Vector3(-sin(c.yaw()), 0.0, -cos(c.yaw()))
+	var ahead := Movement.charge_ahead(s)
 	for door in world.doors:
 		if not door.broken and door.keeps_out != p.team:
 			var q: Vector3 = door.to_local * (s.pos + ahead * 0.5)
@@ -1407,6 +1426,7 @@ func _make_decoy(p: Player, d: ClassDef, way: float) -> void:
 	q.weak_def.secondary = _weak_gun(d.secondary, d.ability_speed)
 	q.brain = BotBrain.new(self, q, 0)
 	q.state.reset(p.state.pos, d, p.team)
+	q.state.slides = false
 	q.state.vel = p.state.vel
 	q.state.on_ground = p.state.on_ground
 	q.state.crouch = p.state.crouch
@@ -1721,6 +1741,8 @@ func _spawn(p: Player) -> void:
 			best = t
 	_end_decoys_of(p)
 	p.state.reset(best.origin, d, p.team)
+	if p.is_bot:
+		p.state.slides = false
 	p.alive = true
 	p.health = d.health
 	p.spawn_count = p.spawn_count % 250 + 1
@@ -1971,6 +1993,7 @@ func _send_roster() -> void:
 		b.put_u8(p.class_index)
 		b.put_u8(p.look)
 		b.put_u8(p.number)
+		Sights.write(b, p.sights)
 		b.put_u16(p.kills)
 		b.put_u16(p.deaths)
 		b.put_u16(mini(p.damage, 65535))
@@ -2001,7 +2024,7 @@ func _send_snapshots() -> void:
 			b.put_u8(p.class_index)
 			Wire.put_place(b, s.pos)
 			Wire.put_vel(b, s.vel)
-			b.put_u16(p.yaw_q)
+			b.put_u16(p.yaw_q if not s.charging else s.charge_yaw)
 			b.put_8(clampi(roundi(p.pitch_q / 258.0), -127, 127))
 			b.put_u8(clampi(ceili(100.0 * p.health / maxi(1, d.health)), 0, 255))
 			if s.car_on:

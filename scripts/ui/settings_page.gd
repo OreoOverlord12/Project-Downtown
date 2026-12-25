@@ -85,46 +85,46 @@ func _say(text: String) -> void:
 # --- Pages -----------------------------------------------------------------------------------
 
 func _picture(page: Control) -> void:
-	page.add_child(Kit.setting_row("Quick choice", Kit.choice(["Fastest", "Balanced", "Best"], _preset(), func(i: int) -> void:
+	page.add_child(Kit.setting_row("Preset", Kit.choice(["Fastest", "Balanced", "Best"], _preset(), func(i: int) -> void:
 		Settings.put("quality", i)
 		Settings.put("shadows", i)
 		Settings.put("antialiasing", i)
 		Settings.put("resolution", 0)
 		_live()
-		_fill()), "Fastest is for older PCs. You can still change everything below."))
-	page.add_child(Kit.setting_row("Window", Kit.choice(["Full screen", "In a window"], 0 if Settings.num("window_mode") > 0.0 else 1, func(i: int) -> void:
+		_fill()), ""))
+	page.add_child(Kit.setting_row("Window", Kit.choice(["Full screen", "Window"], 0 if Settings.num("window_mode") > 0.0 else 1, func(i: int) -> void:
 		Settings.put("window_mode", 1 - i)
 		_live())))
 	page.add_child(Kit.setting_row("Resolution", _resolution_list(), ""))
 	_drawn = Kit.note("", Kit.DIM, 17)
 	page.add_child(_drawn)
-	_choice(page, "Details", ["Low", "Medium", "High"], "quality", "Small things inside buildings, smoke and debris.")
+	_choice(page, "Details", ["Low", "Medium", "High"], "quality", "Smoke, debris and small objects.")
 	_choice(page, "Shadows", ["Off", "Low", "High"], "shadows")
 	_choice(page, "Smooth edges", ["Off", "2x", "4x", "8x"], "antialiasing")
 	_section(page, "View")
-	_slider(page, "Field of view", "fov", 75.0, 120.0, 1.0, func(v: float) -> String: return "%d°" % int(v), "How much you see to the sides.")
+	_slider(page, "Field of view", "fov", 75.0, 120.0, 1.0, func(v: float) -> String: return "%d°" % int(v), "")
 	_slider(page, "Brightness", "brightness", 0.7, 1.4, 0.05, _percent)
 	_toggle(page, "Camera shake", "camera_shake")
 	_section(page, "Name tags")
-	_toggle(page, "Show names above players", "tags", "Turns off your teammates' names, and an enemy's name when you aim at them.")
+	_toggle(page, "Show name tags", "tags", "")
 	_slider(page, "Name size", "name_size", 0.5, 2.5, 0.1, _percent)
 	_section(page, "Speed")
 	var limits := [60, 120, 144, 165, 240, 0]
 	page.add_child(Kit.setting_row("Frame rate limit", Kit.choice(["60", "120", "144", "165", "240", "None"], maxi(0, limits.find(int(Settings.num("fps_limit")))), func(i: int) -> void:
 		Settings.put("fps_limit", limits[i])
 		_live())))
-	_choice(page, "Picture splits when you turn", ["Allow", "Stop it", "V-Sync"], "sync", _sync_hint())
-	_toggle(page, "Show frame rate and ping", "show_net", "F3 shows more detail during a match.")
+	_choice(page, "Screen tearing", ["Allow", "Off", "V-Sync"], "sync", _sync_hint())
+	_toggle(page, "Show FPS and ping", "show_net", "F3 in a match: more details.")
 	if Graphics.can_choose():
-		page.add_child(Kit.setting_row("Graphics mode", Kit.choice(["Automatic", "Vulkan", "OpenGL"], _graphics, _pick_graphics), "Automatic suits almost everybody. " + Graphics.explain()))
+		page.add_child(Kit.setting_row("Graphics mode", Kit.choice(["Automatic", "Vulkan", "OpenGL"], _graphics, _pick_graphics), Graphics.explain()))
 	_section(page, "Menus")
 	_slider(page, "Text and menu size", "ui_scale", 0.8, 1.4, 0.05, _percent)
 
 
 func _sync_hint() -> String:
 	if Settings.no_tearing_works:
-		return "\"Stop it\" doesn't limit your frame rate. V-Sync does: it waits for the monitor."
-	return "Your graphics driver can't do \"Stop it\", so that does nothing here. V-Sync does work, but limits the frame rate to your monitor's."
+		return "Off: no frame rate limit. V-Sync: limited to the monitor."
+	return "Off isn't supported by this graphics driver. V-Sync: limited to the monitor."
 
 
 ## Which quick choice matches the current settings, or none.
@@ -141,7 +141,7 @@ func _microphone_list(test: MicTest) -> OptionButton:
 	list.clip_text = true
 	list.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	list.get_popup().max_size.y = 420
-	list.add_item("The one your PC uses")
+	list.add_item("PC default")
 	var names := VoiceMic.names()
 	for i in names.size():
 		if names[i] != "Default":
@@ -159,7 +159,7 @@ func _resolution_list() -> OptionButton:
 	var list := OptionButton.new()
 	list.custom_minimum_size = Vector2(290, 42)
 	var window := Settings.window_size()
-	list.add_item("%d × %d (your screen)" % [window.x, window.y])
+	list.add_item("%d × %d (native)" % [window.x, window.y])
 	list.set_item_metadata(0, 0)
 	for lines: int in [2160, 1800, 1440, 1200, 1080, 900, 720, 600, 540]:
 		if lines < window.y:
@@ -178,7 +178,7 @@ func _resolution_list() -> OptionButton:
 
 
 func _keyboard(page: Control) -> void:
-	_slider(page, "Mouse sensitivity", "mouse_sensitivity", 0.2, 10.0, 0.1, func(v: float) -> String: return "%.1f" % v, "Same scale as Counter-Strike and Team Fortress 2.")
+	_slider(page, "Mouse sensitivity", "mouse_sensitivity", 0.2, 10.0, 0.1, func(v: float) -> String: return "%.1f" % v, "Same scale as CS and TF2.")
 	_slider(page, "Sensitivity while aiming", "aim_sensitivity", 0.2, 2.0, 0.05, _percent)
 	_toggle(page, "Invert up and down", "invert_y")
 	_hold_or_press(page, "")
@@ -187,12 +187,12 @@ func _keyboard(page: Control) -> void:
 
 
 func _controller(page: Control) -> void:
-	_slider(page, "Turn speed, sideways", "stick_sensitivity_x", 1.0, 10.0, 0.1, func(v: float) -> String: return "%.1f" % v)
+	_slider(page, "Turn speed, left and right", "stick_sensitivity_x", 1.0, 10.0, 0.1, func(v: float) -> String: return "%.1f" % v)
 	_slider(page, "Turn speed, up and down", "stick_sensitivity_y", 1.0, 10.0, 0.1, func(v: float) -> String: return "%.1f" % v)
-	_slider(page, "Stick dead zone", "stick_deadzone", 0.02, 0.4, 0.01, _percent, "Raise this if the view drifts by itself.")
+	_slider(page, "Stick dead zone", "stick_deadzone", 0.02, 0.4, 0.01, _percent, "Higher: stops stick drift.")
 	_toggle(page, "Invert up and down", "stick_invert_y")
-	_toggle(page, "Aim help", "aim_assist", "Slows your aim slightly when an enemy is under the crosshair. Controller only.")
-	_toggle(page, "Vibration", "vibration", "When you get hit.")
+	_toggle(page, "Aim assist", "aim_assist", "Slows the view on enemies.")
+	_toggle(page, "Vibration", "vibration", "On damage.")
 	_hold_or_press(page, "pad_")
 	_section(page, "Buttons")
 	_controls(page, InputSetup.PAD)
@@ -200,18 +200,19 @@ func _controller(page: Control) -> void:
 
 func _hold_or_press(page: Control, device: String) -> void:
 	for q: Array in [["Sprint", device + "sprint_toggle"], ["Crouch", device + "crouch_toggle"], ["Aim", device + "aim_toggle"]]:
-		page.add_child(Kit.setting_row(q[0], Kit.choice(["Hold", "Press once"], 1 if Settings.flag(q[1]) else 0, func(i: int) -> void: Settings.put(q[1], i == 1))))
+		page.add_child(Kit.setting_row(q[0], Kit.choice(["Hold", "Toggle"], 1 if Settings.flag(q[1]) else 0, func(i: int) -> void: Settings.put(q[1], i == 1))))
 
 
 func _sound(page: Control) -> void:
 	_slider(page, "Volume", "volume", 0.0, 1.0, 0.05, _percent)
-	_slider(page, "Music", "music", 0.0, 1.0, 0.05, _percent, "Quieter during matches than in the menus.")
-	_slider(page, "Street sounds", "ambience", 0.0, 1.0, 0.05, _percent, "Traffic and birds in the background.")
-	_toggle(page, "Hit sound", "hit_sound", "A click when your bullet lands.")
-	_toggle(page, "Text chat", "chat", "Press %s in a match to write. Switched off, you don't see what others write." % InputSetup.describe(InputSetup.binds("chat", InputSetup.KEYS)[0]) if not InputSetup.binds("chat", InputSetup.KEYS).is_empty() else "")
-	_section(page, "Voice chat")
-	_choice(page, "Talking to people nearby", ["Off", "Hold a key", "Always on"], "voice", "Everybody within 30 meters hears you, friend or enemy. The key is %s. Off also means you hear nobody." % InputSetup.hint("talk"))
-	_slider(page, "How loud others are", "voice_volume", 0.0, 2.0, 0.1, _percent)
+	_slider(page, "Music", "music", 0.0, 1.0, 0.05, _percent, "")
+	_slider(page, "Street sounds", "ambience", 0.0, 1.0, 0.05, _percent, "")
+	_toggle(page, "Hit sound", "hit_sound", "")
+	_toggle(page, "Text chat", "chat", "Key: %s. Off hides all messages." % InputSetup.describe(InputSetup.binds("chat", InputSetup.KEYS)[0]) if not InputSetup.binds("chat", InputSetup.KEYS).is_empty() else "Off hides all messages.")
+	_section(page, "Proximity chat")
+	_choice(page, "Mode", ["Off", "Push to talk", "Always on"], "voice", "Range: %d m, both teams. Key: %s." % [int(GameConst.VOICE_REACH), InputSetup.hint("talk")])
+	_toggle(page, "Noise filter", "noise_filter", "Removes fans, hum and typing.")
+	_slider(page, "Volume of others", "voice_volume", 0.0, 2.0, 0.1, _percent)
 	var test := MicTest.new()
 	page.add_child(Kit.setting_row("Microphone", _microphone_list(test)))
 	page.add_child(test)
@@ -220,7 +221,7 @@ func _sound(page: Control) -> void:
 # --- Changing keys and buttons ------------------------------------------------------------------
 
 func _controls(page: Control, device: int) -> void:
-	page.add_child(Kit.note("Click a button, then press the new one. Esc cancels, Delete leaves it empty. %s always opens the menu." % ("Esc" if device == InputSetup.KEYS else "Start"), Kit.DIM, 18))
+	page.add_child(Kit.note("Click a slot, then press the new %s. Esc: cancel. Delete: clear." % ("key" if device == InputSetup.KEYS else "button"), Kit.DIM, 18))
 	for row in InputSetup.ACTIONS:
 		if row[0] == "menu":
 			continue
@@ -242,10 +243,10 @@ func _controls(page: Control, device: int) -> void:
 			line.add_child(b)
 		page.add_child(line)
 	page.add_child(Kit.spacer(8))
-	var reset := Kit.button("Put these back to how they came", func() -> void:
+	var reset := Kit.button("Reset to default", func() -> void:
 		for row in InputSetup.ACTIONS:
 			Settings.binds.erase("%s/%d" % [row[0], device])
-		_say("Back to the standard controls. Press Save to keep it.")
+		_say("Reset. Press Save to keep it.")
 		_fill())
 	reset.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	page.add_child(reset)
@@ -311,7 +312,7 @@ func _input(event: InputEvent) -> void:
 
 func _set_bind(code: String) -> void:
 	if code == "k:Escape" or code == "b:6":
-		_say("That one always opens the menu. Pick another.")
+		_say("%s is reserved for the menu." % ("Esc" if code == "k:Escape" else "Start"))
 		_stop_waiting()
 		return
 	var key := "%s/%d" % [_wait_action, _wait_device]
@@ -336,9 +337,9 @@ func _set_bind(code: String) -> void:
 				theirs = theirs.duplicate()
 				theirs.erase(code)
 				Settings.binds["%s/%d" % [row[0], _wait_device]] = theirs
-				notice = "%s was \"%s\" before. " % [InputSetup.describe(code), row[1]]
+				notice = "%s was \"%s\". " % [InputSetup.describe(code), row[1]]
 				if theirs.is_empty():
-					notice += "\"%s\" has no button now." % row[1]
+					notice += "\"%s\" is unassigned now." % row[1]
 	_waiting = null
 	_say(notice)
 	_refill_keeping_place()
@@ -350,7 +351,7 @@ func _process(_dt: float) -> void:
 	if _drawn != null:
 		var size_now := Settings.picture_size()
 		var screen := Settings.window_size()
-		_drawn.text = "The game is drawn at %d × %d right now%s." % [size_now.x, size_now.y, "" if size_now == screen else ", then stretched to %d × %d" % [screen.x, screen.y]]
+		_drawn.text = "Rendered at %d × %d%s." % [size_now.x, size_now.y, "" if size_now == screen else ", shown at %d × %d" % [screen.x, screen.y]]
 
 
 # --- Rows ----------------------------------------------------------------------------------------
@@ -393,9 +394,9 @@ func _pick_graphics(i: int) -> void:
 	if Graphics.should_be_opengl(_graphics) == Graphics.in_opengl():
 		_say("")
 		return
-	var text := "Press Save, and it changes the next time you start the game." if in_match else "Press Save, and the game starts again with it."
+	var text := "Applies at the next start of the game." if in_match else "Save restarts the game."
 	if _graphics == Graphics.Mode.VULKAN:
-		text += " If Vulkan doesn't work on this PC, the game goes back to OpenGL by itself."
+		text += " If Vulkan fails, OpenGL is used."
 	_say(text)
 
 
