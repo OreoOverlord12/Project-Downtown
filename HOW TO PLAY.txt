@@ -27,10 +27,25 @@ UPDATES
   After an update the game shows what's new. "What's new" on the start page opens that again,
   back to the very first version.
 
-  Windows may ask about its firewall the first time you host. Click "Allow access", or
-  nobody can join you.
-  Quick Match, and a game that's open to anyone, let strangers in. Whoever joins a game you
-  host could find out your home's internet address, like with any game hosted at home.
+WHEN THE HOST LEAVES
+  The match goes on. The game picks the player with the best connection to everybody else, and
+  their PC takes over: lowest average ping, fewest lost packets, and a PC that's fast enough. The
+  match keeps running meanwhile. Then the picture stops for a moment, and everybody starts again
+  at their base. The score, the clock, the teams, your kills and the game code stay the same.
+  If the host's game crashes or their internet is gone, the others notice after a few seconds and
+  do the same.
+  Whoever drops out can come back with the game code and keeps their score. If it's your own
+  internet that's gone, you go on with bots, and the game takes you back when it works again.
+  Two players who both have one of the stricter kinds of internet can't reach each other. If
+  only they are left, each of them goes on with bots.
+
+GOOD TO KNOW
+  Windows may ask about its firewall when you play online for the first time. Click "Allow
+  access", or nobody can join you when you're the host.
+  Quick Match, and a game that's open to anyone, let strangers in.
+  In an online match all the players' games are connected directly to each other, because anybody
+  could be the next host. So the people you play with could find out your home's internet
+  address, like with any game hosted at home.
 
 IF JOINING DOESN'T WORK
   1. Make sure you both have the same version. The number is on the start page. If not, close

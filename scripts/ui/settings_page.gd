@@ -24,6 +24,7 @@ var _wait_action := ""
 var _wait_device := 0
 var _wait_slot := 0
 var _wait_until := 0
+var _done := false
 
 
 func _ready() -> void:
@@ -399,6 +400,7 @@ func _pick_graphics(i: int) -> void:
 
 
 func _on_save() -> void:
+	_done = true
 	Settings.save_file()
 	InputSetup.apply()
 	if _graphics != Graphics.mode and Graphics.choose(_graphics) and not in_match:
@@ -408,7 +410,19 @@ func _on_save() -> void:
 	finished.emit()
 
 
+## The page closes by itself when the match moves to another host. Then keep what was changed.
+func _exit_tree() -> void:
+	if not _done:
+		_done = true
+		Settings.save_file()
+		InputSetup.apply()
+		if _graphics != Graphics.mode:
+			Graphics.choose(_graphics) # from the next start on
+		Settings.apply()
+
+
 func _on_cancel() -> void:
+	_done = true
 	for key: String in _before:
 		Settings.values[key] = _before[key]
 	Settings.binds = _before_binds

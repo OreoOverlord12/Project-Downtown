@@ -29,6 +29,15 @@ class Options:
 	var host_pid := 0 ## the game that started this server, on the same PC
 	var stun_servers: Array[String] = []
 	var broker := "" ## address of the meeting point for Quick Match, if not the usual one
+	# Only when this server goes on with the match of a host who left. The rest comes in the baton.
+	var resume := false
+	var gen := 0 ## how many times this match has moved
+	var code := ""
+	var game_id := ""
+	var external := "" ## how the internet sees our port; the player's game found out already
+	var external_six := ""
+	var six_port := 0
+	var strict := false
 
 class Player:
 	var id := 0
@@ -39,6 +48,7 @@ class Player:
 	var look := 0 ## see CharacterModel: skin color and age, chosen by the player
 	var number := Protocol.NO_NUMBER ## on the shirt
 	var stat_code := "" ## see PlayerCode; only for logbooks
+	var proof := "" ## so we recognize them when they come back, see Baton
 	var deployed := false ## has picked a class; until then they only watch
 	var choosing := false ## has the class screen open: no respawn until they're done
 	var is_bot := false
@@ -136,6 +146,31 @@ var external_address := ""
 var external_six := "" ## the same for the newer kind of address
 var code := "" ## what friends type to join
 var game_id := Crypto.new().generate_random_bytes(8).hex_encode()
+var gen := 0 ## how many times this match has moved to another host
+
+# Moving the match to somebody else's PC
+var heirs := Heirs.new()
+var handing_over := false ## our host left, and the match goes on here until the next host is ready
+var waiting_for_baton := false ## we are the next host, and don't know the score yet
+var gathering_until := 0 ## everybody is on their way over to us; nobody starts before then
+var _gather_told := 0
+var _seats: Array[Baton.Seat] = [] ## people who aren't here right now, but were
+var _early: Array[Array] = [] ## who said hello before we had the baton: [peer, message]
+var _key := Crypto.new().generate_random_bytes(8) ## only people in this match know it
+var _cards_due := false
+var _heirs_at := 0
+var _baton_due := false ## every second
+var _baton_for_all := false ## every three seconds, and right after a kill or when somebody comes in
+var _heir := 0
+var _heir_at := 0
+var _heir_ready_at := 0
+var _heirs_tried: Array[int] = []
+var _nobody_can := false
+var _movers_ready := {}
+var _hand_over_at := 0
+var _moved_at := 0 ## everybody was told to go; we only wait for them to hang up
+var _six_host: ENetConnection ## the newer kind of address has a port of its own after a move
+var _ready_at := 0
 
 var _host: ENetConnection
 var _lan: PacketPeerUDP
@@ -171,8 +206,11 @@ func start(options: Options) -> void:
 	_rng.randomize()
 	name = "GameServer"
 	defs = ClassDef.load_all()
+	gen = opts.gen
 	if not opts.local_only:
-		code = OpenListing.new_code()
+		code = opts.code if opts.code != "" else OpenListing.new_code()
+	if opts.game_id != "":
+		game_id = opts.game_id
 	_viewport = SubViewport.new()
 	_viewport.own_world_3d = true
 	_viewport.size = Vector2i(2, 2)
@@ -199,7 +237,12 @@ func start(options: Options) -> void:
 
 	router = RouterHelper.new()
 	add_child(router)
-	if opts.use_internet and not opts.local_only:
+	if opts.resume:
+		external_address = opts.external
+		external_six = opts.external_six
+		router.external = external_address
+		router.mapping_varies = opts.strict
+	elif opts.use_internet and not opts.local_only:
 		say("Checking the internet connection...")
 		external_address = await router.find_external_address(opts.port, opts.stun_servers)
 		if not is_inside_tree():
@@ -221,16 +264,38 @@ func start(options: Options) -> void:
 			listing = OpenListing.new()
 			listing.setup(self, code, game_id)
 			add_child(listing)
-	_new_match()
+			if opts.resume:
+				router.learn_servers(opts.stun_servers)
+	_ready_at = Time.get_ticks_msec()
 	running = true
-	_balance_bots()
+	if opts.resume:
+		waiting_for_baton = true
+	else:
+		_new_match()
+		_balance_bots()
 	say("Server ready on port %d. Map check %d." % [opts.port, _map_print])
 	started.emit()
 
 
 func _open_port() -> Error:
-	# After a crash the old server may need a few seconds to notice, so keep trying.
 	var err := ERR_CANT_CREATE
+	if opts.resume:
+		# The player's game has just let go of these ports. Everybody's router knows them already.
+		for attempt in 60:
+			_host = ENetConnection.new()
+			err = _host.create_host_bound("0.0.0.0", opts.port, GameConst.MAX_HUMANS + 8, GameConst.CHANNELS)
+			if err == OK:
+				break
+			_host = null
+			await get_tree().create_timer(0.1).timeout
+		if err == OK and opts.six_port > 0:
+			_six_host = ENetConnection.new()
+			if _six_host.create_host_bound("*", opts.six_port, GameConst.MAX_HUMANS + 8, GameConst.CHANNELS) == OK:
+				_side.append({"host": _six_host, "ip": "", "port": 0, "until": 0, "stays": true})
+			else:
+				_six_host = null
+		return err
+	# After a crash the old server may need a few seconds to notice, so keep trying.
 	for attempt in 26:
 		var ways: Array = ["127.0.0.1"] if opts.local_only else (["*", "0.0.0.0"] if attempt == 0 else ["0.0.0.0"])
 		for bind_ip: String in ways:
@@ -251,16 +316,21 @@ func _open_lan() -> void:
 		_lan = null
 
 
+## Without a reason nobody gets told anything: they have all gone on to the next host.
 func stop(reason := "The host closed the game.") -> void:
 	if _host != null:
 		var b := Wire.message(Protocol.S.BYE)
 		Wire.put_text(b, reason)
+		if reason != "" and can_move() and not waiting_for_baton and not _nobody_can and not _guests().is_empty():
+			# No time to hand over properly, but the others can go on without us.
+			b = _move_message(Protocol.Move.GONE)
 		var everybody := _host.get_peers()
 		for w in _side:
 			everybody.append_array((w.host as ENetConnection).get_peers())
 		for peer: ENetPacketPeer in everybody:
 			if peer.get_state() == ENetPacketPeer.STATE_CONNECTED:
-				peer.send(GameConst.CH_CONTROL, b.data_array, ENetPacketPeer.FLAG_RELIABLE)
+				if reason != "":
+					peer.send(GameConst.CH_CONTROL, b.data_array, ENetPacketPeer.FLAG_RELIABLE)
 				peer.peer_disconnect_later()
 		# Give the goodbye a moment to leave.
 		for i in 12:
@@ -275,6 +345,7 @@ func stop(reason := "The host closed the game.") -> void:
 		(w.host as ENetConnection).destroy()
 	_openers.clear()
 	_side.clear()
+	_six_host = null
 	if router != null:
 		router.close_port()
 	if _lan != null:
@@ -324,7 +395,12 @@ func _physics_process(_delta: float) -> void:
 	tick += 1
 	if not bot_map.is_done():
 		bot_map.work(5000)
+	if waiting_for_baton or _moved_at > 0:
+		_only_talk()
+		return
 	_update_match()
+	if gathering_until > 0:
+		_update_gathering()
 	_shots_expire()
 	for p: Player in players.values():
 		_run_player(p)
@@ -339,7 +415,7 @@ func _physics_process(_delta: float) -> void:
 		p.hist_crouch[slot] = p.state.crouch
 		p.hist_car[slot] = p.state.car_pos if p.state.car_on else Vector3.INF
 		p.hist_spawn[slot] = p.spawn_count if p.alive else -1
-		if not p.alive and p.decoy_of == 0 and phase == Protocol.Phase.PLAYING and p.respawn_tick > 0 and tick >= p.respawn_tick and not p.choosing:
+		if not p.alive and p.decoy_of == 0 and phase == Protocol.Phase.PLAYING and p.respawn_tick > 0 and tick >= p.respawn_tick and not p.choosing and gathering_until == 0:
 			_spawn(p)
 	if _roster_dirty or tick % 120 == 0:
 		_roster_dirty = false
@@ -351,17 +427,48 @@ func _physics_process(_delta: float) -> void:
 		_send_snapshots()
 		_shots.clear()
 		_shot_owners.clear()
+	if _cards_due and tick % 20 == 0:
+		_cards_due = false
+		_send_cards()
+		_choose_heirs()
+	if handing_over:
+		_update_hand_over()
+		if _host == null:
+			return
+	_work_the_lines()
+	if tick % 60 == 0:
+		_every_second()
+		if _host == null:
+			return
+	if _baton_due and tick % 6 == 0:
+		_pass_on_baton(_baton_for_all)
+		_baton_due = false
+		_baton_for_all = false
+	var took := Time.get_ticks_usec() - began
+	stat_tick_usec = lerpf(stat_tick_usec, took, 0.02)
+	stat_tick_worst = maxi(stat_tick_worst, took)
+
+
+## Between two hosts there is no match to run, only people to talk to.
+func _only_talk() -> void:
+	if _moved_at > 0:
+		var gone := _by_peer.is_empty() and Time.get_ticks_msec() - _moved_at > 300
+		if gone or Time.get_ticks_msec() - _moved_at > 4000:
+			say("The match has moved on.")
+			stop("")
+			return
+	_work_the_lines()
+	if tick % 60 == 0:
+		_every_second()
+
+
+func _work_the_lines() -> void:
 	_update_punch()
 	_update_knocks()
 	_update_openers()
 	_host.flush()
 	for w in _side:
 		(w.host as ENetConnection).flush()
-	if tick % 60 == 0:
-		_every_second()
-	var took := Time.get_ticks_usec() - began
-	stat_tick_usec = lerpf(stat_tick_usec, took, 0.02)
-	stat_tick_worst = maxi(stat_tick_worst, took)
 
 
 func _every_second() -> void:
@@ -369,19 +476,25 @@ func _every_second() -> void:
 	stat_bytes_in = lerpf(stat_bytes_in, _host.pop_statistic(ENetConnection.HOST_TOTAL_RECEIVED_DATA), 0.5)
 	var now := Time.get_ticks_msec()
 	for peer: ENetPacketPeer in _pending.keys():
-		if now - int(_pending[peer]) > 15000:
+		if now - int(_pending[peer]) > (60000 if waiting_for_baton else 15000):
 			_pending.erase(peer)
 			peer.peer_disconnect()
 	if opts.host_pid > 0 and OS.get_name() == "Linux" and not DirAccess.dir_exists_absolute("/proc/%d" % opts.host_pid):
-		say("The game that started this server is gone, closing.")
-		stop()
+		say("The game that started this server is gone.")
+		_host_left()
 		return
 	if opts.quit_with_host and _host_gone_at > 0 and now - _host_gone_at > 1500:
-		say("The host left, closing.")
-		stop()
-	elif opts.quit_with_host and not _host_seen and tick > 60 * 40:
+		say("The host left.")
+		_host_left()
+		return
+	elif opts.quit_with_host and not _host_seen and now - _ready_at > 40000:
 		say("The host never connected, closing.")
 		stop()
+		return
+	if tick % 180 == 0:
+		_choose_heirs()
+		_baton_for_all = true
+	_baton_due = true
 
 
 func _poll() -> void:
@@ -394,8 +507,8 @@ func _poll() -> void:
 			var q := _lan.get_packet().get_string_from_ascii()
 			if q.left(7) == "CSHOOT?" and _lan.get_packet_ip() != "":
 				_lan.set_dest_address(_lan.get_packet_ip(), _lan.get_packet_port())
-				_lan.put_packet(("CSHOOT!\n%s\n%d\n%d\n%d\n%d\n%d\n%d\n%s\n%d" % [opts.server_name, opts.port, human_count(), GameConst.PROTOCOL_VERSION, _map_print,
-					int(opts.open_to_all), seats(), game_id, int(code != "" and q.substr(7) == code)]).to_utf8_buffer())
+				_lan.put_packet(("CSHOOT!\n%s\n%d\n%d\n%d\n%d\n%d\n%d\n%s\n%d\n%d" % [opts.server_name, opts.port, human_count(), GameConst.PROTOCOL_VERSION, _map_print,
+					int(opts.open_to_all), seats(), game_id, int(code != "" and q.substr(7) == code), gen]).to_utf8_buffer())
 
 
 func _poll_host(from: ENetConnection) -> void:
@@ -421,7 +534,13 @@ func _poll_host(from: ENetConnection) -> void:
 			ENetConnection.EVENT_DISCONNECT:
 				_pending.erase(peer)
 				if _by_peer.has(peer):
-					_remove_player(_by_peer[peer])
+					var p: Player = _by_peer[peer]
+					var silent := Time.get_ticks_msec() - p.last_input_at > 4000
+					_remove_player(p)
+					if silent and not p.is_host and listing != null and _guests().is_empty():
+						# Nobody left who isn't on this PC: maybe it was our internet that broke.
+						# Then the others have gone on without us.
+						listing.tell_others(900)
 			ENetConnection.EVENT_RECEIVE:
 				var data := peer.get_packet()
 				if data.size() > 0 and data.size() < 4000:
@@ -432,8 +551,18 @@ func _on_message(peer: ENetPacketPeer, data: PackedByteArray) -> void:
 	var b := Wire.reader(data)
 	var type := b.get_u8()
 	if not _by_peer.has(peer):
-		if type == Protocol.C.HELLO:
-			_on_hello(peer, b)
+		match type:
+			Protocol.C.HELLO:
+				if waiting_for_baton:
+					_early.append([peer, data])
+				else:
+					_on_hello(peer, b)
+			Protocol.C.GUESTS:
+				if _is_from_host(b):
+					_on_guests(b)
+			Protocol.C.BATON:
+				if waiting_for_baton and _is_from_host(b):
+					_take_baton(Baton.from_bytes(b.get_data(b.get_available_bytes())[1]))
 		return
 	var p: Player = _by_peer[peer]
 	match type:
@@ -477,8 +606,15 @@ func _on_message(peer: ENetPacketPeer, data: PackedByteArray) -> void:
 				_new_match()
 		Protocol.C.CLOSE_SERVER:
 			if p.is_host:
-				say("Closed by the host.")
-				stop()
+				say("The host leaves.")
+				_remove_player(p)
+				_host_left()
+		Protocol.C.CARD:
+			_on_card(p, b)
+		Protocol.C.LINKS:
+			_on_links(p, b)
+		Protocol.C.MOVE_READY:
+			_movers_ready[p.id] = b.get_u8()
 
 
 ## Passes on what somebody wrote. A few messages in a row are fine, a flood isn't.
@@ -535,20 +671,27 @@ func _on_hello(peer: ENetPacketPeer, b: StreamPeerBuffer) -> void:
 	var look := b.get_u8()
 	var number := b.get_u8()
 	var stat_code := PlayerCode.clean(Wire.get_text(b))
+	var proof := Baton.proof_of(Wire.get_text(b).left(64))
 	if version != GameConst.PROTOCOL_VERSION:
 		_reject(peer, "You and the host have different versions of the game. Both of you: close the game and start it again, then it gets the newest version by itself.")
 		return
 	if map_print != _map_print:
 		_reject(peer, "Your map is different from the host's. Close the game and start it again, then it gets the newest version by itself.")
 		return
-	if human_count() >= seats():
+	if handing_over or _moved_at > 0:
+		_reject(peer, Protocol.MOVING)
+		return
+	var seat := _find_seat(proof, stat_code, peer.get_remote_address())
+	if human_count() + (missing() if seat == null else 0) >= seats():
 		_reject(peer, "The game is full.")
 		return
 	_pending.erase(peer)
 	var p := Player.new()
-	p.id = _take_id()
-	p.name = _unique_name(player_name)
+	p.id = seat.id if seat != null and not players.has(seat.id) else _take_id()
+	p.name = _unique_name(player_name if seat == null else seat.name)
 	p.peer = peer
+	p.last_input_at = Time.get_ticks_msec() + 4000 # they have to load the map first
+	p.proof = proof
 	p.is_host = opts.host_token != "" and token == opts.host_token
 	if p.is_host:
 		_host_seen = true
@@ -559,11 +702,16 @@ func _on_hello(peer: ENetPacketPeer, b: StreamPeerBuffer) -> void:
 	p.number = clean_number(number)
 	p.stat_code = stat_code if stat_code != "" else PlayerCode.fresh()
 	p.team = _smaller_team()
+	if seat != null:
+		_sit_down(p, seat)
 	players[p.id] = p
 	_by_peer[peer] = p
 	_send_welcome(p)
 	_roster_dirty = true
-	say("%s joined from %s." % [p.name, peer.get_remote_address()])
+	_cards_due = true
+	_baton_due = true
+	_baton_for_all = true
+	say("%s %s from %s." % [p.name, "joined" if seat == null else "is back", peer.get_remote_address()])
 
 
 ## Everybody has a number on the shirt.
@@ -585,7 +733,7 @@ func _take_id() -> int:
 	while true:
 		var id := _next_id
 		_next_id = _next_id % 250 + 1
-		if not players.has(id):
+		if not players.has(id) and not _seats.any(func(s: Baton.Seat) -> bool: return s.id == id):
 			return id
 	return 0
 
@@ -608,6 +756,9 @@ func _smaller_team() -> int:
 	for p: Player in players.values():
 		if not p.is_bot:
 			count[p.team] += 1
+	for s in _seats:
+		if not s.away:
+			count[s.team] += 1
 	if count[0] == count[1]:
 		return GameConst.TEAM_RED if scores[0] <= scores[1] else GameConst.TEAM_BLUE
 	return GameConst.TEAM_RED if count[0] < count[1] else GameConst.TEAM_BLUE
@@ -623,6 +774,10 @@ func _remove_player(p: Player) -> void:
 	_roster_dirty = true
 	if not p.is_bot:
 		say("%s left." % p.name)
+		heirs.forget(p.id)
+		_cards_due = true
+		if not waiting_for_baton and _moved_at == 0:
+			_keep_seat(p)
 		if p.is_host:
 			_host_gone_at = Time.get_ticks_msec()
 		_balance_bots()
@@ -636,6 +791,8 @@ const BOT_NAMES: Array[String] = ["Waffles", "Moose", "Static", "Biscuit", "Come
 
 
 func _balance_bots() -> void:
+	if waiting_for_baton or gathering_until > 0:
+		return # wait until everybody is here
 	for team in 2:
 		var humans := 0
 		var bots: Array[Player] = []
@@ -649,24 +806,29 @@ func _balance_bots() -> void:
 		while bots.size() > want:
 			_remove_player(bots.pop_back())
 		while bots.size() < want:
-			var p := Player.new()
-			p.id = _take_id()
-			p.is_bot = true
-			p.look = _rng.randi() % GameConst.LOOKS
-			p.number = _free_number()
-			p.deployed = true
-			p.team = team
 			var names := BOT_NAMES.duplicate()
 			for o: Player in players.values():
 				names.erase(o.name.trim_suffix(" [bot]"))
+			var p := _add_bot(_take_id(), team, _least_used_class(team))
+			p.look = _rng.randi() % GameConst.LOOKS
+			p.number = _free_number()
 			p.name = (names[_rng.randi() % names.size()] if not names.is_empty() else "Bot %d" % p.id) + " [bot]"
-			p.class_index = _least_used_class(team)
-			p.next_class = p.class_index
-			p.brain = BotBrain.new(self, p, opts.bot_skill)
 			p.respawn_tick = tick + _rng.randi_range(10, 60)
-			players[p.id] = p
 			bots.append(p)
-			_roster_dirty = true
+
+
+func _add_bot(id: int, team: int, class_index: int) -> Player:
+	var p := Player.new()
+	p.id = id
+	p.is_bot = true
+	p.deployed = true
+	p.team = team
+	p.class_index = class_index
+	p.next_class = class_index
+	p.brain = BotBrain.new(self, p, opts.bot_skill)
+	players[id] = p
+	_roster_dirty = true
+	return p
 
 
 func _least_used_class(team: int) -> int:
@@ -1048,6 +1210,17 @@ func human_count() -> int:
 	var n := 0
 	for p: Player in players.values():
 		if not p.is_bot:
+			n += 1
+	return n
+
+
+## Only the people who are really there. If our internet was gone for a moment, all the others may
+## be in another match by now, and we just haven't noticed yet.
+func people_here() -> int:
+	var now := Time.get_ticks_msec()
+	var n := missing()
+	for p: Player in players.values():
+		if not p.is_bot and (p.is_host or now - p.last_input_at < 3000):
 			n += 1
 	return n
 
@@ -1496,6 +1669,8 @@ func _kill(o: Player, by: Player, cause: Protocol.Kill, push: Vector3) -> void:
 		by.kills += 1
 		scores[by.team] += 1
 		_match_dirty = true
+		_baton_due = true
+		_baton_for_all = true
 		_drop_heal(o.state.pos)
 		_tell_helpers(o, by)
 	o.last_attacker = 0
@@ -1688,6 +1863,7 @@ func _new_match() -> void:
 	for i in packs.size():
 		packs[i].ready_at = 0
 		_broadcast(GameConst.CH_EVENTS, _pack_message(i))
+	_seats = _seats.filter(func(s: Baton.Seat) -> bool: return not s.away) # a new match, a new score
 	for p: Player in players.values():
 		p.kills = 0
 		p.deaths = 0
@@ -1701,6 +1877,8 @@ func _new_match() -> void:
 
 
 func _update_match() -> void:
+	if gathering_until > 0:
+		return # the clock waits
 	if phase == Protocol.Phase.PLAYING:
 		var over := phase_end_tick > 0 and tick >= phase_end_tick
 		if opts.score_limit > 0 and maxi(scores[0], scores[1]) >= opts.score_limit:
@@ -1724,6 +1902,7 @@ func _match_message() -> StreamPeerBuffer:
 	b.put_u16(opts.score_limit)
 	b.put_u16(match_no & 0xFFFF)
 	b.put_u32(match_began)
+	b.put_u8(clampi(missing(), 1, 200) if gathering_until > 0 else 0)
 	return b
 
 
@@ -1748,6 +1927,11 @@ func _send_welcome(p: Player) -> void:
 	b.put_u8(1 if p.is_host else 0)
 	Wire.put_text(b, opts.server_name)
 	Wire.put_text(b, game_id)
+	b.put_u8(1 if can_move() else 0)
+	Wire.put_text(b, code)
+	b.put_u8(gen & 255)
+	b.put_u8(1 if p.deployed else 0)
+	b.put_u8(p.next_class)
 	b.put_u8(opts.bot_skill)
 	var values: Array[Dictionary] = []
 	for d in defs:
@@ -1912,7 +2096,7 @@ func let_in(address: String, seconds: int) -> void:
 			return
 	say("Opening the way for %s." % address)
 	_punch.append({"ip": ip, "port": port, "until": until})
-	if _punch.size() > 12:
+	if _punch.size() > (48 if opts.resume else 12):
 		_punch.pop_front()
 
 
@@ -1928,7 +2112,7 @@ func knock_for(address: String, seconds: int, wait := 0.0) -> void:
 	if not String(parts[0]).is_valid_ip_address() or ":" in String(parts[0]) or not _may_try(now):
 		return
 	say("%s has a strict router, knocking on many doors." % parts[0])
-	_knocks.append({"address": address, "ip": parts[0], "from": now + int(wait * 1000.0), "until": now + seconds * 1000, "numbers": ManyDoors.guesses(int(parts[1])), "at": 0})
+	_knocks.append({"address": address, "ip": parts[0], "from": now + int(wait * 1000.0), "until": now + seconds * 1000, "seen": int(parts[1]), "numbers": ManyDoors.guesses(int(parts[1])), "at": 0})
 
 
 ## The other way round: our router is the strict one, so open many doors for them.
@@ -1949,7 +2133,7 @@ func open_doors(address: String, seconds: int) -> void:
 func _may_try(now: int) -> bool:
 	while not _tries.is_empty() and now - _tries[0] > 60000:
 		_tries.pop_front()
-	if _tries.size() >= 12:
+	if _tries.size() >= (40 if opts.resume else 12):
 		return false
 	_tries.append(now)
 	return true
@@ -1975,20 +2159,31 @@ func _update_knocks() -> void:
 			var numbers: PackedInt32Array = k.numbers
 			for n in each:
 				_host.socket_send(k.ip, numbers[k.at], ManyDoors.knock())
-				k.at = (int(k.at) + 1) % numbers.size()
+				k.at = int(k.at) + 1
+				if k.at >= numbers.size(): # no luck with these, so take others
+					numbers = ManyDoors.guesses(k.seen)
+					k.numbers = numbers
+					k.at = 0
 
 
 func _update_openers() -> void:
 	var now := Time.get_ticks_msec()
-	# Only the first three at a time: a program may not have too many doors open at once.
+	# Only the first three at a time: a program may not have too many doors open at once. If more
+	# are waiting they take turns, because the first ones may have given up long ago.
+	var others_wait := _openers.size() > 3
 	for i in range(mini(_openers.size(), 3) - 1, -1, -1):
 		var o := _openers[i]
 		var doors: ManyDoors = o.doors
 		if doors.count() == 0:
 			var parts := GameClient.split_address(o.address)
 			doors.open(parts[0], parts[1])
+			o.turn = now + 5000
 		var heard := doors.poll()
 		if heard == 0 and now < int(o.until):
+			if others_wait and now > int(o.turn):
+				doors.close()
+				_openers.remove_at(i)
+				_openers.append(o)
 			continue
 		doors.close()
 		_openers.remove_at(i)
@@ -2002,6 +2197,8 @@ func _update_openers() -> void:
 	for i in range(_side.size() - 1, -1, -1):
 		var w := _side[i]
 		var way: ENetConnection = w.host
+		if w.get("stays", false):
+			continue
 		var used := way.get_peers().any(func(p: ENetPacketPeer) -> bool: return p.is_active())
 		if used:
 			w.until = now + 3000
@@ -2022,7 +2219,446 @@ func _update_punch() -> void:
 				_punch.remove_at(i)
 			else:
 				# Some routers give a repeat visitor the next port up, so knock on a few.
-				for extra in (1 if ":" in String(_punch[i].ip) else 3):
-					_host.socket_send(_punch[i].ip, mini(int(_punch[i].port) + extra, 65535), junk)
+				var six := ":" in String(_punch[i].ip)
+				for extra in (1 if six else 3):
+					(_six_host if six and _six_host != null else _host).socket_send(_punch[i].ip, mini(int(_punch[i].port) + extra, 65535), junk)
 	if tick % 600 == 0 and router != null:
 		router.keep_alive(_host)
+
+
+# --- When the host leaves -------------------------------------------------------------------
+#
+# The match runs on this PC, so it has to move to somebody else's. That goes like this:
+#   1. All the time, everybody measures their connection to everybody else, and the server keeps
+#      a list of who would be the best next host (Heirs). Everybody also gets the baton: all that
+#      one has to know to go on with the match.
+#   2. When the host leaves, the match keeps running here for a few more seconds. Meanwhile the
+#      next host's PC starts a server, and everybody connects to it in the background.
+#   3. Once they're ready, the final baton goes over and everybody switches at the same moment.
+# If this server is suddenly gone instead, everybody has what they need to do the same on their
+# own: see HostMove.
+
+
+func can_move() -> bool:
+	return not opts.local_only
+
+
+## All real people here except the host.
+func _guests() -> Array[Player]:
+	var out: Array[Player] = []
+	for p: Player in players.values():
+		if not p.is_bot and not p.is_host:
+			out.append(p)
+	return out
+
+
+func _host_left() -> void:
+	if handing_over or _moved_at > 0:
+		return
+	if can_move() and not waiting_for_baton and not _guests().is_empty():
+		hand_over()
+	else:
+		stop()
+
+
+func hand_over() -> void:
+	if handing_over or _host == null:
+		return
+	handing_over = true
+	_hand_over_at = Time.get_ticks_msec()
+	opts.quit_with_host = false
+	opts.host_pid = 0
+	_hide()
+	_choose_heirs()
+	_next_heir()
+
+
+## Nobody finds this match anymore: the next host uses the same game code.
+func _hide() -> void:
+	if listing != null:
+		listing.queue_free()
+		listing = null
+	if _lan != null:
+		_lan.close()
+		_lan = null
+
+
+## While we had no internet, the others went on with the match on another host. The bots can stay,
+## but whoever is still here should be with them.
+func others_went_on() -> void:
+	if handing_over or waiting_for_baton or _moved_at > 0 or listing == null:
+		return
+	say("The others went on without this host.")
+	_hide()
+	_broadcast(GameConst.CH_CONTROL, _move_message(Protocol.Move.ELSEWHERE))
+
+
+func is_strict() -> bool:
+	return router.mapping_varies and router.state != RouterHelper.State.OPENED
+
+
+func has_empty_seats() -> bool:
+	return not _seats.is_empty()
+
+
+func _next_heir() -> void:
+	_heir = 0
+	_heir_ready_at = 0
+	_movers_ready.clear()
+	for id in heirs.order:
+		if players.has(id) and id not in _heirs_tried and players[id].peer.get_state() == ENetPacketPeer.STATE_CONNECTED:
+			_heir = id
+			break
+	if _heir == 0 or _heirs_tried.size() >= 4:
+		say("Nobody can take over.")
+		_nobody_can = true
+		stop("The host left, and nobody else could take over.")
+		return
+	_heirs_tried.append(_heir)
+	_heir_at = Time.get_ticks_msec()
+	say("%s takes over (reaches %s)." % [players[_heir].name, str(heirs.why.get(_heir, []))])
+	for p in _guests():
+		_send(p, GameConst.CH_CONTROL, _move_message(Protocol.Move.PREPARE, p.id == _heir))
+
+
+func _update_hand_over() -> void:
+	var now := Time.get_ticks_msec()
+	var guests := _guests()
+	if guests.is_empty():
+		say("Everybody left.")
+		stop("")
+		return
+	if not players.has(_heir) or (_heir_ready_at == 0 and now - _heir_at > 25000) or _movers_ready.get(_heir, 1) == 0 or now - players[_heir].last_input_at > 4000:
+		_next_heir()
+		return
+	if _heir_ready_at == 0:
+		if _movers_ready.has(_heir):
+			_heir_ready_at = now
+		return
+	var waiting := guests.filter(func(p: Player) -> bool: return not _movers_ready.has(p.id)).size()
+	if waiting > 0 and now - _heir_ready_at < 7000:
+		return
+	say("Everybody goes over to %s now%s." % [players[_heir].name, "" if waiting == 0 else " (%d not ready)" % waiting])
+	for p in guests:
+		_send(p, GameConst.CH_CONTROL, _move_message(Protocol.Move.NOW, p.id == _heir))
+	_moved_at = now
+	handing_over = false
+
+
+func _move_message(step: Protocol.Move, with_baton := false) -> StreamPeerBuffer:
+	var b := Wire.message(Protocol.S.MOVE)
+	b.put_u8(step)
+	b.put_u8(_heir)
+	b.put_u8((gen + maxi(1, _heirs_tried.size())) & 255)
+	if with_baton:
+		b.put_data(_make_baton().to_bytes())
+	return b
+
+
+# --- The next host --------------------------------------------------------------------------
+
+
+func _on_card(p: Player, b: StreamPeerBuffer) -> void:
+	var i := heirs.info(p.id)
+	i.card.read(b)
+	if b.get_available_bytes() < 4:
+		return
+	i.speed = b.get_u16() / 100.0
+	i.cores = b.get_u8()
+	i.can_host = b.get_u8() == 1
+	_cards_due = true
+
+
+func _on_links(p: Player, b: StreamPeerBuffer) -> void:
+	var i := heirs.info(p.id)
+	for n in mini(b.get_u8(), GameConst.MAX_HUMANS):
+		if b.get_available_bytes() < 4:
+			return
+		var who := b.get_u8()
+		var ping := b.get_u16()
+		var loss := b.get_u8()
+		if players.has(who) and who != p.id:
+			i.links[who] = [-1.0 if ping == 65535 else ping / 4.0, minf(loss, 100.0)]
+
+
+## Tells everybody how to reach the others. Addresses at home only go to people in the same house.
+func _send_cards() -> void:
+	if not can_move():
+		return
+	for p: Player in players.values():
+		if p.is_bot:
+			continue
+		var mine := heirs.info(p.id).card
+		var list: Array[Neighbors.Card] = []
+		for o: Player in players.values():
+			if o != p and not o.is_bot and heirs.infos.has(o.id):
+				var c := heirs.infos[o.id].card
+				if c.seen != "" or c.six != "" or not c.home.is_empty():
+					list.append(c)
+		var b := Wire.message(Protocol.S.CARDS)
+		b.put_data(_key)
+		b.put_u8(list.size())
+		for c in list:
+			var same_house := c.seen == "" or mine.seen == "" or c.seen.get_slice(":", 0) == mine.seen.get_slice(":", 0)
+			b.put_u8(c.id)
+			c.put(b, same_house)
+		_send(p, GameConst.CH_CONTROL, b)
+
+
+func _choose_heirs() -> void:
+	if not can_move() or waiting_for_baton or _moved_at > 0:
+		return
+	var pings: Dictionary[int, float] = {}
+	var host_id := 0
+	for p: Player in players.values():
+		if p.is_host:
+			host_id = p.id
+		elif not p.is_bot:
+			pings[p.id] = p.ping_ms
+	var first: int = heirs.order[0] if not heirs.order.is_empty() else 0
+	var other := heirs.work_out(pings)
+	var now := Time.get_ticks_msec()
+	if not heirs.order.is_empty() and heirs.order[0] != first:
+		var id := heirs.order[0]
+		say("Next in line: %s (reaches %.1f of %d, cost %d, speed %.1f, cores %d)." % [players[id].name, heirs.why[id][0], pings.size() - 1, heirs.why[id][1], heirs.info(id).speed, heirs.info(id).cores])
+	if not other and now - _heirs_at < 6000:
+		return
+	_heirs_at = now
+	var b := Wire.message(Protocol.S.HEIRS)
+	var list := heirs.order.duplicate()
+	if host_id != 0:
+		list.append(host_id) # if only the server breaks down, even they can go on
+	b.put_u8(list.size())
+	for id: int in list:
+		b.put_u8(id)
+	_broadcast(GameConst.CH_CONTROL, b)
+
+
+## Whoever is next in line always has the latest score. The host's own game gets it too.
+## Everybody gets it, because several hosts in a row could vanish, but the next three in line get it
+## more often.
+func _pass_on_baton(all: bool) -> void:
+	if not can_move() or waiting_for_baton or _moved_at > 0:
+		return
+	var raw := PackedByteArray()
+	var list: Array[int] = heirs.order.slice(0, 3)
+	for p: Player in players.values():
+		if not p.is_bot and (all or p.is_host or p.id in list):
+			if raw.is_empty():
+				raw = _make_baton().to_bytes()
+			var b := Wire.message(Protocol.S.BATON)
+			b.put_data(raw)
+			_send(p, GameConst.CH_CONTROL, b)
+
+
+func _make_baton() -> Baton:
+	var t := Baton.new()
+	t.gen = gen
+	t.server_name = opts.server_name
+	t.map_path = opts.map_path
+	t.team_size = opts.team_size
+	t.bot_fill = opts.bot_fill
+	t.bots = opts.bots
+	t.bot_skill = opts.bot_skill
+	t.score_limit = opts.score_limit
+	t.time_limit_minutes = opts.time_limit_minutes
+	t.open_to_all = opts.open_to_all
+	t.code = code
+	t.game_id = game_id
+	t.tick = tick
+	t.phase = phase
+	t.phase_end_tick = phase_end_tick
+	t.scores = scores.duplicate()
+	t.winner = winner
+	t.match_no = match_no
+	t.match_began = match_began
+	# Real people first, in case there isn't enough room for everybody.
+	for humans: bool in [true, false]:
+		for p: Player in players.values():
+			if p.decoy_of == 0 and p.is_bot != humans:
+				t.seats.append(_seat_of(p))
+		if humans:
+			t.seats.append_array(_seats)
+	return t
+
+
+func _seat_of(p: Player) -> Baton.Seat:
+	var s := Baton.Seat.new()
+	s.id = p.id
+	s.name = p.name
+	s.is_bot = p.is_bot
+	# The host is leaving, or their PC is gone. And who has been silent for this long won't come either.
+	s.away = p.is_host or (not p.is_bot and Time.get_ticks_msec() - p.last_input_at > 5000)
+	s.deployed = p.deployed
+	s.team = p.team
+	s.class_index = p.next_class
+	s.look = p.look
+	s.number = p.number
+	s.kills = p.kills
+	s.deaths = p.deaths
+	s.damage = p.damage
+	s.proof = p.proof
+	s.stat_code = p.stat_code
+	s.since = Time.get_ticks_msec()
+	return s
+
+
+# --- We are the next host -------------------------------------------------------------------
+
+
+func _is_from_host(b: StreamPeerBuffer) -> bool:
+	return opts.host_token != "" and Wire.get_text(b) == opts.host_token
+
+
+## Everybody who will come over from the old host. Opens our router for them.
+func _on_guests(b: StreamPeerBuffer) -> void:
+	for i in mini(b.get_u8(), GameConst.MAX_HUMANS):
+		if b.get_available_bytes() < 5:
+			return
+		var c := Neighbors.Card.new()
+		c.read(b)
+		for spot: String in [c.seen, c.six]:
+			if spot != "":
+				let_in(spot, 90)
+		if c.seen == "":
+			continue
+		if opts.strict:
+			if not c.varies: # with two strict routers there's no way
+				open_doors(c.seen, 60)
+		elif c.strict:
+			knock_for(c.seen, 60)
+
+
+func _take_baton(t: Baton) -> void:
+	if t == null:
+		say("The baton is damaged.")
+		return
+	waiting_for_baton = false
+	tick = maxi(t.tick, 1)
+	match_no = t.match_no
+	match_began = mini(t.match_began, tick)
+	phase = t.phase as Protocol.Phase
+	scores = t.scores.duplicate()
+	winner = t.winner
+	phase_end_tick = t.phase_end_tick
+	_seats.clear()
+	var highest := 0
+	for s in t.seats:
+		highest = maxi(highest, s.id)
+		s.class_index = mini(s.class_index, defs.size() - 1)
+		if not s.is_bot:
+			s.since = Time.get_ticks_msec()
+			_seats.append(s)
+		elif s.id > 0 and not players.has(s.id):
+			var p := _add_bot(s.id, s.team, s.class_index)
+			p.name = s.name
+			p.look = s.look
+			p.number = s.number
+			p.kills = s.kills
+			p.deaths = s.deaths
+			p.damage = s.damage
+	_next_id = highest % 250 + 1
+	gathering_until = Time.get_ticks_msec() + 8000
+	_gather_told = missing()
+	_match_dirty = true
+	_roster_dirty = true
+	say("Going on at %d : %d, expecting %d." % [scores[0], scores[1], missing()])
+	for e in _early:
+		var peer: ENetPacketPeer = e[0]
+		if peer.get_state() == ENetPacketPeer.STATE_CONNECTED:
+			_on_message(peer, e[1])
+	_early.clear()
+
+
+## How many are still on their way.
+func missing() -> int:
+	var n := 0
+	for s in _seats:
+		n += int(not s.away)
+	return n
+
+
+## Nobody gets to run around while the others are still coming over: everybody starts together,
+## and the clock waits.
+func _update_gathering() -> void:
+	if phase_end_tick > 0:
+		phase_end_tick += 1
+	var missing := missing()
+	if missing != _gather_told:
+		_gather_told = missing
+		_match_dirty = true
+	if missing > 0 and Time.get_ticks_msec() < gathering_until:
+		return
+	gathering_until = 0
+	for s in _seats:
+		s.away = true # they can still come, but nobody waits for them any longer
+	say("Everybody is here." if missing == 0 else "Going on without %d." % missing)
+	if phase == Protocol.Phase.ENDED:
+		_new_match()
+	else:
+		for p: Player in players.values():
+			if p.deployed and not p.alive:
+				p.respawn_tick = tick + 1
+	_balance_bots()
+	_match_dirty = true
+	_baton_due = true
+	_baton_for_all = true
+	_heirs_at = 0
+
+
+## Somebody we know? A secret that only they have is proof enough to take over from their own
+## connection that just broke. Without it (they started the game again) their PC's code will do,
+## but only if nobody sits there.
+func _find_seat(proof: String, stat_code: String, from: String) -> Baton.Seat:
+	for p: Player in players.values():
+		if p.is_bot or p.peer == null:
+			continue
+		# Their old connection may still be there, because they're back faster than we could notice.
+		var crashed := stat_code != "" and p.stat_code == stat_code and not p.is_host and p.peer.get_remote_address() == from and Time.get_ticks_msec() - p.last_input_at > 1500
+		if (proof != "" and p.proof == proof) or crashed:
+			var old := p.peer
+			_remove_player(p)
+			old.peer_disconnect_now()
+			break
+	for s in _seats:
+		if proof != "" and s.proof == proof:
+			_seats.erase(s)
+			return s
+	for s in _seats:
+		if stat_code != "" and s.stat_code == stat_code:
+			_seats.erase(s)
+			return s
+	return null
+
+
+func _sit_down(p: Player, s: Baton.Seat) -> void:
+	if gathering_until > 0 and not s.away:
+		p.team = s.team
+	elif p.team != s.team:
+		# Back to the old team, unless that has filled up in the meantime.
+		var count := [0, 0]
+		for o: Player in players.values():
+			if not o.is_bot:
+				count[o.team] += 1
+		if count[s.team] <= count[1 - s.team] + 1:
+			p.team = s.team
+	p.class_index = s.class_index
+	p.next_class = s.class_index
+	p.deployed = s.deployed
+	p.kills = s.kills
+	p.deaths = s.deaths
+	p.damage = s.damage
+	if p.deployed and gathering_until == 0:
+		p.respawn_tick = tick + 30
+		_balance_bots.call_deferred()
+
+
+## For a few minutes, whoever drops out can come back to their old score.
+func _keep_seat(p: Player) -> void:
+	var s := _seat_of(p)
+	s.away = true
+	var now := Time.get_ticks_msec()
+	_seats = _seats.filter(func(o: Baton.Seat) -> bool: return not o.away or now - o.since < 900000)
+	if _seats.size() >= 16:
+		_seats.pop_front()
+	_seats.append(s)

@@ -90,3 +90,14 @@ static func clean_text(s: String, longest: int) -> String:
 		if c >= 32 and c != 127 and not (c >= 0x200B and c <= 0x200F) and not (c >= 0x202A and c <= 0x202E) and not (c >= 0x2066 and c <= 0x2069):
 			out += s[i]
 	return out.strip_edges().left(longest)
+
+
+## A number from a note on a meeting point. Strangers can write whatever they like into those.
+static func whole(note: Dictionary, key: String) -> int:
+	var v: Variant = note.get(key, 0)
+	return int(v) if v is int or (v is float and is_finite(v)) else 0
+
+
+## The same for yes or no.
+static func yes(note: Dictionary, key: String) -> bool:
+	return is_same(note.get(key, false), true)

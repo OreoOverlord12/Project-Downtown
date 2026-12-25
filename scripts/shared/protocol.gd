@@ -16,6 +16,11 @@ enum C { ## sent by players
 	CHAT, ## wrote something, to everybody (0) or the own team (1)
 	VOICE, ## 40 ms of talking, see VoiceCode
 	VOICES, ## wants to hear others (1) or not (0)
+	CARD, ## how the others can reach us directly, see Neighbors
+	LINKS, ## how good our connection to everybody else is
+	MOVE_READY, ## connected to the next host (1), or can't be the next host (0)
+	GUESTS, ## to the next host's server, from their own game: who will come over
+	BATON, ## the same: how the match stands
 }
 
 enum S { ## sent by the server
@@ -45,6 +50,21 @@ enum S { ## sent by the server
 	ASSIST, ## a teammate finished somebody you had just hurt
 	CHAT,
 	VOICE, ## somebody nearby is talking
+	CARDS, ## how to reach everybody else directly
+	HEIRS, ## who takes over if the host leaves, best first
+	BATON, ## for those: how the match stands
+	MOVE, ## see Move
+}
+
+## A host says this to somebody who wants in at the wrong moment. The game looks again by itself then.
+const MOVING := "The match is moving to another host right now. Try again in a moment."
+
+## The match goes to another host: the number of the next one comes along.
+enum Move {
+	PREPARE, ## the host is leaving; get ready, but keep playing
+	NOW, ## everybody goes over
+	GONE, ## the host is gone without a warning
+	ELSEWHERE, ## the others have gone on without this host; follow them with the game code
 }
 
 enum Phase { PLAYING, ENDED }

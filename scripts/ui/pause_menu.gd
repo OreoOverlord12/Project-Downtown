@@ -45,7 +45,7 @@ func _show_main() -> void:
 	var col := Kit.column(10)
 	col.custom_minimum_size.x = 270
 	col.add_child(Kit.label("Menu", 30, Kit.TEXT, Kit.bold))
-	col.add_child(Kit.note("The match keeps going." if not client.is_host else "The match keeps going. You're hosting it, so it ends if you leave.", Kit.DIM, 19))
+	col.add_child(Kit.note("The match keeps going." if not client.is_host else ("The match keeps going. You're hosting it. If you leave, somebody else takes over." if client.can_move and client.company() > 0 else "The match keeps going. You're hosting it, so it ends if you leave."), Kit.DIM, 19))
 	col.add_child(Kit.button("Back to the match", func() -> void: resume.emit(), true))
 	col.add_child(Kit.button("Change class", func() -> void: change_class.emit()))
 	col.add_child(Kit.button("Switch teams", func() -> void:

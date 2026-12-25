@@ -16,7 +16,6 @@ signal home_shown
 const WIDTH := 560.0
 
 var _root := Control.new()
-var _panel := PanelContainer.new()
 var _holder := MarginContainer.new()
 var _page := ""
 var _backing := ColorRect.new()

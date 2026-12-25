@@ -21,6 +21,8 @@ signal hurt(amount: int, from: Vector3)
 signal healed(amount: int)
 signal denied
 signal kill_confirmed(victim: String)
+signal moving(step: Protocol.Move, heir: int, gen: int) ## the match goes to another host
+signal host_lost(only_us: bool) ## no goodbye, just silence
 
 enum Status { IDLE, CONNECTING, GREETING, PLAYING, CLOSED }
 
@@ -40,16 +42,6 @@ class Entry:
 	var damage := 0
 	var ping := 0
 	var stat_code := "" ## see PlayerCode; only for the logbook
-
-## One way of reaching the host, while we don't know which one works.
-class Line:
-	var host: ENetConnection
-	var peer: ENetPacketPeer
-	var address := ""
-	var port := 0
-	var from := 0 ## our own port, 0 = any
-	var at := 0 ## when we called
-	var frame := 0
 
 class Shot:
 	var tick := 0
@@ -80,22 +72,9 @@ var remotes: Dictionary[int, RemotePlayer] = {}
 var effects: Effects
 var camera := Camera3D.new()
 var view_model := ViewModel.new()
+var caller := Caller.new() ## while we're not in yet
 var _ways: Array[String] = [] ## every address the game might be at (Quick Match)
 var _way_port := 0
-var _six_port := 0
-var _lines: Array[Line] = [] ## calls that nobody has picked up yet
-
-## How to get past a strict router, see ManyDoors: open many doors if it's ours, knock on many
-## numbers if it's the host's.
-enum Past { NOTHING, OPEN, KNOCK }
-var past := Past.NOTHING
-var _public: Array = [] ## the host's internet address: [ip, port]
-var _many: ManyDoors
-var _knocker: PacketPeerUDP
-var _guesses := PackedInt32Array()
-var _number := 0
-var _again_at := 0
-var _way_time := 13000 ## how long to try
 var got_in := false ## true once we were in a match
 var _street: AudioStreamPlayer
 var _hiss: AudioStreamPlayer
@@ -117,6 +96,21 @@ var game_id := "" ## the same for everybody in this game
 var bot_skill := 1
 var match_no := 0
 var match_began := 0
+var match_waiting := 0 ## after a move: how many aren't here yet; nobody starts before then
+
+# If the host leaves, somebody else goes on with the match: see HostMove
+static var _secret := "" ## see Baton.proof_of()
+var can_move := false
+var game_code := ""
+var gen := 0 ## how many times this match has moved
+var neighbors: Neighbors
+var hurry := false ## there will be a second try
+var heirs: Array[int] = [] ## who would be the next host, best first
+var baton := PackedByteArray() ## only if we're one of the first
+var _quiet := 0 ## ticks since the last word from the host
+var _cut := false ## the connection to the host is gone
+var _told_lost := false
+var _links_at := 0
 
 ## The page of the logbook that is being written during this match.
 var mode := "" ## how we got here: quick, host, join or practice
@@ -280,7 +274,7 @@ static func is_local_address(ip: String) -> bool:
 func join_found(addresses: Array[String], from_port: int, from_six: int, player_name: String, wanted_class: int) -> void:
 	_ways = addresses
 	_way_port = from_port
-	_six_port = from_six
+	caller.six_port = from_six
 	var first := split_address(addresses[0])
 	join(first[0], first[1], player_name, wanted_class)
 
@@ -294,6 +288,61 @@ func join(address: String, port: int, player_name: String, wanted_class: int, to
 	_is_local = is_local_address(address)
 	status = Status.CONNECTING
 	_began_at = Time.get_ticks_msec()
+	_build_view()
+	if _ways.is_empty():
+		_ways = [address if ":" not in address else "[%s]" % address]
+		_ways[0] += ":%d" % port
+	if _way_port > 0:
+		_local_port = _way_port
+	elif not _is_local:
+		# Find out how the host's router will see us, in case it needs to let us in.
+		_local_port = randi_range(31000, 59000)
+		_helper = RouterHelper.new()
+		add_child(_helper)
+		_code = await _helper.find_external_address(_local_port, _stun_override(), 1.6)
+		_code_varies = _helper.mapping_varies
+		if status != Status.CONNECTING:
+			return
+		_began_at = Time.get_ticks_msec()
+		if _code != "" and _code.get_slice(":", 0) == address:
+			# That's our own address: the host is in this house, and most routers don't let you
+			# in from the inside. Find the way over the home network instead.
+			NetLog.add("That address is this home's own, so I'm looking on the home network")
+			var lan := LanFinder.new()
+			lan.found.connect(func(g: Dictionary) -> void:
+				if int(g.port) == port and status == Status.CONNECTING:
+					caller.add_way("%s:%d" % [g.ip, g.port]))
+			add_child(lan)
+	NetLog.add("Trying to join %s" % ", ".join(_ways))
+	caller.local_port = _local_port
+	caller.begin(_ways)
+
+
+## Goes on with a match that has moved to another host, over a line that is open already.
+## "token" and "p_baton" are only for the one whose PC is the new host.
+func adopt(line: Caller, player_name: String, wanted_class: int, token := "", p_baton := PackedByteArray()) -> void:
+	_player_name = player_name
+	_want_class = wanted_class
+	_token = token
+	_address = line.address
+	_is_local = is_local_address(_address)
+	status = Status.CONNECTING
+	_began_at = Time.get_ticks_msec()
+	_build_view()
+	_host = line.host
+	_peer = line.peer
+	line.host = null
+	line.peer = null
+	if token != "" and not p_baton.is_empty():
+		var b := Wire.message(Protocol.C.BATON)
+		Wire.put_text(b, token)
+		b.put_data(p_baton)
+		_send(GameConst.CH_CONTROL, b)
+	_greet()
+
+
+## The map and everything in it.
+func _build_view() -> void:
 	map = (load(map_path) as PackedScene).instantiate() as GameMap
 	add_child(map)
 	map.load_look()
@@ -319,40 +368,6 @@ func join(address: String, port: int, player_name: String, wanted_class: int, to
 		_shade.setup(world)
 	_on_settings()
 	camera.look_at_from_position(map.view_from, map.view_to)
-	if _ways.is_empty():
-		_ways = [address if ":" not in address else "[%s]" % address]
-		_ways[0] += ":%d" % port
-	if _way_port > 0:
-		_local_port = _way_port
-	elif not _is_local:
-		# Find out how the host's router will see us, in case it needs to let us in.
-		_local_port = randi_range(31000, 59000)
-		_helper = RouterHelper.new()
-		add_child(_helper)
-		_code = await _helper.find_external_address(_local_port, _stun_override(), 1.6)
-		_code_varies = _helper.mapping_varies
-		if status != Status.CONNECTING:
-			return
-		_began_at = Time.get_ticks_msec()
-		if _code != "" and _code.get_slice(":", 0) == address:
-			# That's our own address: the host is in this house, and most routers don't let you
-			# in from the inside. Find the way over the home network instead.
-			NetLog.add("That address is this home's own, so I'm looking on the home network")
-			var lan := LanFinder.new()
-			lan.found.connect(func(g: Dictionary) -> void:
-				if int(g.port) == port and status == Status.CONNECTING:
-					_add_way("%s:%d" % [g.ip, g.port]))
-			add_child(lan)
-	NetLog.add("Trying to join %s" % ", ".join(_ways))
-	for w in _ways:
-		var parts := split_address(w)
-		if ":" not in String(parts[0]) and not is_local_address(parts[0]):
-			_public = parts
-			if past == Past.KNOCK:
-				continue # they answer at another number for everybody, so that one is no use
-		_open_line(w)
-	if _public.is_empty():
-		past = Past.NOTHING
 
 
 ## Lets automatic tests use their own address server.
@@ -364,128 +379,19 @@ func _stun_override() -> Array[String]:
 	return out
 
 
-func _add_way(spot: String) -> void:
-	if spot not in _ways:
-		_ways.append(spot)
-		NetLog.add("Also trying %s" % spot)
-		_open_line(spot)
-
-
-func _open_line(spot: String, from := 0) -> void:
-	var l := Line.new()
-	var parts := split_address(spot)
-	l.address = parts[0]
-	l.port = parts[1]
-	if from > 0:
-		l.from = from
-	elif ":" in l.address:
-		l.from = _six_port
-	elif not is_local_address(l.address):
-		l.from = _local_port
-	_lines.append(l)
-	_dial(l)
-
-
-## One attempt over one way in. Every attempt gets a brand new connection: throwing away only
-## the unanswered call and keeping the rest can crash the engine (Godot 4.8).
-func _dial(l: Line) -> void:
-	if l.host != null:
-		l.host.destroy()
-	l.at = Time.get_ticks_msec()
-	l.frame = Engine.get_process_frames()
-	l.host = ENetConnection.new()
-	l.peer = null
-	var bind := "*" if ":" in l.address else "0.0.0.0"
-	var err := ERR_CANT_CREATE
-	if l.from > 0:
-		err = l.host.create_host_bound(bind, l.from, 1, GameConst.CHANNELS)
-	if err != OK:
-		err = l.host.create_host_bound(bind, 0, 1, GameConst.CHANNELS)
-	if err == OK:
-		l.peer = l.host.connect_to_host(l.address, l.port, GameConst.CHANNELS, GameConst.PROTOCOL_VERSION)
-	if l.peer == null:
-		l.host = null
-
-
-func _drop_lines() -> void:
-	if _many != null:
-		_many.close()
-		_many = null
-	if _knocker != null:
-		_knocker.close()
-		_knocker = null
-	for l in _lines:
-		if l.host != null:
-			l.host.destroy()
-	_lines.clear()
-
-
-## Somebody picked up: keep this line and hang up the others.
-func _use_line(l: Line) -> void:
-	_host = l.host
-	_peer = l.peer
-	_address = l.address
-	l.host = null
-	_drop_lines()
-	NetLog.add("The host answered at %s after %.1f s" % [_address, (Time.get_ticks_msec() - _began_at) / 1000.0])
-	_greet()
-
-
-## Our part of getting past a strict router. The host does the other half at the same time.
-func _find_door(now: int) -> void:
-	if past == Past.OPEN:
-		if _many == null:
-			if now - _began_at > 700 and now >= _again_at: # most of the time we just walk in
-				_many = ManyDoors.new()
-				_many.open(_public[0], _public[1])
-				NetLog.add("My router is strict, so I'm opening %d doors" % _many.count())
-			return
-		var door := _many.poll()
-		if door > 0:
-			NetLog.add("The host found one of my doors after %.1f s" % ((now - _began_at) / 1000.0))
-			_many.close()
-			_many = null
-			_again_at = now + 8000 # if that one doesn't work after all
-			_open_line("%s:%d" % _public, door)
-	elif past == Past.KNOCK:
-		if _knocker == null:
-			_knocker = PacketPeerUDP.new()
-			_knocker.bind(_local_port, "0.0.0.0")
-			_guesses = ManyDoors.guesses(_public[1])
-			NetLog.add("The host's router is strict, so I'm knocking on %d doors" % _guesses.size())
-		for i in 6:
-			_knocker.set_dest_address(_public[0], _guesses[_number])
-			_knocker.put_packet(ManyDoors.knock())
-			_number = (_number + 1) % _guesses.size()
-		while _knocker.get_available_packet_count() > 0:
-			var data := _knocker.get_packet()
-			if data == ManyDoors.knock(ManyDoors.THIS_ONE) and _knocker.get_packet_ip() == _public[0]:
-				var door := _knocker.get_packet_port()
-				NetLog.add("The host told me which door after %.1f s" % ((now - _began_at) / 1000.0))
-				_knocker.close()
-				_knocker = null
-				past = Past.NOTHING
-				_way_time = 32000
-				_open_line("%s:%d" % [_public[0], door], _local_port)
-				return
-
-
 func _connect_step() -> void:
 	var now := Time.get_ticks_msec()
 	if status == Status.CONNECTING:
-		if past != Past.NOTHING:
-			_way_time = 32000
-			_find_door(now)
-		elif _lines.is_empty():
+		if not caller.is_calling():
 			return # still finding out our own address
-		for l in _lines:
-			if l.host != null and l.host.service(0)[0] == ENetConnection.EVENT_CONNECT:
-				_use_line(l)
-				return
-			# Count pictures too: a PC that is busy loading may need a while just to listen.
-			if now - l.at > (900 if is_local_address(l.address) else 2400) and Engine.get_process_frames() - l.frame > 4:
-				_dial(l)
-		if past == Past.NOTHING and _lines.all(func(l: Line) -> bool: return l.host == null):
+		if caller.step():
+			_host = caller.host
+			_peer = caller.peer
+			_address = caller.address
+			caller.host = null
+			_greet()
+			return
+		if caller.is_hopeless():
 			_close("\"%s\" is not an address I can connect to." % _address)
 			return
 		if not _is_local and _way_port == 0 and not _asked_code and now - _began_at > 5000:
@@ -493,7 +399,7 @@ func _connect_step() -> void:
 			need_code.emit(_code, _code_varies)
 		var limit := 35000 if _is_local else 300000
 		if _way_port > 0:
-			limit = _way_time
+			limit = (18000 if hurry else 32000) if caller.tried_doors else 13000
 		if now - _began_at > limit:
 			NetLog.add("Nobody answered")
 			_close("Nobody answered at %s." % _address)
@@ -503,7 +409,7 @@ func _connect_step() -> void:
 
 
 func _disconnect() -> void:
-	_drop_lines()
+	caller.close()
 	if _host != null:
 		if _peer != null and _peer.get_state() == ENetPacketPeer.STATE_CONNECTED:
 			# Let the last messages out before hanging up.
@@ -556,7 +462,16 @@ func _greet() -> void:
 	b.put_u8(int(Settings.num("look")))
 	b.put_u8(wanted_number())
 	Wire.put_text(b, PlayerCode.mine())
+	Wire.put_text(b, secret())
 	_send(GameConst.CH_CONTROL, b)
+
+
+## Made up when the game starts. It gets us our own seat back after the match has moved, or
+## after our connection broke.
+static func secret() -> String:
+	if _secret == "":
+		_secret = Crypto.new().generate_random_bytes(16).hex_encode()
+	return _secret
 
 
 func _poll() -> void:
@@ -568,7 +483,10 @@ func _poll() -> void:
 		if event[1] != _peer:
 			continue
 		if type == ENetConnection.EVENT_DISCONNECT:
-			if status == Status.PLAYING:
+			if status == Status.PLAYING and can_move:
+				_cut = true # maybe the host is gone, or it's just us: _watch_host() finds out
+				return
+			elif status == Status.PLAYING:
 				_close("Lost the connection to the host.")
 			else:
 				_close("The host closed the connection.")
@@ -721,6 +639,21 @@ func _on_message(data: PackedByteArray) -> void:
 			var who := b.get_u8()
 			if log != null:
 				log.special(who, b.get_u8())
+		Protocol.S.CARDS: _on_cards(b)
+		Protocol.S.HEIRS:
+			heirs.clear()
+			for i in b.get_u8():
+				heirs.append(b.get_u8())
+		Protocol.S.BATON:
+			baton = data.slice(1)
+		Protocol.S.MOVE:
+			var step := b.get_u8()
+			var heir := b.get_u8()
+			var next_gen := b.get_u8()
+			if b.get_available_bytes() > 0:
+				baton = data.slice(4)
+			if step < Protocol.Move.size() and status == Status.PLAYING:
+				moving.emit(step as Protocol.Move, heir, next_gen)
 		Protocol.S.HOST_INFO:
 			host_state = b.get_u8()
 			host_varies = b.get_u8() == 1
@@ -738,6 +671,11 @@ func _on_welcome(b: StreamPeerBuffer) -> void:
 	is_host = b.get_u8() == 1
 	server_name = Wire.get_text(b)
 	game_id = Wire.get_text(b)
+	can_move = b.get_u8() == 1
+	game_code = Wire.get_text(b)
+	gen = b.get_u8()
+	deployed = b.get_u8() == 1
+	next_class = mini(b.get_u8(), defs.size() - 1)
 	bot_skill = b.get_u8()
 	var size := b.get_u32()
 	var usual := ClassDef.numbers_code(defs)
@@ -753,6 +691,13 @@ func _on_welcome(b: StreamPeerBuffer) -> void:
 	status = Status.PLAYING
 	got_in = true
 	last_snapshot_at = ViewClock.now()
+	_quiet = 0
+	if can_move and neighbors == null:
+		neighbors = Neighbors.new()
+		neighbors.me.id = my_id
+		add_child(neighbors)
+		neighbors.changed.connect(_send_card)
+		neighbors.start(_stun_override())
 	joined.emit()
 
 
@@ -879,6 +824,7 @@ func _on_match(b: StreamPeerBuffer) -> void:
 		grenades.forget()
 	match_no = number
 	match_began = b.get_u32()
+	match_waiting = b.get_u8()
 	_log_match()
 	if phase == Protocol.Phase.ENDED and before == Protocol.Phase.PLAYING:
 		Sfx.play("win" if winner == my_team() else "lose")
@@ -946,6 +892,7 @@ func _on_snapshot(b: StreamPeerBuffer) -> void:
 	if tick <= _last_snapshot or status != Status.PLAYING:
 		return
 	_count_loss(tick)
+	_quiet = 0
 	_last_snapshot = tick
 	last_snapshot_at = ViewClock.now()
 	stat_snapshots += 1
@@ -1089,6 +1036,8 @@ func _physics_process(_dt: float) -> void:
 	if status == Status.CONNECTING or status == Status.GREETING:
 		_connect_step()
 		return
+	if status == Status.PLAYING:
+		_watch_host()
 	if status != Status.PLAYING or _last_snapshot < 0:
 		return
 	seq += 1
@@ -2193,3 +2142,123 @@ func _on_settings() -> void:
 ## Seconds since the server last said anything.
 func silence() -> float:
 	return ViewClock.now() - last_snapshot_at if status == Status.PLAYING else 0.0
+
+
+# --- If the host leaves ------------------------------------------------------------------------
+
+
+## Real people in the match besides us.
+func company() -> int:
+	var n := 0
+	for e: Entry in roster.values():
+		n += int(not e.is_bot and e.id != my_id)
+	return n
+
+
+## Tells the host how the others can reach us.
+func _send_card() -> void:
+	var b := Wire.message(Protocol.C.CARD)
+	neighbors.me.put(b)
+	b.put_u16(clampi(roundi(neighbors.speed * 100.0), 0, 65535))
+	b.put_u8(clampi(OS.get_processor_count(), 1, 255))
+	b.put_u8(1)
+	_send(GameConst.CH_CONTROL, b)
+
+
+func _on_cards(b: StreamPeerBuffer) -> void:
+	if neighbors == null or b.get_available_bytes() < 9:
+		return
+	var key: PackedByteArray = b.get_data(8)[1]
+	var cards: Array[Neighbors.Card] = []
+	for i in mini(b.get_u8(), GameConst.MAX_HUMANS):
+		if b.get_available_bytes() < 6:
+			break
+		var c := Neighbors.Card.new()
+		c.id = b.get_u8()
+		c.read(b)
+		cards.append(c)
+	neighbors.meet(cards, key, gen)
+
+
+## The other half of a move: we're connected to the next host. Or we can't be the next host.
+func say_ready(good := true) -> void:
+	var b := Wire.message(Protocol.C.MOVE_READY)
+	b.put_u8(1 if good else 0)
+	_send(GameConst.CH_CONTROL, b)
+
+
+## Is the host still there? Counts in ticks, so that a moment in which our own game froze
+## doesn't look like silence.
+func _watch_host() -> void:
+	_quiet += 1
+	if neighbors == null:
+		return
+	var quiet := _quiet * GameConst.DT
+	neighbors.note_silence(quiet)
+	var now := Time.get_ticks_msec()
+	if now - _links_at > 3000:
+		_links_at = now
+		var list := neighbors.results()
+		if not list.is_empty():
+			var b := Wire.message(Protocol.C.LINKS)
+			b.put_u8(mini(list.size(), GameConst.MAX_HUMANS))
+			for l in list.slice(0, GameConst.MAX_HUMANS):
+				b.put_u8(l[0])
+				b.put_u16(65535 if l[1] < 0.0 else clampi(roundi(l[1] * 4.0), 0, 65000))
+				b.put_u8(clampi(roundi(l[2]), 0, 100))
+			_send(GameConst.CH_CONTROL, b)
+	if quiet < 2.5 or _told_lost:
+		return
+	match neighbors.ask_about_host():
+		Neighbors.Host.GONE: # the others have lost it too
+			if quiet > 3.2:
+				_tell_lost(false)
+		Neighbors.Host.FINE: # then it's only our connection
+			if quiet > (4.0 if _cut else 9.0):
+				_tell_lost(true)
+		Neighbors.Host.UNKNOWN: # nobody answers us
+			if quiet > (8.0 if neighbors.has_company(_host_id()) else 6.0):
+				_tell_lost(false)
+
+
+func _host_id() -> int:
+	for e: Entry in roster.values():
+		if e.is_host:
+			return e.id
+	return 0
+
+
+func _tell_lost(only_us: bool) -> void:
+	_told_lost = true
+	NetLog.add("The host is quiet. %s" % ("The others still hear it, so it's my connection" if only_us else "Somebody else has to take over"))
+	host_lost.emit(only_us)
+
+
+func quiet_seconds() -> float:
+	return _quiet * GameConst.DT
+
+
+func is_cut() -> bool:
+	return _cut
+
+
+## The old connection works again after all.
+func found_again() -> void:
+	_told_lost = false
+
+
+## The host's own game knows right away when its server has stopped.
+func server_died() -> void:
+	if can_move and not _told_lost and status == Status.PLAYING:
+		_tell_lost(false)
+
+
+## Who could go on with the match now, best first.
+func heirs_left() -> Array[int]:
+	var out: Array[int] = []
+	for id in heirs:
+		if roster.has(id) and not (id != my_id and roster[id].is_host) and not (neighbors != null and neighbors.has_lost(id)):
+			out.append(id)
+	if my_id not in out:
+		out.append(my_id)
+	return out

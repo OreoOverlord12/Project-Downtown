@@ -256,15 +256,15 @@ func _on_lan(g: Dictionary) -> void:
 		refusal = "full"
 		return
 	var spot := "%s:%d" % [g.ip, g.port]
-	if not _answers.has(g.game):
+	if not _answers.has("%s %d" % [g.game, g.gen]):
 		NetLog.add("Found a game on the home network at %s" % spot)
-	_add(str(g.game), [spot], int(g.people), false, true)
+	_add(str(g.game), int(g.gen), [spot], int(g.people), false, true)
 
 
 func _on_answer(data: Dictionary, where: String) -> void:
 	if _done:
 		return
-	if bool(data.get("soon", false)):
+	if Wire.yes(data, "soon"):
 		if not _soon:
 			NetLog.add("Somebody else is about to host; waiting for them")
 		_claim_slot = 0
@@ -272,7 +272,7 @@ func _on_answer(data: Dictionary, where: String) -> void:
 			_yield_to_other()
 		_soon = true
 		return
-	if not bool(data.get("ok", false)):
+	if not Wire.yes(data, "ok"):
 		refusal = "full" if str(data.get("why", "")) == "full" else "version"
 		NetLog.add("A game answered at %s but said no (%s)" % [where, refusal])
 		return
@@ -292,17 +292,21 @@ func _on_answer(data: Dictionary, where: String) -> void:
 		spots.append(public)
 	if spots.is_empty():
 		return
-	var key := str(data.get("game", "")).left(32)
-	if not _answers.has(key):
+	var game := str(data.get("game", "")).left(32)
+	var gen := clampi(Wire.whole(data, "gen"), 0, 255)
+	if not _answers.has("%s %d" % [game, gen]):
 		NetLog.add("Found a game through %s. Ways in: %s" % [where, ", ".join(spots)])
-	_add(key, spots, clampi(int(data.get("people", 0)), 0, 64), bool(data.get("varies", false)) and varies and (six == "" or seen_six == ""), false, bool(data.get("varies", false)))
+	_add(game, gen, spots, clampi(Wire.whole(data, "people"), 0, 64), Wire.yes(data, "varies") and varies and (six == "" or seen_six == ""), false, Wire.yes(data, "varies"))
 
 
-func _add(key: String, spots: Array, people: int, hard: bool, at_home: bool, strict_host := false) -> void:
+## The same match on two hosts: that happens when a host vanished and the others went on without
+## them. Those are two games here, and only the right one counts, see _finish().
+func _add(game: String, gen: int, spots: Array, people: int, hard: bool, at_home: bool, strict_host := false) -> void:
+	var key := "%s %d" % [game, gen]
 	if not _answers.has(key):
 		if _answers.size() > 30:
 			return
-		_answers[key] = {"addresses": PackedStringArray(), "people": people, "hard": hard, "home": at_home, "strict_host": strict_host}
+		_answers[key] = {"addresses": PackedStringArray(), "people": people, "hard": hard, "home": at_home, "strict_host": strict_host, "game": game, "gen": gen}
 	var g: Dictionary = _answers[key]
 	var ways: PackedStringArray = g.addresses
 	for s: String in spots:
@@ -343,7 +347,9 @@ func _finish() -> void:
 		for r in _boards:
 			r.close()
 	var games: Array[Dictionary] = []
-	games.assign(_answers.values())
+	games.assign(_answers.values().filter(func(a: Dictionary) -> bool:
+		return not _answers.values().any(func(b: Dictionary) -> bool:
+			return b.game == a.game and b.gen != a.gen and OpenListing.is_the_real_one(b.people, b.gen, a.people, a.gen))))
 	# At home first, then the fullest, and games that probably can't be reached last.
 	games.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		if a.hard != b.hard:

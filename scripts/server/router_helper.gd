@@ -53,6 +53,17 @@ func find_external_address(port: int, custom: Array[String] = [], budget := 2.2)
 	return external
 
 
+## The same question again, to keep a port open: [ip, port, packet], or empty.
+func question() -> Array:
+	if _stun.is_empty():
+		return []
+	return [_stun[0].ip, _stun[0].port, stun_request(_stun[0].id)]
+
+
+func read_answer(data: PackedByteArray) -> String:
+	return parse_stun(data, _stun[0].id) if not _stun.is_empty() else ""
+
+
 ## How many servers told us our address. With fewer than two we can't tell if it varies.
 func answers() -> int:
 	return _stun.size()
@@ -183,6 +194,27 @@ static func parse_stun(data: PackedByteArray, id: PackedByteArray) -> String:
 				return "%d.%d.%d.%d:%d" % [(ip >> 24) & 255, (ip >> 16) & 255, (ip >> 8) & 255, ip & 255, port]
 		b.seek(at + length + (4 - length % 4) % 4)
 	return ""
+
+
+## For a server that knows its address already: whom to ask now and then, so the port stays open.
+func learn_servers(custom: Array[String] = []) -> void:
+	for entry in (custom if not custom.is_empty() else STUN_SERVERS):
+		if entry.begins_with("["):
+			continue
+		var name_ := entry.get_slice(":", 0)
+		var ip := name_
+		if not name_.is_valid_ip_address():
+			var query := IP.resolve_hostname_queue_item(name_, IP.TYPE_IPV4)
+			if query == IP.RESOLVER_INVALID_ID:
+				continue
+			while IP.get_resolve_item_status(query) == IP.RESOLVER_STATUS_WAITING:
+				await get_tree().create_timer(0.2).timeout
+				if not is_inside_tree():
+					return
+			ip = IP.get_resolve_item_address(query)
+			IP.erase_resolve_item(query)
+		if ip != "":
+			_stun.append({"ip": ip, "port": int(entry.get_slice(":", 1)), "id": Crypto.new().generate_random_bytes(12), "answer": external})
 
 
 ## Routers forget quiet connections. A tiny packet now and then keeps ours open.

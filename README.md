@@ -24,9 +24,11 @@ Nothing has to be installed. You only download it once: after that the game **up
 
 ## Playing with friends
 
-One of you clicks **Host a game**, presses Esc in the match, and reads out the game code. The others click **Join a friend** and type it in. **Quick Match** finds an open game, or starts one with bots. All the controls are in `HOW TO PLAY.txt`, which comes with the game.
+One of you clicks **Host a game**, presses Esc in the match, and reads out the game code. The others click **Join a friend** and type it in. **Quick Match** finds an open game, or starts one with bots. If the host leaves, somebody else takes over and the match goes on. All the controls are in `HOW TO PLAY.txt`, which comes with the game.
 
 If joining doesn't work, click "Copy connection report" on the join page and send that to whoever hosts.
+
+The match runs on one of the players' computers, and the players' games connect directly to each other. So the people you play with could find out your home's internet address, like with any game hosted at home.
 
 ## Looking inside
 

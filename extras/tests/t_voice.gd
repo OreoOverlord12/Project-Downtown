@@ -19,7 +19,9 @@ func say(i: int, n: int, size := VoiceCode.BYTES) -> void:
 func _ready() -> void:
 	InputSetup.apply(); Settings.values["voice"] = 1; sv = GameServer.new(); add_child(sv); var o := GameServer.Options.new(); o.local_only = true; o.bots = false; o.bot_fill = 0; o.port = 25610; o.score_limit = 0; o.time_limit_minutes = 0; sv.start(o); await ticks(10)
 	for i in 4:
+		GameClient._secret = "player %d" % i # otherwise the server thinks it's the same person coming back
 		var c := GameClient.new(); c.voice = Ear.new(); add_child(c); c.join("127.0.0.1", 25610, ["Ann", "Ben", "Cat", "Dan"][i], 0); cl.append(c); c.input_override = func(_g: GameClient, k: PlayerCmd) -> void: k.buttons = 0
+		for k in 600: await ticks(1); if c.status == GameClient.Status.PLAYING: break
 	for i in 600: await ticks(1); if cl.all(func(c: GameClient) -> bool: return c.status == GameClient.Status.PLAYING): break
 	ok("all four are in", sv.human_count() == 4); say(0, 5); await ticks(20); ok("nobody hears somebody who's still picking a class", got(1) + got(2) + got(3) == 0)
 	for i in 3: cl[i].deploy(0)

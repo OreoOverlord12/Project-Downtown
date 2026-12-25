@@ -4,7 +4,7 @@ extends RefCounted
 ## Anything in here must be the same on both sides, so change it and re-export for everyone.
 
 ## Bump this whenever the network messages change, so old and new versions refuse to mix.
-const PROTOCOL_VERSION := 10
+const PROTOCOL_VERSION := 11
 const LOOKS := 12 ## six skin colors, younger and older
 
 const TICK_RATE := 60

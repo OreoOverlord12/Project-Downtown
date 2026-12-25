@@ -28,8 +28,15 @@ var _quick_six := 0
 var _quick_strict := false
 var _quick_varies := false
 var _quick_hard := false ## the game we just tried can probably not be reached
+var _last_pid := 0 ## the server of a match we left, until somebody else has taken over
+var _last_server: GameServer ## the same, if it runs inside the game
+var _code := "" ## the one we're joining with
+var _again := false ## it's the second time
+var _moving_on := false ## the game we tried is just moving to another host
 var _quick_failed := false ## found games, but none let us in
 var _quick_note := ""
+var _move: HostMove ## the match is moving to another host
+var _cover: MoveCover
 var updater: Updater ## only in finished copies of the game
 var _not_now := false ## no automatic update anymore until the next start
 var _checked_at := -1
@@ -138,6 +145,14 @@ func _run_dedicated(args: PackedStringArray) -> void:
 				o.host_token = value
 				o.quit_with_host = true
 			"--stun": o.stun_servers.assign(Array(value.split(",", false)))
+			"--resume": o.resume = true
+			"--gen": o.gen = int(value)
+			"--code": o.code = value if OpenListing.is_code(value) else ""
+			"--game": o.game_id = value if value.length() == 16 and value.is_valid_hex_number() else ""
+			"--external": o.external = value
+			"--external-six": o.external_six = value
+			"--six-port": o.six_port = int(value)
+			"--strict": o.strict = true
 	server = GameServer.new()
 	add_child(server)
 	server.stopped.connect(func(reason: String) -> void:
@@ -207,6 +222,14 @@ func _server_args(o: GameServer.Options) -> PackedStringArray:
 		args.append("--boards=" + _test_option("--boards="))
 	if not o.stun_servers.is_empty():
 		args.append("--stun=%s" % ",".join(o.stun_servers))
+	if o.resume:
+		args.append_array(["--resume", "--gen=%d" % o.gen, "--code=%s" % o.code, "--game=%s" % o.game_id, "--map=%s" % o.map_path])
+		if o.external != "":
+			args.append("--external=%s" % o.external)
+		if o.external_six != "":
+			args.append_array(["--external-six=%s" % o.external_six, "--six-port=%d" % o.six_port])
+		if o.strict:
+			args.append("--strict")
 	return args
 
 
@@ -287,18 +310,33 @@ func _start_game(mode: Mode) -> void:
 	menu.show_connecting("Starting the match...")
 	_practice_port = randi_range(41000, 48999)
 	var o := _options()
+	if mode == Mode.HOST:
+		# The match we just left may still be on its way to its next host, from the same port.
+		var mine := _token
+		var until := Time.get_ticks_msec() + 6000
+		while _last_match_runs() and Time.get_ticks_msec() < until:
+			await get_tree().create_timer(0.1).timeout
+			if _token != mine or _quitting:
+				return
+		if _last_match_runs():
+			o.port = randi_range(25000, 29999)
 	if mode == Mode.QUICK_HOST and not _port_free(o.port):
 		# Another game on this PC uses the usual port. Nobody has to type this one, so any will do.
 		o.port = randi_range(25000, 29999)
+	_start_server(o)
+	_connect_to("127.0.0.1", o.port, _token)
+
+
+## The match runs in a program of its own, so it doesn't slow down the picture.
+func _start_server(o: GameServer.Options) -> void:
 	_server_dead = false
-	server_pid = OS.create_process(OS.get_executable_path(), _server_args(o))
+	server_pid = -1 if "--no-helper" in OS.get_cmdline_user_args() else OS.create_process(OS.get_executable_path(), _server_args(o))
 	if server_pid <= 0:
 		# This PC won't let us start a helper, so run the server inside the game instead.
 		server_pid = -1
 		server = GameServer.new()
 		add_child(server)
 		server.start(o)
-	_connect_to("127.0.0.1", o.port, _token)
 
 
 static func _port_free(port: int) -> bool:
@@ -317,6 +355,9 @@ func _serve_only() -> void:
 		_open_menu.call_deferred(reason if server.tick == 0 else ""))
 	_token = ""
 	menu.show_server(server, func() -> void:
+		if server != null and server.can_move() and server.human_count() > 0 and not server.handing_over:
+			server.hand_over() # the match goes on at somebody else's; then this server stops
+			return
 		_stop_server()
 		_open_menu())
 	server.start(_options())
@@ -325,8 +366,11 @@ func _serve_only() -> void:
 # --- Quick Match --------------------------------------------------------------------------------------------
 
 ## Looks for an open game. Joins the fullest one it can get into, or hosts one with bots.
-func _quick_search(message := "Looking for a match...", code := "") -> void:
+func _quick_search(message := "Looking for a match...", code := "", again := false) -> void:
 	_mode = Mode.QUICK_JOIN if code == "" else Mode.CODE_JOIN
+	_code = code
+	_again = again
+	_moving_on = false
 	_quick_games.clear()
 	_quick_failed = false
 	if menu == null:
@@ -378,8 +422,15 @@ func _on_quick_found(games: Array[Dictionary], reached: bool) -> void:
 func _try_next_game() -> void:
 	if _quick_games.is_empty():
 		if _mode == Mode.CODE_JOIN:
+			if not _again and not _quick_hard:
+				# Maybe the match has moved on to another host in the meantime.
+				_quick_search("Still trying to get into the game...", _code, true)
+				return
 			_no_luck("I found the game, but your internet and the host's are both too strict to reach each other. Let somebody else in your group host." if _quick_hard else
 				"I found the game, but couldn't get through to it. Try again, or let somebody else host.")
+			return
+		if _moving_on and not _again:
+			_quick_search("Joining...", "", true)
 			return
 		if _quick_failed:
 			_quick_note = "I found a match but couldn't get through to it."
@@ -393,9 +444,10 @@ func _try_next_game() -> void:
 	_quick_hard = g.hard
 	_new_client("")
 	if g.strict_host:
-		client.past = GameClient.Past.NOTHING if _quick_varies else GameClient.Past.KNOCK
+		client.caller.past = Caller.Past.NOTHING if _quick_varies else Caller.Past.KNOCK
 	elif _quick_strict:
-		client.past = GameClient.Past.OPEN
+		client.caller.past = Caller.Past.OPEN
+	client.hurry = _mode == Mode.CODE_JOIN and not _again
 	client.join_found(ways, _quick_port, _quick_six, Settings.text("player_name"), int(Settings.num("class_index")))
 	_keep_stage()
 
@@ -435,6 +487,8 @@ func _new_client(token: String) -> void:
 	add_child(client)
 	client.joined.connect(_on_joined)
 	client.closed.connect(_on_closed)
+	client.moving.connect(_on_moving)
+	client.host_lost.connect(_on_host_lost)
 	client.need_code.connect(func(code: String, varies: bool) -> void:
 		if menu != null:
 			menu.show_code(code, varies))
@@ -456,6 +510,9 @@ func _on_joined() -> void:
 		menu = null
 	client.visible = true
 	client.camera.make_current()
+	if _move != null:
+		_after_move()
+		return
 	var cover := _loading_cover()
 	Graphics.match_shown()
 	await client.warm_up()
@@ -467,7 +524,10 @@ func _on_joined() -> void:
 	add_child(hud)
 	client.host_info_changed.connect(_on_host_info)
 	_on_host_info()
-	_open_picker()
+	if client.deployed: # back in a match they were in before
+		_grab_mouse()
+	else:
+		_open_picker()
 
 
 func _loading_cover() -> CanvasLayer:
@@ -497,9 +557,13 @@ func _on_host_info() -> void:
 
 
 func _on_closed(reason: String) -> void:
+	if _move != null and client != null and not client.got_in and not _quitting:
+		_not_there.call_deferred() # the next host didn't work out, so on to the one after
+		return
 	if server_pid > 0 and not _server_alive() and _server_exit == 3:
 		reason = "Port %d is already in use on this PC. Close the other game, or pick another port under \"Host a game\"." % int(Settings.num("host_port"))
 	var was_in := client != null and client.got_in
+	_moving_on = _moving_on or reason == Protocol.MOVING
 	if _mode == Mode.CODE_JOIN and not was_in and not _quitting:
 		_after_quick.call_deferred(false)
 		return
@@ -520,6 +584,7 @@ func _after_quick(was_in: bool) -> void:
 
 
 func _drop_client() -> void:
+	_end_move()
 	_close_overlay()
 	if _quick != null:
 		_quick.queue_free()
@@ -537,19 +602,55 @@ func _drop_client() -> void:
 
 
 func _end_match(message: String) -> void:
+	var goes_on := _match_goes_on()
 	_drop_client()
-	_stop_server()
+	if goes_on:
+		_let_go()
+	else:
+		_stop_server()
 	if not _quitting:
 		_open_menu(message)
 
 
 ## The player pressed Cancel while something was starting.
 func _stop_everything() -> void:
+	_token = ""
 	if _quick != null:
 		_quick.queue_free()
 		_quick = null
 	_quick_games.clear()
 	_end_match("")
+
+
+## We're the host, and somebody else is still playing.
+func _match_goes_on() -> bool:
+	return client != null and client.is_host and client.can_move and client.company() > 0 and (server != null or _server_alive())
+
+
+## The server on this PC keeps the match going until somebody else has taken over, and then stops
+## by itself. So don't wait for it.
+func _let_go() -> void:
+	if server != null:
+		var s := server
+		server = null
+		if _quitting:
+			s.stop() # no time for a proper goodbye, but the others know what to do
+			return
+		s.stopped.connect(func(_reason: String) -> void: s.queue_free())
+		s.hand_over()
+		_last_server = s
+		return
+	var pid := server_pid
+	_last_pid = pid
+	server_pid = -1
+	if not _quitting: # just in case it hangs
+		get_tree().create_timer(90.0).timeout.connect(func() -> void:
+			if OS.is_process_running(pid):
+				OS.kill(pid))
+
+
+func _last_match_runs() -> bool:
+	return (_last_pid > 0 and OS.is_process_running(_last_pid)) or (is_instance_valid(_last_server) and _last_server.running)
 
 
 func _stop_server() -> void:
@@ -589,8 +690,12 @@ func _quit() -> void:
 	_quitting = true
 	Settings.save_file()
 	if client != null or server != null:
+		var goes_on := _match_goes_on()
 		_drop_client()
-		_stop_server()
+		if goes_on:
+			_let_go()
+		else:
+			_stop_server()
 	LogBook.wait()
 	get_tree().quit()
 
@@ -605,13 +710,16 @@ func _process(_dt: float) -> void:
 	client.say_choosing(picker != null and client.deployed)
 	if picker != null and client.deployed:
 		picker.show_waiting(not client.alive, client.respawn_seconds())
-	client.controls_on = overlay == null and hud != null
+	client.controls_on = overlay == null and hud != null and _cover == null
+	if client.is_host and server_pid > 0 and _move == null and client.status == GameClient.Status.PLAYING and not _server_alive():
+		client.server_died()
+	_update_cover()
 	if client.status == GameClient.Status.CONNECTING and server_pid > 0 and not _server_alive():
 		client._close("The server stopped before you could join. Details are in the server.log file.")
 
 
 func _grab_mouse() -> void:
-	if DisplayServer.window_is_focused():
+	if DisplayServer.window_is_focused() and _cover == null:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
@@ -666,7 +774,7 @@ func _open_pause() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if client == null or client.status != GameClient.Status.PLAYING:
+	if client == null or client.status != GameClient.Status.PLAYING or _cover != null:
 		return
 	if event.is_action_pressed("net_stats") and hud != null:
 		hud.net_details = not hud.net_details
@@ -683,3 +791,269 @@ func _unhandled_input(event: InputEvent) -> void:
 		_open_picker()
 	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		_grab_mouse()
+
+
+# --- When the host leaves ------------------------------------------------------------------------------------
+#
+# HostMove finds the way to the next host. This is what the player sees of it, and the changing over.
+
+
+func _on_moving(step: Protocol.Move, heir: int, gen: int) -> void:
+	match step:
+		Protocol.Move.PREPARE:
+			var list: Array[int] = [heir]
+			_start_move(HostMove.Why.LEAVING, list, gen)
+			if hud != null:
+				hud.say("The host is leaving", ("Your PC takes over in a moment" if _move.is_me else "%s takes over in a moment" % _move.name_of(heir)), 6.0)
+		Protocol.Move.NOW:
+			if _move == null:
+				_start_move(HostMove.Why.LOST, client.heirs_left(), gen)
+			_move.go()
+			_show_cover()
+		Protocol.Move.GONE:
+			if _move == null or _move.why != HostMove.Why.LOST:
+				_start_move(HostMove.Why.LOST, client.heirs_left(), client.gen + 1)
+				_show_cover()
+		Protocol.Move.ELSEWHERE:
+			_start_move(HostMove.Why.RETURN, [] as Array[int], gen)
+			if hud != null:
+				hud.say("The others are in another match now", "Trying to get you there...", 12.0)
+
+
+func _on_host_lost(only_us: bool) -> void:
+	if _move != null and _move.why != HostMove.Why.RETURN:
+		return # it's on its way already
+	if only_us:
+		_start_move(HostMove.Why.RETURN, [] as Array[int], client.gen)
+		_move.may_return()
+		if hud != null:
+			hud.say("Your connection is gone", "Trying to get you back in...", 40.0)
+	else:
+		_start_move(HostMove.Why.LOST, client.heirs_left(), client.gen + 1)
+		_show_cover()
+
+
+func _start_move(why: HostMove.Why, list: Array[int], gen: int) -> void:
+	if _move != null:
+		if _move.is_me:
+			_stop_own_server()
+		_move.close()
+		_move.queue_free()
+	_move = HostMove.new()
+	_move.start_server = _take_over
+	_move.stop_server = _stop_own_server
+	_move.server_runs = func() -> bool: return server != null or _server_alive()
+	_move.broker = _test_option("--broker=").uri_decode()
+	_move.stun = _stun()
+	add_child(_move)
+	_move.trying.connect(_update_cover)
+	_move.ready_to_go.connect(_change_over)
+	_move.gave_up.connect(_on_move_failed.bind(why))
+	_move.never_mind.connect(_on_never_mind)
+	_move.begin(why, client, list, gen)
+
+
+## This PC goes on with the match: starts a server with the same rules and the same game code, on
+## the port that everybody's router knows already.
+func _take_over(m: HostMove) -> bool:
+	var t := Baton.from_bytes(m.baton)
+	if t == null:
+		return false
+	if server_pid > 0: # our own server broke down, or hangs
+		if OS.is_process_running(server_pid):
+			OS.kill(server_pid)
+		server_pid = -1
+	var o := GameServer.Options.new()
+	o.port = m.local_port
+	o.server_name = t.server_name
+	o.map_path = t.map_path
+	o.team_size = t.team_size
+	o.bot_fill = t.bot_fill
+	o.bots = t.bots
+	o.bot_skill = t.bot_skill
+	o.score_limit = t.score_limit
+	o.time_limit_minutes = t.time_limit_minutes
+	o.open_to_all = t.open_to_all
+	o.broker = m.broker
+	o.stun_servers = m.stun
+	o.host_token = m.token
+	o.resume = true
+	o.gen = m.gen
+	o.code = t.code
+	o.game_id = t.game_id
+	o.external = m.me.seen
+	o.external_six = m.me.six
+	o.six_port = m.six_port if m.me.six != "" else 0
+	o.strict = m.me.varies
+	_start_server(o)
+	return true
+
+
+func _stop_own_server() -> void:
+	if server != null:
+		server.stop("")
+		server.queue_free()
+		server = null
+	if server_pid > 0:
+		if OS.is_process_running(server_pid):
+			OS.kill(server_pid)
+		server_pid = -1
+
+
+## Everything is ready: hang up here, and go on there.
+func _change_over() -> void:
+	var m := _move
+	var old := client
+	if old != null and hud == null: # still loading the old match
+		_show_cover()
+	_show_cover()
+	_close_overlay()
+	if old != null:
+		var was_host := old.is_host
+		m.log = old.log
+		old.log = null
+		m.wanted_class = old.next_class if old.deployed else int(Settings.num("class_index"))
+		client = null
+		if was_host:
+			old.close_server()
+		old.leave()
+		old.queue_free()
+		if was_host and not m.is_me:
+			_stop_server()
+	if hud != null:
+		hud.queue_free()
+		hud = null
+	_told_host = false
+	# The old match has to be gone completely before the new one is set up in the same place.
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if _quitting or _move != m or client != null:
+		return
+	if m.is_me:
+		_mode = Mode.QUICK_HOST if _mode in [Mode.QUICK_JOIN, Mode.QUICK_HOST] else Mode.HOST
+	elif _mode == Mode.HOST:
+		_mode = Mode.JOIN
+	elif _mode == Mode.QUICK_HOST:
+		_mode = Mode.QUICK_JOIN
+	_token = m.token if m.is_me else ""
+	_new_client(_token)
+	client.log = m.log
+	m.log = null
+	client.baton = m.baton # until the new host sends us a fresh one
+	client.adopt(m.caller, Settings.text("player_name"), m.wanted_class, _token, m.baton)
+
+
+## In the match again, on another host.
+func _after_move() -> void:
+	hud = Hud.new()
+	hud.client = client
+	add_child(hud)
+	client.host_info_changed.connect(_on_host_info)
+	_told_host = true
+	if client.is_host and _move.is_cut_off():
+		hud.toast("You're on your own for now.\nWhen your internet is back, you'll join the others again.", 14.0)
+	elif client.is_host:
+		hud.toast("You're hosting now.\nThe game code is still  %s" % client.game_code, 14.0)
+	elif _move.heir != 0:
+		hud.toast("%s is hosting now." % _move.name_of(_move.heir), 8.0)
+	else:
+		hud.toast("You're back in the match.", 8.0)
+	_move.close()
+	_move.queue_free()
+	_move = null
+	if not client.deployed:
+		if _cover != null:
+			_cover.fade()
+			_cover = null
+		_open_picker()
+
+
+## Connected, but the next host didn't let us in, or is gone as well.
+func _not_there() -> void:
+	if client != null:
+		var log := client.log
+		client.log = null
+		client.leave()
+		client.queue_free()
+		client = null
+		if _move != null:
+			_move.log = log
+	if _move != null:
+		_move.again()
+
+
+func _on_move_failed(why: HostMove.Why) -> void:
+	if why == HostMove.Why.RETURN and client != null and client.status == GameClient.Status.PLAYING and not client.is_cut():
+		_end_move() # then stay here, with the bots
+		if hud != null:
+			hud.say("I couldn't reach the others", "You can keep playing here.", 5.0)
+		return
+	var quick := _mode in [Mode.QUICK_JOIN, Mode.QUICK_HOST]
+	if _move != null and _move.log != null:
+		if _move.log.seconds() >= LogBook.SHORTEST:
+			LogBook.save(_move.log)
+		_move.log = null
+	_end_match.call_deferred("" if quick else ("Your connection to the match broke, and I couldn't get you back in." if why == HostMove.Why.RETURN else "The host is gone, and I couldn't reach anybody else to go on with the match."))
+	if quick and not _quitting:
+		_quick_search.call_deferred("The host is gone. Looking for another match...")
+
+
+func _on_never_mind() -> void:
+	_end_move()
+	if client != null:
+		client.found_again()
+	if hud != null:
+		hud.say("You're back", "", 2.0)
+
+
+func _end_move() -> void:
+	if _move != null:
+		_move.close()
+		_move.queue_free()
+		_move = null
+	if _cover != null:
+		_cover.queue_free()
+		_cover = null
+
+
+func _show_cover() -> void:
+	if _cover != null:
+		return
+	var picture: Texture2D = null
+	if DisplayServer.get_name() != "headless" and client != null and client.visible:
+		if hud != null: # only the city, without older messages in front of it
+			hud.visible = false
+			RenderingServer.force_draw(false)
+			hud.visible = true
+		var image := get_viewport().get_texture().get_image()
+		if image != null and not image.is_empty():
+			picture = ImageTexture.create_from_image(image)
+	_cover = MoveCover.new("", "", picture)
+	_cover.leave.connect(func() -> void: _end_match(""))
+	add_child(_cover)
+	_update_cover()
+
+
+func _update_cover() -> void:
+	if _cover == null:
+		return
+	if _move != null:
+		var title := "The host is gone" if _move.why == HostMove.Why.LOST else "The host left"
+		if _move.why == HostMove.Why.RETURN:
+			_cover.say("Found the others", "Joining them...")
+		elif _move.is_cut_off():
+			_cover.say("Your internet seems to be gone", "Going on with bots until it's back...")
+		elif _move.is_me:
+			_cover.say(title, "Your PC takes over. One moment...")
+		elif _move.heir != 0:
+			_cover.say(title, "%s takes over. One moment..." % _move.name_of(_move.heir))
+		else:
+			_cover.say(title, "Looking for the others...")
+	elif client != null and client.status == GameClient.Status.PLAYING:
+		if client.alive or (client.match_waiting == 0 and not client.deployed) or client.phase == Protocol.Phase.ENDED:
+			_cover.fade()
+			_cover = null
+			if overlay == null:
+				_grab_mouse()
+		elif client.match_waiting > 0:
+			_cover.say("Almost there", "Waiting for %s..." % ("one more player" if client.match_waiting == 1 else "%d more players" % client.match_waiting))

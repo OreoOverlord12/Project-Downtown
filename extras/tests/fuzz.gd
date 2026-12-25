@@ -1,7 +1,7 @@
 extends SceneTree
 func _initialize() -> void: go.call_deferred()
 func go() -> void:
-	var rng := RandomNumberGenerator.new(); rng.seed = 5
+	var rng := RandomNumberGenerator.new(); rng.seed = 6
 	var h := ENetConnection.new(); h.create_host(4, 5); var pr := h.connect_to_host("127.0.0.1", 25200, 5, 1)
 	for i in 100:
 		var e := h.service(10)
@@ -15,7 +15,7 @@ func go() -> void:
 		for k in 12:
 			var n := rng.randi_range(1, 200); var d := PackedByteArray(); d.resize(n)
 			for i in n: d[i] = rng.randi() & 255
-			if rng.randf() < 0.7: d[0] = rng.randi_range(0, 14)
+			if rng.randf() < 0.7: d[0] = rng.randi_range(0, 24)
 			if d[0] == 8 or d[0] == 5: d[0] = 2
 			pr.send(rng.randi_range(0, 4), d, 1 if rng.randf() < 0.2 else 0); sent += 1
 		var talk := PackedByteArray(); talk.resize(275); for i in 275: talk[i] = rng.randi() & 255
