@@ -44,7 +44,7 @@ func run() -> void:
 						p.name = "x%d" % k
 						sv.players[p.id] = p
 						ps.append(p)
-						sv._spawn(p)
+						sv._spawn(p); p.gear = Gear.new(); p.kit = p.gear.outfit(sv.defs[p.class_index], p.class_index); p.state.reset(p.state.pos, p.kit, p.team); p.state.slides = false
 						p.protect_until = 0
 						p.state.pos = Vector3(-dist * 0.5 if k == 0 else dist * 0.5, 0.1, 0.0) + Vector3(-8, 0, 0)
 						p.state.ability_cd = 60000

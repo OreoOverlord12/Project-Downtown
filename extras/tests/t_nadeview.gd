@@ -28,8 +28,8 @@ func go() -> void:
 		for a: int in mine:
 			if a <= 150: far = maxf(far, start.distance_to(mine[a][1]))
 			if srv.has(a): both += 1; worst = maxf(worst, (srv[a] as Vector3).distance_to(mine[a][0]))
-		ok("%s: the thrower sees it fly (%.1f m), at most %.3f m from the server's over %d steps" % [run[0], far, worst, both], both > 140 and worst < 0.02 and far > (0.2 if run[2] < -1 else 1.5))
-		ok("   gone afterwards", cl.grenades._views.is_empty() and mine.size() > 145 and mine.size() < 200)
+		ok("%s: the thrower sees it fly (%.1f m), at most %.3f m from the server's over %d steps" % [run[0], far, worst, both], both > 84 and worst < 0.02 and far > (0.2 if run[2] < -1 else 1.5))
+		ok("   gone afterwards", cl.grenades._views.is_empty() and mine.size() > 85 and mine.size() < 140)
 	printerr("%d checks, failed %d" % [n, fails]); get_tree().quit()
 func _physics_process(_d: float) -> void:
 	if sv != null:

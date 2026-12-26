@@ -14,5 +14,5 @@ fuse = 6.0
 throw_speed = 48.0
 gravity = 9.0
 damage = 150.0
-radius = 4.0
+radius = 4.2
 push = 7.0

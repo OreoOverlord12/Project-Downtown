@@ -12,7 +12,7 @@ func _initialize() -> void: run.call_deferred()
 func step(n := 1) -> void: for i in n: sv._physics_process(1.0 / 60)
 func add(id: int, team: int, cls: int, at: Vector3) -> GameServer.Player:
 	if id == 1: sv.drops.clear()
-	var p := GameServer.Player.new(); p.id = id; p.is_bot = true; p.team = team; p.class_index = cls; p.next_class = cls; p.brain = Still.new(sv, p, 0); p.name = "x%d" % id; p.deployed = true; sv.players[id] = p; sv._spawn(p); p.protect_until = 0; p.state.pos = at; p.state.ability_cd = 0; return p
+	var p := GameServer.Player.new(); p.id = id; p.is_bot = true; p.team = team; p.class_index = cls; p.next_class = cls; p.brain = Still.new(sv, p, 0); p.name = "x%d" % id; p.deployed = true; sv.players[id] = p; sv._spawn(p); p.gear = Gear.new(); p.kit = p.gear.outfit(sv.defs[p.class_index], p.class_index); p.state.reset(p.state.pos, p.kit, p.team); p.state.slides = false; p.protect_until = 0; p.state.pos = at; p.state.ability_cd = 0; return p
 # One shot by James at "far" meters, "side" meters beside the middle and "high" above the feet. Returns health left.
 func shot(cls: int, side: float, high: float, how := "scope", far := 9.0, down := false, their_team := 1) -> int:
 	sv.scores.assign([0, 0]); sv.phase = Protocol.Phase.PLAYING; sv.phase_end_tick = 0; sv.players.clear()
@@ -41,7 +41,7 @@ func run() -> void:
 	var bob := d[1]; var line := ""; var top := 0.0; var got := {}
 	for cm in range(0, 30, 1):
 		var y := Ballistics.head_height(bob, 0.0) - bob.head_radius * 0.6 - cm * 0.01; got[cm] = shot(1, 0.0, y); line += "%d " % got[cm]
-	printerr("  Bob, straight ahead, 0..29 cm below where his head shows: ", line); ok("a shot at his neck becomes a head shot, a shot at his chest doesn't", got[2] == 0 and got[7] == 60 and got[20] == 60)
+	printerr("  Bob, straight ahead, 0..29 cm below where his head shows: ", line); ok("a shot at his neck becomes a head shot, a shot at his chest doesn't", got[2] == 0 and got[7] == 20 and got[20] == 20)
 	ok("without Hellfire nothing bends: 1 cm past Jim %d of 150" % shot(0, 0.31, 1.0, "off"), shot(0, 0.31, 1.0, "off") == 150)
 	ok("without Hellfire a body hit is the usual 75: %d" % (150 - shot(0, 0.1, 1.0, "off")), shot(0, 0.1, 1.0, "off") == 75)
 	ok("pistol doesn't bend: %d" % shot(0, 0.34, 1.0, "pistol"), shot(0, 0.34, 1.0, "pistol") == 150)

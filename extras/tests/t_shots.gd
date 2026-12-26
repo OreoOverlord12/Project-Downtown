@@ -20,7 +20,7 @@ func run() -> void:
 					for round in (9 if gun.pellets > 1 else 3):
 						sv.players.clear(); var ps: Array[GameServer.Player] = []
 						for k in 2:
-							var p := GameServer.Player.new(); p.id = k + 1; p.is_bot = true; p.team = k; p.class_index = (g if g < 4 else 0) if k == 0 else victim; p.next_class = p.class_index; p.brain = Still.new(sv, p, 0); p.name = "x%d" % k; p.deployed = true; sv.players[p.id] = p; ps.append(p); sv._spawn(p); p.protect_until = 0; p.state.ability_cd = 60000
+							var p := GameServer.Player.new(); p.id = k + 1; p.is_bot = true; p.team = k; p.class_index = (g if g < 4 else 0) if k == 0 else victim; p.next_class = p.class_index; p.brain = Still.new(sv, p, 0); p.name = "x%d" % k; p.deployed = true; sv.players[p.id] = p; ps.append(p); sv._spawn(p); p.gear = Gear.new(); p.kit = p.gear.outfit(sv.defs[p.class_index], p.class_index); p.state.reset(p.state.pos, p.kit, p.team); p.state.slides = false; p.protect_until = 0; p.state.ability_cd = 60000
 						ps[0].state.pos = Vector3(-24, 0.05, 0.5); ps[1].state.pos = Vector3(-24 + dist, 0.05, 0.5); ps[1].spawn_yaw = 0
 						if g == 4: ps[0].state.slot = 1; ps[0].state.pistol_ammo = 12
 						for t in 30: sv._physics_process(1.0 / 60)

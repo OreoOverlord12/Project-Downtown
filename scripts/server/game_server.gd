@@ -2160,6 +2160,8 @@ func _tell_helpers(o: Player, by: Player) -> void:
 
 
 func _spawn(p: Player) -> void:
+	if p.ready_at.size() < defs.size():
+		_wait_anew(p)
 	if p.alive:
 		_note_wait(p, false)
 	p.class_index = p.next_class
@@ -3138,7 +3140,7 @@ func _sit_down(p: Player, s: Baton.Seat) -> void:
 	p.kills = s.kills
 	p.deaths = s.deaths
 	p.damage = s.damage
-	p.ready_at[p.class_index] = tick + s.wait * GameConst.TICK_RATE
+	p.ready_at[p.class_index] = tick + maxi(s.wait - (Time.get_ticks_msec() - s.since) / 1000, 0) * GameConst.TICK_RATE
 	if p.deployed and gathering_until == 0:
 		p.respawn_tick = tick + 30
 		_balance_bots.call_deferred()
