@@ -36,6 +36,7 @@ class Life:
 	var ticks := 0
 	var end := End.RUNNING
 	var whole := true ## we saw it begin
+	var guns := 0 ## which main gun of the class (0..3), and four times which second weapon
 
 class Death:
 	var tick := 0
@@ -107,7 +108,8 @@ func only(ids: Array) -> void:
 
 
 ## A living player in an update from the server. "tick" is the time in the match on the server.
-func saw(tick: int, id: int, spawn: int, cls: int, pos: Vector3, on_ground: bool) -> void:
+## For "guns" see Life.
+func saw(tick: int, id: int, spawn: int, cls: int, pos: Vector3, on_ground: bool, guns := 0) -> void:
 	if over or not _who.has(id):
 		return
 	_clock(tick)
@@ -120,6 +122,7 @@ func saw(tick: int, id: int, spawn: int, cls: int, pos: Vector3, on_ground: bool
 		var life := Life.new()
 		life.who = who
 		life.cls = cls
+		life.guns = guns
 		life.start = tick
 		# Somebody who was already running around when we came in: we don't know since when.
 		life.whole = p.known or p.since > first + 12 or tick - began < 120
@@ -212,7 +215,7 @@ func page(until := 0x7FFFFFFF) -> Dictionary:
 	var life_list := []
 	for l in lives:
 		if l.start < until:
-			life_list.append([l.who, l.cls, l.start - began, l.ticks, l.end, 1 if l.whole else 0])
+			life_list.append([l.who, l.cls, l.start - began, l.ticks, l.end, 1 if l.whole else 0, l.guns])
 	var death_list := []
 	for d in deaths:
 		if d.tick < until:

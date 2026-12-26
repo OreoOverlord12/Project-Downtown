@@ -65,6 +65,11 @@ static func slot_of(code: int) -> int:
 	return 1 if code & 128 else 0
 
 
+## Only the guns: the main one, and four times which second weapon.
+static func guns_of(code: int) -> int:
+	return (code >> 3) & 15
+
+
 ## The class with those guns, out of the list of all classes. The grenade isn't in that byte.
 static func unpack(code: int, defs: Array[ClassDef], nade_pick := 0) -> ClassDef:
 	return defs[mini(code & 7, defs.size() - 1)].outfit((code >> 3) & 3, (code >> 5) & 3, nade_pick)

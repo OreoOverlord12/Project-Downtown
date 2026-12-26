@@ -991,7 +991,7 @@ func _on_snapshot(b: StreamPeerBuffer) -> void:
 		kit = Gear.unpack(code, defs, next >> 4)
 	if log != null:
 		if now_alive:
-			log.saw(tick, my_id, spawns, cls, _server_state.pos, _server_state.on_ground)
+			log.saw(tick, my_id, spawns, cls, _server_state.pos, _server_state.on_ground, Gear.guns_of(code))
 		else:
 			log.saw_dead(tick, my_id)
 	if now_alive:
@@ -1029,7 +1029,7 @@ func _on_snapshot(b: StreamPeerBuffer) -> void:
 		if Gear.class_of(r_class) < defs.size() and (roster.has(id) or _decoys.has(id)):
 			_remote(id).push(smp, r_spawn, r_class, hp)
 			if log != null:
-				log.saw(tick, id, r_spawn, Gear.class_of(r_class), smp.pos, (f & Protocol.F_GROUND) != 0)
+				log.saw(tick, id, r_spawn, Gear.class_of(r_class), smp.pos, (f & Protocol.F_GROUND) != 0, Gear.guns_of(r_class))
 
 	for i in b.get_u8():
 		var shot := Shot.new()

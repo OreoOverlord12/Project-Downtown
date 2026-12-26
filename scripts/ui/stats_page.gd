@@ -7,9 +7,10 @@ signal finished
 
 enum Step { READING, ADDING, READY }
 
-const TABS: Array[String] = ["Classes", "Kills", "Heat map", "Players"]
+const TABS: Array[String] = ["Classes", "Kills", "Weapons", "Heat map", "Players"]
+const HEAT := 3 ## the heat map among them
 const SPANS := [["All time", 0], ["Today", 1], ["Last 7 days", 7], ["Last 30 days", 30]]
-const WHAT: Array[String] = ["Gun", "Headshot", "Pistol", "Special", "Grenade", "Other"]
+const WHAT: Array[String] = ["Gun", "Headshot", "Second weapon", "Special", "Grenade", "Other"]
 const WHAT_COLORS: Array[Color] = [Color("338ced"), Color("e76624"), Color("00a888"), Color("d28e05"), Color("8f78f2"), Color("6b7580")]
 const WIN := Color("338ced")
 const LOSE := Color("dc4a4b")
@@ -37,6 +38,7 @@ var _heat: HeatMap
 var _heat_at := 0
 var _heat_grid := PackedFloat32Array()
 var _specials := {} ## class name -> what its special is called
+var _defs := ClassDef.load_all()
 
 var _summary: Label
 var _notice: Label
@@ -71,7 +73,7 @@ func _ready() -> void:
 	add_child(_filters)
 	_holder.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_child(_holder)
-	for d in ClassDef.load_all():
+	for d in _defs:
 		_specials[d.display_name] = d.ability_name
 	_draw_tabs()
 	_files = LogBook.files()
@@ -233,7 +235,7 @@ func _choose() -> void:
 		since = now - now % 86400 - (days - 1) * 86400 - LogBook.time_zone()
 	_chosen.clear()
 	var names := PackedStringArray()
-	for d in ClassDef.load_all():
+	for d in _defs:
 		names.append(d.display_name)
 	for p in _pages:
 		if p.when >= since and (_version == "" or p.version == _version) and p.map_path == _map:
@@ -278,9 +280,10 @@ func _draw() -> void:
 	match _tab:
 		0: _classes_tab(page)
 		1: _kills_tab(page)
-		2: _heat_tab(page)
-		3: _players_tab(page)
-	if _tab == 2:
+		2: _weapons_tab(page)
+		HEAT: _heat_tab(page)
+		4: _players_tab(page)
+	if _tab == HEAT:
 		page.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_scroll = Kit.scroller(page)
 	_scroll.follow_focus = false
@@ -377,7 +380,7 @@ func _kills_tab(page: Control) -> void:
 	both.add_child(right)
 	page.add_child(both)
 	page.add_child(Kit.spacer(4))
-	page.add_child(_title("What got the kill", "The special is the RC car, Charge, a decoy or Hellfire. " + _whose()))
+	page.add_child(_title("What got the kill", "The special is the RC car, Dash, a decoy, Hellfire or fire. " + _whose()))
 	rows = []
 	for c in _stats.classes.size():
 		var r := _stats.row(players, _against, c)
@@ -417,6 +420,44 @@ func _duel(f: Vector2i, mirror: bool) -> Control:
 		col.add_child(small)
 	p.add_child(col)
 	return p
+
+
+## Every gun on its own. Here all players are added up, because many of them never pick some guns.
+func _weapons_tab(page: Control) -> void:
+	var players := _players()
+	var heads := [["", ""], ["", ""], ["Picked", "Share of the spawns of the class"], ["Kills/min", "Kills with this gun, per minute alive with it"], ["Headshots", "Share of its kills"], ["Distance", "Average"], ["Kills", ""]]
+	var shares: Array[float] = [0.8, 1.6, 1.0, 1.0, 1.0, 1.0, 1.0]
+	page.add_child(_title("Main weapons", "All players together. Up to version 0.6.1, every class had only its first gun."))
+	var rows: Array[Array] = []
+	var second := {} ## name -> tally
+	var spawns := {} ## name -> spawns of everybody who could pick it
+	for c in _defs.size():
+		var d := _defs[c]
+		var all := 0
+		for p in players:
+			all += p.by_class[c].spawns
+		for k in d.primaries.size():
+			rows.append([d.display_name if k == 0 else "", _left(d.primaries[k].display_name)] + _gun_cells(_stats.gun(players, c, k), all))
+		for k in d.secondaries.size():
+			var title := d.secondaries[k].display_name
+			if not second.has(title):
+				second[title] = LogStats.Gun.new()
+			(second[title] as LogStats.Gun).add(_stats.gun(players, c, LogStats.GUNS + k))
+			spawns[title] = int(spawns.get(title, 0)) + all
+	page.add_child(_table(heads, rows, -1, shares))
+	page.add_child(Kit.spacer(6))
+	page.add_child(_title("Second weapons", "The same for every class. The grenade launcher is only Carl's."))
+	rows = []
+	for title: String in second:
+		rows.append(["", _left(title)] + _gun_cells(second[title], spawns[title]))
+	page.add_child(_table(heads, rows, -1, shares))
+
+
+func _gun_cells(g: LogStats.Gun, all: int) -> Array:
+	var kills := LogStats._sum(g.kills, _against)
+	var minutes := g.ticks * GameConst.DT / 60.0
+	return [_percent(float(g.spawns) / all if all > 0 else NAN), _two(kills / minutes if minutes > 0.05 else NAN), _percent(float(LogStats._sum(g.heads, _against)) / kills if kills > 0 else NAN),
+		"%.0f m" % (LogStats._sum_f(g.meters, _against) / kills) if kills > 0 else "-", str(kills)]
 
 
 # --- The heat map -------------------------------------------------------------------------------

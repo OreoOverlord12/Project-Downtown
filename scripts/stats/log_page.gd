@@ -2,7 +2,7 @@ class_name LogPage
 extends RefCounted
 ## One match out of the logbook, packed small so that hundreds of them fit in memory.
 
-const LIFE := 6 ## numbers per life: who, class, start, ticks, how it ended, seen from the start
+const LIFE := 7 ## numbers per life: who, class, start, ticks, how it ended, seen from the start, guns
 const DEATH := 13 ## tick, killer, their class, victim, their class, cause, how, from x y z, at x y z
 const SPECIAL := 3 ## who, class, times
 
@@ -58,6 +58,8 @@ static func _flat(rows: Array, width: int) -> PackedInt32Array:
 	for row: Array in rows:
 		if row.size() == width:
 			out.append_array(PackedInt32Array(row))
+		elif width == LIFE and row.size() == 6: # before 0.7.0 every class had only one gun
+			out.append_array(PackedInt32Array(row + [0]))
 	return out
 
 

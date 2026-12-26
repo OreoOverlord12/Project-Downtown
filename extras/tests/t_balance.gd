@@ -40,7 +40,7 @@ class Watch extends GameServer:
 		if log != null:
 			for p: Player in players.values():
 				if p.decoy_of != 0: continue
-				if p.alive: log.saw(tick, p.id, p.spawn_count, p.class_index, p.state.pos, p.state.on_ground); _count("time/%d/%d" % [p.class_index, def_of(p).main_pick], 2.0)
+				if p.alive: log.saw(tick, p.id, p.spawn_count, p.class_index, p.state.pos, p.state.on_ground, Gear.guns_of(Gear.pack_def(p.class_index, def_of(p)))); _count("time/%d/%d" % [p.class_index, def_of(p).main_pick], 2.0)
 				else: log.saw_dead(tick, p.id)
 		super()
 var args := {}
@@ -57,7 +57,8 @@ func run() -> void:
 		sv.fixed.append(t)
 	await sv.start(o); sv.set_physics_process(false); var names := ["jim", "bob", "tucker", "james", "carl"]
 	for q: String in String(args.get("set", "")).split(",", false):
-		var path := q.get_slice("=", 0).split("."); var r: Resource = sv.defs[names.find(path[0])]; for i in range(1, path.size() - 1): r = r.get(path[i]) if not path[i].is_valid_int() else r
+		var path := q.get_slice("=", 0).split("."); var r: Variant = sv.defs[names.find(path[0])]
+		for i in range(1, path.size() - 1): r = r.get(path[i]) if not path[i].is_valid_int() else r[int(path[i])]
 		var was: Variant = r.get(path[-1]); r.set(path[-1], type_convert(q.get_slice("=", 1).to_float(), typeof(was))); print("set ", path, " ", was, " -> ", r.get(path[-1]))
 	for i in 5: await physics_frame
 	var t0 := Time.get_ticks_usec(); var secs := int(args.get("secs", "600")); for i in secs * 60: sv._physics_process(1.0 / 60)
