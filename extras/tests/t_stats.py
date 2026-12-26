@@ -3,18 +3,18 @@ import json,glob,math,gzip,base64,struct,numpy as np
 P=[json.load(open(f)) for f in sorted(glob.glob('/root/.local/share/Project Downtown/logbook/*.json'))]
 G=json.load(open('/tmp/stats_gd.json')); mean=lambda a: sum(a)/len(a) if a else None
 codes=sorted({p[0] for q in P for p in q['players'] if p[0]})
-L=[(q['players'][w][0],c,t,wh) for q in P for w,c,s,t,e,wh in q['lives']]; S=[(q['players'][w][0],c,n) for q in P for w,c,n in q['specials']]
+L=[(q['players'][w][0],c,t,wh) for q in P for w,c,s,t,e,wh,*g in q['lives']]; S=[(q['players'][w][0],c,n) for q in P for w,c,n in q['specials']]
 D=[(None if k<0 else q['players'][k][0],kc,q['players'][v][0],vc,cause,how,math.dist(r[:3],r[3:])/10) for q in P for t,k,kc,v,vc,cause,how,*r in q['deaths']]
 R=[] # finished matches: who, class played most, won
 for q in P:
     if not q['over']: continue
     for i,(code,team,gone) in enumerate(q['players']):
         t={}
-        for w,c,s,k,e,wh in q['lives']:
+        for w,c,s,k,e,wh,*g in q['lives']:
             if w==i: t[c]=t.get(c,0)+k
         if t and not gone: R.append((code,max(t,key=lambda c:t[c]),q['winner']==team))
-late=lambda h:h&16; special=lambda c,h: not late(h) and (c in (3,4,7) or h&12); gun=lambda c,h: not h&24 and c in (0,1,2,7)
-def what(c,h): return 5 if late(h) else 3 if special(c,h) else 4 if c==8 else 1 if h&1 else 2 if h&2 else 0 if c in (0,2) else 5
+late=lambda h:h&16; special=lambda c,h: not late(h) and (c in (3,4,7,10) or h&12); gun=lambda c,h: not h&24 and c in (0,1,2,7,9)
+def what(c,h): return 5 if late(h) else 3 if special(c,h) else 4 if c in (8,11) else 1 if h&1 else 2 if h&2 else 0 if c in (0,2) else 5
 bad=0; n=0
 def same(key,want):
     global bad,n
@@ -27,7 +27,7 @@ for who in (0,1):
         people=[''] if who else ([code] if code else codes)
         for ag in range(3):
             on=lambda other: ag==0 or (other!='')==(ag==1)
-            for c in range(-1,4):
+            for c in range(-1,5):
                 me=lambda p,cl: p==person and c in (-1,cl); acc={k:[] for k in ('kp','kb','pm','life','pick','head','win','dist','r0','r1','r2','ev','pu')}; w5=[[] for _ in range(6)]; num=0; sp=0
                 for person in people:
                     allsp=sum(w for p,cl,t,w in L if p==person); t=sum(t for p,cl,t,w in L if me(p,cl)); s=sum(w for p,cl,t,w in L if me(p,cl))
@@ -47,10 +47,22 @@ for who in (0,1):
                     u=sum(k for p,cl,k in S if me(p,cl))
                     if u: acc['ev'].append(al/u); acc['pu'].append(sum(bool(special(d[4],d[5])) for d in KA)/u)
                 same('%d|%s|%d|%d'%(who,code,ag,c),[num]+[mean(acc[k]) for k in ('kp','kb','pm','life')]+[sp]+[mean(acc[k]) for k in ('pick','head','win','dist','r0','r1','r2','ev','pu')]+[mean(w) for w in w5])
-            for a in range(4):
-                for b in range(4): same('d|%d|%s|%d|%d|%d'%(who,code,ag,a,b),[sum(d[0] in people and on(d[2]) and d[1]==a and d[3]==b for d in D),sum(d[2] in people and d[0] is not None and on(d[0]) and d[3]==a and d[1]==b for d in D)])
+            for a in range(5):
+                for b in range(5): same('d|%d|%s|%d|%d|%d'%(who,code,ag,a,b),[sum(d[0] in people and on(d[2]) and d[1]==a and d[3]==b for d in D),sum(d[2] in people and d[0] is not None and on(d[0]) and d[3]==a and d[1]==b for d in D)])
 # heat map of the bots
-H=np.zeros((2,4,2,120,232))
+for who in (0,1):
+    for c in range(5):
+        for k in range(8):
+            r=[0]*8
+            for q in P:
+                for w,cl,st,t,e,wh,*g in q['lives']:
+                    g=g[0] if g else 0
+                    if cl==c and (q['players'][w][0]=='')==(who==1) and k in (g&3,4+(g>>2&3)): r[0]+=t; r[1]+=wh
+            for kk,kc,v,vc,cause,how,far in D:
+                if kc==c and kk is not None and (kk=='')==(who==1) and (gun(cause,how) or cause==12 and not late(how)) and (how>>5&3)+(4 if how&2 else 0)==k:
+                    i=v==''; r[2+i]+=1; r[4+i]+=how&1; r[6+i]+=far
+            same('g|%d|%d|%d'%(who,c,k),r)
+H=np.zeros((2,5,2,120,232))
 for q in P:
     raw=np.frombuffer(gzip.decompress(base64.b64decode(q['places'])),np.int32); at=0
     while at<len(raw):
@@ -58,9 +70,9 @@ for q in P:
         if w!=-1: continue
         x=(s&4095)-2048+116; y=((s>>12)&4095)-2048+60; f=s>>24; k=(x>=0)&(x<232)&(y>=0)&(y<120); np.add.at(H[0,c],(f[k],y[k],x[k]),t[k]/60); np.add.at(H[1,c],(f[k],y[k],x[k]),v[k])
 fl=lambda y:int(y>=1.75); inside=lambda x,z:-58<=x<58 and -30<=z<30
-for c in range(-1,4):
+for c in range(-1,5):
     for f in (0,1):
-        cs=range(4) if c<0 else [c]
+        cs=range(5) if c<0 else [c]
         for w in (0,1): same('h|%d|%d|%d'%(w,c,f),[H[w,list(cs),f].sum()])
         kl=dt=0
         for q in P:

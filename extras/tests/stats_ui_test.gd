@@ -32,16 +32,16 @@ func fill(copies: int) -> int:
 	return n
 func _ready() -> void:
 	Settings.values["window_mode"] = 0; Settings.values["shadows"] = 0; Settings.values["quality"] = 0; Settings.values["resolution"] = 180; Settings.values["antialiasing"] = 0; Settings.values["player_name"] = "Mason"; Settings.values["ui_scale"] = 1.0
-	main = load("res://main.tscn").instantiate(); add_child(main); await frames(10); wipe()
+	get_window().size = Vector2i(1280, 720); main = load("res://main.tscn").instantiate(); add_child(main); await frames(10); wipe()
 	print("empty logbook"); await click(button(main.menu, "Stats")); await settle(); ok("says so: " + texts(page()._holder).left(40), texts(page()._holder).begins_with("No matches yet")); ok("no choices at the top", page()._filters.get_child_count() == 0)
 	await click(button(page(), "Kills")); await click(button(page(), "Heat map")); await click(button(page(), "Players")); ok("other tabs are fine too", texts(page()._holder).begins_with("No matches yet"))
 	await click(button(page(), "Save logbook to a file")); ok("saving an empty one: " + page()._notice.text, page()._notice.text.begins_with("Saved as")); await click(button(page(), "Back")); ok("Back leads home", page() == null and button(main.menu, "Quick Match") != null); StatsPage._tab = 0
 	print("damaged files"); put("a_broken.json", "{\"format\":1,\"match\":"); put("b_text.json", "hello"); put("c_other.json", "{\"format\":99}"); put("d_list.json", "[1,2,3]"); put("e_half.json", "{\"format\":1,\"when\":1,\"game\":\"0.5.0\",\"map\":\"res://maps/city.tscn\",\"classes\":[\"Jim\"],\"players\":[[\"AAAABBBB\",0,0]],\"lives\":[[7,9,0,10,1,1],[0,0,0,600,1,1]],\"deaths\":[[1,55,0,0,0,0,0,0,0,0,0,0,0],[1,0,0,0,0,0]],\"specials\":[[9,9,9]],\"places_size\":120,\"places\":\"notbase64!!\"}")
 	put("f_oldmap.json", "{\"format\":1,\"when\":1,\"game\":\"0.5.0\",\"map\":\"res://maps/gone.tscn\",\"classes\":[\"Jim\",\"Zed\"],\"players\":[[\"AAAABBBB\",0,0]],\"lives\":[[0,1,0,600,1,1]],\"deaths\":[],\"specials\":[]}")
-	await click(button(main.menu, "Stats")); await settle(); ok("only the readable ones count: %d" % page()._pages.size(), page()._pages.size() == 2); for t: String in ["Kills", "Heat map", "Players", "Classes"]: await click(button(page(), t)); await settle()
+	await click(button(main.menu, "Stats")); await settle(); ok("only the readable ones count: %d" % page()._pages.size(), page()._pages.size() == 2); for t: String in ["Kills", "Weapons", "Heat map", "Players", "Classes"]: await click(button(page(), t)); await settle()
 	ok("still standing", page() != null); await click(button(page(), "Back")); wipe()
 	print("nineteen matches"); var n := fill(1); await click(button(main.menu, "Stats")); await settle(); ok("%d matches: %s" % [n, page()._summary.text], page()._summary.text.begins_with("%d matches" % n)); var p := page()
-	ok("table has all classes", ["All classes", "Jim", "Bob", "Tucker", "James", "RC car", "Charge", "Decoys", "Hellfire"].all(func(t: String) -> bool: return texts(p._holder).contains(t))); ok("no nicknames anywhere", not texts(p).contains("Mason") and not texts(p).contains("[bot]"))
+	ok("table has all classes", ["All classes", "Jim", "Bob", "Tucker", "James", "Carl", "RC car", "Dash", "Decoys", "Hellfire", "Molotov"].all(func(t: String) -> bool: return texts(p._holder).contains(t))); ok("no nicknames anywhere", not texts(p).contains("Mason") and not texts(p).contains("[bot]"))
 	print("wheel"); await click(button(p, "Kills")); await settle(); get_window().content_scale_factor = 1.4; await frames(6); var drops: Array = p.find_children("*", "OptionButton", true, false); var before := drops.map(func(o: OptionButton) -> int: return o.selected)
 	for o: OptionButton in drops: await wheel(o.get_global_rect().get_center(), 4); await wheel(o.get_global_rect().get_center(), 3, false)
 	ok("wheel over a dropdown changes nothing: %s" % [before], drops.map(func(o: OptionButton) -> int: return o.selected) == before and not drops.any(func(o: OptionButton) -> bool: return o.get_popup().visible))
@@ -58,7 +58,7 @@ func _ready() -> void:
 	for w: String in ["Time spent", "Paths they take", "Kills made", "Deaths"]:
 		await click(button(p, w)); for f: String in ["Upstairs", "Ground floor"]: await click(button(p, f)); await frames(2); var img := (p._view._heat.texture as ImageTexture).get_image(); seen[w + f] = hash(img.get_data())
 		var m := InputEventMouseMotion.new(); m.position = p._view.get_global_rect().position + p._view._picture.size * Vector2(0.45, 0.42); m.global_position = m.position; get_viewport().push_input(m, true); await frames(2); print("     ", w, ": ", p._here.text)
-	ok("eight different pictures", seen.values().size() == 8 and seen.values().all(func(h: int) -> bool: return seen.values().count(h) == 1)); for c: String in ["Jim", "Bob", "Tucker", "James", "All classes"]: await click(button(p, c))
+	ok("eight different pictures", seen.values().size() == 8 and seen.values().all(func(h: int) -> bool: return seen.values().count(h) == 1)); for c: String in ["Jim", "Bob", "Tucker", "James", "Carl", "All classes"]: await click(button(p, c))
 	ok("upstairs shares: " + p._upstairs.text.replace("\n", " "), p._upstairs.text.contains("James"))
 	print("controller"); InputSetup.using_pad = true; button(p, "Back").grab_focus(); var been := {}; for i in 14: await pad(JOY_BUTTON_DPAD_DOWN); var f := get_viewport().gui_get_focus_owner(); if f != null: been[(f as Button).text] = 1
 	print("     down: ", been.keys()); ok("gets from the top into the page", been.size() >= 4); for i in 10: await pad(JOY_BUTTON_DPAD_RIGHT); var f2 := get_viewport().gui_get_focus_owner(); if f2 != null: been[(f2 as Button).text] = 1
@@ -70,7 +70,7 @@ func _ready() -> void:
 	print("a huge logbook"); n = fill(16); StatsPage._tab = 0; await click(button(main.menu, "Stats")); var worst := 0.0; var t0 := Time.get_ticks_usec(); var t := t0
 	while page()._step != StatsPage.Step.READY: await get_tree().process_frame; var now := Time.get_ticks_usec(); worst = maxf(worst, (now - t) / 1e3); t = now
 	print("     %d matches: open after %.1f s, longest pause %.0f ms, %s" % [n, (t - t0) / 1e6, worst, page()._summary.text]); ok("never freezes", worst < 120.0)
-	worst = 0.0; t0 = Time.get_ticks_usec(); t = t0; StatsPage._tab = 2; page()._draw_tabs(); page()._redraw(); await get_tree().process_frame
+	worst = 0.0; t0 = Time.get_ticks_usec(); t = t0; StatsPage._tab = StatsPage.HEAT; page()._draw_tabs(); page()._redraw(); await get_tree().process_frame
 	while page()._heat_at < page()._chosen.size(): await get_tree().process_frame; var now := Time.get_ticks_usec(); worst = maxf(worst, (now - t) / 1e3); t = now
 	print("     heat map after %.1f s, longest pause %.0f ms; memory %.0f MB" % [(t - t0) / 1e6, worst, OS.get_static_memory_usage() / 1e6]); ok("nor there", worst < 160.0); wipe(); StatsPage._tab = 0
 	print("failed: ", fails); main._quit()

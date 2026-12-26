@@ -29,7 +29,7 @@ func _ready() -> void:
 	var before := me.yaw; var from := me.state.charge_yaw; var t0 := Time.get_ticks_usec(); var high := 0.0
 	for i in 40: me._turn(0.4, 0.0); await get_tree().process_frame; high = maxf(high, me.state.vel.y)
 	var secs := (Time.get_ticks_usec() - t0) / 1e6; var view := rad_to_deg(absf(angle_difference(before, me.yaw))) / secs; var run := absf(wrapi(me.state.charge_yaw - from, -32768, 32768)) * 360.0 / 65536.0 / secs
-	ok("spinning the mouse: the view turns %.0f and he turns %.0f degrees a second" % [view, run], view < 99.0 and view > 70.0 and run < 99.0 and run > 60.0); ok("the jump key does nothing", high < 0.5); keys = [0, 0]
-	await ticks(150); ok("over, corrections %d %s" % [me.stat_corrections - fixes, me.stat_last_fix], not me.state.charging and me.stat_corrections - fixes <= 2); before = me.yaw; me._turn(1.0, 0.0); ok("then the view is free again", absf(angle_difference(before, me.yaw)) > 0.9)
+	ok("spinning the mouse: the view turns %.0f and he turns %.0f degrees a second" % [view, run], view > 200.0 and absf(view - run) < view * 0.25); ok("the jump key does nothing", high < 0.5); keys = [0, 0]
+	await ticks(150); ok("over, corrections %d %s" % [me.stat_corrections - fixes, me.stat_last_fix], not me.state.charging and me.stat_corrections - fixes <= 2); before = me.yaw; me._turn(1.0, 0.0); ok("the view is still free", absf(angle_difference(before, me.yaw)) > 0.9)
 	srv(0).state.ability_cd = 0; await ticks(20); keys = [PlayerCmd.JUMP, 0]; await ticks(6); keys = [PlayerCmd.ABILITY, 0]; await ticks(5); ok("no charge in the middle of a jump", not me.state.charging)
 	print("failed: ", fails); sv.stop(); get_tree().quit()

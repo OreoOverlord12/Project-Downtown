@@ -48,6 +48,7 @@ var _tab_row := HBoxContainer.new()
 var _filters := HFlowContainer.new()
 var _holder := MarginContainer.new()
 var _scroll: ScrollContainer
+var _drawn := -1 ## the tab that shows right now
 var _view: HeatView
 var _here: Label
 var _upstairs: Label
@@ -261,7 +262,8 @@ func _redraw() -> void:
 
 
 func _draw() -> void:
-	var place := _scroll.scroll_vertical if _scroll != null and is_instance_valid(_scroll) else 0
+	var place := _scroll.scroll_vertical if _scroll != null and is_instance_valid(_scroll) and _drawn == _tab else 0
+	_drawn = _tab
 	for c in _holder.get_children():
 		c.queue_free()
 		_holder.remove_child(c)

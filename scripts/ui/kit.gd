@@ -203,6 +203,8 @@ static func line_of(items: Array, gap := 12) -> HBoxContainer:
 static func scroller(content: Control) -> ScrollContainer:
 	var s := ScrollContainer.new()
 	s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	# Room for the bar even when there is none: in a tiny window the text would keep jumping between two widths.
+	s.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE
 	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	s.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	s.follow_focus = true
