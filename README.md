@@ -1,6 +1,6 @@
 # Project Downtown
 
-A class-based shooter for Windows and Linux: two teams, four classes, one city block. Play online with friends, or practice against bots. *Working title, still in testing.*
+A class-based shooter for Windows and Linux: two teams, five classes, one city block. Play online with friends, or practice against bots. *Working title, still in testing.*
 
 ## Download
 
@@ -15,14 +15,15 @@ Nothing has to be installed. You only download it once: after that the game **up
 
 ## The classes
 
-| | Gun | Special |
+| | Guns | Special |
 |---|---|---|
-| **Jim** | Automatic rifle | An RC car with a bomb on it |
-| **Bob** | Shotgun | A charge that goes through people, doors and windows |
-| **Tucker** | SMG | Three decoys that run around and shoot |
-| **James** | Sniper rifle | Hellfire: body heat in the scope and exploding bullets |
+| **Jim** | Medium AR, heavy AR | An RC car with a bomb on it |
+| **Bob** | Shotgun, double barrel, automatic shotgun | A dash through people, doors and windows |
+| **Tucker** | Uzi, light SMG, heavy SMG | Three decoys that run around and shoot |
+| **James** | Heavy sniper, light sniper, DMR | Hellfire: body heat in the scope and exploding bullets |
+| **Carl** | Old SMG and a grenade launcher | A Molotov that sets the floor on fire |
 
-Sprint and crouch to slide. The **Weapons** page has iron sights, red dots and a scope to choose from.
+Everybody but Carl also takes a pistol, a revolver or a baseball bat, and everybody takes one kind of grenade: normal, claymore, concussion or ping. The **Weapons** page has all of them, and iron sights, red dots and scopes to go with them.
 
 ## Playing with friends
 

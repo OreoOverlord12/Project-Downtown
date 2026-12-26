@@ -3,6 +3,7 @@ extends SceneTree
 func _initialize() -> void: go.call_deferred()
 func go() -> void:
 	var rng := RandomNumberGenerator.new(); rng.seed = 37
+	for a in OS.get_cmdline_user_args(): if a.begins_with("--seed="): rng.seed = int(a.trim_prefix("--seed="))
 	var chance := 0.05
 	var front := ENetConnection.new(); front.create_host_bound("127.0.0.1", 25260, 4, 5)
 	var back := ENetConnection.new(); back.create_host(1, 5)
