@@ -104,7 +104,7 @@ func run() -> void:
 	ok("leaves the hand after %.2f s, %d left" % [wait_ / 60.0, th.state.grenades], wait_ <= 14 and th.state.grenades == 0); tb.btn = PlayerCmd.FIRE; var am := th.state.ammo; var busy := 0; while th.state.ammo == am and busy < 90: step(); busy += 1
 	ok("shooting again %.2f s after that" % (busy / 60.0), busy < 30); tb.btn = 0; var flew: Vector3 = sv.grenades[0].pos; var ticks_ := busy; while not sv.grenades.is_empty() and ticks_ < 400: flew = sv.grenades[0].pos; step(); ticks_ += 1
 	ok("goes off after %.2f s, %.1f m away" % [ticks_ / 60.0, flew.distance_to(spot)], absi(ticks_ - 90) <= 2 and flew.distance_to(spot) > 8.0)
-	tb.btn = PlayerCmd.GRENADE; step(20); ok("only one per life", sv.grenades.is_empty()); tb.btn = 0; step(2); sv._spawn(th); th.protect_until = 0; ok("a new one with the next life", th.state.grenades == 1)
+	tb.btn = PlayerCmd.GRENADE; step(20); ok("only one per life", sv.grenades.is_empty()); tb.btn = 0; step(2); sv._spawn(th); plain(th); th.protect_until = 0; ok("a new one with the next life", th.state.grenades == 1)
 	for cls in 4:
 		var res := []
 		for far: float in [0.6, 1.2, 2.0, 3.0, 4.5, 6.0]:
@@ -116,11 +116,11 @@ func run() -> void:
 	sv.grenades.append(g3); step(); print("     behind a shop window 2.3 m away: %d of 150 left" % wall.health)
 	var hit_pane := 0; for q in sv.world.panes: if q.pos.distance_to(Vector3(-20, 1.5, -7.5)) < 2.0 and q.kind == 1: hit_pane = q.id
 	for q in sv.world.panes: sv.world.set_pane(q, false)
-	sv._spawn(th); th.protect_until = 0; var wp := sv.world.get_pane(hit_pane); th.state.pos = Vector3(wp.pos.x, 0.2, -3.0); th.state.vel = Vector3.ZERO; tb.btn = 0; step(3); aim(th, wp.pos); tb.btn = PlayerCmd.GRENADE; step(16); tb.btn = 0; step(40); ok("breaks a window and lands inside: %s" % [sv.grenades[0].pos if sv.grenades else "gone"], wp.broken and not sv.grenades.is_empty() and sv.grenades[0].pos.z < -7.6); sv.grenades.clear()
+	sv._spawn(th); plain(th); th.protect_until = 0; var wp := sv.world.get_pane(hit_pane); th.state.pos = Vector3(wp.pos.x, 0.2, -3.0); th.state.vel = Vector3.ZERO; tb.btn = 0; step(3); aim(th, wp.pos); tb.btn = PlayerCmd.GRENADE; step(16); tb.btn = 0; step(40); ok("breaks a window and lands inside: %s" % [sv.grenades[0].pos if sv.grenades else "gone"], wp.broken and not sv.grenades.is_empty() and sv.grenades[0].pos.z < -7.6); sv.grenades.clear()
 	sv.scores.assign([0, 0]); for q in sv.world.panes: sv.world.set_pane(q, false)
 	printerr("assists"); sv.players.clear(); sv.phase_end_tick = 0; var k1 := add(1, 0, 0, spot); var h1 := add(2, 0, 1, spot + Vector3(0, 0, 2)); var h2 := add(3, 0, 2, spot + Vector3(0, 0, 4)); var v1 := add(4, 1, 1, spot + Vector3(9, 0, 0)); step(2)
 	sv._damage(v1, 20, h2, Protocol.Kill.GUN, Vector3.ZERO, 0, Vector3.ZERO); step(605); sv._damage(v1, 20, h1, Protocol.Kill.GUN, Vector3.ZERO, 0, Vector3.ZERO); step(30); sv._damage(v1, 999, k1, Protocol.Kill.GUN, Vector3.ZERO, 0, Vector3.ZERO)
-	var helped: Array = v1.hurt_by.keys().filter(func(q: int) -> bool: return q != 1 and sv.tick - int(v1.hurt_by[q]) < GameConst.ASSIST_TICKS); ok("only who hurt them in the last 10 s gets one: %s" % [helped], helped == [2]); sv._spawn(v1); ok("nothing carries over into the next life", v1.hurt_by.is_empty()); sv.scores.assign([0, 0])
+	var helped: Array = v1.hurt_by.keys().filter(func(q: int) -> bool: return q != 1 and sv.tick - int(v1.hurt_by[q]) < GameConst.ASSIST_TICKS); ok("only who hurt them in the last 10 s gets one: %s" % [helped], helped == [2]); sv._spawn(v1); plain(v1); ok("nothing carries over into the next life", v1.hurt_by.is_empty()); sv.scores.assign([0, 0])
 	printerr("sniper without Hellfire")
 	for cls in 4:
 		var rest := []
