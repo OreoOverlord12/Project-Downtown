@@ -64,12 +64,12 @@ class Hand:
             b1,b2,b3,sp=x[i*4:i*4+4]; out.append((Rn.from_rotvec(s.N*math.radians(sp))*Rn.from_rotvec(s.flex[f]*math.radians(b1))).as_matrix()); out+=[Rn.from_rotvec(s.flex[f]*math.radians(b)).as_matrix() for b in (b2,b3)]
         return out
 LO=np.array([-15,0,0,-10]*4+[-45,-45,-45,-15,-15],float); HI=np.array([88,105,72,10]*4+[45,45,45,55,75],float)
-def solve(hand,field,at,face,point,start=(42,50,30),targets={},free=(8,.012),thumb0=None,want=None,verbose=True,press=.0007,rounds=2,loose=(),palm=1.0,index0=None):
-    """at: spot on the gun the palm lies on; face: where the palm looks; point: from wrist to knuckles.
+def solve(hand,field,at,face,point,start=(42,50,30),targets={},free=(8,.012),thumb0=None,want=None,verbose=True,press=.0007,rounds=2,loose=(),palm=1.0,index0=None,most=None):
+    """most: how far the outer finger joints may bend (Bob's skin folds badly past about 45). at: spot on the gun the palm lies on; face: where the palm looks; point: from wrist to knuckles.
     targets: {finger: (spot, weight)} for finger tips. free: how far the wrist may turn (degrees) and move (m)."""
     face=unit(face); point=np.asarray(point,float); point=unit(point-face*(point@face)); A=np.stack([hand.N,hand.D,np.cross(hand.N,hand.D)],1); Bm=np.stack([face,point,np.cross(face,point)],1); R0=Bm@A.T
     t0=np.asarray(at,float)-R0@(hand.palmpoint-hand.J[0]); idx=hand.use; pads=hand.pads; f0=np.array([*start,0]*4,float); f0[0::4]+=np.array([-4,0,3,5]); x0=np.concatenate([np.zeros(6),f0,np.array([0,0,0,8,12],float) if thumb0 is None else np.asarray(thumb0,float)])
-    lo=np.concatenate([[-free[0]*2.2]*3,[-free[1]*2.2]*3,LO]); hi=np.concatenate([[free[0]*2.2]*3,[free[1]*2.2]*3,HI]); isf=hand.dom[idx]>0; allow=np.where(isf,press,.0018); lut=-np.ones(len(hand.P),int); lut[idx]=np.arange(len(idx))
+    lo=np.concatenate([[-free[0]*2.2]*3,[-free[1]*2.2]*3,LO]); hi=np.concatenate([[free[0]*2.2]*3,[free[1]*2.2]*3,HI if most is None else np.minimum(HI,[88,most,most,10]*4+[99]*5)]); isf=hand.dom[idx]>0; allow=np.where(isf,press,.0018); lut=-np.ones(len(hand.P),int); lut[idx]=np.arange(len(idx))
     ks=[q for q in pads if q[0] not in targets and q[0] not in loose]; ptr=[lut[pads[q]] for q in ks]; ptr=[q[q>=0] for q in ptr]; pw=np.array([{1:.35,2:1.0,3:1.15}[q[1]]*(.8 if q[0]==1 else 1) for q in ks]); plm=lut[hand.palm]; plm=plm[plm>=0]; want=x0[6:] if want is None else np.asarray(want,float)
     def place(x): R=Rn.from_rotvec(np.radians(x[:3])).as_matrix()@R0; return R,t0+x[3:6]
     def pts(x): R,t=place(x); G,P=hand.matrices(R,t,hand.joints(x[6:])); return hand.skin(G,P,idx),G,P
@@ -124,13 +124,21 @@ HOLDS={
 # 0.7.0: (which hands need it, parts, field middle, spec). "@x": x pointing forward in front of the fingers, like a shell
 BATP=(0,-.91,-.42); SIDE=(1,.05,-.12); SIDEP=(-.08,.42,-.90)
 def pinch(w,z=-.064,**k): return dict(at=(-.010,-.062,-.040),face=(.20,.95,-.20),point=(.42,.12,-.90),palm=0.0,free=(16,.03),targets={1:((-w,-.013,z),150),2:((w-.001,-.010,z-.016),150),3:((w,-.013,z),130)},start=(38,42,20),**k)
+# one round on its way into a gun that's folded open: the fingers go around it and the thumb is on its bottom, ready to
+# push. The forearm comes from the left (see LOAD_SHOULDER in the game). w: half as thick as the round, z: where the
+# index and middle finger are (the bottom is at -.045)
+OPEN=((0.925,0.029,-0.378),(0.025,-1.000,-0.014)); DRUM=((0.773,0.524,-0.358),(0.603,-0.782,0.157))
+def feed(w,how,z=(-.053,-.069),thumb=.4,back=.050,start=(35,45,25)):
+    p,f=(unit(q) for q in how); c=np.array([0,-.0125,0]); side=lambda k,z,a,b: ((k,((c+np.array([0,0,z])+(p*np.array([1,1,0]))*w*a+(f*np.array([1,1,0]))*w*b)).tolist()))
+    tips=dict([side(2,z[0],.55,.95),side(3,z[1],.55,.95)]); t=c+np.array([0,0,-.041])-(p*np.array([1,1,0]))*w*thumb
+    return dict(at=(c+np.array([0,0,(z[0]+z[1])/2])-p*back-f*(w+.012)).tolist(),face=f,point=p,palm=0.0,free=(18,.03),targets={1:(t.tolist(),150),2:(tips[2],150),3:(tips[3],140)},start=start)
 MORE={
  'rifle_heavy/r':('jim',('rifle_heavy','rifle_heavy_mag'),(0,-.05,0),rgrip((.017,-.045,.030),(0,-.016,-.045),(-.027,-.003,-.012))),
  'rifle_heavy/l':('jim',('rifle_heavy',),(0,.05,-.29),dict(at=(-.004,.027,-.288),face=UP,point=FW,targets={1:((-.036,.058,-.348),60)})),
  'rifle_heavy_mag/l':('jim',('rifle_heavy','rifle_heavy_mag'),(0,-.08,-.11),dict(at=(-.016,-.082,-.106),face=SIDE,point=SIDEP,targets={1:((-.028,-.036,-.092),45)},free=(12,.016))),
  'double/r':('bob',('double',),(0,-.04,0),rgrip((.018,-.038,.028),(0,-.010,-.048),(-.028,-.010,-.008))),
  'double/l':('bob',('double','double_tilt'),(0,.03,-.22),dict(at=(-.004,.006,-.214),face=UP,point=FW,targets={1:((-.036,.040,-.272),60)})),
- 'double_mag/l':('bob',('double','@double_mag'),(0,-.04,-.06),pinch(.0262)),
+ 'double_round/l':('bob',('@double_round',),(0,-.03,-.06),dict(feed(.0104,OPEN,(-.056,-.074),back=.060,start=(70,30,20)),free=(20,.012),most=38,want=[60,30,20,0]*2+[62,38,28,0]*2+[0,0,0,10,20])),
  'autoshot/r':('bob',('autoshot','autoshot_mag'),(0,-.05,0),rgrip((.017,-.045,.030),(0,-.016,-.045),(-.027,-.003,-.012))),
  'autoshot/l':('bob',('autoshot',),(0,.04,-.27),dict(at=(-.004,.017,-.262),face=UP,point=FW,targets={1:((-.037,.050,-.322),60)})),
  'autoshot_mag/l':('bob',('autoshot','autoshot_mag'),(0,-.10,-.12),dict(at=(-.003,-.134,-.112),face=UP,point=FW,targets={1:((-.037,-.100,-.150),60)},free=(12,.016))),
@@ -151,17 +159,17 @@ MORE={
  'smg_old_mag/l':('carl',('smg_old','smg_old_mag'),(0,-.11,-.12),dict(at=(-.012,-.122,-.122),face=SIDE,point=SIDEP,targets={1:((-.023,-.074,-.108),45)},free=(12,.016))),
  'launcher/r':('carl',('launcher',),(0,-.04,0),rgrip((.018,-.038,.028),(0,-.012,-.050),(-.028,-.010,-.008))),
  'launcher/l':('carl',('launcher','launcher_tilt'),(0,.03,-.21),dict(at=(-.004,.002,-.204),face=UP,point=FW,targets={1:((-.039,.036,-.262),60)})),
- 'launcher_mag/l':('carl',('launcher','@launcher_mag'),(0,-.02,-.08),dict(at=(-.006,-.0335,-.084),face=(.30,.95,0),point=FW,targets={1:((-.030,.000,-.120),60)},free=(12,.016))),
+ 'launcher_round/l':('carl',('@launcher_round',),(0,-.03,-.07),feed(.0195,OPEN,(-.066,-.086))),
  'revolver/r':('',('revolver','revolver_tilt'),(0,-.04,0),dict(rgrip((.0155,-.040,.036),(0,-.002,-.042),(-.025,.010,-.016)),targets={2:((-.001,-.005,-.0505),260),1:((-.025,.010,-.016),60)},index0=((-12,70,10,-9),(10,60,30,-9),(-5,40,60,-9),(20,40,20,-9)))),
  'revolver/l':('',('revolver','revolver_tilt','+r'),(0,-.02,-.01),dict(at=(-.028,-.050,.008),face=(.95,.12,-.22),point=(.24,-.34,-.90),targets={1:((-.028,.012,-.052),75),2:((.030,-.044,-.028),45)},free=(10,.018))),
- 'revolver_mag/l':('',('@revolver_mag',),(0,-.04,-.06),pinch(.0195,-.066)),
+ 'revolver_round/l':('',('@revolver_round',),(0,-.03,-.055),feed(.0050,DRUM,(-.050,-.060),back=.098,start=(38,28,12))),
  'bat/r':('',('bat',),(0,0,-.01),dict(at=(.0145,0,-.012),face=(-1,0,0),point=BATP,targets={1:((-.018,-.004,-.044),60)},start=(62,70,40),free=(10,.012))),
  'bat/l':('',('bat',),(0,0,.075),dict(at=(-.0145,0,.076),face=(1,0,0),point=BATP,targets={1:((.018,-.004,.044),60)},start=(62,70,40),free=(10,.012))),
  'claymore/r':('',('claymore',),(.07,.08,0),dict(at=(.108,.070,.006),face=(-1,.10,-.05),point=(-.12,.22,-.95),targets={1:((.066,.112,.036),70)},free=(14,.02),start=(30,60,40))),
  'claymore/l':('',('claymore',),(-.07,.08,0),dict(at=(-.108,.070,.006),face=(1,.10,-.05),point=(.12,.22,-.95),targets={1:((-.066,.112,.036),70)},free=(14,.02),start=(30,60,40))),
 }
 def forward_(n):   # something small on its way into a gun, pointing forward
-    P,T=gun(n); return (P if n=='revolver_mag' else P@Rn.from_euler('x',-90,degrees=True).as_matrix().T)+np.array([0,-.0125,-.085 if n=='revolver_mag' else -.045]),T
+    P,T=gun(n); return P@Rn.from_euler('x',-90,degrees=True).as_matrix().T+np.array([0,-.0125,-.045]),T
 def shell_at():   # a shell on its way into the bottom of the shotgun: pointing forward
     P,T=gun('shell_red'); R=Rn.from_euler('x',-90,degrees=True).as_matrix(); P=P@R.T; return P+np.array([0,-.0125,-.045]),T
 _f={}
@@ -179,6 +187,7 @@ def everything(name,more=True,old=True,only=None):
     if more: todo.update({k:v[1:] for k,v in MORE.items() if v[0] in ('',name)})
     if only: todo={k:v for k,v in todo.items() if k in only}
     for key,(parts,mid,spec) in todo.items():
+        if name=='bob' and '_round/' in key: spec={'most':40,**spec}
         print('  ',key,end=' '); out[key]=solve(H[key[-1]],field_for(name,key,parts,mid,out),**spec); sys.stdout.flush()
     return H,out
 def save(name,H,out,keep=False):

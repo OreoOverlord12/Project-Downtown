@@ -255,6 +255,7 @@ func _ready() -> void:
 	camera.near = 0.04
 	camera.far = 250.0
 	camera.add_child(view_model)
+	view_model.case_out.connect(effects.casing)
 	view_model.visible = false
 	camera.make_current()
 	voice.client = self
@@ -821,6 +822,7 @@ func _show_sides() -> void:
 func _remote(id: int) -> RemotePlayer:
 	if not remotes.has(id):
 		var r := RemotePlayer.new()
+		r.case_out.connect(_case_out)
 		add_child(r)
 		r.setup(id, defs)
 		if roster.has(id):
@@ -1513,25 +1515,29 @@ func _react(c: PlayerCmd, d: ClassDef) -> void:
 		_aim_on = false
 		Sfx.play("switch", -10.0, 1.0, 0.03)
 	if ev.reload_started:
-		if g.one_at_a_time:
+		if g.model == "revolver":
+			Sfx.play("cylinder_open", -6.0, 1.0, 0.03)
+		elif g.one_at_a_time:
 			Sfx.play("switch", -14.0, 1.1, 0.03)
 		else:
 			view_model.reload(g.reload_time)
 			if WeaponModel.FOLDS.has(g.model):
-				Sfx.play("break_open" if g.model != "revolver" else "cylinder_open", -6.0, 1.0, 0.03)
+				Sfx.play("break_open", -6.0, 1.0, 0.03)
 			else:
 				Sfx.play("reload", -7.0, 1.9 / maxf(g.reload_time, 0.3) if g.reload_time < 1.7 else 1.0)
-	if state.reload_t > 0 and WeaponModel.FOLDS.has(g.model): # the rounds go in at about two thirds
-		if state.reload_t == roundi(g.reload_ticks() * 0.34):
-			Sfx.play("shell_in", -5.0, 0.85 if g.model != "revolver" else 1.3, 0.04)
+	if state.reload_t > 0 and not g.one_at_a_time and WeaponModel.FOLDS.has(g.model):
+		if WeaponModel.goes_in(state.reload_t, g.whole_ticks(state.loaded()), g.magazine - state.loaded()):
+			Sfx.play("shell_in", -5.0, 0.85, 0.04)
 	if ev.shell_in:
-		Sfx.play("shell_in", -6.0, 1.0, 0.05)
+		Sfx.play("shell_in", -6.0, 1.0 if g.model != "revolver" else 1.4, 0.05)
 	if ev.pumped:
 		view_model.pump(g.close_ticks(true) * GameConst.DT)
 		Sfx.play("pump", -5.0, 1.0, 0.03)
-	if ev.reload_finished and not g.one_at_a_time:
+	if ev.reload_finished and g.model == "revolver":
+		Sfx.play("cylinder_close", -5.0, 1.0, 0.03)
+	elif ev.reload_finished and not g.one_at_a_time:
 		if WeaponModel.FOLDS.has(g.model):
-			Sfx.play("break_close" if g.model != "revolver" else "cylinder_close", -5.0, 1.0, 0.03)
+			Sfx.play("break_close", -5.0, 1.0, 0.03)
 		else:
 			Sfx.play("reload_done", -7.0)
 	if ev.refilled:
@@ -2203,6 +2209,12 @@ func _hear_street(dt: float) -> void:
 		_indoors = world.ray_world(eye, eye + Vector3(0, 14, 0))
 	var want := linear_to_db(maxf(Settings.num("ambience"), 0.0001)) - (15.0 if _indoors else 5.0)
 	_street.volume_db = move_toward(_street.volume_db, want, dt * 30.0)
+
+
+## Somebody else empties their gun.
+func _case_out(at: Vector3, vel: Vector3, gun: String) -> void:
+	if camera.global_position.distance_squared_to(at) < 400.0:
+		effects.casing(at, vel, gun)
 
 
 func _play_shot(s: Shot, view: float) -> void:

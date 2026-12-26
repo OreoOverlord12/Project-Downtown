@@ -28,3 +28,4 @@ kick_up = 2.6
 kick_side = 0.4
 window_shots = 1
 one_at_a_time = true
+pumped = true

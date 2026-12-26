@@ -18,6 +18,8 @@ const KEEP := 24
 const NAME_SIZE := 0.00044 ## of the letters above teammates, at 100%
 const MAX_GUESS_TICKS := 7.0 ## how long to keep someone moving when updates stop arriving
 
+signal case_out(at: Vector3, vel: Vector3, gun: String)
+
 var id := 0
 var team := 0
 var class_index := -1
@@ -123,6 +125,9 @@ func _rebuild() -> void:
 	if class_index < 0:
 		return
 	model = CharacterModel.create(class_index, kit, team, look, number, sights)
+	model.case_out.connect(func(at: Vector3, vel: Vector3, gun: String) -> void:
+		if shown:
+			case_out.emit(at, vel, gun))
 	add_child(model)
 	_label.position = Vector3(0, kit.body_height + 0.35, 0)
 

@@ -412,6 +412,31 @@ func shell(pos: Vector3, side: Vector3, big: bool) -> void:
 	_shells.append(b)
 
 
+const CASES := {"double": [Vector3(0.0104, 0.064, 0.0104), Color(0.80, 0.26, 0.20)], "launcher": [Vector3(0.0200, 0.050, 0.0200), Color(0.80, 0.64, 0.34)], "revolver": [Vector3(0.0052, 0.026, 0.0052), Color(0.80, 0.66, 0.36)]}
+
+
+## An empty casing of a gun that gets opened to load it: half its width, its length, and its color.
+func casing(pos: Vector3, vel: Vector3, model: String, scale := 1.0) -> void:
+	if not CASES.has(model):
+		return
+	if _shells.size() >= MAX_SHELLS:
+		_shells.pop_front()
+	var b := Bit.new()
+	b.pos = pos
+	b.vel = vel + _scatter(0.22)
+	b.spin = _scatter(13.0)
+	b.angle = _scatter(3.0)
+	var box := _shell_mesh.mesh.get_aabb().size
+	var real: Vector3 = CASES[model][0]
+	b.size = Vector3(real.x * 2.0 / box.x, real.y / box.y, real.z * 2.0 / box.z) * scale
+	b.life = 4.0
+	b.total = b.life
+	b.gravity = 10.0
+	b.color = CASES[model][1]
+	b.floor_y = _floor_y(pos, 5.0)
+	_shells.append(b)
+
+
 func dust(pos: Vector3, count := 4, size := 0.35) -> void:
 	for i in _n(count):
 		_puff(pos + _scatter(0.25) * Vector3(1, 0, 1) + Vector3(0, 0.08, 0), _scatter(1.2) * Vector3(1, 0.1, 1) + Vector3(0, 0.25, 0), size, size * 1.6, Color(0.80, 0.77, 0.72, 0.30), randf_range(0.4, 0.65))

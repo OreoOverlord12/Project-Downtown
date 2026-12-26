@@ -45,6 +45,13 @@ enum Kind {
 @export_range(0.1, 10.0, 0.05) var reload_time := 1.8
 ## Puts in one shell after another, only as many as are missing. Shooting stops it early.
 @export var one_at_a_time := false
+## For those guns: seconds to open the gun before the first shell, and to close it again.
+@export_range(0.0, 2.0, 0.01) var open_time := 0.22
+@export_range(0.0, 2.0, 0.01) var close_time := 0.16
+## Gets pumped at the end if it was completely empty.
+@export var pumped := false
+## For the other guns: every round that is still in it saves this many seconds.
+@export_range(0.0, 2.0, 0.05) var round_saves := 0.0
 ## Seconds to pull the gun out after switching to it.
 @export_range(0.05, 3.0, 0.05) var draw_time := 0.45
 
@@ -95,14 +102,19 @@ func reload_ticks() -> int:
 	return maxi(1, roundi(reload_time * GameConst.TICK_RATE))
 
 
+## A whole reload with this many rounds still in the gun. Not for loading one at a time.
+func whole_ticks(loaded: int) -> int:
+	return maxi(1, roundi((reload_time - round_saves * loaded) * GameConst.TICK_RATE))
+
+
 ## Loading shells one at a time starts with tipping the gun over, and ends with bringing it
 ## back up, or with a pump if it was completely empty.
 func tip_ticks() -> int:
-	return roundi(0.22 * GameConst.TICK_RATE)
+	return roundi(open_time * GameConst.TICK_RATE)
 
 
 func close_ticks(pump: bool) -> int:
-	return roundi((0.42 if pump else 0.16) * GameConst.TICK_RATE)
+	return roundi((0.42 if pump else close_time) * GameConst.TICK_RATE)
 
 
 func draw_ticks() -> int:

@@ -139,7 +139,10 @@ static func gun(g: WeaponDef) -> Array:
 		f.append(["Reach", _n(g.max_range) + " m"])
 		return f
 	f.append(["Magazine", str(g.magazine)])
-	f.append(["Reload", _n(g.reload_time) + (" s per shell" if g.one_at_a_time else " s")])
+	var each := g.one_at_a_time and g.pumped
+	var least := g.open_time + g.reload_time + g.close_time if g.one_at_a_time else g.reload_time - g.round_saves
+	var most := g.open_time + g.reload_time * g.magazine + g.close_time if g.one_at_a_time else g.reload_time
+	f.append(["Reload", _n(g.reload_time) + " s per shell" if each else (_n(most) + " s" if is_equal_approx(least, most) or not g.one_at_a_time else "%s-%s s" % [_n(least), _n(most)])])
 	if g.kind == WeaponDef.Kind.BULLETS:
 		f.append(["At %d m" % roundi(g.falloff_full), "-%d%%" % roundi(g.falloff * 100.0) if g.falloff > 0.0 else "Full damage"])
 	return f

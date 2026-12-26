@@ -46,7 +46,7 @@ func run() -> void:
 		[1, 0, 0, 0, 216, 0, .15, 75, 6, 0], [1, 1, 0, 0, 264, 0, .15, 0, 2, 0], [1, 2, 0, 0, 99, 0, .15, 0, 8, 0],
 		[2, 0, 0, 0, 30, 45, .40, 1012, 34, 0], [2, 1, 0, 0, 22, 33, .40, 1200, 40, 0], [2, 2, 0, 0, 36, 54, .40, 640, 25, 0],
 		[3, 0, 0, 0, 75, 225, 0., 45, 3, 2.4], [3, 1, 0, 0, 50, 125, 0., 120, 7, 2.0], [3, 2, 0, 0, 60, 180, 0., 90, 5, 2.0],
-		[4, 0, 0, 1, 20, 32, .25, 0, 25, 0], [0, 0, 0, 1, 35, 70, 0., 360, 12, 0], [0, 0, 1, 1, 50, 100, 0., 60, 6, 0]]
+		[4, 0, 0, 1, 20, 32, .25, 0, 25, 0], [0, 0, 0, 1, 35, 70, 0., 360, 12, 0], [0, 0, 1, 1, 50, 100, 0., 80, 6, 0]]
 	for w: Array in want:
 		var g := (sv.defs[w[0]].secondaries[w[2]] if w[3] == 1 else sv.defs[w[0]].primaries[w[1]]) as WeaponDef
 		var body := hit(w[0], w[1], w[2], w[3], 4.0 if g.pellets > 1 else 12.0, false); var head := hit(w[0], w[1], w[2], w[3], 12.0, true) if g.pellets == 1 else 0
@@ -137,7 +137,7 @@ func run() -> void:
 	ok("thrown with E: burns after %.2f s, %.1f m away, again in %.0f s" % [t / 60.0, sv.blazes[0].middle.distance_to(a.state.pos) if sv.blazes.size() > 0 else -1.0, a.state.ability_cd / 60.0], sv.blazes.size() == 1 and a.state.ability_cd > 26 * 60)
 	clear(); a = add(1, 0, 4, SPOT); b = add(2, 1, 1, SPOT + Vector3(16, 0, 0)); step(50); br(a).btn |= PlayerCmd.AIM; aim(a, b.state.pos + Vector3(0, 1.3, 0)); br(a).pitch += 0.03; step(30); tap(a, F); t = 0; while b.health == 220 and t < 120: step(); t += 1
 	ok("launcher, direct hit: %d damage" % (220 - b.health), 220 - b.health >= 100); t = 0; while a.state.loaded() == 0 and t < 600: step(); t += 1
-	ok("loaded again after %.1f s" % (t / 60.0), t / 60.0 > 4.5 and t / 60.0 < 7.0); br(a).btn = P; step(60); ok("SMG: %d in it" % a.state.loaded(), a.kit.weapon(a.state.slot).model == "smg_old" and a.state.loaded() == 25)
+	ok("loaded again after %.1f s" % (t / 60.0), t / 60.0 > 2.8 and t / 60.0 < 3.6); br(a).btn = P; step(60); ok("SMG: %d in it" % a.state.loaded(), a.kit.weapon(a.state.slot).model == "smg_old" and a.state.loaded() == 25)
 	for k in [1, 2, 3]: clear(); a = add(1, 0, 4, SPOT, 0, k); br(a).btn = P; step(60); ok("   or %s" % a.kit.secondary.display_name, a.state.slot == 1 and a.kit.secondary.model == ["", "pistol", "revolver", "bat"][k])
 
 	printerr("glass doors"); clear(); var gl := sv.world.doors.filter(func(d: SimWorld.Door) -> bool: return d.glass); ok("%d of %d doors are glass" % [gl.size(), sv.world.doors.size()], gl.size() > 0); var d: SimWorld.Door = gl[0]; var way := Vector3(sin(d.yaw), 0, cos(d.yaw)); if sv.world.ray_world(d.pos + Vector3(0, 1, 0) + way * 0.4, d.pos + Vector3(0, 1, 0) + way * 5): way = -way

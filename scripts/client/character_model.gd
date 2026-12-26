@@ -26,6 +26,8 @@ const THROW: Array[Array] = [[0.0, Vector3(-0.08, -0.38, -0.10), 0.2], [0.10, Ve
 const SWING: Array[Array] = [[0.0, Vector3(0.17, 0.02, -0.24), Vector3(0.16, 0.92, 0.36), -0.35], [0.07, Vector3(0.19, 0.06, -0.26), Vector3(0.62, 0.62, 0.30), -0.60], [0.13, Vector3(0.10, -0.02, -0.40), Vector3(0.50, 0.12, -0.86), -0.05],
 	[0.19, Vector3(-0.06, -0.06, -0.40), Vector3(-0.72, -0.05, -0.69), 0.45], [0.29, Vector3(-0.19, -0.04, -0.27), Vector3(-0.92, 0.05, 0.38), 0.75], [0.42, Vector3(-0.10, -0.02, -0.28), Vector3(-0.55, 0.70, 0.45), 0.40], [0.66, Vector3(0.17, 0.02, -0.24), Vector3(0.16, 0.92, 0.36), -0.35]]
 
+signal case_out(at: Vector3, vel: Vector3, model: String)
+
 var class_index := 0
 var weapon: WeaponModel
 var last_step := false
@@ -61,6 +63,8 @@ var _slide := 0.0
 var _car := 0.0
 var _reload := 0.0
 var _reload_k := 0.0
+var _reload_t := 0.0 ## seconds
+var _left := {} ## rounds in every gun, by model
 var _pistol := 0.0
 var _wait := 0.0
 var _throw := 1.0 ## how far along a throw is, 1 = not throwing
@@ -116,6 +120,9 @@ func _hold(model: String) -> void:
 		var w := WeaponModel.create(model, _team, false, Sights.of(_sights, model))
 		add_child(w)
 		_guns[model] = w
+		w.case_out.connect(func(at: Vector3, out: Vector3) -> void:
+			var drops := w.model == "revolver"
+			case_out.emit(w.global_transform * at, w.global_basis * out * (0.5 if drops else 1.3) + w.global_basis.x * (0.0 if drops else 0.6) + Vector3(0.0, -0.1 if drops else 1.4, 0.0), w.model))
 		w.set_heat(_heat and _lens == Vector4.ZERO)
 		if shadow_only:
 			_shade_only(w, true)
@@ -189,13 +196,18 @@ func _advance(dt: float, pose: Pose) -> void:
 	_swing += dt
 	if flags & Protocol.F_RELOAD:
 		_reload_k = fposmod(_reload_k + dt / gun.reload_time, 1.0) if gun.one_at_a_time else minf(_reload_k + dt / maxf(gun.reload_time, 0.2), 1.0)
+		_reload_t += dt
 		_reload = move_toward(_reload, 1.0, dt * 7.0)
 	else:
-		if _reload_k > 0.0:
+		if _reload_t > 0.0:
+			_loaded_up(gun)
 			weapon.reload_over()
+		_reload_t = 0.0
 		_reload_k = 0.0
 		_reload = move_toward(_reload, 0.0, dt * 7.0)
 	_hold("controller" if _car > 0.5 else ("claymore" if flags & Protocol.F_HOLDING else gun.model))
+	if weapon.model == gun.model and weapon.tilt != null:
+		_show_loading(gun)
 	weapon.animate(dt)
 	_breath = fposmod(_breath + dt * 1.6, TAU)
 
@@ -428,7 +440,38 @@ func fire() -> void:
 		_swing = 0.0
 		return
 	_kick = 1.0
+	_left[_def.weapon(_slot).model] = maxi(_rounds(_def.weapon(_slot)) - 1, 0)
 	weapon.fire(_def.weapon(_slot).fire_interval)
+
+
+## Nobody tells us how many rounds others have in their guns, so we count their shots.
+func _rounds(gun: WeaponDef) -> int:
+	return clampi(_left.get(gun.model, gun.magazine), 0, gun.magazine)
+
+
+func _show_loading(gun: WeaponDef) -> void:
+	if _reload_t <= 0.0:
+		weapon.sync(_rounds(gun))
+		return
+	var had := mini(_rounds(gun), gun.magazine - 1) # it isn't full, or they wouldn't be loading
+	if not gun.one_at_a_time:
+		weapon.sync(had)
+		var total := gun.whole_ticks(had) * GameConst.DT
+		weapon.load_fold(minf(_reload_t, total), total)
+		return
+	var along := maxf(_reload_t - gun.open_time, 0.0) / gun.reload_time
+	var done := mini(floori(along), gun.magazine - had)
+	var closing := clampf((_reload_t - gun.open_time - (gun.magazine - had) * gun.reload_time) / gun.close_time, 0.0, 1.0)
+	weapon.load_drum(minf(_reload_t, gun.open_time), 1.0 if closing > 0.0 else along - floorf(along), done == 0, closing)
+	weapon.sync(had + done)
+
+
+func _loaded_up(gun: WeaponDef) -> void:
+	var had := mini(_rounds(gun), gun.magazine - 1)
+	if gun.one_at_a_time:
+		_left[gun.model] = mini(had + maxi(floori((_reload_t - gun.open_time) / gun.reload_time + 0.3), 0), gun.magazine)
+	elif _reload_t > gun.whole_ticks(had) * GameConst.DT * 0.8:
+		_left[gun.model] = gun.magazine
 
 
 ## "leaves" is how many seconds until "model" leaves the hand.

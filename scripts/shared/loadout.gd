@@ -63,9 +63,9 @@ static func step(s: PlayerState, c: PlayerCmd, d: ClassDef, w: SimWorld, tick: i
 	var cooling := s.pistol_cd if s.slot == 1 else s.fire_cd
 	if s.reload_t == 0 and s.loaded() < g.magazine and s.draw_t == 0 and not hands_full:
 		if (pressed & PlayerCmd.RELOAD) or (s.loaded() == 0 and cooling == 0):
-			s.reload_t = g.reload_ticks() + (g.tip_ticks() if g.one_at_a_time else 0)
+			s.reload_t = g.reload_ticks() + g.tip_ticks() if g.one_at_a_time else g.whole_ticks(s.loaded())
 			s.closing = false
-			s.pump = g.one_at_a_time and s.loaded() == 0
+			s.pump = g.pumped and s.loaded() == 0
 			ev.reload_started = true
 
 	if (c.buttons & PlayerCmd.AIM) and s.reload_t == 0 and s.draw_t == 0 and not hands_full and not s.charging and g.kind != WeaponDef.Kind.SWING:
@@ -93,7 +93,7 @@ static func step(s: PlayerState, c: PlayerCmd, d: ClassDef, w: SimWorld, tick: i
 		ev.dry_fire = true
 
 
-## Most guns change the whole magazine at the end. Bob's shotgun takes one shell after another,
+## Most guns change the whole magazine at the end. Bob's shotgun and the revolver take one after another,
 ## and pulling the trigger stops that early.
 static func _reload(s: PlayerState, pressed: int, g: WeaponDef, ev: SimEvents) -> void:
 	if g.one_at_a_time and not s.closing and (pressed & PlayerCmd.FIRE) and s.loaded() > 0:

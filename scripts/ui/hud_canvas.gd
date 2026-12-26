@@ -137,7 +137,7 @@ func _draw() -> void:
 
 	# Reload ring
 	if s.reload_t > 0:
-		var done := clampf(1.0 - float(s.reload_t) / g.reload_ticks(), 0.0, 1.0)
+		var done := clampf(1.0 - float(s.reload_t) / (g.reload_ticks() if g.one_at_a_time else g.whole_ticks(s.loaded())), 0.0, 1.0)
 		if g.one_at_a_time: # the whole ring is a full gun
 			done = 1.0 if s.closing else (s.loaded() + done) / g.magazine
 		draw_arc(c, 24.0, 0, TAU, 40, Color(0, 0, 0, 0.35), 4.0, true)

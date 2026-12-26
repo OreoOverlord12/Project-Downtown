@@ -32,7 +32,7 @@ func _ready() -> void:
 	main.client.input_override = func(_g: GameClient, c: PlayerCmd) -> void: c.buttons = keys[0]; c.move_y = keys[1]
 	var only := ""
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--only="): only = a.trim_prefix("--only=")
-	for what in ["carl", "mine", "daze", "ping", "pingdecoy", "door", "bat", "guns"]:
+	for what in ["carl", "mine", "daze", "ping", "pingdecoy", "reloads", "door", "bat", "guns"]:
 		if only == "" or what in only.split(","): await call(what)
 	get_tree().quit()
 func carl() -> void:
@@ -58,6 +58,13 @@ func pingdecoy() -> void:
 		if q.decoy_of == b.id: pins[q.id] = hold + Vector3(2.0 * i, 0, -2.5 + 5.0 * (i % 2)); i += 1
 	for q: GameServer.Player in sv.players.values(): if q.team != me().team: q.marked_until = sv.tick + 600
 	await wait(0.2); await shot("ping_decoy"); print("shot marks ", main.client.remotes.values().map(func(r: RemotePlayer) -> Array: return [r.id, r.decoy_of_someone, r.shown, (r.shown_flags & Protocol.F_MARKED) != 0])); me().marked_until = sv.tick + 600; await wait(0.3); await shot("ping_decoy_me")
+func reloads() -> void:
+	# Casings flying out: your own, and the way others see it (a bot next to us reloads).
+	for row: Array in [["double", 1, [0, 1, 0, 0, 0], 0, 0, [0.30, 0.42, 0.55, 0.9]], ["launcher", 4, [0, 0, 0, 0, 0], 0, 0, [0.30, 0.42, 0.55, 2.2]], ["revolver", 0, [0, 0, 0, 0, 0], 1, 1, [0.22, 0.32, 0.45, 1.0]]]:
+		gear(row[2], row[3], 0); hold = Vector3(-14, 0.1, -25.6); await spawn(row[1]); main.client._want_pistol = row[4] == 1; await wait(1.0); main.client.pitch = -0.1
+		var p := me(); p.state.set_loaded(0 if row[4] == 0 else 2); main.client.state.set_loaded(p.state.loaded()); await wait(0.05); await press(PlayerCmd.RELOAD, 0.05); var gone := 0.05
+		for at: float in row[5]: await wait(at - gone); gone = at; await shot("%s_%.2f" % [row[0], at])
+		var b := bot(); print("shot casings ", main.client.effects._shells.size(), " ", b != null)
 func door() -> void:
 	gear([0, 0, 0, 0, 0], 0, 0); await spawn(0); var d: SimWorld.Door = null
 	for q: SimWorld.Door in main.server.world.doors: if q.glass and (d == null or q.pos.distance_to(Vector3(3, 0, 0)) < d.pos.distance_to(Vector3(3, 0, 0))): d = q

@@ -2,6 +2,15 @@ class_name ViewModel
 extends Posable
 ## Your own arms and gun at the bottom of the screen. Purely for looks.
 
+## An empty casing leaves the gun, all in the world. "size" makes up for the lens the gun is seen through.
+signal case_out(at: Vector3, vel: Vector3, model: String, size: float)
+
+static var FOLD_AT := Vector3(-0.040, 0.020, -0.180) ## where the gun goes while it's open, and how it's turned
+static var FOLD_TURN := Vector3(-0.100, 0.450, 0.800)
+static var DRUM_AT := Vector3(0.050, 0.030, -0.130)
+static var DRUM_TURN := Vector3(-0.500, -0.100, 0.300)
+static var LOAD_SHOULDER := Vector3(-0.360, -0.400, -0.120) ## while loading, the left arm comes in from the side, so it isn't in the way
+const LOAD_SHOULDER_R := Vector3(0.420, -0.470, -0.120)
 const LENS := 58.0 ## must match "lens" in shaders/held.gdshaderinc
 const SHOULDER_R := Vector3(0.215, -0.265, 0.10)
 const SHOULDER_L := Vector3(-0.175, -0.285, 0.06)
@@ -27,6 +36,7 @@ var _kick_side := 0.0
 var _reload := 0.0
 var _reload_total := 0.0
 var _loading := 0.0 ## 1 while shells are going in
+var _load_from := 0 ## with this many rounds in it
 var _bob := 0.0
 var _bob_size := 0.0
 var _run := 0.0
@@ -110,6 +120,7 @@ func _take(model: String, sight: int) -> void:
 		w.shell_turn = 1.10
 		add_child(w)
 		_guns[key] = w
+		w.case_out.connect(_on_case_out.bind(w))
 	weapon = _guns[key]
 	weapon.visible = true
 	_reload_total = 0.0
@@ -164,6 +175,16 @@ func glass_on_screen() -> PackedVector2Array:
 	spots[1] -= spots[0]
 	spots[2] -= spots[0]
 	return spots
+
+
+func _on_case_out(at: Vector3, out: Vector3, w: WeaponModel) -> void:
+	var cam := get_parent() as Camera3D
+	if cam == null or not is_visible_in_tree():
+		return
+	var p := _gun * at
+	var k := tan(deg_to_rad(cam.fov) * 0.5) / tan(deg_to_rad(LENS) * 0.5)
+	var vel := _gun.basis * out * 0.9 + Vector3(0.45, 1.5, 0.0) if w.model != "revolver" else _gun.basis * out * 0.5 + Vector3(-0.05, -0.2, 0.0)
+	case_out.emit(cam.global_transform * Vector3(p.x * k, p.y * k, p.z), cam.global_basis * vel, w.model, k)
 
 
 func fire(strength: float, interval: float) -> void:
@@ -265,7 +286,26 @@ func update(dt: float, s: PlayerState, g: WeaponDef, look: Vector2) -> void:
 		else:
 			k = _reload
 	var tuck := smoothstep(0.0, 0.14, k) * (1.0 - smoothstep(0.84, 1.0, k)) if k > 0.0 else 0.0
-	if g.one_at_a_time:
+	if weapon.tilt != null:
+		_loading = 0.0
+		if s.reload_t == 0:
+			weapon.reload_over()
+		elif not g.one_at_a_time:
+			var total := g.whole_ticks(s.loaded())
+			if total - s.reload_t < 10:
+				weapon.sync(s.loaded())
+			weapon.load_fold((total - s.reload_t) * GameConst.DT, total * GameConst.DT)
+		elif s.closing:
+			weapon.load_drum(g.open_time, 1.0, false, 1.0 - float(s.reload_t) / g.close_ticks(false))
+		else:
+			if s.reload_t > g.reload_ticks():
+				_load_from = s.loaded()
+			weapon.load_drum(g.open_time - maxi(s.reload_t - g.reload_ticks(), 0) * GameConst.DT, clampf(1.0 - float(s.reload_t) / g.reload_ticks(), 0.0, 1.0), s.loaded() == _load_from, 0.0)
+		if s.reload_t == 0 or g.one_at_a_time:
+			weapon.sync(s.loaded())
+		k = 1.0 if s.reload_t > 0 else 0.0
+		tuck = weapon.tuck
+	elif g.one_at_a_time:
 		# Tipped over for as long as shells go in, and how far this shell has come.
 		_loading = move_toward(_loading, 1.0 if s.reload_t > 0 and not s.closing else 0.0, dt * 5.5)
 		k = clampf(1.0 - float(s.reload_t) / g.reload_ticks(), 0.0, 1.0) if s.reload_t > 0 and not s.closing else 0.0
@@ -328,22 +368,20 @@ func update(dt: float, s: PlayerState, g: WeaponDef, look: Vector2) -> void:
 		"shotgun":
 			at += Vector3(-0.05, 0.085, -0.03) * tuck
 			turn += Vector3(0.12, 0.35, -1.15) * tuck
-		"double", "launcher":
-			at += Vector3(-0.030, 0.030, -0.130) * tuck
-			turn += Vector3(0.40, 0.55, -0.30) * tuck
-		"revolver": # up, so the empty ones drop out, then down for the new ones
-			var tipped := smoothstep(0.12, 0.24, k) * (1.0 - smoothstep(0.30, 0.46, k))
-			at += Vector3(0.020, 0.040, -0.090) * tuck
-			turn += Vector3(-0.30 + 1.05 * tipped, 0.45, 0.10) * tuck
+		"double", "launcher": # across the body, so you look at the open end of the barrels
+			at += FOLD_AT * tuck
+			turn += FOLD_TURN * tuck
+		"revolver": # up, so the empty casings drop out, then down for the new ones
+			at += DRUM_AT * tuck + Vector3(0.0, 0.0, 0.0) * weapon.tip
+			turn += (DRUM_TURN + Vector3(1.35, 0.0, 0.0) * weapon.tip) * tuck
 		_:
 			at += Vector3(-0.040, 0.080, -0.010) * tuck
 			turn += Vector3(0.20, 0.22, -0.55) * tuck
-	if g.one_at_a_time: # a nudge as the shell goes in
+	if weapon.tilt != null: # it snaps open, the rounds go in, and it snaps shut
+		at.y -= weapon.jolt * 0.010
+		turn.x -= weapon.jolt * 0.05
+	elif g.one_at_a_time: # a nudge as the shell goes in
 		at.y += tuck * exp(-pow((k - 0.95) / 0.06, 2.0)) * 0.010
-	elif weapon.tilt != null and k > 0.0: # a jolt as it snaps open, as the rounds go in, and as it shuts
-		var jolt := exp(-pow((k - 0.16) / 0.03, 2.0)) + exp(-pow((k - 0.69) / 0.03, 2.0)) * 0.7 - exp(-pow((k - 0.95) / 0.025, 2.0)) * 1.4
-		at.y -= jolt * 0.010
-		turn.x -= jolt * 0.05
 	elif k > 0.0: # a little shove as the magazine comes out and goes in
 		var shove := exp(-pow((k - 0.20) / 0.035, 2.0)) - exp(-pow((k - 0.68) / 0.03, 2.0)) * 1.3
 		at.y -= shove * 0.012
@@ -368,7 +406,7 @@ func update(dt: float, s: PlayerState, g: WeaponDef, look: Vector2) -> void:
 	if bat:
 		_gun.basis = _gun.basis * bat_basis(way, Vector3(0.05, -0.20, 1.0))
 	weapon.transform = _gun
-	_hands(k, tuck if g.one_at_a_time else (1.0 if k > 0.0 else 0.0), up)
+	_hands(k, tuck if g.one_at_a_time and weapon.tilt == null else (1.0 if k > 0.0 else 0.0), up)
 	_flash_time -= dt
 	_flash.visible = _flash_time > 0.0
 	if _flash.visible:
@@ -385,6 +423,7 @@ static func bat_basis(way: Vector3, back: Vector3) -> Basis:
 
 func _hands(k: float, busy: float, up: float) -> void:
 	var body := Basis.IDENTITY
+	weapon.pocket = _gun.basis.inverse() * Vector3(-0.10, -0.28, 0.10)
 	var left := weapon.left_hand(_data, k, busy)
 	var right := weapon.right_hand(_data)
 	if _throw < 1.0:
@@ -399,7 +438,8 @@ func _hands(k: float, busy: float, up: float) -> void:
 		var at := _gun * (left.at if s == 0 else right.at)
 		# The hands always reach the gun, however far away it is: the forearm comes from where
 		# the shoulder would be, and the upper arm hangs below the picture.
-		var fore := ((SHOULDER_L if s == 0 else SHOULDER_R) + low - at.origin).normalized()
+		var from := SHOULDER_L.lerp(LOAD_SHOULDER, weapon.loading()) if s == 0 else SHOULDER_R.lerp(LOAD_SHOULDER_R, weapon.loading() if _model == "revolver" else 0.0)
+		var fore := (from + low - at.origin).normalized()
 		var upper := Vector3(-0.2 if s == 0 else 0.2, -0.75, 0.6)
 		if s == 0 and _charge > 0.0:
 			# Elbow out to the front, so the arm and the shoulder go first.

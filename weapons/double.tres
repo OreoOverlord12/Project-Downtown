@@ -15,6 +15,7 @@ automatic = false
 fire_interval = 0.35
 magazine = 2
 reload_time = 2.1
+round_saves = 0.5
 draw_time = 0.45
 hip_spread = 2.3
 aim_spread = 1.7

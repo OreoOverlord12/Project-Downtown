@@ -24,9 +24,16 @@ def double(s):
     side(s,[(.050,.058),(.150,.038),(.292,.042),(.302,.034),(.302,-.084),(.288,-.090),(.155,-.020),(.118,-.010),(.050,.010)],.039,WALN); s.box((.041,.126,.013),(0,-.024,.306),M('plain','4a2a20',gloss=.1),.005); side(s,[(.022,.014),(-.016,.014),(-.010,-.030),(.010,-.074),(.046,-.074),(.038,-.030)],.034,WALN); guard(s,-.082,-.016,.002); s.box((.007,.036,.006),(0,.000,-.046),GUNM,.002,pitch=-14); screws(s,[(-.040,.020),(.030,.030)],.025)
     return dict(sight=(0,.096,-.05),muzzle=(0,.052,-.535),hinge=HINGE,open=(.62,0,0))
 def double_tilt(s):
-    for q in (-1,1): bar(s,.0148,-.072,-.530,.052,GUNM,18,x=q*.0150,r2=.0138); hole(s,.0104,-.5305,.052,x=q*.0140); s.lathe([(0,0),(.0118,0),(.0118,.002),(0,.002)],(q*.0150,.052,-.0712),BRASS,14,pitch=90); s.lathe([(0,0),(.0040,0),(.0040,.0026),(0,.0026)],(q*.0150,.052,-.0708),STEELD,9,pitch=90)
+    for q in (-1,1): bar(s,.0148,-.072,-.530,.052,GUNM,18,x=q*.0150,r2=.0138); hole(s,.0104,-.5305,.052,x=q*.0140); s.lathe([(0,0),(.0112,0)][::-1],(q*.0150,.052,-.0716),DARK,16,pitch=90)
     s.box((.013,.007,.452),(0,.0645,-.302),GUNM,.001); s.box((.010,.014,.450),(0,.044,-.304),STEELD,0); side(s,[(-.100,.040),(-.100,.014),(-.130,.004),(-.290,.010),(-.306,.026),(-.306,.040)],.050,WALN); s.box((.0515,.006,.150),(0,.030,-.206),WALN.but(tint=WALN.tint*.62),.001); s.box((.050,.034,.012),(0,.052,-.079),WORN,.002)
-def double_mag(s): [(s.cyl(.0098,.046,(q*.0150,.014,0),M('plain','b5302a',gloss=.4),12,bevel=.002),s.cyl(.0104,.014,(q*.0150,.002,0),BRASS,12,bevel=.001)) for q in (-1,1)]
+# One round and one empty casing of every gun that gets loaded by hand: the bottom is at the origin, and they point up.
+RED_=M('plain','b5302a',gloss=.4); HOT=M('metal','9a7a34',gloss=.45)
+def case_(s,r,h,rim,lip,m): s.lathe([(0,0),(rim,0),(rim,lip),(r,lip*1.3),(r,h),(r*.86,h),(r*.80,h*.35),(0,h*.35)],(0,0,0),m,18); s.lathe([(0,0),(r*.80,0)],(0,h*.36,0),DARK,14); s.lathe([(0,0),(r*.30,0)][::-1],(0,-.0004,0),DARK,10)
+def double_round(s): s.lathe([(0,0),(.0120,0),(.0120,.002),(.0104,.0026),(.0104,.015),(0,.015)],(0,0,0),BRASS,16); s.lathe([(.0100,.0148),(.0100,.060),(.0088,.0625),(0,.0622)],(0,0,0),RED_,16); s.lathe([(0,0),(.0034,0)][::-1],(0,-.0004,0),STEELD,9)
+def double_case(s): s.lathe([(0,0),(.0120,0),(.0120,.002),(.0104,.0026),(.0104,.015),(0,.015)],(0,0,0),HOT,16); s.lathe([(.0100,.0148),(.0100,.064),(.0086,.064),(.0084,.030),(0,.030)],(0,0,0),RED_,16); s.lathe([(0,0),(.0084,0)],(0,.0305,0),DARK,14); s.lathe([(0,0),(.0034,0)][::-1],(0,-.0004,0),DARK,9)
+def launcher_case(s): case_(s,.0195,.050,.0215,.004,M('metal','a9863e',gloss=.6))
+def revolver_round(s): s.lathe([(0,0),(.0058,0),(.0058,.0014),(.0050,.0018),(.0050,.026),(0,.026)],(0,0,0),BRASS,12); s.lathe([(.0048,.0258),(.0046,.031),(.0034,.036),(.0014,.0385),(0,.0388)],(0,0,0),M('metal','9a5b3a',gloss=.6),12)
+def revolver_case(s): case_(s,.0050,.026,.0058,.0014,HOT)
 def autoshot(s):
     """box fed, with a drum"""
     side(s,[(.070,.010),(-.146,.010),(-.160,.022),(-.160,.074),(-.060,.080),(.050,.078),(.070,.062)],.048,GUNM); s.box((.051,.022,.066),(0,.058,-.060),STEELD,.003); s.tube([(.024,.066,-.112),(.046,.066,-.112)],.0050,STEELD,7); side(s,[(-.076,.016),(-.140,.016),(-.136,-.020),(-.080,-.020)],.042,GUNM)
@@ -60,10 +67,10 @@ def launcher(s):
     side(s,[(.050,.058),(.150,.036),(.280,.040),(.292,.032),(.292,-.090),(.276,-.096),(.160,-.030),(.112,-.012),(.050,.008)],.043,WOODG); s.box((.046,.136,.018),(0,-.028,.298),RUB,.006); side(s,[(.022,.014),(-.016,.014),(-.010,-.030),(.010,-.076),(.048,-.076),(.038,-.030)],.034,WOODG); guard(s,-.084,-.016,.000); screws(s,[(-.034,.018),(.030,.028)],.027)
     return dict(sight=(0,.128,-.176),muzzle=(0,.050,-.372),hinge=(0,.010,-.094),open=(.66,0,0))
 def launcher_tilt(s):
-    s.lathe([(0,.0),(.0285,0),(.0285,.040),(.0262,.046),(.0262,.300),(.0285,.302),(.0285,.312),(.0205,.312),(.0205,.250),(0,.250)],(0,.050,-.058),GUNM,24,pitch=-90); s.lathe([(0,0),(.0222,0),(.0222,.002),(0,.002)],(0,.050,-.0572),BRASS,18,pitch=90); s.lathe([(0,0),(.0055,0),(.0055,.0028),(0,.0028)],(0,.050,-.0566),STEELD,10,pitch=90)
+    s.lathe([(0,.0),(.0285,0),(.0285,.040),(.0262,.046),(.0262,.300),(.0285,.302),(.0285,.312),(.0205,.312),(.0205,.250),(0,.250)],(0,.050,-.058),GUNM,24,pitch=-90); s.lathe([(0,0),(.0212,0)][::-1],(0,.050,-.0576),DARK,20,pitch=90)
     side(s,[(-.106,.044),(-.106,.012),(-.140,.000),(-.262,.006),(-.280,.024),(-.280,.044)],.058,WOODG); [s.lathe([(.0265,0),(.0282,.002),(.0282,.008),(.0265,.010)],(0,.050,z),STEELD,20,pitch=-90) for z in (-.292,-.330)]; s.lathe([(.0264,0),(.0276,.002),(.0276,.018),(.0264,.020)],(0,.050,-.300),T_,20,pitch=-90)
     s.box((.020,.010,.036),(0,.0785,-.176),GUNM,.002); [s.box((.0032,.050,.0045),(q*.0125,.106,-.176),GUNM,0) for q in (-1,1)]; [s.box((.0250,.0022,.0040),(0,y,-.176),GUNM,0) for y in (.0830,.0985,.1140,.1310)]; [s.ball(.0021,(q*.0125,.1310,-.1735),AMBER,8,6) for q in (-1,1)]; s.box((.004,.012,.006),(0,.083,-.360),GUNM,0); s.ball(.0026,(0,.0905,-.3575),AMBER,9,6)
-def launcher_mag(s): s.lathe([(0,0),(.0215,0),(.0215,.004),(.0195,.006),(.0195,.050),(.0185,.052),(.0185,.066),(.0150,.084),(.0085,.094),(0,.096)],(0,0,0),M('metal','a9863e',gloss=.7),18); s.lathe([(.0197,0),(.0203,.001),(.0203,.010),(.0197,.011)],(0,.030,0),M('plain','2e3226'),18); s.lathe([(.0187,0),(.0187,.012),(.0152,.031),(.0086,.041),(0,.043)],(0,.0535,0),M('plain','c9a227',gloss=.5),18)
+def launcher_round(s): s.lathe([(0,0),(.0215,0),(.0215,.004),(.0195,.006),(.0195,.050),(.0185,.052),(.0185,.066),(.0150,.084),(.0085,.094),(0,.096)],(0,0,0),M('metal','a9863e',gloss=.7),18); s.lathe([(.0197,0),(.0203,.001),(.0203,.010),(.0197,.011)],(0,.030,0),M('plain','2e3226'),18); s.lathe([(.0187,0),(.0187,.012),(.0152,.031),(.0086,.041),(0,.043)],(0,.0535,0),M('plain','c9a227',gloss=.5),18)
 # ---------------------------------------------------------------- James
 def sniper_light(s):
     """light and quick, in black with a colored cheek"""
@@ -84,11 +91,11 @@ def revolver(s):
     side(s,[(.034,.026),(-.008,.018),(-.003,-.030),(.012,-.080),(.054,-.076),(.044,-.034),(.036,.004)],.0290,WALN); s.box((.0310,.060,.022),(0,-.030,.024),WALN.but(tint=WALN.tint*1.12),.007,pitch=15); [s.cyl(.0070,.0018,(q*.0145,-.006,.018),T_,12,roll=-90*q) for q in (-1,1)]; guard(s,-.070,-.014,.007,CHR); side(s,[(.018,.050),(.036,.074),(.046,.076),(.040,.066),(.034,.048)],.0085,STEELD); s.box((.0215,.010,.012),(0,.040,.004),STEELD,.002)
     return dict(sight=(0,.0755,.020),muzzle=(0,.048,-.216),hinge=(-.010,.020,0),open=(1.45,0,0))
 def revolver_tilt(s):
-    """the cylinder; it swings out to the left"""
-    a=np.arange(6)*np.pi/3; s.lathe([(0,0),(.0205,0),(.0212,.002),(.0212,.012),(.0208,.048),(.0190,.050),(0,.050)],(0,.0385,-.0140),CHR,24,pitch=-90); [s.lathe([(0,0),(.0052,0),(.0052,.0012),(0,.0012)],(.0128*math.cos(q),.0385+.0128*math.sin(q),-.0138),BRASS,10,pitch=90) for q in a]; [s.box((.0050,.0026,.030),(.0208*math.cos(q+.52),.0385+.0208*math.sin(q+.52),-.0475),DARK,0,roll=math.degrees(q+.52)+90) for q in a]; [s.lathe([(0,0),(.0046,0)][::-1],(.0128*math.cos(q),.0385+.0128*math.sin(q),-.0642),DARK,9,pitch=-90) for q in a]; s.box((.0060,.020,.010),(-.004,.0260,-.0700),CHR,.001)
-def revolver_mag(s):
-    """a quick loader with six rounds, pointing forward from its middle"""
-    a=np.arange(6)*np.pi/3; s.lathe([(0,0),(.0165,0),(.0180,.002),(.0180,.009),(0,.009)],(0,0,.020),GUNM,18,pitch=-90); s.lathe([(0,0),(.0070,0),(.0070,.013),(0,.013)],(0,0,.033),STEELD,12,pitch=-90); [(bar(s,.0050,.012,-.012,.0128*math.sin(q),BRASS,9,x=.0128*math.cos(q)),bar(s,.0048,-.012,-.022,.0128*math.sin(q),M('metal','9a5b3a',gloss=.6),9,x=.0128*math.cos(q),r2=.0022)) for q in a]
+    """the arm that the cylinder swings out on"""
+    s.box((.0060,.020,.010),(-.004,.0260,-.0700),CHR,.001); s.cyl(.0030,.012,(0,.0385,-.0700),CHR,8,pitch=90)
+def revolver_drum(s):
+    """the cylinder, around its own axis; the first hole is on top. The backs of the holes are at z=0"""
+    a=np.pi/2+np.arange(6)*np.pi/3; s.lathe([(0,0),(.0205,0),(.0212,.002),(.0212,.012),(.0208,.048),(.0190,.050),(0,.050)],(0,0,0),CHR,24,pitch=-90); [s.lathe([(0,0),(.0056,0)][::-1],(.0128*math.cos(q),.0128*math.sin(q),.0004),DARK,12,pitch=90) for q in a]; [s.box((.0050,.0026,.030),(.0208*math.cos(q+.52),.0208*math.sin(q+.52),-.0335),DARK,0,roll=math.degrees(q+.52)+90) for q in a]; [s.lathe([(0,0),(.0046,0)][::-1],(.0128*math.cos(q),.0128*math.sin(q),-.0502),DARK,9,pitch=-90) for q in a]
 def bat(s):
     s.lathe([(0,0),(.0215,.0),(.0255,.005),(.0250,.012),(.0165,.022),(.0128,.034),(.0124,.150),(.0132,.300),(.0178,.420),(.0270,.560),(.0322,.660),(.0332,.760),(.0326,.830),(.0270,.858),(.0150,.868),(0,.870)],(0,0,.140),ASH,20,pitch=-90); s.lathe([(.0126,0),(.0146,.002),(.0144,.250),(.0132,.254)],(0,0,.114),T_,16,pitch=-90); [s.lathe([(.0144,0),(.0151,.002),(.0144,.004)],(0,0,.106-i*.0180),T_.but(tint=T_.tint*.72),14,pitch=-90) for i in range(13)]
     s.lathe([(.0320,0),(.0330,.001),(.0338,.018),(.0330,.019)],(0,0,-.520),T_,20,pitch=-90); s.lathe([(.0245,0),(.0262,.001),(.0276,.010),(.0268,.011)],(0,0,-.410),M('plain','3a2a1e'),18,pitch=-90)
@@ -113,7 +120,7 @@ def claymore(s):
     return dict(sight=(0,0,0),muzzle=(0,.143,-.022))
 def claymore_light(s): s.ball(.0055,(0,.1535,.004),M('plain','ffffff',glow=1.0),10,7)
 def fire_bottle_bits(s): s.box((.03,.02,.004),(0,0,0),M('plain','6b4a1f',gloss=1.0),0)
-LIST='rifle_heavy rifle_heavy_mag double double_tilt double_mag autoshot autoshot_mag smg_light smg_light_mag smg_heavy smg_heavy_mag smg_old smg_old_mag launcher launcher_tilt launcher_mag sniper_light sniper_light_mag dmr dmr_mag revolver revolver_tilt revolver_mag bat nade_conc nade_ping molotov claymore claymore_light'.split()
+LIST='rifle_heavy rifle_heavy_mag double double_tilt double_round double_case autoshot autoshot_mag smg_light smg_light_mag smg_heavy smg_heavy_mag smg_old smg_old_mag launcher launcher_tilt launcher_round launcher_case sniper_light sniper_light_mag dmr dmr_mag revolver revolver_tilt revolver_drum revolver_round revolver_case bat nade_conc nade_ping molotov claymore claymore_light'.split()
 if __name__=='__main__':
     for n in (sys.argv[1:] or LIST): export(n,globals()[n])
     json.dump(things.ALL,open(OUT+'arsenal.json','w'),default=float); print()

@@ -19,12 +19,21 @@ const KINDS := {"rifle": "rifle", "rifle_heavy": "rifle", "shotgun": "shotgun", 
 	"pistol": "pistol", "revolver": "pistol", "bat": "bat", "controller": "controller", "claymore": "claymore"}
 ## Guns with a part that folds out to load them: where it hangs, around what, and how far.
 const FOLDS := {
-	"double": [Vector3(0.0, 0.014, -0.092), Vector3.RIGHT, -0.62],
-	"launcher": [Vector3(0.0, 0.010, -0.094), Vector3.RIGHT, -0.66],
+	"double": [Vector3(0.0, 0.014, -0.092), Vector3.RIGHT, -0.80],
+	"launcher": [Vector3(0.0, 0.010, -0.094), Vector3.RIGHT, -0.82],
 	"revolver": [Vector3(-0.010, 0.020, 0.0), Vector3.BACK, 1.45],
 }
-## Where new rounds go in, on the part that folds out, and how far they stick out before that.
-const CHAMBERS := {"double": Vector3(0.0, 0.052, -0.070), "launcher": Vector3(0.0, 0.050, -0.058), "revolver": Vector3(0.0, 0.0385, -0.039)}
+## The backs of the holes that rounds go into, while the gun is closed. The revolver's are in a
+## drum: this is its middle, and the holes sit around it.
+const HOLES := {"double": [Vector3(0.0150, 0.052, -0.0716), Vector3(-0.0150, 0.052, -0.0716)], "launcher": [Vector3(0.0, 0.050, -0.0576)], "revolver": []}
+const DRUM := Vector3(0.0, 0.0385, -0.0140)
+const DRUM_HOLES := 6
+const DRUM_WIDE := 0.0128
+const RIM := {"double": 0.0022, "launcher": 0.0042, "revolver": 0.0016} ## this much of a round stays outside
+const LONG := {"double": 0.075, "launcher": 0.112, "revolver": 0.050} ## this far behind the hole a round is lined up
+const SHY := {"double": 0.024, "launcher": 0.030, "revolver": 0.018} ## the hand stops this far from the hole
+const LOAD_AT := 2.1 ## where on the drum the next round goes in (an angle, 0 = right, up from there)
+enum {EMPTY, FULL, CASE}
 const NO_SHELLS: Array[String] = ["double", "launcher", "revolver", "bat"] ## nothing flies out when they shoot
 
 var model := ""
@@ -35,6 +44,9 @@ var shoulder := 0.0 ## the same place on every sight, for holding the gun up to 
 var glass := Vector3.ZERO ## the opening of a red dot sight: half its width and height
 var deep := 0.0 ## and how far its front edge is behind the back one
 var aimer: MeshInstance3D ## the sight that is on it
+## An empty casing leaves the gun. Where, and which way is out, both as seen from the gun.
+signal case_out(at: Vector3, out: Vector3)
+
 var mag: MeshInstance3D
 var pump: MeshInstance3D
 var slide: MeshInstance3D
@@ -46,6 +58,27 @@ var _slide_t := 0.0
 var _work_t := 0.0
 var _work_total := 0.5
 var _hot := false
+# Guns that fold open: what is in every hole, and how loading looks right now (see load_fold and load_drum).
+var holes := PackedByteArray()
+var tuck := 0.0 ## how far the gun is brought over for loading
+var tip := 0.0 ## how far the revolver points up, to drop the empty casings
+var jolt := 0.0 ## something snaps open, goes in or snaps shut
+var pocket := Vector3(-0.09, -0.27, 0.12) ## the way to where new rounds come from
+var _drum: Node3D
+var _drum_goal := 0.0
+var _top := 0 ## the hole behind the barrel
+var _open := 0.0
+var _hand := 0.0 ## how much the left hand is busy with rounds
+var _away := 0.0 ## how close that hand is to the pocket
+var _off := 0.0 ## how far its round is from being in
+var _holding := false
+var _next := 0 ## the hole that this round is for
+var _done := 0 ## so many went in, but don't count yet
+var _slid := 0.0 ## how far the empty casings are out
+var _in: Array[MeshInstance3D] = []
+var _fresh: MeshInstance3D ## the round in the hand
+var _round_mesh: Mesh
+var _case_mesh: Mesh
 
 
 static func create(p_model: String, team: int, held := false, with_sight := 0) -> WeaponModel:
@@ -63,7 +96,7 @@ static func create(p_model: String, team: int, held := false, with_sight := 0) -
 		w.add_child(w.tilt)
 		var part := Things.add(w.tilt, w.model + "_tilt", mat)
 		part.position = -w.tilt.position
-		w.mag.visible = false # it's in the barrel, or still in the pocket
+		w._make_holes(mat)
 	if w.model == "shotgun":
 		w.shell = Things.add(w, "shell_red", mat)
 		w.shell.basis = Basis(Vector3.RIGHT, -PI * 0.5)
@@ -98,7 +131,7 @@ func kind() -> String:
 ## is infrared, so nothing changes then.
 func set_heat(on: bool) -> void:
 	_hot = on
-	if mag != null and tilt == null:
+	if mag != null:
 		mag.visible = not on
 
 
@@ -129,6 +162,8 @@ func pulled() -> float:
 
 
 func animate(dt: float) -> void:
+	if _drum != null:
+		_drum.rotation.z = lerp_angle(_drum.rotation.z, _drum_goal, 1.0 - exp(-26.0 * dt))
 	_slide_t = move_toward(_slide_t, 0.0, dt * 14.0)
 	_work_t = maxf(_work_t - dt, 0.0)
 	if slide != null:
@@ -189,10 +224,10 @@ func left_hand(data: PersonData, k: float, busy: float) -> Grab:
 		g.at.origin.z += pulled() * PUMP_WAY
 	if shell != null:
 		shell.visible = false
-	if busy <= 0.0 or not data.holds.has(model + "_mag/l") and shell == null:
+	if busy <= 0.0 or not data.holds.has(model + "_mag/l") and shell == null and tilt == null:
 		return g
 	if tilt != null:
-		return _fold_and_load(data, k, busy, g)
+		return _load_hand(data, busy, g)
 	if model == "shotgun":
 		# Down for a shell, up to the loading port, and in with it.
 		g.to = "shell/l"
@@ -224,29 +259,187 @@ func left_hand(data: PersonData, k: float, busy: float) -> Grab:
 	return g
 
 
-## The double barrel, the launcher and the revolver: open it, get new rounds, put them in, close it.
-func _fold_and_load(data: PersonData, k: float, busy: float, g: Grab) -> Grab:
-	var drum := model == "revolver"
-	var open := smoothstep(0.05, 0.17, k) * (1.0 - smoothstep(0.84, 0.96, k)) * busy
-	_fold(open)
-	var folded := Transform3D(tilt.basis, tilt.position - tilt.basis * tilt.position)
-	var on := g.at if drum else folded * g.at # that hand moves the barrels
-	var rest := Transform3D(Basis.IDENTITY, Vector3(0.0, -0.0125, -0.085)) if drum else Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3(0.0, -0.0125, -0.045))
-	var now := Transform3D((folded.basis if not drum else Basis.IDENTITY) * rest.basis, folded * (CHAMBERS[model] as Vector3))
-	var away := 1.0 - smoothstep(0.34, 0.55, k)
-	var out := 1.0 - smoothstep(0.58, 0.69, k)
-	var back := folded.basis * Vector3.BACK if not drum else Vector3.BACK
-	now.origin += back * out * (0.060 if drum else 0.105) + Vector3(-0.09, -0.27, 0.12) * away
-	g.to = model + "_mag/l"
-	g.part = smoothstep(0.17, 0.28, k) * (1.0 - smoothstep(0.70, 0.82, k)) * busy
-	g.at = between(on, now * rest.affine_inverse() * data.hold(g.to).wrist, g.part, Vector3(-0.03, -0.05, 0.02))
-	mag.transform = now
-	mag.visible = k > 0.28 and k < (0.71 if drum else 0.84) and not _hot
+func _make_holes(mat: Material) -> void:
+	var where: Array = HOLES[model]
+	var on: Node3D = tilt
+	if model == "revolver":
+		_drum = Node3D.new()
+		_drum.position = DRUM - tilt.position
+		tilt.add_child(_drum)
+		Things.add(_drum, "revolver_drum", mat)
+		on = _drum
+		where = range(DRUM_HOLES).map(func(i: int) -> Vector3: return _on_drum(i, 0.0))
+	_round_mesh = load("res://models/%s_round.res" % model)
+	_case_mesh = load("res://models/%s_case.res" % model)
+	for at: Vector3 in where:
+		var m := Things.add(on, model + "_round", mat)
+		m.transform = Transform3D(POINTS, at - (tilt.position if _drum == null else Vector3.ZERO))
+		m.visible = false
+		_in.append(m)
+		holes.append(FULL)
+	_fresh = Things.add(self, model + "_round", mat)
+	_fresh.visible = false
+
+
+const POINTS := Basis(Vector3.RIGHT, Vector3.FORWARD, Vector3.UP) ## turns a round, which points up, forward
+
+
+## Hole "i", as seen from the middle of the drum, with the drum turned this far.
+static func _on_drum(i: int, turned: float) -> Vector3:
+	var a := PI * 0.5 + i * TAU / DRUM_HOLES + turned
+	return Vector3(cos(a), sin(a), 0.0) * DRUM_WIDE
+
+
+## Tells the gun how many rounds are in it. One less was a shot, one more went in.
+func sync(loaded: int) -> void:
+	if tilt == null:
+		return
+	var have := holes.count(FULL)
+	while have > loaded and have > 0:
+		if _drum != null:
+			_top = (_top + 1) % DRUM_HOLES
+		else:
+			_top = 0
+		while holes[_top] != FULL:
+			_top = (_top + 1) % holes.size()
+		holes[_top] = CASE
+		have -= 1
+	while have < mini(loaded, holes.size()):
+		holes[_first_free()] = FULL
+		have += 1
+	if _open <= 0.0 and _drum != null:
+		_drum_goal = -_top * TAU / DRUM_HOLES
+
+
+func _first_free() -> int:
+	var i := holes.find(EMPTY)
+	return i if i >= 0 else holes.find(CASE)
+
+
+## The double barrel and the launcher, "t" seconds into a reload that takes "total" seconds: they
+## break open, the empty casings fly out, new rounds go in one by one, and they snap shut.
+func load_fold(t: float, total: float) -> void:
+	var free: Array[int] = []
+	for i in holes.size():
+		if holes[i] != FULL:
+			free.append(i)
+	var n := maxi(free.size(), 1)
+	_open = smoothstep(0.08, 0.30, t) * (1.0 - smoothstep(total - 0.34, total - 0.12, t))
+	tuck = smoothstep(0.0, 0.28, t) * (1.0 - smoothstep(total - 0.24, total, t))
+	jolt = _bump(t, 0.29, 0.05) - _bump(t, total - 0.11, 0.045) * 1.4
+	_slid = smoothstep(0.24, 0.34, t) * 0.020
+	if t >= 0.34:
+		_drop_cases()
+	var each := (total - 0.96) / n
+	var i := clampi(floori((t - 0.42) / each), 0, n - 1)
+	var x := t - 0.42 - i * each
+	var push := clampf(each * 0.22, 0.10, 0.24)
+	var rise := minf(each * 0.50, 0.65)
+	var last := t - 0.42 - n * each
+	_hand = smoothstep(0.34, 0.54, t) * (1.0 - smoothstep(0.0, 0.20, last))
+	_away = 1.0 - smoothstep(each - push - rise, each - push - 0.02, x)
+	if i > 0:
+		_away = minf(_away, smoothstep(0.0, minf(each * 0.28, 0.35), x))
+	_off = float(LONG[model]) * (1.0 - smoothstep(each - push, each - 0.02, x)) if x > each * 0.12 or i == 0 else 0.0
+	_holding = last < 0.0 and x > (minf(each * 0.28, 0.35) if i > 0 else 0.0) and x < each - 0.02
+	_done = i + (1 if x >= each - 0.02 else 0)
+	for q in n:
+		jolt += _bump(t, 0.42 + (q + 1) * each - 0.03, 0.035) * 0.6
+	_next = free[mini(i, free.size() - 1)] if not free.is_empty() else 0
+	_show(free)
+
+
+## The revolver. First "opening" goes from 0 to "open_time" seconds, then "along" from 0 to 1 for
+## every round, and at the end "closing" from 0 to 1.
+func load_drum(opening: float, along: float, first: bool, closing: float) -> void:
+	var shut := smoothstep(0.0, 0.85, closing)
+	_open = smoothstep(0.05, 0.20, opening) * (1.0 - shut)
+	tuck = smoothstep(0.0, 0.22, opening) * (1.0 - smoothstep(0.2, 1.0, closing))
+	tip = smoothstep(0.06, 0.20, opening) * (1.0 - smoothstep(0.29, 0.46, opening))
+	jolt = _bump(opening, 0.19, 0.04) * 0.7 + _bump(along, 0.93, 0.10) * 0.45 - _bump(closing, 0.75, 0.2) * 0.9
+	_slid = smoothstep(0.17, 0.25, opening) * 0.014
+	if opening >= 0.25:
+		_drop_cases()
+	_next = _first_free()
+	if _next < 0:
+		_next = _top
+	if opening > 0.12 and closing <= 0.0:
+		_drum_goal = LOAD_AT - float(FOLDS.revolver[2]) - PI * 0.5 - _next * TAU / DRUM_HOLES
+	_hand = smoothstep(0.02, 0.16, opening) * (1.0 - smoothstep(0.05, 0.9, closing))
+	_away = 1.0 - smoothstep(0.24, 0.49, opening)
+	var back := 1.0 - smoothstep(0.50, 0.94, along)
+	if not first:
+		back = minf(back, smoothstep(0.0, 0.40, along))
+	_off = float(LONG.revolver) * back
+	if closing <= 0.0:
+		_away = maxf(_away, back * 0.30) # down and out of the way, so the drum is in sight
+	_holding = closing <= 0.0 and along < 0.97 and opening > 0.20 and (first or along > 0.34)
+	_done = 0
+	_show([])
+
+
+## Does one of the new rounds go in right now? For the sound.
+static func goes_in(left: int, whole: int, n: int) -> bool:
+	var each := (whole * GameConst.DT - 0.96) / maxi(n, 1)
+	for q in n:
+		if whole - left == roundi((0.42 + (q + 1) * each - 0.05) * GameConst.TICK_RATE):
+			return true
+	return false
+
+
+## How much the left hand is busy with single rounds.
+func loading() -> float:
+	return _hand if tilt != null else 0.0
+
+
+static func _bump(t: float, at: float, wide: float) -> float:
+	return exp(-pow((t - at) / wide, 2.0))
+
+
+func _drop_cases() -> void:
+	for i in holes.size():
+		if holes[i] == CASE:
+			holes[i] = EMPTY
+			case_out.emit(_hole(i) + tilt.basis * Vector3(0.0, 0.0, 0.03), tilt.basis * Vector3.BACK)
+
+
+## Where the back of a hole is, as seen from the gun.
+func _hole(i: int) -> Vector3:
+	if _drum != null:
+		return tilt.transform * (_drum.position + _on_drum(i, _drum.rotation.z if i != _next else _drum_goal))
+	return tilt.transform * ((HOLES[model][i] as Vector3) - tilt.position)
+
+
+func _show(free: Array[int]) -> void:
+	tilt.basis = Basis(FOLDS[model][1], float(FOLDS[model][2]) * _open)
+	for i in _in.size():
+		var what := holes[i]
+		var spot := free.find(i)
+		if spot >= 0 and spot < _done:
+			what = FULL
+		var m := _in[i]
+		m.visible = _open > 0.0 and what != EMPTY and not _hot
+		m.mesh = _case_mesh if what == CASE else _round_mesh
+		var home: Vector3 = _on_drum(i, 0.0) if _drum != null else (HOLES[model][i] as Vector3) - tilt.position
+		m.position = home + Vector3(0.0, 0.0, float(RIM[model]) + (_slid if what == CASE else 0.0))
+
+
+## The left hand gets new rounds out of the pocket and pushes them in.
+func _load_hand(data: PersonData, busy: float, g: Grab) -> Grab:
+	var on := g.at
+	if _drum == null: # that hand moves the barrels
+		on = Transform3D(tilt.basis, tilt.position - tilt.basis * tilt.position) * g.at
+	var out := tilt.basis * Vector3.BACK
+	var now := Transform3D(tilt.basis * POINTS, _hole(_next) + out * (float(RIM[model]) + _off) + pocket * _away)
+	var rest := Transform3D(POINTS, Vector3(0.0, -0.0125, -0.045)) # that's how the hold was made
+	g.to = model + "_round/l"
+	g.part = _hand * busy
+	# The thumb pushes it the last bit.
+	var held := now.translated(out * maxf(float(SHY[model]) - _off, 0.0))
+	g.at = between(on, held * rest.affine_inverse() * data.hold(g.to).wrist, g.part, Vector3(-0.03, -0.04, 0.02))
+	_fresh.transform = now
+	_fresh.visible = _holding and busy > 0.5 and not _hot
 	return g
-
-
-func _fold(open: float) -> void:
-	tilt.basis = Basis(FOLDS[model][1], float(FOLDS[model][2]) * open)
 
 
 ## On the way from one place to another a hand swings a little wide, so it doesn't pass
@@ -261,8 +454,14 @@ static func between(a: Transform3D, b: Transform3D, t: float, wide: Vector3) -> 
 
 func reload_over() -> void:
 	if tilt != null:
-		_fold(0.0)
-		mag.visible = false
+		_open = 0.0
+		tuck = 0.0
+		tip = 0.0
+		jolt = 0.0
+		_hand = 0.0
+		_done = 0
+		_show([])
+		_fresh.visible = false
 	elif mag != null:
 		mag.position = Vector3.ZERO
 		mag.visible = not _hot
