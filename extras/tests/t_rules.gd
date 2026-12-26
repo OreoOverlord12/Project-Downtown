@@ -12,7 +12,10 @@ func _initialize() -> void: run.call_deferred()
 func step(n := 1) -> void: for i in n: sv._physics_process(1.0 / 60)
 func add(id: int, team: int, cls: int, at: Vector3) -> GameServer.Player:
 	if id == 1: sv.drops.clear()
-	var p := GameServer.Player.new(); p.id = id; p.is_bot = true; p.team = team; p.class_index = cls; p.next_class = cls; p.brain = Still.new(sv, p, 0); p.name = "x%d" % id; p.deployed = true; sv.players[id] = p; sv._spawn(p); p.protect_until = 0; p.state.pos = at; p.state.ability_cd = 0; return p
+	var p := GameServer.Player.new(); p.id = id; p.is_bot = true; p.team = team; p.class_index = cls; p.next_class = cls; p.brain = Still.new(sv, p, 0); p.name = "x%d" % id; p.deployed = true; sv._wait_anew(p); sv.players[id] = p; sv._spawn(p); plain(p); p.state.pos = at; p.state.ability_cd = 0; return p
+# bots pick their guns by chance; here everybody has the first ones
+func plain(p: GameServer.Player) -> void:
+	p.gear = Gear.new(); p.kit = p.gear.outfit(sv.defs[p.class_index], p.class_index); var cd := p.state.ability_cd; p.state.reset(p.state.pos, p.kit, p.team); p.state.slides = false; p.state.ability_cd = cd; p.protect_until = 0
 func aim(p: GameServer.Player, at: Vector3) -> void: var g := at - p.state.eye(); (p.brain as Still).yaw = atan2(-g.x, -g.z); (p.brain as Still).pitch = atan2(g.y, Vector2(g.x, g.z).length())
 # James shoots once during Hellfire at somebody 9 m away. high: 0 = body, 9 = head, -1 = the ground "off" meters beside them, -2 = his own feet
 func hell(cls: int, off: float, high: float, charging := false, pistol := false, their_team := 1) -> Array:
@@ -55,8 +58,8 @@ func run() -> void:
 	s.ammo = 1; bb.btn = PlayerCmd.RELOAD; step(2); bb.btn = 0; step(50); var had := s.ammo; bb.btn = F; var a2 := s.ammo; t = 0; while s.ammo >= a2 and t < 60: step(); t += 1
 	ok("shooting interrupts loading at %d shells after %.2f s" % [had, t / 60.0], s.ammo == had - 1 and t < 20); bb.btn = 0; step(120)
 	s.pos = Vector3(-30, 0.05, 0.5); s.ability_cd = 0; bb.btn = PlayerCmd.ABILITY; step(2); bb.btn = 0; bob.health = 260; sv._damage(bob, 100, add(2, 1, 0, Vector3(30, 0.05, 0)), Protocol.Kill.GUN, Vector3.ZERO, 0, Vector3.ZERO); t = 2; while s.charging and t < 400: step(); t += 1
-	ok("charge lasts %.2f s, a hit of 100 takes %d" % [t / 60.0, 260 - bob.health], t > 140 and t < 156 and 260 - bob.health == 33)
-	printerr("others"); sv.players.clear(); var tk := add(1, 0, 2, spot); step(2); (tk.brain as Still).btn = PlayerCmd.ABILITY; step(3); (tk.brain as Still).btn = 0; var ds := sv.players.values().filter(func(p: GameServer.Player) -> bool: return p.decoy_of == 1); ok("Tucker sends %d copies, %.1f damage per bullet" % [ds.size(), ds[0].weak_def.primary.damage], ds.size() == 3 and is_equal_approx(ds[0].weak_def.primary.damage, 2.5))
+	ok("dash lasts %.2f s, a hit of 100 takes %d" % [t / 60.0, 260 - bob.health], t > 57 and t < 64 and 260 - bob.health == 33)
+	printerr("others"); sv.players.clear(); var tk := add(1, 0, 2, spot); step(2); (tk.brain as Still).btn = PlayerCmd.ABILITY; step(3); (tk.brain as Still).btn = 0; var ds := sv.players.values().filter(func(p: GameServer.Player) -> bool: return p.decoy_of == 1); ok("Tucker sends %d copies, %.1f damage per bullet" % [ds.size(), ds[0].weak_def.primary.damage], ds.size() == 3 and is_equal_approx(ds[0].weak_def.primary.damage, 5.0))
 	var cd := tk.state.ability_cd; step(60); ok("recharging right away: %d ticks used in 1 s" % (cd - tk.state.ability_cd), cd - tk.state.ability_cd == 60)
 	var first: Array = ds.map(func(q: GameServer.Player) -> int: return q.id); step(60 * 60); var left := sv.players.values().filter(func(q: GameServer.Player) -> bool: return q.decoy_of == 1); ok("still there after a minute: %d, moved %s" % [left.size(), left.map(func(q: GameServer.Player) -> int: return roundi(q.state.pos.distance_to(spot)))], left.size() == 3)
 	(tk.brain as Still).btn = PlayerCmd.ABILITY; step(3); (tk.brain as Still).btn = 0; ds = sv.players.values().filter(func(q: GameServer.Player) -> bool: return q.decoy_of == 1); ok("new ones replace them", ds.size() == 3 and not ds.any(func(q: GameServer.Player) -> bool: return q.id in first))
@@ -69,7 +72,7 @@ func run() -> void:
 	t2 = 0; while jm.state.ability_cd > 0: step(); t2 += 1
 	ok("Hellfire burns for %.1f s, ready again after %.1f s" % [t / 60.0, t2 / 60.0], t >= 415 and t <= 421 and t2 >= 1075 and t2 <= 1082)
 	for cls in 4:
-		var r := hell(cls, 0.0, 0.0); ok("Hellfire, body of %s: %d of %d left" % [sv.defs[cls].display_name, r[0], sv.defs[cls].health], (r[0] == 60) if cls == 1 else r[0] <= 0)
+		var r := hell(cls, 0.0, 0.0); ok("Hellfire, body of %s: %d of %d left" % [sv.defs[cls].display_name, r[0], sv.defs[cls].health], (r[0] == 20) if cls == 1 else r[0] <= 0)
 		r = hell(cls, 0.0, 9.0); ok("Hellfire, head of %s: %d left" % [sv.defs[cls].display_name, r[0]], r[0] <= 0)
 	var q2 := hell(1, 0.0, 9.0, true); ok("head of Bob while he charges: %d left" % q2[0], q2[0] <= 0)
 	for off: float in [0.6, 1.2, 2.0, 3.0, 4.2]:
@@ -78,14 +81,14 @@ func run() -> void:
 	var fr := hell(0, 0.6, -1.0, false, false, 0); ok("teammates are safe: %d" % fr[0], fr[0] == 150)
 	var se := hell(0, 20.0, -2.0); ok("your own blast at your feet: %d of 110 left, thrown %.1f m/s" % [se[2], se[3]], se[2] < 110 and se[2] > 0 and se[3] > 4.0)
 	printerr("charging after a spawn")
-	for cls in 4:
-		sv.players.clear(); var fresh := add(1, 0, cls, spot); sv._spawn(fresh); fresh.state.pos = spot; var fb: Still = fresh.brain; var tries := 0; var used := -1; var before := fresh.state.ability_cd
-		while used < 0 and tries < 900:
+	for cls in 5:
+		sv.players.clear(); var fresh := add(1, 0, cls, spot); sv._wait_anew(fresh); fresh.alive = false; sv._spawn(fresh); plain(fresh); fresh.state.pos = spot; var fb: Still = fresh.brain; var tries := 0; var used := -1; var before := fresh.state.ability_cd
+		while used < 0 and tries < 2400:
 			fb.btn = PlayerCmd.ABILITY if tries % 2 == 0 else 0; step(); tries += 1
 			if fresh.state.ability_t > 0 or fresh.state.ability_cd > before: used = tries
 			before = fresh.state.ability_cd
-		ok("%s can use %s for the first time after %.2f s" % [sv.defs[cls].display_name, sv.defs[cls].ability_name, used / 60.0], used >= 599 and used <= 603)
-	sv.players.clear(); var sw := add(1, 0, 0, spot); sw.state.pos = sv.map.get_spawns(0)[0].origin; sw.state.ability_cd = 0; sv._deploy(sw, 1); ok("switching class at home starts it over: %d" % sw.state.ability_cd, sw.class_index == 1 and sw.state.ability_cd == 600)
+		ok("%s can use %s for the first time after %.2f s" % [sv.defs[cls].display_name, sv.defs[cls].ability_name, used / 60.0], absi(used - sv.defs[cls].first_wait_ticks()) <= 3)
+	sv.players.clear(); var sw := add(1, 0, 0, spot); sw.state.pos = sv.map.get_spawns(0)[0].origin; sw.state.ability_cd = 0; sv._deploy(sw, 1); ok("switching class at home: the other class has its own wait, %d" % sw.state.ability_cd, sw.class_index == 1 and absi(sw.state.ability_cd - 1500) < 5)
 	sv.players.clear(); var dj := add(1, 0, 0, spot); step(2); (dj.brain as Still).btn = PlayerCmd.ABILITY; step(1); (dj.brain as Still).btn = 0; var drove := 0; while dj.state.car_on and drove < 2000: step(); drove += 1
 	ok("the RC car drives for %.1f s" % (drove / 60.0), absf(drove / 60.0 - sv.defs[0].ability_duration) < 0.1)
 	printerr("mini heals"); sv.scores.assign([0, 0]); sv.phase = Protocol.Phase.PLAYING; sv.phase_end_tick = 0; sv.players.clear(); sv.drops.clear(); var ka := add(1, 0, 0, spot); var vi := add(2, 1, 1, spot + Vector3(6, 1.0, 0)); var hu := add(3, 1, 2, spot + Vector3(-9, 0, 0)); step(3)
@@ -100,16 +103,16 @@ func run() -> void:
 	tb.yaw = -PI / 2; tb.pitch = 0.3; tb.btn = PlayerCmd.GRENADE; var wait_ := 0; while sv.grenades.is_empty() and wait_ < 60: step(); wait_ += 1
 	ok("leaves the hand after %.2f s, %d left" % [wait_ / 60.0, th.state.grenades], wait_ <= 14 and th.state.grenades == 0); tb.btn = PlayerCmd.FIRE; var am := th.state.ammo; var busy := 0; while th.state.ammo == am and busy < 90: step(); busy += 1
 	ok("shooting again %.2f s after that" % (busy / 60.0), busy < 30); tb.btn = 0; var flew: Vector3 = sv.grenades[0].pos; var ticks_ := busy; while not sv.grenades.is_empty() and ticks_ < 400: flew = sv.grenades[0].pos; step(); ticks_ += 1
-	ok("goes off after %.2f s, %.1f m away" % [ticks_ / 60.0, flew.distance_to(spot)], absi(ticks_ - 150) <= 2 and flew.distance_to(spot) > 8.0)
+	ok("goes off after %.2f s, %.1f m away" % [ticks_ / 60.0, flew.distance_to(spot)], absi(ticks_ - 90) <= 2 and flew.distance_to(spot) > 8.0)
 	tb.btn = PlayerCmd.GRENADE; step(20); ok("only one per life", sv.grenades.is_empty()); tb.btn = 0; step(2); sv._spawn(th); th.protect_until = 0; ok("a new one with the next life", th.state.grenades == 1)
 	for cls in 4:
 		var res := []
 		for far: float in [0.6, 1.2, 2.0, 3.0, 4.5, 6.0]:
-			sv.scores.assign([0, 0]); sv.phase = Protocol.Phase.PLAYING; sv.phase_end_tick = 0; sv.players.erase(2); var tt := add(2, 1, cls, spot + Vector3(6, 0, 0)); step(2); var g := Grenade.new(); g.id = 99; g.owner = 1; g.team = 0; g.pos = tt.state.pos + Vector3(0, 0.06, far); g.before = g.pos; g.fuse = 1; g.resting = true; sv.grenades.append(g); step(); res.append(sv.defs[cls].health - tt.health if tt.alive else 999); sv.drops.clear()
+			sv.scores.assign([0, 0]); sv.phase = Protocol.Phase.PLAYING; sv.phase_end_tick = 0; sv.players.erase(2); var tt := add(2, 1, cls, spot + Vector3(6, 0, 0)); step(2); var g := Grenade.new(); g.set_def(sv.defs[0].grenades[0]); g.id = 99; g.owner = 1; g.team = 0; g.pos = tt.state.pos + Vector3(0, 0.06, far); g.before = g.pos; g.fuse = 1; g.resting = true; sv.grenades.append(g); step(); res.append(sv.defs[cls].health - tt.health if tt.alive else 999); sv.drops.clear()
 		print("     %-6s damage at 0.6, 1.2, 2, 3, 4.5 and 6 m: %s" % [sv.defs[cls].display_name, str(res).replace("999", "dead")]); ok("hurts less further out, nothing at 6 m", res[5] == 0 and res[4] > 0 and res[3] >= res[4])
 	sv.scores.assign([0, 0]); sv.phase = Protocol.Phase.PLAYING; sv.phase_end_tick = 0; sv.players.erase(2)
-	var mate := add(3, 0, 1, spot + Vector3(6, 0, 1)); step(2); th.state.pos = spot + Vector3(6, 0, -1); var g2 := Grenade.new(); g2.owner = 1; g2.team = 0; g2.pos = spot + Vector3(6, 0.06, 0); g2.before = g2.pos; g2.fuse = 1; g2.resting = true; sv.grenades.append(g2); step(); ok("teammates are safe, your own does half to you: %d of 150 left" % th.health, mate.health == 260 and th.health < 150 and th.health > 40)
-	th.health = 150; th.state.pos = spot; sv.players.erase(3); var wall := add(2, 1, 0, Vector3(-20, 0.2, -9.2)); step(2); var g3 := Grenade.new(); g3.owner = 1; g3.team = 0; g3.pos = Vector3(-20, 0.2, -6.9); g3.before = g3.pos; g3.fuse = 1; g3.resting = true; for q in sv.world.panes: sv.world.set_pane(q, false)
+	var mate := add(3, 0, 1, spot + Vector3(6, 0, 1)); step(2); th.state.pos = spot + Vector3(6, 0, -1); var g2 := Grenade.new(); g2.set_def(sv.defs[0].grenades[0]); g2.owner = 1; g2.team = 0; g2.pos = spot + Vector3(6, 0.06, 0); g2.before = g2.pos; g2.fuse = 1; g2.resting = true; sv.grenades.append(g2); step(); ok("teammates are safe, your own does half to you: %d of 150 left" % th.health, mate.health == 220 and th.health < 150 and th.health > 40)
+	th.health = 150; th.state.pos = spot; sv.players.erase(3); var wall := add(2, 1, 0, Vector3(-20, 0.2, -9.2)); step(2); var g3 := Grenade.new(); g3.set_def(sv.defs[0].grenades[0]); g3.owner = 1; g3.team = 0; g3.pos = Vector3(-20, 0.2, -6.9); g3.before = g3.pos; g3.fuse = 1; g3.resting = true; for q in sv.world.panes: sv.world.set_pane(q, false)
 	sv.grenades.append(g3); step(); print("     behind a shop window 2.3 m away: %d of 150 left" % wall.health)
 	var hit_pane := 0; for q in sv.world.panes: if q.pos.distance_to(Vector3(-20, 1.5, -7.5)) < 2.0 and q.kind == 1: hit_pane = q.id
 	for q in sv.world.panes: sv.world.set_pane(q, false)
@@ -128,9 +131,9 @@ func run() -> void:
 				var tall := sv.defs[cls].height(0.0); aim(jj, tt.state.pos + Vector3(0, tall * 0.55 if where == 0.0 else tall - sv.defs[cls].head_radius, 0)); step(2); var had2 := jj.state.loaded(); jb.btn = PlayerCmd.AIM | PlayerCmd.FIRE; while jj.state.loaded() == had2: step()
 				jb.btn = PlayerCmd.AIM; while jj.state.fire_cd > 0: step()
 			rest.append(tt.health if tt.alive else 0)
-		var want_: Array = [[0, 75, 0, 0, 0], [72, 185, 0, 110, 0], [0, 45, 0, 0, 0], [0, 35, 0, 0, 0]][cls]
+		var want_: Array = [[0, 75, 0, 0, 0], [0, 145, 0, 70, 0], [0, 45, 0, 0, 0], [0, 35, 0, 0, 0]][cls]
 		ok("%-6s after head %d, body %d, head+body %d, body+body %d, body+head %d" % ([sv.defs[cls].display_name] + rest), rest == want_)
-	ok("Tucker: %d health, %.0f a bullet" % [sv.defs[2].health, sv.defs[2].primary.damage], sv.defs[2].health == 120 and sv.defs[2].primary.damage == 28.0)
+	ok("Tucker: %d health, %.0f a bullet" % [sv.defs[2].health, sv.defs[2].primary.damage], sv.defs[2].health == 120 and sv.defs[2].primary.damage == 30.0)
 	printerr("match"); sv.players.clear(); sv.scores.assign([0, 0]); sv.phase = Protocol.Phase.PLAYING; var x := add(1, 0, 0, spot); for i in 3: var y := add(2, 1, 0, Vector3(20, 0.05, 0.5)); sv._damage(y, 999, x, Protocol.Kill.GUN, y.state.pos, 0, Vector3.ZERO); step(2)
 	ok("ends at the goal", sv.phase == Protocol.Phase.ENDED and sv.scores[0] == 3); sv.world.set_pane(pane, true); step(GameConst.MATCH_END_TICKS + 5); ok("next match starts with whole windows", sv.phase == Protocol.Phase.PLAYING and sv.world.panes.all(func(p: SimWorld.Pane) -> bool: return not p.broken) and sv.scores == [0, 0])
 	printerr("default goal ", GameServer.Options.new().score_limit, " bots fill to ", GameServer.Options.new().bot_fill, ", minutes ", GameServer.Options.new().time_limit_minutes); printerr("failed: ", fails); quit()

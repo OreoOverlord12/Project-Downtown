@@ -74,10 +74,10 @@ func go(vp: SubViewport, map: GameMap) -> void:
 	# --- Bob
 	s = mk(1); var from := s.pos; run(s, 1, A); check("the charge starts", s.charging); var t := 1; var fast := 0.0
 	while s.charging and t < 400: run(s, 1, 0); fast = maxf(fast, flat(s)); t += 1
-	check("speed and length", absf(fast - 9.8) < 0.1 and t > 100, "%.2f m/s for %d ticks, %.1f m" % [fast, t, s.pos.distance_to(from)])
+	check("speed and length", absf(fast - 9.8) < 0.1 and t >= 59 and t <= 62, "%.2f m/s for %d ticks, %.1f m" % [fast, t, s.pos.distance_to(from)])
 	s = mk(1); run(s, 1, A); for i in 5: run(s, 1, 0)
 	var y0 := s.charge_yaw; for i in 30: run(s, 1, 0, 1.0, PI / 2 + 0.01)
-	var turned := absf(wrapi(s.charge_yaw - y0, -32768, 32768)) * 360.0 / 65536.0; check("turns 90 degrees a second", absf(turned - 45.0) < 0.5, "%.1f degrees in half a second" % turned)
+	var turned := absf(wrapi(s.charge_yaw - y0, -32768, 32768)) * 360.0 / 65536.0; check("turns as fast as the mouse", turned > 90.0, "%.1f degrees in half a second" % turned)
 	s = mk(1); run(s, 1, A); var jumped := false
 	for i in 60:
 		run(s, 1, J if i % 6 < 3 else 0); jumped = jumped or ev.jumped or s.vel.y > 1.0
@@ -90,7 +90,7 @@ func go(vp: SubViewport, map: GameMap) -> void:
 	# --- what the network carries is everything there is
 	var rng := RandomNumberGenerator.new(); rng.seed = 5; var off := 0; var slides := 0
 	for round_ in 60:
-		var cls := round_ % 4; var a := mk(cls); var b := PlayerState.new(); b.slides = a.slides; var keys := 0; var yaw := rng.randf() * TAU
+		var cls := round_ % 5; var a := mk(cls); var b := PlayerState.new(); b.slides = a.slides; var keys := 0; var yaw := rng.randf() * TAU
 		for i in 300:
 			if rng.randf() < 0.08: keys = [S, S | C, S | J, C, S | A, 0, S][rng.randi() % 7]
 			yaw += rng.randf_range(-0.05, 0.05)

@@ -72,7 +72,7 @@ func _ready() -> void:
 	right.add_child(_title)
 	var pictures := HBoxContainer.new()
 	pictures.add_theme_constant_override("separation", 12)
-	pictures.custom_minimum_size.y = 140
+	pictures.custom_minimum_size.y = 96
 	pictures.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	right.add_child(pictures)
 	_gun_picture = GunPicture.new()
@@ -84,8 +84,9 @@ func _ready() -> void:
 	_numbers.add_theme_constant_override("separation", 30)
 	right.add_child(_numbers)
 	var rows := Kit.scroller(_rows)
-	# Everything below the pictures shows at once if the window is tall enough for it.
-	resized.connect(func() -> void: rows.custom_minimum_size.y = clampf(size.y - 390.0, 150.0, 226.0))
+	resized.connect(func() -> void:
+		rows.custom_minimum_size.y = clampf(size.y - 290.0, 150.0, 226.0)
+		_fit_list())
 	rows.size_flags_vertical = Control.SIZE_FILL
 	right.add_child(rows)
 	_fill()
@@ -145,7 +146,15 @@ func _fill() -> void:
 				b.add_theme_stylebox_override(state, Kit.box(Kit.FIELD_HOVER, 6, 14, 8, Kit.ACCENT))
 		_list.add_child(b)
 	Kit.focus_again(_list, focus)
+	_fit_list()
 	_fill_rows()
+
+
+## In a small window the buttons on the left get a bit flatter, so that all of them show at once.
+func _fit_list() -> void:
+	var tall := clampf((size.y - 74.0 - 6.0 * (_places.size() - 1)) / _places.size(), 47.0, 58.0)
+	for b: Control in _list.get_children():
+		b.custom_minimum_size.y = tall
 
 
 func _fill_rows() -> void:
@@ -194,7 +203,7 @@ func _sight_rows(g: WeaponDef) -> void:
 		_rows.add_child(_row("Shape", _shapes(g.model, kind)))
 		_rows.add_child(_row("Color", _colors(g.model, kind)))
 		if MySights.color_pick(g.model, kind) == Sights.OWN:
-			_wheel = ColorWheel.create(MySights.own(g.model, kind), 130.0)
+			_wheel = ColorWheel.create(MySights.own(g.model, kind), 96.0)
 			_wheel_room.add_child(_wheel)
 			_wheel.changed.connect(func(c: Color) -> void:
 				MySights.pick_own(g.model, kind, c)
