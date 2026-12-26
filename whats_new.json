@@ -104,5 +104,6 @@
   "Stats page: every gun on its own."]},
  {"version": "0.7.1", "title": "Freeze after a match fixed", "news": [
   "Fixed: the game could freeze after a match with other players if somebody threw a Molotov or fired the grenade launcher at the very end.",
-  "Ping grenade: markers are red for players and yellow for decoys."]}
+  "Ping grenade: markers are red for players and yellow for decoys.",
+  "Sniper scope: the ring in the middle is a bit smaller."]}
 ]

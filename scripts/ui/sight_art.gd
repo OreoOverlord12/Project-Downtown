@@ -60,9 +60,9 @@ static func middle(on: CanvasItem, c: Vector2, mark: int, color: Color, gap: flo
 			on.draw_polyline(tip, color, 2.4 * k, true)
 		Sights.Mark.RING:
 			for v: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
-				on.draw_line(c + v * 6.5 * k, c + v * gap, thin, 1.0)
-			on.draw_arc(c, 4.6 * k, 0.0, TAU, 24, edge, 3.6 * k, true)
-			on.draw_arc(c, 4.6 * k, 0.0, TAU, 24, color, 1.8 * k, true)
+				on.draw_line(c + v * 5.2 * k, c + v * gap, thin, 1.0)
+			on.draw_arc(c, 3.5 * k, 0.0, TAU, 24, edge, 3.2 * k, true)
+			on.draw_arc(c, 3.5 * k, 0.0, TAU, 24, color, 1.6 * k, true)
 		_:
 			on.draw_line(c - Vector2(gap, 0), c + Vector2(gap, 0), thin, 1.0)
 			on.draw_line(c - Vector2(0, gap), c + Vector2(0, gap), thin, 1.0)
