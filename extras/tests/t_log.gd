@@ -69,5 +69,5 @@ func _ready() -> void:
 	c.leave(); print("files ", LogBook.files()); print("mason in it: ", FileAccess.get_file_as_string(LogBook.files()[0]).to_lower().contains("mason")); var path := LogBook.export(); print("exported to ", path, " ", FileAccess.get_file_as_string(path).length(), " ", JSON.parse_string(FileAccess.get_file_as_string(path)).matches.size())
 	c.queue_free(); sv.stop(); await get_tree().create_timer(0.3).timeout; get_tree().quit()
 func _sorted(d: Dictionary, by := 1.0) -> String:
-	var out := []; for k in 4: out.append(("%.1f" % (d.get(k, 0) / by)) if by != 1.0 else str(d.get(k, 0)))
+	var out := []; for k in 5: out.append(("%.1f" % (d.get(k, 0) / by)) if by != 1.0 else str(d.get(k, 0)))
 	return "[" + ", ".join(out) + "]"
