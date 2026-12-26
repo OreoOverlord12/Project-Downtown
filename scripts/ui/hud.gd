@@ -473,6 +473,7 @@ func _process(dt: float) -> void:
 
 	var quiet := client.silence()
 	_warn.text = "Connection problem... %d" % ceili(quiet) if quiet > 1.0 else ("Pinged: enemies see where you are" if client.alive and client.is_marked else "")
+	_warn.add_theme_color_override("font_color", Kit.BAD.lightened(0.15) if quiet > 1.0 else Color(HudCanvas.PINGED, 1.0))
 
 	if net_details:
 		_net.text = "%d FPS\nPing %d ms   lost %.1f%%\nOthers shown %d ms late (jitter %d ms)\nPosition fixes %d, largest %.2f m\nInputs waiting on server %d\nHits seen %d, confirmed %d" % [Engine.get_frames_per_second(), client.ping_ms, client.loss_percent, client.clock.delay * 1000.0, client.clock.jitter * 1000.0, client.stat_corrections, client.stat_correction_size, client.server_queue, client.stat_early_hits, client.stat_confirmed_hits]

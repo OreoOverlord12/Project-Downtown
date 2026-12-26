@@ -67,7 +67,7 @@ func step(w: SimWorld, tick: float) -> void:
 	before = pos
 	bump = 0.0
 	age += 1
-	if resting:
+	if resting or burst: # one that went off stays where it is, and its time keeps running
 		return
 	vel.y -= gravity * GameConst.DT
 	var time := GameConst.DT

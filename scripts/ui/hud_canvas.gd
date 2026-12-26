@@ -2,6 +2,9 @@ class_name HudCanvas
 extends Control
 ## Everything on the HUD that is drawn as shapes: crosshair, hit marks, scope, damage arcs.
 
+const PINGED := Color(1.0, 0.13, 0.10, 0.94)
+const PINGED_DECOY := Color(1.0, 0.90, 0.12, 0.94)
+
 var client: GameClient
 var hit_time := 0.0
 var hit_color := Color.WHITE
@@ -206,7 +209,7 @@ func _mine_help(c: Vector2) -> void:
 	draw_string(Kit.semi, at, text, HORIZONTAL_ALIGNMENT_CENTER, size.x, 22, Kit.TEXT if spot_denied <= 0.0 else Kit.BAD.lightened(0.2))
 
 
-## Enemies that a ping grenade found, also through walls.
+## Enemies that a ping grenade found, also through walls. Tucker's copies show up in another color.
 func _marks() -> void:
 	var cam := client.camera
 	for r: RemotePlayer in client.remotes.values():
@@ -218,7 +221,7 @@ func _marks() -> void:
 		var p := cam.unproject_position(at)
 		var k := clampf(26.0 / maxf(cam.global_position.distance_to(at), 1.0), 0.75, 1.7) * (1.0 + 0.08 * sin(ViewClock.now() * 9.0))
 		var shape := PackedVector2Array([p + Vector2(0, 11) * k, p + Vector2(-9, -3) * k, p + Vector2(0, -11) * k, p + Vector2(9, -3) * k])
-		draw_colored_polygon(shape, Color(1.0, 0.55, 0.10, 0.92))
+		draw_colored_polygon(shape, PINGED_DECOY if r.decoy_of_someone else PINGED)
 		shape.append(shape[0])
 		draw_polyline(shape, Color(0.08, 0.04, 0.0, 0.85), 2.4 * k, true)
 		draw_circle(p + Vector2(0, -2) * k, 2.6 * k, Color(1.0, 0.96, 0.85))

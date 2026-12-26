@@ -101,5 +101,8 @@
   "Sniper scopes with a dot, carat or small ring. A sixth sight color comes from a color wheel.",
   "Glass doors can be shot through and broken.",
   "Letting go of sprint slows down bit by bit, and a slide still works for a moment.",
-  "Stats page: every gun on its own."]}
+  "Stats page: every gun on its own."]},
+ {"version": "0.7.1", "title": "Freeze after a match fixed", "news": [
+  "Fixed: the game could freeze after a match with other players if somebody threw a Molotov or fired the grenade launcher at the very end.",
+  "Ping grenade: markers are red for players and yellow for decoys."]}
 ]

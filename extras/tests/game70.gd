@@ -1,6 +1,6 @@
 extends Node
-# Pictures out of a real match for 0.7.0. --only=carl,mine,daze,ping,door,bat,guns
-var main: Node; var keys := [0, 0]; var n := 0; var hold := Vector3(-16, 0.1, -25.6); var held := true; var hp := 100; var safe := true
+# Pictures out of a real match for 0.7.0. --only=carl,mine,daze,ping,pingdecoy,door,bat,guns
+var main: Node; var keys := [0, 0]; var n := 0; var hold := Vector3(-16, 0.1, -25.6); var held := true; var hp := 100; var safe := true; var pins := {}
 func wait(s: float) -> void:
 	RenderingServer.render_loop_enabled = false; await get_tree().create_timer(maxf(s, 0.01)).timeout
 func shot(what: String) -> void:
@@ -13,6 +13,7 @@ func bot() -> GameServer.Player:
 func _process(_d: float) -> void:
 	if main == null or main.server == null or main.client == null or not main.client.alive or not held: return
 	var b := bot(); if b != null: b.state.pos = hold; b.state.vel = Vector3.ZERO; b.health = hp
+	for id: int in pins: if main.server.players.has(id): main.server.players[id].state.pos = pins[id]; main.server.players[id].state.vel = Vector3.ZERO
 	if safe and me() != null and me().alive: me().health = maxi(me().health, 90)
 func gear(m: Array, second: int, nade: int) -> void:
 	var d: Array[ClassDef] = main.client.defs; for i in 5: MyGear.pick_main(d[i], m[i])
@@ -31,7 +32,7 @@ func _ready() -> void:
 	main.client.input_override = func(_g: GameClient, c: PlayerCmd) -> void: c.buttons = keys[0]; c.move_y = keys[1]
 	var only := ""
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--only="): only = a.trim_prefix("--only=")
-	for what in ["carl", "mine", "daze", "ping", "door", "bat", "guns"]:
+	for what in ["carl", "mine", "daze", "ping", "pingdecoy", "door", "bat", "guns"]:
 		if only == "" or what in only.split(","): await call(what)
 	get_tree().quit()
 func carl() -> void:
@@ -50,6 +51,13 @@ func daze() -> void:
 	await wait(0.05); print("shot dazed ", main.client.dazed); await shot("conc_bang"); await wait(0.25); await shot("dazed"); await wait(1.4); await shot("dazed_less"); await wait(0.6); await shot("dazed_nearly_over"); await wait(1.0); await shot("dazed_over")
 func ping() -> void:
 	gear([0, 0, 0, 0, 0], 0, 3); hold = Vector3(-14, 0.1, -38); await spawn(3); main.client.pitch = 0.0; await press(PlayerCmd.GRENADE, 0.1); await wait(1.62); await shot("ping_bang"); await wait(0.4); main.client.yaw = -PI / 2 + 0.55; main.client.pitch = 0.0; await wait(0.4); await shot("ping_marks"); me().marked_until = main.server.tick + 600; await wait(0.3); await shot("pinged")
+func pingdecoy() -> void:
+	# Red above a real enemy, yellow above Tucker's copies, seen through nothing and through a wall.
+	gear([0, 0, 0, 0, 0], 0, 3); hold = Vector3(-14, 0.1, -25.6); await spawn(0); var sv: GameServer = main.server; var b := bot(); b.yaw_q = 0; sv._make_decoys(b, sv.defs[2]); await wait(0.15); var i := 0
+	for q: GameServer.Player in sv.players.values():
+		if q.decoy_of == b.id: pins[q.id] = hold + Vector3(2.0 * i, 0, -2.5 + 5.0 * (i % 2)); i += 1
+	for q: GameServer.Player in sv.players.values(): if q.team != me().team: q.marked_until = sv.tick + 600
+	await wait(0.2); await shot("ping_decoy"); print("shot marks ", main.client.remotes.values().map(func(r: RemotePlayer) -> Array: return [r.id, r.decoy_of_someone, r.shown, (r.shown_flags & Protocol.F_MARKED) != 0])); me().marked_until = sv.tick + 600; await wait(0.3); await shot("ping_decoy_me")
 func door() -> void:
 	gear([0, 0, 0, 0, 0], 0, 0); await spawn(0); var d: SimWorld.Door = null
 	for q: SimWorld.Door in main.server.world.doors: if q.glass and (d == null or q.pos.distance_to(Vector3(3, 0, 0)) < d.pos.distance_to(Vector3(3, 0, 0))): d = q
