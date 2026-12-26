@@ -144,6 +144,7 @@ var kit: ClassDef ## our class with the guns we have in this life
 var is_burning := false
 var is_marked := false ## a ping grenade found us: the other team sees where we are
 var dazed := 0.0 ## seconds left of a concussion grenade
+var mine_fits := true ## the claymore in our hands can stand where we aim
 var spawn_count := -1
 var respawn_tick := 0
 var _choosing := false ## the class screen is open, and the server knows
@@ -2142,8 +2143,8 @@ func _show_outline(f: float) -> void:
 		return
 	var eye := _prev_pos.lerp(state.pos, f) + Vector3(0, GameConst.eye_height(state.crouch), 0)
 	var aim := _aim_angles()
-	var good := Claymore.find_from(eye, aim.x, PlayerCmd.dir_from_angles(aim.x, aim.y), world, seq + tick_offset)
-	mines.show_ghost(true, Claymore.at, good)
+	mine_fits = Claymore.find_from(eye, aim.x, PlayerCmd.dir_from_angles(aim.x, aim.y), world, seq + tick_offset)
+	mines.show_ghost(true, Claymore.at, mine_fits)
 
 
 ## Blurry eyes and ringing ears after a concussion grenade. The picture is up to HudCanvas.

@@ -33,7 +33,7 @@ var _title: Label
 var _numbers := HBoxContainer.new()
 var _gun_picture: GunPicture
 var _sight_picture: SightPicture
-var _wheel_room := CenterContainer.new()
+var _wheel_room := AspectRatioContainer.new() ## where the gun's picture is otherwise
 var _wheel: ColorWheel
 
 
@@ -78,19 +78,16 @@ func _ready() -> void:
 	_gun_picture = GunPicture.new()
 	_sight_picture = SightPicture.new()
 	_sight_picture.defs = _defs
-	for c: Control in [_gun_picture, _sight_picture]:
+	for c: Control in [_gun_picture, _wheel_room, _sight_picture]:
 		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		pictures.add_child(c)
 	_numbers.add_theme_constant_override("separation", 30)
 	right.add_child(_numbers)
-	var below := HBoxContainer.new()
-	below.add_theme_constant_override("separation", 16)
-	right.add_child(below)
 	var rows := Kit.scroller(_rows)
-	rows.custom_minimum_size.y = 196
+	# Everything below the pictures shows at once if the window is tall enough for it.
+	resized.connect(func() -> void: rows.custom_minimum_size.y = clampf(size.y - 390.0, 150.0, 226.0))
 	rows.size_flags_vertical = Control.SIZE_FILL
-	below.add_child(rows)
-	below.add_child(_wheel_room)
+	right.add_child(rows)
 	_fill()
 	save.grab_focus.call_deferred(not InputSetup.using_pad)
 
@@ -197,7 +194,7 @@ func _sight_rows(g: WeaponDef) -> void:
 		_rows.add_child(_row("Shape", _shapes(g.model, kind)))
 		_rows.add_child(_row("Color", _colors(g.model, kind)))
 		if MySights.color_pick(g.model, kind) == Sights.OWN:
-			_wheel = ColorWheel.create(MySights.own(g.model, kind), 176.0)
+			_wheel = ColorWheel.create(MySights.own(g.model, kind), 130.0)
 			_wheel_room.add_child(_wheel)
 			_wheel.changed.connect(func(c: Color) -> void:
 				MySights.pick_own(g.model, kind, c)
@@ -210,6 +207,8 @@ func _sight_rows(g: WeaponDef) -> void:
 func _show() -> void:
 	var place := _places[_at]
 	var g := _gun()
+	_gun_picture.visible = _wheel == null
+	_wheel_room.visible = _wheel != null
 	_sight_picture.visible = g != null
 	if g == null:
 		_gun_picture.show_thing((place.things[place.now] as GrenadeDef).model, _team, 0)

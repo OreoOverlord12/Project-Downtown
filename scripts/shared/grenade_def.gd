@@ -30,7 +30,7 @@ enum Kind {
 ## Seconds from the throw to the bang. Claymore: goes off by itself after this long.
 @export_range(0.5, 60.0, 0.1) var fuse := 1.5
 ## How hard it's thrown, in meters per second.
-@export_range(5.0, 90.0, 0.5) var throw_speed := 19.0
+@export_range(5.0, 90.0, 0.25) var throw_speed := 20.25
 ## How fast it drops. 17 for things thrown by hand.
 @export_range(0.0, 60.0, 0.5) var gravity := 17.0
 

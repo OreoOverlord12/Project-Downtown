@@ -119,7 +119,7 @@ func _go() -> void:
 func _card(i: int) -> Control:
 	var d := _defs[i]
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(234, 404)
+	b.custom_minimum_size = Vector2(234, 420)
 	b.add_theme_stylebox_override("focus", Kit.outline(Color(Kit.TEXT, 0.75), 10) if InputSetup.using_pad else StyleBoxEmpty.new())
 	b.pressed.connect(func() -> void:
 		Sfx.play("ui_click")

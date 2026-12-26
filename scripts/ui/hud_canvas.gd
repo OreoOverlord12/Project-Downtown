@@ -199,7 +199,8 @@ func _ranges(c: Vector2, g: WeaponDef, up: float) -> void:
 ## With the claymore in the hands.
 func _mine_help(c: Vector2) -> void:
 	draw_circle(c, 2.0, Color(0.96, 0.98, 1.0, 0.8))
-	var text := "%s: place    %s: put away" % [InputSetup.hint("fire"), InputSetup.hint("grenade")]
+	var first := InputSetup.hint("fire") + ": place" if client.mine_fits else "Aim at the ground or a wall"
+	var text := "%s    %s: put away" % [first, InputSetup.hint("grenade")]
 	var at := Vector2(0.0, size.y * 0.60)
 	draw_string_outline(Kit.semi, at, text, HORIZONTAL_ALIGNMENT_CENTER, size.x, 22, 6, Color(0, 0, 0, 0.6))
 	draw_string(Kit.semi, at, text, HORIZONTAL_ALIGNMENT_CENTER, size.x, 22, Kit.TEXT if spot_denied <= 0.0 else Kit.BAD.lightened(0.2))

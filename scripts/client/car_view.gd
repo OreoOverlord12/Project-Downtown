@@ -55,6 +55,7 @@ func _add_motor() -> void:
 	_motor.stream = Sfx.looping("car_motor")
 	_motor.unit_size = 5.0
 	_motor.max_distance = 45.0
+	_motor.bus = Sfx.world_bus()
 	add_child(_motor)
 
 

@@ -112,6 +112,7 @@ func hear(id: int, number: int, data: PackedByteArray) -> void:
 		v.place.max_distance = 0.0
 		v.place.attenuation_filter_cutoff_hz = 20500.0
 		v.place.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
+		v.place.bus = Sfx.world_bus()
 		add_child(v.place)
 		v.speaker = VoiceSpeaker.new(v.place)
 		if client.remotes.has(id):
