@@ -15,8 +15,9 @@ var sprinting := false
 var slides := false ## whether this player can slide at all: some classes and all bots don't
 var slide_t := 0 ## ticks left of a slide
 var slide_wait := 0 ## ticks until the next one can begin
+var taper := 0 ## ticks in which the speed of sprinting still fades after letting go of it
 
-var slot := 0 ## 0 = main gun, 1 = pistol
+var slot := 0 ## 0 = main gun, 1 = second weapon
 var ammo := 0 ## in the main gun
 var pistol_ammo := 0
 var draw_t := 0 ## ticks until the gun we switched to is ready
@@ -30,7 +31,10 @@ var aim_t := 0 ## how far the sights are up, in ticks
 var heat := 0 ## extra spread from sustained fire, in 1/100 degree
 
 var grenades := 0
+var grenade_t := 0 ## ticks until there is a new one
 var throw_t := 0 ## ticks left of throwing one; it leaves the hand on the way
+var throws_special := false ## it's Carl's Molotov
+var holding := false ## the claymore is in the hands, ready to be put down
 
 var ability_cd := 0
 var ability_t := 0 ## time left of a running ability
@@ -62,6 +66,7 @@ func reset(p_pos: Vector3, d: ClassDef, p_team: int) -> void:
 	slides = d.can_slide
 	slide_t = 0
 	slide_wait = 0
+	taper = 0
 	slot = 0
 	ammo = d.primary.magazine
 	pistol_ammo = d.secondary.magazine
@@ -75,7 +80,10 @@ func reset(p_pos: Vector3, d: ClassDef, p_team: int) -> void:
 	aim_t = 0
 	heat = 0
 	grenades = d.grenade.count if d.grenade != null else 0
+	grenade_t = 0
 	throw_t = 0
+	throws_special = false
+	holding = false
 	ability_cd = d.first_wait_ticks()
 	ability_t = 0
 	charging = false
@@ -102,6 +110,7 @@ func copy_from(o: PlayerState) -> void:
 	slides = o.slides
 	slide_t = o.slide_t
 	slide_wait = o.slide_wait
+	taper = o.taper
 	slot = o.slot
 	ammo = o.ammo
 	pistol_ammo = o.pistol_ammo
@@ -115,7 +124,10 @@ func copy_from(o: PlayerState) -> void:
 	aim_t = o.aim_t
 	heat = o.heat
 	grenades = o.grenades
+	grenade_t = o.grenade_t
 	throw_t = o.throw_t
+	throws_special = o.throws_special
+	holding = o.holding
 	ability_cd = o.ability_cd
 	ability_t = o.ability_t
 	charging = o.charging
@@ -160,6 +172,7 @@ func shown_flags() -> int:
 	if charging: flags |= Protocol.F_CHARGE
 	if car_on: flags |= Protocol.F_CAR
 	if slide_t > 0: flags |= Protocol.F_SLIDE
+	if holding: flags |= Protocol.F_HOLDING
 	return flags
 
 
@@ -167,13 +180,15 @@ func write(b: StreamPeerBuffer) -> void:
 	Wire.put_vec3(b, pos)
 	Wire.put_vec3(b, vel)
 	b.put_u16((1 if on_ground else 0) | (2 if sprinting else 0) | (4 if slot == 1 else 0) | (8 if charging else 0) | (16 if car_on else 0) | (32 if car_ground else 0) | (64 if team == 1 else 0)
-		| (128 if closing else 0) | (256 if pump else 0) | (512 if slides else 0))
+		| (128 if closing else 0) | (256 if pump else 0) | (512 if slides else 0)
+		| (1024 if holding else 0) | (2048 if throws_special else 0))
 	b.put_u16(buttons)
 	b.put_u8(coyote)
 	b.put_u8(jump_buffer)
 	b.put_u8(crouch)
 	b.put_u8(slide_t)
 	b.put_u8(slide_wait)
+	b.put_u8(taper)
 	b.put_u8(ammo)
 	b.put_u8(pistol_ammo)
 	b.put_u8(mini(draw_t, 255))
@@ -184,6 +199,7 @@ func write(b: StreamPeerBuffer) -> void:
 	b.put_u8(aim_t)
 	b.put_u16(heat)
 	b.put_u8(grenades)
+	b.put_u16(grenade_t)
 	b.put_u8(throw_t)
 	b.put_u16(ability_cd)
 	b.put_u16(ability_t)
@@ -210,12 +226,15 @@ func read(b: StreamPeerBuffer) -> void:
 	closing = (flags & 128) != 0
 	pump = (flags & 256) != 0
 	slides = (flags & 512) != 0
+	holding = (flags & 1024) != 0
+	throws_special = (flags & 2048) != 0
 	buttons = b.get_u16()
 	coyote = b.get_u8()
 	jump_buffer = b.get_u8()
 	crouch = b.get_u8()
 	slide_t = b.get_u8()
 	slide_wait = b.get_u8()
+	taper = b.get_u8()
 	ammo = b.get_u8()
 	pistol_ammo = b.get_u8()
 	draw_t = b.get_u8()
@@ -226,6 +245,7 @@ func read(b: StreamPeerBuffer) -> void:
 	aim_t = b.get_u8()
 	heat = b.get_u16()
 	grenades = b.get_u8()
+	grenade_t = b.get_u16()
 	throw_t = b.get_u8()
 	ability_cd = b.get_u16()
 	ability_t = b.get_u16()
@@ -242,11 +262,11 @@ func read(b: StreamPeerBuffer) -> void:
 func matches(o: PlayerState) -> bool:
 	return pos.distance_squared_to(o.pos) < 0.0001 \
 		and vel.distance_squared_to(o.vel) < 0.01 \
-		and on_ground == o.on_ground and crouch == o.crouch and sprinting == o.sprinting and slide_t == o.slide_t and slide_wait == o.slide_wait \
+		and on_ground == o.on_ground and crouch == o.crouch and sprinting == o.sprinting and slide_t == o.slide_t and slide_wait == o.slide_wait and taper == o.taper \
 		and slot == o.slot and draw_t == o.draw_t \
 		and ammo == o.ammo and pistol_ammo == o.pistol_ammo \
 		and fire_cd == o.fire_cd and pistol_cd == o.pistol_cd and stow_t == o.stow_t and reload_t == o.reload_t and closing == o.closing and pump == o.pump and aim_t == o.aim_t and heat == o.heat \
-		and grenades == o.grenades and throw_t == o.throw_t \
+		and grenades == o.grenades and grenade_t == o.grenade_t and throw_t == o.throw_t and throws_special == o.throws_special and holding == o.holding \
 		and ability_cd == o.ability_cd and ability_t == o.ability_t \
 		and charging == o.charging and charge_yaw == o.charge_yaw and car_on == o.car_on \
 		and (not car_on or (car_pos.distance_squared_to(o.car_pos) < 0.0004 and absf(wrapf(car_yaw - o.car_yaw, -PI, PI)) < 0.02))

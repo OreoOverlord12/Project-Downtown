@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="WeaponDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/shared/weapon_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+model = "smg_old"
+display_name = "Old SMG"
+damage = 20.0
+headshot_multiplier = 1.6
+pellets = 1
+max_range = 120.0
+falloff = 0.25
+automatic = true
+fire_interval = 0.0857
+magazine = 25
+reload_time = 1.8
+draw_time = 0.4
+hip_spread = 2.9
+aim_spread = 0.9
+bloom = 0.14
+bloom_limit = 1.8
+aim_time = 0.17
+aim_fov = 74.0
+aim_speed = 0.7
+scope = false
+kick_up = 0.8
+kick_side = 0.3
+window_shots = 5

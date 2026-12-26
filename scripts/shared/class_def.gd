@@ -5,7 +5,9 @@ extends Resource
 ##
 ## The host's numbers are sent to everyone who joins, so the host's version always wins.
 
-enum Ability { RC_CAR, CHARGE, DECOY, HELLFIRE }
+enum Ability { RC_CAR, CHARGE, DECOY, HELLFIRE, MOLOTOV }
+
+const MOST_NUMBERS := 400000 ## bytes; more than this from a host can't be right
 
 @export var display_name := "Class"
 @export_multiline var description := ""
@@ -27,16 +29,18 @@ enum Ability { RC_CAR, CHARGE, DECOY, HELLFIRE }
 @export_range(0.08, 0.4, 0.01) var head_radius := 0.14
 
 @export_group("Guns")
-@export var primary: WeaponDef
-@export var secondary: WeaponDef
-@export var grenade: GrenadeDef
+## What players can choose from on the Weapons page. The first one is what everybody starts with.
+@export var primaries: Array[WeaponDef] = []
+@export var secondaries: Array[WeaponDef] = []
+@export var grenades: Array[GrenadeDef] = []
 
 @export_group("Ability")
 @export var ability_name := "Ability"
 @export var ability_type := Ability.RC_CAR
 @export_multiline var ability_text := ""
 @export_range(0.0, 120.0, 0.5) var ability_cooldown := 12.0
-## Seconds it has to charge after every spawn before it can be used for the first time.
+## Seconds it has to charge when a match starts, or when somebody joins. After a death, what was
+## left of the last cooldown goes on, see GameConst.DEATH_DISCOUNT.
 @export_range(0.0, 120.0, 0.5) var ability_first_wait := 10.0
 ## Seconds it lasts: longest RC drive, charge length, how long Hellfire burns. The cooldown
 ## starts when it ends. Decoys stay until somebody shoots them, so theirs starts right away.
@@ -60,6 +64,41 @@ enum Ability { RC_CAR, CHARGE, DECOY, HELLFIRE }
 @export_range(0.0, 0.5, 0.005) var homing_body := 0.0
 ## The same for the head, which also catches shots that would only have hit the body.
 @export_range(0.0, 0.5, 0.005) var homing_head := 0.0
+## Molotov: the bottle that gets thrown.
+@export var ability_throws: GrenadeDef
+
+# What one player picked from the lists above, see outfit()
+var primary: WeaponDef
+var secondary: WeaponDef
+var grenade: GrenadeDef
+var main_pick := 0
+var second_pick := 0
+var nade_pick := 0
+
+var _outfits: Dictionary[int, ClassDef] = {}
+
+
+## This class with these guns and this grenade in its hands. A pick that doesn't exist counts as the first one.
+func outfit(main: int, second: int, nade: int) -> ClassDef:
+	main = main if main >= 0 and main < primaries.size() else 0
+	second = second if second >= 0 and second < secondaries.size() else 0
+	nade = nade if nade >= 0 and nade < grenades.size() else 0
+	var key := main | (second << 4) | (nade << 8)
+	var o: ClassDef = _outfits.get(key)
+	if o == null:
+		o = duplicate() as ClassDef
+		o._carry(main, second, nade)
+		_outfits[key] = o
+	return o
+
+
+func _carry(main: int, second: int, nade: int) -> void:
+	primary = primaries[main]
+	secondary = secondaries[second]
+	grenade = grenades[nade]
+	main_pick = main
+	second_pick = second
+	nade_pick = nade
 
 
 func weapon(slot: int) -> WeaponDef:
@@ -87,22 +126,53 @@ func height(crouch: float) -> float:
 	return lerpf(body_height, body_height * 0.68, crouch)
 
 
-## Everything the host needs to send so other players use the same numbers.
-func to_dict() -> Dictionary:
-	return _pack(self)
+## Everything the host needs to send so other players use the same numbers. Guns that several
+## classes share are only in there once.
+static func numbers(defs: Array[ClassDef]) -> Dictionary:
+	var things: Array[Resource] = []
+	var classes: Array[Dictionary] = []
+	for d in defs:
+		classes.append(_pack(d, things))
+	var out: Array[Dictionary] = []
+	var i := 0
+	while i < things.size(): # a launcher adds its round to the list
+		out.append(_pack(things[i], things))
+		i += 1
+	return {"classes": classes, "things": out}
 
 
-func apply_dict(values: Dictionary) -> void:
-	_unpack(self, values)
+static func pack_numbers(defs: Array[ClassDef]) -> PackedByteArray:
+	return var_to_bytes(numbers(defs)).compress(FileAccess.COMPRESSION_GZIP)
+
+
+## Takes over the host's numbers. Both sides have the same version of the game, so the lists are
+## the same ones; anything that doesn't fit is left alone.
+static func apply_numbers(defs: Array[ClassDef], raw: PackedByteArray) -> void:
+	var all: Variant = bytes_to_var(raw.decompress_dynamic(MOST_NUMBERS, FileAccess.COMPRESSION_GZIP)) if raw.size() > 20 else null
+	if not all is Dictionary or not (all as Dictionary).get("classes") is Array or not (all as Dictionary).get("things") is Array:
+		return
+	var classes: Array = all.classes
+	var sent: Array = all.things
+	var things: Array[Resource] = []
+	for i in defs.size():
+		_pack(defs[i], things)
+		if i < classes.size() and classes[i] is Dictionary:
+			_unpack(defs[i], classes[i])
+		defs[i]._outfits.clear()
+	var k := 0
+	while k < things.size():
+		_pack(things[k], things)
+		if k < sent.size() and sent[k] is Dictionary:
+			_unpack(things[k], sent[k])
+		k += 1
+	for d in defs:
+		d._carry(0, 0, 0)
 
 
 ## A short code for all the numbers of all classes and guns together, so the logbook can tell
 ## whether two matches were played by the same ones.
 static func numbers_code(defs: Array[ClassDef]) -> String:
-	var all: Array[String] = []
-	for d in defs:
-		all.append(JSON.stringify(d.to_dict(), "", true))
-	return "%08x" % ("\n".join(all).hash() & 0xFFFFFFFF)
+	return "%08x" % (JSON.stringify(numbers(defs), "", true).hash() & 0xFFFFFFFF)
 
 
 static func _fields(r: Resource) -> Array[Dictionary]:
@@ -113,33 +183,40 @@ static func _fields(r: Resource) -> Array[Dictionary]:
 	return out
 
 
-static func _pack(r: Resource) -> Dictionary:
+## All numbers and texts of one file. Guns and grenades in it become their place in "things".
+static func _pack(r: Resource, things: Array[Resource]) -> Dictionary:
 	var out := {}
 	for p in _fields(r):
 		var v: Variant = r.get(p.name)
 		if v is WeaponDef or v is GrenadeDef:
-			out[p.name] = _pack(v)
+			out[p.name] = _place(v, things)
+		elif v is Array:
+			var places: Array[int] = []
+			for q: Resource in v:
+				places.append(_place(q, things))
+			out[p.name] = places
 		elif not v is Object:
 			out[p.name] = v
 	return out
 
 
+static func _place(r: Resource, things: Array[Resource]) -> int:
+	if not things.has(r):
+		things.append(r)
+	return things.find(r)
+
+
 static func _unpack(r: Resource, values: Dictionary) -> void:
 	for p in _fields(r):
-		if not values.has(p.name):
-			continue
-		var v: Variant = values[p.name]
-		if r.get(p.name) is WeaponDef or r.get(p.name) is GrenadeDef:
-			if v is Dictionary:
-				_unpack(r.get(p.name), v)
-		elif typeof(v) == int(p.type):
-			r.set(p.name, _sane(v, p))
+		var now: Variant = r.get(p.name)
+		if now is Resource or now is Array or now is String or int(p.type) == TYPE_OBJECT:
+			continue # what it is made of never changes, only the numbers
+		if values.has(p.name) and typeof(values[p.name]) == int(p.type):
+			r.set(p.name, _sane(values[p.name], p))
 
 
 ## Numbers from someone else's computer stay inside the limits written above every setting.
 static func _sane(v: Variant, p: Dictionary) -> Variant:
-	if v is String:
-		return (v as String).left(400)
 	if not (v is float or v is int):
 		return v
 	var low := 0.0
@@ -155,13 +232,36 @@ static func _sane(v: Variant, p: Dictionary) -> Variant:
 	return clampi(v, int(low), int(high))
 
 
-## Loads fresh copies of all classes, so host values never overwrite the files.
+## Loads fresh copies of all classes, so host values never overwrite the files. A gun that several
+## classes have is the same copy for all of them.
 static func load_all() -> Array[ClassDef]:
 	var out: Array[ClassDef] = []
+	var copies: Dictionary[Resource, Resource] = {}
 	for path in GameConst.class_paths():
 		var d := (load(path) as ClassDef).duplicate() as ClassDef
-		d.primary = d.primary.duplicate() as WeaponDef
-		d.secondary = d.secondary.duplicate() as WeaponDef
-		d.grenade = d.grenade.duplicate() as GrenadeDef if d.grenade != null else GrenadeDef.new()
+		var mains: Array[WeaponDef] = []
+		var seconds: Array[WeaponDef] = []
+		var nades: Array[GrenadeDef] = []
+		for w in d.primaries:
+			mains.append(_copy(w, copies) as WeaponDef)
+		for w in d.secondaries:
+			seconds.append(_copy(w, copies) as WeaponDef)
+		for g in d.grenades:
+			nades.append(_copy(g, copies) as GrenadeDef)
+		d.primaries = mains
+		d.secondaries = seconds
+		d.grenades = nades
+		if d.ability_throws != null:
+			d.ability_throws = _copy(d.ability_throws, copies) as GrenadeDef
+		d._carry(0, 0, 0)
 		out.append(d)
 	return out
+
+
+static func _copy(r: Resource, copies: Dictionary[Resource, Resource]) -> Resource:
+	if not copies.has(r):
+		var c := r.duplicate()
+		if c is WeaponDef and (c as WeaponDef).shell != null:
+			(c as WeaponDef).shell = _copy((c as WeaponDef).shell, copies) as GrenadeDef
+		copies[r] = c
+	return copies[r]

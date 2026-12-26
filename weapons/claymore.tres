@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="GrenadeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/shared/grenade_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Claymore"
+text = "A mine for the floor or a wall. Goes off when an enemy walks in front of it, or after 10 seconds."
+kind = 1
+model = "claymore"
+count = 1
+again = 15.0
+fuse = 10.0
+damage = 155.0
+radius = 4.5
+push = 8.0
+reach = 3.3

@@ -1,17 +1,26 @@
 [gd_resource type="Resource" script_class="ClassDef" format=3]
 
 [ext_resource type="Script" path="res://scripts/shared/class_def.gd" id="1"]
-[ext_resource type="Resource" path="res://weapons/sniper.tres" id="2"]
-[ext_resource type="Resource" path="res://weapons/pistol.tres" id="3"]
-[ext_resource type="Resource" path="res://weapons/grenade.tres" id="4"]
+[ext_resource type="Script" path="res://scripts/shared/weapon_def.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/shared/grenade_def.gd" id="3"]
+[ext_resource type="Resource" path="res://weapons/sniper.tres" id="4"]
+[ext_resource type="Resource" path="res://weapons/sniper_light.tres" id="5"]
+[ext_resource type="Resource" path="res://weapons/dmr.tres" id="6"]
+[ext_resource type="Resource" path="res://weapons/pistol.tres" id="7"]
+[ext_resource type="Resource" path="res://weapons/revolver.tres" id="8"]
+[ext_resource type="Resource" path="res://weapons/bat.tres" id="9"]
+[ext_resource type="Resource" path="res://weapons/grenade.tres" id="10"]
+[ext_resource type="Resource" path="res://weapons/claymore.tres" id="11"]
+[ext_resource type="Resource" path="res://weapons/nade_conc.tres" id="12"]
+[ext_resource type="Resource" path="res://weapons/nade_ping.tres" id="13"]
 
 [resource]
 script = ExtResource("1")
-primary = ExtResource("2")
-secondary = ExtResource("3")
-grenade = ExtResource("4")
+primaries = Array[ExtResource("2")]([ExtResource("4"), ExtResource("5"), ExtResource("6")])
+secondaries = Array[ExtResource("2")]([ExtResource("7"), ExtResource("8"), ExtResource("9")])
+grenades = Array[ExtResource("3")]([ExtResource("10"), ExtResource("11"), ExtResource("12"), ExtResource("13")])
 display_name = "James"
-description = "Sniper rifle. Slow."
+description = "Sniper rifles. Slow."
 body = "james"
 health = 110
 walk_speed = 4.7
@@ -23,6 +32,7 @@ ability_name = "Hellfire"
 ability_type = 3
 ability_text = "Explosive bullets and thermal sight."
 ability_cooldown = 18.0
+ability_first_wait = 18.0
 ability_duration = 7.0
 ability_power = 200.0
 ability_speed = 115.0

@@ -15,9 +15,10 @@ signal decoy_popped
 signal assisted(victim: String)
 signal chat(who: String, team: int, team_only: bool, text: String)
 signal no_grenade ## tried to throw one without having any
+signal no_spot ## the claymore can't stand there
 signal feed(killer: Entry, victim: Entry, cause: int, killer_class: int)
 signal hit(amount: int, flags: int, spot: Vector3, early: bool)
-signal hurt(amount: int, from: Vector3)
+signal hurt(amount: int, from: Vector3, cause: int)
 signal healed(amount: int)
 signal denied
 signal kill_confirmed(victim: String)
@@ -48,7 +49,7 @@ class Shot:
 	var tick := 0
 	var shooter := 0
 	var class_index := 0
-	var slot := 0
+	var gun: WeaponDef
 	var eye := Vector3.ZERO
 	var yaw := 0.0
 	var pitch := 0.0
@@ -85,6 +86,8 @@ var _late_shell := 0.0 ## pump and bolt guns throw out the empty shell a bit lat
 var doors: DoorViews
 var panes: PaneViews
 var grenades: GrenadeViews
+var mines: MineViews
+var fires: FireViews
 var voice := VoiceChat.new()
 var map_path := GameConst.CITY
 
@@ -137,6 +140,10 @@ var is_protected := false
 var health := 0
 var class_index := 0
 var next_class := 0
+var kit: ClassDef ## our class with the guns we have in this life
+var is_burning := false
+var is_marked := false ## a ping grenade found us: the other team sees where we are
+var dazed := 0.0 ## seconds left of a concussion grenade
 var spawn_count := -1
 var respawn_tick := 0
 var _choosing := false ## the class screen is open, and the server knows
@@ -200,7 +207,7 @@ var _my_car_yaw_before := 0.0
 var _driving := false
 var _body_look := Vector2.ZERO ## where we looked before driving the car
 var _booms := {} ## our own explosions that we already showed
-var _bangs: Array[Array] = [] ## other people's Hellfire bullets, until their moment comes
+var _bangs: Array[Array] = [] ## what other people's bullets and rounds blew up, until their moment comes
 var infrared := false ## the picture is infrared in this frame, everywhere or only in "glass"
 var glass := PackedVector2Array()
 var _lean := 0.0 ## how far the view tips over while sliding
@@ -223,6 +230,8 @@ var _aim_on := false
 var _sprint_on := false
 var _crouch_on := false
 var _want_pistol := false
+var _held := false ## the claymore was in our hands
+var _put_away := false ## pressed the key of the gun that comes back after the claymore
 var _stick_hold := 0.0
 var _look_speed := Vector2.ZERO
 var _step_distance := 0.0
@@ -238,6 +247,7 @@ func _ready() -> void:
 		_cmds.append(PlayerCmd.new())
 		_states.append(PlayerState.new())
 	defs = ClassDef.load_all()
+	kit = MyGear.outfit(defs, 0)
 	effects = Effects.new()
 	add_child(effects)
 	add_child(camera)
@@ -252,6 +262,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	Sfx.muffle(0.0)
 	_disconnect()
 	world.cleanup()
 
@@ -366,6 +377,13 @@ func _build_view() -> void:
 	grenades = GrenadeViews.new()
 	add_child(grenades)
 	grenades.setup(world, effects)
+	grenades.burst_here.connect(_on_burst_here)
+	mines = MineViews.new()
+	add_child(mines)
+	mines.setup(world)
+	fires = FireViews.new()
+	add_child(fires)
+	fires.setup(effects)
 	_make_packs()
 	if DisplayServer.get_name() != "headless":
 		_shade = GroundShade.new()
@@ -467,6 +485,7 @@ func _greet() -> void:
 	b.put_u8(int(Settings.num("look")))
 	b.put_u8(wanted_number())
 	Sights.write(b, MySights.all())
+	MyGear.all(defs).write(b)
 	Wire.put_text(b, PlayerCode.mine())
 	Wire.put_text(b, secret())
 	_send(GameConst.CH_CONTROL, b)
@@ -527,15 +546,25 @@ func warm_up() -> void:
 			shelf.add_child(m)
 			m.position = Vector3(x, -0.6, 0)
 			m.set_glow(0.5)
-			x += 1.2
+			x += 1.0
 	for i in defs.size():
 		var hand := ViewModel.new()
 		camera.add_child(hand)
-		hand.set_weapon(i, defs[i], defs[i].primary, my_team(), my_look(), MySights.of(defs[i].primary.model))
+		var mine := MyGear.outfit(defs, i)
+		hand.set_weapon(i, mine, mine.primary, my_team(), my_look(), MySights.of(mine.primary.model))
 		hand.fire(1.0, 0.5)
-		hand.update(0.001, state, defs[i].primary, Vector2.ZERO)
-		hand.position.x = -0.3 + i * 0.2
+		hand.update(0.001, state, mine.primary, Vector2.ZERO)
+		hand.position.x = -0.3 + i * 0.15
 		hand.reparent(shelf)
+	for in_hand: bool in [true, false]:
+		var rag := ViewModel.burning_rag(in_hand)
+		shelf.add_child(rag)
+		rag.position = Vector3(0, 0.5, 0)
+	var stand := Node3D.new()
+	shelf.add_child(stand)
+	Things.add(stand, "claymore", Things.material(Color.BLUE))
+	Things.add(stand, "claymore", MineViews._see_through(Color(1, 1, 1, 0.4)))
+	Things.add(stand, "claymore_light", MineViews._glowing(Color(1, 1, 1, 0.9)))
 	var car := CarView.create(0)
 	shelf.add_child(car)
 	var tag := RemotePlayer.new()
@@ -563,6 +592,7 @@ func warm_up() -> void:
 
 ## Picks a class and goes in. During a match it takes effect at home, or with the next respawn.
 func deploy(index: int) -> void:
+	send_look() # with the guns that go with it
 	next_class = index
 	deployed = true
 	var b := Wire.message(Protocol.C.DEPLOY)
@@ -633,6 +663,17 @@ func _on_message(data: PackedByteArray) -> void:
 		Protocol.S.PANE: panes.on_hit(b)
 		Protocol.S.PANES: panes.on_all(b)
 		Protocol.S.GRENADE: _on_grenade(b)
+		Protocol.S.MINE: _on_mine(b)
+		Protocol.S.MINE_NEWS:
+			var id := b.get_u16()
+			if b.get_u8() == 1:
+				mines.click(id)
+			else:
+				mines.gone(id)
+		Protocol.S.FIRE: fires.on_fire(b)
+		Protocol.S.DAZE:
+			dazed = maxf(dazed, clampf(b.get_u16() * GameConst.DT, 0.0, 12.0))
+			_shake = 1.0
 		Protocol.S.ASSIST: _on_assist(b.get_u8())
 		Protocol.S.CHAT: _on_chat(b)
 		Protocol.S.VOICE:
@@ -686,12 +727,7 @@ func _on_welcome(b: StreamPeerBuffer) -> void:
 	var size := b.get_u32()
 	var usual := ClassDef.numbers_code(defs)
 	if size <= b.get_available_bytes():
-		var raw: PackedByteArray = b.get_data(size)[1]
-		var values: Variant = bytes_to_var(raw)
-		if values is Array:
-			for i in mini(values.size(), defs.size()):
-				if values[i] is Dictionary:
-					defs[i].apply_dict(values[i])
+		ClassDef.apply_numbers(defs, b.get_data(size)[1])
 	_numbers = ClassDef.numbers_code(defs)
 	_own_numbers = _numbers != usual
 	status = Status.PLAYING
@@ -751,8 +787,10 @@ func _on_roster(b: StreamPeerBuffer) -> void:
 ## Puts the right gun with the right sight into our own hands.
 func _show_gun(slot := state.slot) -> void:
 	if alive:
-		var g := defs[class_index].weapon(slot)
-		view_model.set_weapon(class_index, defs[class_index], g, my_team(), my_look(), MySights.of(g.model))
+		var g := kit.weapon(slot)
+		view_model.set_weapon(class_index, kit, g, my_team(), my_look(), MySights.of(g.model))
+		if state.holding:
+			view_model.set_thing("claymore")
 
 
 ## Our own team is always the blue one on this screen, and the others are red.
@@ -814,12 +852,14 @@ static func wanted_number() -> int:
 	return clampi(int(Settings.num("number")), 0, 99)
 
 
-## Tells everyone about our face, skin color, shirt number and what is on our guns.
+## Tells everyone about our face, skin color, shirt number and what is on our guns. The host also
+## learns which guns we want from our next life on.
 func send_look() -> void:
 	var b := Wire.message(Protocol.C.LOOK)
 	b.put_u8(int(Settings.num("look")))
 	b.put_u8(wanted_number())
 	Sights.write(b, MySights.all())
+	MyGear.all(defs).write(b)
 	_send(GameConst.CH_CONTROL, b)
 	_show_gun() # our own gun changes right away
 
@@ -840,6 +880,8 @@ func _on_match(b: StreamPeerBuffer) -> void:
 		for id: int in _drops.keys():
 			_drop_gone(id)
 		grenades.forget()
+		mines.forget()
+		fires.forget()
 	match_no = number
 	match_began = b.get_u32()
 	match_waiting = b.get_u8()
@@ -927,9 +969,13 @@ func _on_snapshot(b: StreamPeerBuffer) -> void:
 	var flags := b.get_u8()
 	var now_alive := (flags & 1) != 0
 	is_protected = (flags & 2) != 0
+	is_burning = (flags & 4) != 0
+	is_marked = (flags & 8) != 0
 	var spawns := b.get_u8()
-	var cls := b.get_u8()
-	next_class = b.get_u8()
+	var code := b.get_u8()
+	var cls := mini(Gear.class_of(code), defs.size() - 1)
+	var next := b.get_u8()
+	next_class = mini(next & 15, defs.size() - 1)
 	health = b.get_u16()
 	var spawn_yaw := b.get_u16() * TAU / 65536.0
 	respawn_tick = b.get_u32()
@@ -941,6 +987,7 @@ func _on_snapshot(b: StreamPeerBuffer) -> void:
 	if fresh:
 		spawn_count = spawns
 		class_index = cls
+		kit = Gear.unpack(code, defs, next >> 4)
 	if log != null:
 		if now_alive:
 			log.saw(tick, my_id, spawns, cls, _server_state.pos, _server_state.on_ground)
@@ -956,6 +1003,8 @@ func _on_snapshot(b: StreamPeerBuffer) -> void:
 	for i in b.get_u8():
 		var id := b.get_u8()
 		var f := b.get_u16()
+		if f != 0:
+			f |= b.get_u8() << Protocol.F_MORE_SHIFT
 		if not (f & Protocol.F_ALIVE):
 			if log != null:
 				log.saw_dead(tick, id)
@@ -967,7 +1016,7 @@ func _on_snapshot(b: StreamPeerBuffer) -> void:
 		var r_class := b.get_u8()
 		smp.tick = tick
 		smp.flags = f
-		smp.crouch = GameConst.crouch_amount(f >> Protocol.F_CROUCH_SHIFT)
+		smp.crouch = GameConst.crouch_amount((f >> Protocol.F_CROUCH_SHIFT) & Protocol.F_CROUCH_BITS)
 		smp.pos = Wire.get_place(b)
 		smp.vel = Wire.get_vel(b)
 		smp.yaw = b.get_u16() * TAU / 65536.0
@@ -976,18 +1025,18 @@ func _on_snapshot(b: StreamPeerBuffer) -> void:
 		if f & Protocol.F_CAR:
 			smp.car = Wire.get_place(b)
 			smp.car_yaw = b.get_u16() * TAU / 65536.0
-		if r_class < defs.size() and (roster.has(id) or _decoys.has(id)):
+		if Gear.class_of(r_class) < defs.size() and (roster.has(id) or _decoys.has(id)):
 			_remote(id).push(smp, r_spawn, r_class, hp)
 			if log != null:
-				log.saw(tick, id, r_spawn, r_class, smp.pos, (f & Protocol.F_GROUND) != 0)
+				log.saw(tick, id, r_spawn, Gear.class_of(r_class), smp.pos, (f & Protocol.F_GROUND) != 0)
 
 	for i in b.get_u8():
 		var shot := Shot.new()
 		shot.tick = tick
 		shot.shooter = b.get_u8()
 		var which := b.get_u8()
-		shot.class_index = which & 127
-		shot.slot = which >> 7
+		shot.class_index = Gear.class_of(which)
+		shot.gun = Gear.unpack(which, defs).weapon(Gear.slot_of(which))
 		shot.eye = Wire.get_place(b)
 		shot.yaw = b.get_u16() * TAU / 65536.0
 		shot.pitch = b.get_16() * (PI * 0.5) / 32767.0
@@ -1028,7 +1077,7 @@ func _reconcile(ack: int, force: bool) -> void:
 	state.copy_from(_server_state)
 	if known:
 		_states[ack & MASK].copy_from(_server_state)
-	var d := defs[class_index]
+	var d := kit
 	var from := maxi(ack + 1, seq - RING + 2)
 	for s in range(from, seq + 1):
 		var i := s & MASK
@@ -1065,7 +1114,7 @@ func _physics_process(_dt: float) -> void:
 	_prev_pos = state.pos
 	_my_car_before = state.car_pos
 	_my_car_yaw_before = state.car_yaw
-	var d := defs[class_index]
+	var d := kit
 	var tick := seq + tick_offset
 	if alive:
 		var was_grounded := state.on_ground
@@ -1085,7 +1134,7 @@ func _fill_cmd(c: PlayerCmd) -> void:
 	c.move_x = 0
 	c.move_y = 0
 	c.buttons = 0
-	c.set_view_tick(clock.view_tick())
+	c.set_view_tick(view_now())
 	if input_override.is_valid():
 		input_override.call(self, c)
 	elif controls_on and not typing:
@@ -1097,6 +1146,9 @@ func _fill_cmd(c: PlayerCmd) -> void:
 			if Input.is_action_pressed(pair[0]) or Input.is_action_just_pressed(pair[0]):
 				c.buttons |= pair[1]
 		_held_buttons(c, move)
+		if _put_away and state.holding:
+			c.buttons |= PlayerCmd.GRENADE
+	_put_away = false
 	if _want_pistol:
 		c.buttons |= PlayerCmd.PISTOL
 	var aim := _aim_angles()
@@ -1188,7 +1240,7 @@ func _predict_slams(d: ClassDef, c: PlayerCmd) -> void:
 		if absf(gap.y) > 1.5:
 			continue
 		gap.y = 0.0
-		if gap.length() < d.body_radius + defs[r.class_index].body_radius + 0.4 and (gap.length() < 0.3 or gap.normalized().dot(ahead) > -0.1):
+		if gap.length() < d.body_radius + r.kit.body_radius + 0.4 and (gap.length() < 0.3 or gap.normalized().dot(ahead) > -0.1):
 			_slammed[r.id] = true
 			_show_slam(r.shown_pos + Vector3(0, 1.1, 0), true)
 
@@ -1224,19 +1276,45 @@ func _on_blast(b: StreamPeerBuffer) -> void:
 	var at := b.get_u32()
 	var pos := Wire.get_vec3(b)
 	var radius := b.get_float()
-	if kind > 0:
-		# Our own: we already showed it, unless somebody else set it off.
-		if owner == my_id and shot != 0 and kind != 3 and _booms.has(shot):
-			return
-		if kind == 3:
-			grenades.blew_up(shot)
-		if kind == 2 and owner != my_id:
-			_bangs.append([at, pos, radius]) # together with the shot, which shows a moment later
-		else:
-			_show_explosion(pos, radius)
-	else:
+	if kind == Protocol.Bang.CAR_BROKE:
 		effects.fizzle(pos)
 		Sfx.play_at("car_break", pos, 0.0, 1.0, 0.08)
+		return
+	if kind in [Protocol.Bang.CAR, Protocol.Bang.HELLFIRE]:
+		# Our own: we already showed it, unless somebody else set it off.
+		if owner == my_id and shot != 0 and _booms.has(shot):
+			return
+	elif kind == Protocol.Bang.CLAYMORE:
+		mines.gone(shot)
+	elif grenades.blew_up(shot, pos):
+		return
+	# Bullets and rounds of others show a moment later, so what they do has to wait for them.
+	var waits := owner != my_id and kind in [Protocol.Bang.HELLFIRE, Protocol.Bang.SHELL, Protocol.Bang.BOTTLE]
+	if waits and not (alive and pos.distance_to(state.pos) < radius + 0.5):
+		_bangs.append([at, pos, radius, kind, owner])
+	else:
+		_show_bang(kind, pos, radius, owner)
+
+
+func _show_bang(kind: int, pos: Vector3, radius: float, owner: int) -> void:
+	match kind:
+		Protocol.Bang.CONCUSSION:
+			effects.concussion(pos, radius)
+			Sfx.play_at("concussion", pos, 6.0, 1.0, 0.05)
+			_shake = minf(_shake + 0.5 * clampf(1.6 - camera.global_position.distance_to(pos) / radius, 0.0, 1.0), 1.0)
+		Protocol.Bang.PING:
+			effects.ping(pos, radius, GameConst.team_color(roster[owner].team) if roster.has(owner) else Color.WHITE)
+			Sfx.play_at("ping", pos, 4.0, 1.0, 0.0)
+		Protocol.Bang.BOTTLE:
+			effects.bottle(pos)
+			Sfx.play_at("bottle", pos, 2.0, 1.0, 0.06)
+		_:
+			_show_explosion(pos, radius)
+
+
+## One of our own rounds or bottles hit something. The server says so too, a moment later.
+func _on_burst_here(g: Grenade) -> void:
+	_show_bang(Protocol.Bang.SHELL if g.kind == GrenadeDef.Kind.SHELL else Protocol.Bang.BOTTLE, g.pos, g.def.radius, my_id)
 
 
 func say_chat(text: String, team_only: bool) -> void:
@@ -1281,6 +1359,7 @@ func _on_grenade(b: StreamPeerBuffer) -> void:
 	var g := Grenade.new()
 	g.id = b.get_u16()
 	g.owner = b.get_u8()
+	var kind := b.get_u8()
 	g.seq = b.get_u32()
 	g.thrown_at = b.get_u32()
 	g.fuse = b.get_u16()
@@ -1289,17 +1368,47 @@ func _on_grenade(b: StreamPeerBuffer) -> void:
 	g.vel = Wire.get_vec3(b).limit_length(80.0)
 	if not roster.has(g.owner):
 		return
+	var fuse := g.fuse
+	g.set_def(_thrown_def(kind))
+	g.fuse = fuse
 	g.team = roster[g.owner].team
 	grenades.on_thrown(g, my_id, GameConst.team_color(g.team))
-	if g.owner != my_id and remotes.has(g.owner):
-		remotes[g.owner].throw((g.thrown_at - clock.view_tick()) * GameConst.DT)
+	if g.owner != my_id and remotes.has(g.owner) and kind != GrenadeDef.Kind.SHELL:
+		remotes[g.owner].throw((g.thrown_at - view_now()) * GameConst.DT, g.def.model)
+
+
+## The numbers of something that somebody threw or shot.
+func _thrown_def(kind: int) -> GrenadeDef:
+	for d in defs:
+		if d.ability_throws != null and d.ability_throws.kind == kind:
+			return d.ability_throws
+		for w in d.primaries + d.secondaries:
+			if w.shell != null and w.shell.kind == kind:
+				return w.shell
+		for n in d.grenades:
+			if n.kind == kind:
+				return n
+	return defs[0].grenades[0]
+
+
+## Somebody put down a claymore.
+func _on_mine(b: StreamPeerBuffer) -> void:
+	var id := b.get_u16()
+	var owner := b.get_u8()
+	var team := b.get_u8() & 1
+	var since := b.get_u32()
+	var ticks := b.get_u16()
+	var at := Wire.get_vec3(b)
+	var q := Quaternion(b.get_float(), b.get_float(), b.get_float(), b.get_float())
+	if q.is_finite() and absf(q.length() - 1.0) < 0.01:
+		mines.on_placed(id, Transform3D(Basis(q.normalized()), at), team, since, ticks, _thrown_def(GrenadeDef.Kind.CLAYMORE).reach, owner == my_id)
 
 
 func _on_door(b: StreamPeerBuffer) -> void:
 	var id := b.get_u16()
 	var what := b.get_u8()
 	var tick := b.get_u32()
-	doors.on_message(id, what & 127, -1.0 if (what & 128) else 1.0, tick)
+	doors.on_message(id, what & 31, -1.0 if (what & 128) else 1.0, tick, (what & 64) != 0, (what & 32) != 0)
 
 
 func _on_decoy(b: StreamPeerBuffer) -> void:
@@ -1335,15 +1444,21 @@ func _on_slam(b: StreamPeerBuffer) -> void:
 
 ## True while James looks through his scope or red dot during Hellfire, which shows body heat.
 func infrared_on() -> bool:
-	if not alive or state.ability_t <= 0 or defs[class_index].ability_type != ClassDef.Ability.HELLFIRE:
+	if not alive or state.ability_t <= 0 or kit.ability_type != ClassDef.Ability.HELLFIRE:
 		return false
 	return scoped() or not _infrared_glass().is_empty()
+
+
+## The moment of the match that is on screen. Never far ahead of the host's last word: if the host's
+## PC freezes for a while, everything waits here too, instead of being over already.
+func view_now() -> float:
+	return minf(clock.view_tick(), _last_snapshot + 12.0) if clock.ready else 0.0
 
 
 ## The part of the screen that is infrared with a red dot sight: only what is behind its glass.
 ## Empty with a scope, where everything is.
 func _infrared_glass() -> PackedVector2Array:
-	var g := defs[class_index].weapon(state.slot)
+	var g := kit.weapon(state.slot)
 	if scoped() or not g.scope or state.car_on or state.aim_amount(g) < 0.55:
 		return PackedVector2Array()
 	return view_model.glass_on_screen()
@@ -1353,7 +1468,7 @@ func _infrared_glass() -> PackedVector2Array:
 func scoped() -> bool:
 	if not alive or state.car_on:
 		return false
-	var g := defs[class_index].weapon(state.slot)
+	var g := kit.weapon(state.slot)
 	return g.scope and Sights.kind(g.model, MySights.of(g.model)) == Sights.Kind.SCOPE and state.aim_amount(g) > 0.9
 
 
@@ -1393,7 +1508,6 @@ func _react(c: PlayerCmd, d: ClassDef) -> void:
 		view_model.land(ev.landed)
 		Sfx.play("land", clampf(-16.0 + ev.landed, -12.0, -2.0), 1.0, 0.05)
 	if ev.switched:
-		_show_gun()
 		view_model.raise(g.draw_time)
 		_aim_on = false
 		Sfx.play("switch", -10.0, 1.0, 0.03)
@@ -1402,14 +1516,25 @@ func _react(c: PlayerCmd, d: ClassDef) -> void:
 			Sfx.play("switch", -14.0, 1.1, 0.03)
 		else:
 			view_model.reload(g.reload_time)
-			Sfx.play("reload", -7.0, 1.9 / maxf(g.reload_time, 0.3) if g.reload_time < 1.7 else 1.0)
+			if WeaponModel.FOLDS.has(g.model):
+				Sfx.play("break_open" if g.model != "revolver" else "cylinder_open", -6.0, 1.0, 0.03)
+			else:
+				Sfx.play("reload", -7.0, 1.9 / maxf(g.reload_time, 0.3) if g.reload_time < 1.7 else 1.0)
+	if state.reload_t > 0 and WeaponModel.FOLDS.has(g.model): # the rounds go in at about two thirds
+		if state.reload_t == roundi(g.reload_ticks() * 0.34):
+			Sfx.play("shell_in", -5.0, 0.85 if g.model != "revolver" else 1.3, 0.04)
 	if ev.shell_in:
 		Sfx.play("shell_in", -6.0, 1.0, 0.05)
 	if ev.pumped:
 		view_model.pump(g.close_ticks(true) * GameConst.DT)
 		Sfx.play("pump", -5.0, 1.0, 0.03)
 	if ev.reload_finished and not g.one_at_a_time:
-		Sfx.play("reload_done", -7.0)
+		if WeaponModel.FOLDS.has(g.model):
+			Sfx.play("break_close" if g.model != "revolver" else "cylinder_close", -5.0, 1.0, 0.03)
+		else:
+			Sfx.play("reload_done", -7.0)
+	if ev.refilled:
+		Sfx.play("shell_in", -5.0, 0.9)
 	if ev.dry_fire:
 		Sfx.play("dry", -10.0)
 	if ev.ability_denied:
@@ -1418,19 +1543,39 @@ func _react(c: PlayerCmd, d: ClassDef) -> void:
 	if ev.no_grenade:
 		no_grenade.emit()
 		Sfx.play("denied", -10.0)
+	if ev.no_spot:
+		no_spot.emit()
+		Sfx.play("denied", -10.0)
+	if ev.grenade_back:
+		Sfx.play("grenade_back", -14.0)
+	if state.holding != _held:
+		_held = state.holding
+		_aim_on = false
+		_show_gun()
+		view_model.raise(0.25 if _held else g.draw_time)
+		Sfx.play("switch", -10.0, 1.15 if _held else 1.0, 0.03)
+	elif ev.switched:
+		_show_gun()
+	if ev.mine_placed:
+		mines.place_mine(ev.mine_at, my_team(), seq + tick_offset, d.grenade.fuse_ticks(), d.grenade.reach)
+		view_model.raise(Loadout.PLACE_TICKS * GameConst.DT + 0.1)
+		Sfx.play("mine_place", -4.0, 1.0, 0.04)
 	if ev.throw_started:
-		view_model.throw(Loadout.THROW_TICKS * GameConst.DT)
-		Sfx.play("grenade_pin", -9.0, 1.0, 0.04)
+		var what := d.ability_throws if state.throws_special else d.grenade
+		view_model.throw(Loadout.THROW_TICKS * GameConst.DT, what.model)
+		Sfx.play("grenade_pin" if not state.throws_special else "ignite", -9.0 if not state.throws_special else -4.0, 1.0, 0.04)
 		if _my_body != null:
-			_my_body.throw((Loadout.THROW_TICKS - Loadout.THROW_LEAVES) * GameConst.DT)
+			_my_body.throw((Loadout.THROW_TICKS - Loadout.THROW_LEAVES) * GameConst.DT, what.model)
 	if ev.thrown:
-		var n := Grenade.throw(state, c, d.grenade, world, c.view_tick())
-		n.owner = my_id
-		n.team = my_team()
-		n.seq = seq
-		grenades.throw_mine(n, GameConst.team_color(my_team()))
+		_throw_mine(c, d.ability_throws if state.throws_special else d.grenade, c.aim_dir())
 		Sfx.play("throw", -7.0, 1.0, 0.06)
-	if ev.fired:
+	if ev.fired and g.kind == WeaponDef.Kind.SWING:
+		view_model.fire(0.0, g.fire_interval)
+		if _my_body != null:
+			_my_body.fire()
+		Sfx.play("bat_swing", -5.0, 1.0, 0.06)
+		_swing_here(c, g)
+	elif ev.fired:
 		# The aim climbs a little with every shot, and wanders sideways in a long burst: first
 		# one way, then back the other way. A gun keeps its habits, so you can learn them.
 		var steady := lerpf(1.0, 0.72, GameConst.crouch_amount(state.crouch))
@@ -1439,14 +1584,17 @@ func _react(c: PlayerCmd, d: ClassDef) -> void:
 		_burst += 1
 		_since_shot = 0.0
 		view_model.fire(g.kick_up, g.fire_interval)
-		if view_model.visible:
-			if g.model in ["shotgun", "sniper"]:
+		if view_model.visible and g.model not in WeaponModel.NO_SHELLS:
+			if view_model.weapon.pump != null or view_model.weapon.bolt != null:
 				_late_shell = minf(g.fire_interval * 0.4, 0.4)
 			else:
-				effects.shell(view_model.shell_position(), camera.global_basis.x, false)
+				effects.shell(view_model.shell_position(), camera.global_basis.x, view_model.weapon.kind() == "shotgun")
 		effects.flash(state.eye() - camera.global_basis.z * 0.7, Color(1.0, 0.78, 0.45), 1.3, 5.0, 0.05)
 		Sfx.play("shot_" + g.model, -5.0, 1.0, 0.03)
-		_draw_bullets(my_id, my_team(), state.eye(), c.yaw(), c.pitch(), Ballistics.shot_seed(my_id, seq), ev.spread, g, _my_muzzle(), c.view_tick())
+		if g.kind == WeaponDef.Kind.LAUNCH:
+			_throw_mine(c, g.shell, Ballistics.directions(c.yaw(), c.pitch(), Ballistics.shot_seed(my_id, seq), ev.spread, 1)[0])
+		else:
+			_draw_bullets(my_id, my_team(), state.eye(), c.yaw(), c.pitch(), Ballistics.shot_seed(my_id, seq), ev.spread, g, _my_muzzle(), c.view_tick())
 	if ev.slid:
 		Sfx.play("slide", -12.0, 1.0, 0.08)
 	if ev.charge_started:
@@ -1475,6 +1623,44 @@ func _react(c: PlayerCmd, d: ClassDef) -> void:
 		_switch_view()
 
 
+## Our own grenade or round flies on this screen without waiting for the server.
+func _throw_mine(c: PlayerCmd, d: GrenadeDef, way: Vector3) -> void:
+	var n := Grenade.throw(state, c, d, world, c.view_tick(), way)
+	n.owner = my_id
+	n.team = my_team()
+	n.seq = seq
+	grenades.throw_mine(n, GameConst.team_color(my_team()))
+
+
+## The bat on our own screen: what it hits makes a sound right away.
+func _swing_here(c: PlayerCmd, g: WeaponDef) -> void:
+	var eye := state.eye()
+	var look := Basis(Vector3.UP, c.yaw()) * Basis(Vector3.RIGHT, c.pitch())
+	var view := c.view_tick()
+	for turn: float in [0.0, 0.12, -0.12, 0.28, -0.28, 0.45, -0.45]:
+		for up: float in [0.0, -0.18]:
+			var dir := look * (Basis(Vector3.UP, turn) * Vector3(0.0, sin(up), -cos(up)))
+			for r: RemotePlayer in remotes.values():
+				if r.team == my_team() or r.class_index < 0 or not r.has_position(view):
+					continue
+				var t := Ballistics.ray_player(eye, dir, r.pos_at(view), r.kit, r.crouch_at(view))
+				if t < g.max_range and not world.ray(eye, eye + dir * maxf(t - 0.02, 0.01), view):
+					effects.body_hit(eye + dir * t, dir, r.team)
+					Sfx.play("bat_hit", -2.0, 1.0, 0.06)
+					_shake = minf(_shake + 0.3, 1.0)
+					if not (r.shown_flags & Protocol.F_PROTECTED) and phase == Protocol.Phase.PLAYING:
+						_early[seq] = true
+						hit.emit(0, 0, Vector3.ZERO, true)
+					return
+	var ahead := look * Vector3.FORWARD
+	if world.ray(eye, eye + ahead * g.max_range, view):
+		var surface := MapSolids.Surface.GLASS as int if world.ray_pane != 0 else map.surface_at(world.ray_body, world.ray_part)
+		var spot := world.ray_pos
+		effects.impact(spot, world.ray_normal, surface, false, true)
+		if world.ray_pane == 0:
+			Sfx.play_at("hit_wood" if surface == MapSolids.Surface.WOOD else "bat_wall", spot, -4.0, 1.0, 0.1)
+
+
 func _my_muzzle() -> Vector3:
 	if view_model.visible:
 		return view_model.muzzle_position()
@@ -1492,8 +1678,8 @@ func _draw_bullets(shooter: int, shooter_team: int, eye: Vector3, p_yaw: float, 
 	var glass := false
 	var fire := false ## James's Hellfire
 	if shooter == my_id:
-		fire = Loadout.bullets_explode(state, defs[class_index])
-		if Loadout.bullets_bend(state, defs[class_index]):
+		fire = Loadout.bullets_explode(state, kit)
+		if Loadout.bullets_bend(state, kit):
 			dirs[0] = _bend(eye, dirs[0], g, view)
 	elif remotes.has(shooter):
 		fire = g.scope and (remotes[shooter].shown_flags & Protocol.F_HELLFIRE) != 0
@@ -1506,6 +1692,8 @@ func _draw_bullets(shooter: int, shooter_team: int, eye: Vector3, p_yaw: float, 
 		var normal := world.ray_normal
 		var door := world.ray_door
 		var pane := world.ray_pane
+		if door != 0 and world.get_door(door).glass:
+			pane = -door
 		var surface := MapSolids.Surface.GLASS as int if pane != 0 else (map.surface_at(world.ray_body, world.ray_part) if solid else 0)
 		var reach := eye.distance_to(stop)
 		var who: RemotePlayer = null
@@ -1514,7 +1702,7 @@ func _draw_bullets(shooter: int, shooter_team: int, eye: Vector3, p_yaw: float, 
 		for r: RemotePlayer in remotes.values():
 			if r.id == shooter or r.team == shooter_team or r.class_index < 0 or not r.has_position(view):
 				continue
-			var t := Ballistics.ray_player(eye, dir, r.pos_at(view), defs[r.class_index], r.crouch_at(view))
+			var t := Ballistics.ray_player(eye, dir, r.pos_at(view), r.kit, r.crouch_at(view))
 			if t < reach:
 				reach = t
 				who = r
@@ -1526,13 +1714,13 @@ func _draw_bullets(shooter: int, shooter_team: int, eye: Vector3, p_yaw: float, 
 					who = null
 					car_spot = eye + dir * t
 		if shooter != my_id and shooter_team != my_team() and alive:
-			reach = minf(reach, Ballistics.ray_player(eye, dir, state.pos, defs[class_index], GameConst.crouch_amount(state.crouch)))
+			reach = minf(reach, Ballistics.ray_player(eye, dir, state.pos, kit, GameConst.crouch_amount(state.crouch)))
 		var end := eye + dir * reach
 		if not many or n % 4 == 0:
 			effects.tracer(muzzle, end, g.scope, many, fire)
 		if fire and shooter == my_id and (solid or who != null or car_spot != Vector3.INF):
 			_showed_boom()
-			_show_explosion(end - dir * 0.08, defs[class_index].ability_range)
+			_show_explosion(end - dir * 0.08, kit.ability_range)
 		if car_spot != Vector3.INF:
 			effects.impact(car_spot, -dir, MapSolids.Surface.METAL, not many)
 		elif who != null:
@@ -1544,7 +1732,7 @@ func _draw_bullets(shooter: int, shooter_team: int, eye: Vector3, p_yaw: float, 
 				if head and g.headshot_multiplier > 1.0:
 					to_head[who.id] = int(to_head.get(who.id, 0)) + 1
 		elif solid and end.is_equal_approx(stop):
-			effects.impact(end, normal, surface, not many or n % 5 == 0, door != 0, pane)
+			effects.impact(end, normal, surface, not many or n % 5 == 0, door != 0, maxi(pane, 0))
 			if pane != 0:
 				if not glass:
 					glass = true
@@ -1577,9 +1765,9 @@ func _bend(eye: Vector3, dir: Vector3, g: WeaponDef, view: float) -> Vector3:
 	for r: RemotePlayer in remotes.values():
 		if r.team != my_team() and r.class_index >= 0 and not _decoys.has(r.id) and r.has_position(view):
 			feet.append(r.pos_at(view))
-			sizes.append(defs[r.class_index])
+			sizes.append(r.kit)
 			downs.append(r.crouch_at(view))
-	var d := defs[class_index]
+	var d := kit
 	return Ballistics.bend(eye, dir, reach, feet, sizes, downs, d.homing_body, d.homing_head, solid)
 
 
@@ -1607,6 +1795,9 @@ func _on_hit(b: StreamPeerBuffer) -> void:
 			kill_confirmed.emit(roster[victim].name)
 	elif flags & Protocol.HIT_BLOCKED:
 		Sfx.play("blocked", -8.0)
+	elif flags & Protocol.HIT_FIRE:
+		if Settings.flag("hit_sound"):
+			Sfx.play("hit", -17.0, 0.8, 0.05)
 	elif not early and Settings.flag("hit_sound"):
 		Sfx.play("hit_head" if flags & Protocol.HIT_HEAD else "hit", -6.0, 1.0, 0.02)
 
@@ -1617,7 +1808,7 @@ func _number_spot(victim: int, spot: Vector3) -> Vector3:
 	if remotes.has(victim):
 		var r := remotes[victim]
 		if r.class_index >= 0 and Vector2(r.shown_pos.x - spot.x, r.shown_pos.z - spot.z).length() < 3.0:
-			spot.y = maxf(spot.y, r.shown_pos.y + defs[r.class_index].height(r.shown_crouch))
+			spot.y = maxf(spot.y, r.shown_pos.y + r.kit.height(r.shown_crouch))
 			return spot + Vector3(0, 0.3, 0)
 	return spot + Vector3(0, 0.6, 0)
 
@@ -1625,10 +1816,14 @@ func _number_spot(victim: int, spot: Vector3) -> Vector3:
 func _on_hurt(b: StreamPeerBuffer) -> void:
 	b.get_u8()
 	var amount := b.get_u16()
+	var cause := b.get_u8()
 	var from := Wire.get_vec3(b)
+	hurt.emit(amount, from, cause)
+	if cause == Protocol.Kill.FIRE:
+		Sfx.play("sizzle", -8.0, 1.0, 0.1)
+		return
 	_shake = minf(_shake + amount / 160.0, 1.0)
 	_punch.x -= deg_to_rad(minf(amount * 0.04, 2.0))
-	hurt.emit(amount, from)
 	Sfx.play("hurt", clampf(-14.0 + amount * 0.12, -12.0, -3.0), 1.0, 0.08)
 
 
@@ -1647,7 +1842,10 @@ func _on_spawn(spawn_yaw: float) -> void:
 	_sprint_on = false
 	_crouch_on = false
 	_want_pistol = false
+	_put_away = false
+	_held = false
 	_driving = false
+	dazed = 0.0
 	if _my_car != null:
 		_my_car.visible = false
 		_my_car.silence()
@@ -1661,6 +1859,7 @@ func _on_my_death(killer: int, cause: int, killer_class: int) -> void:
 	if not alive:
 		return
 	alive = false
+	dazed = 0.0
 	if _driving:
 		yaw = _body_look.x
 		pitch = _body_look.y
@@ -1686,12 +1885,12 @@ func _show_my_body(dt: float, f: float) -> void:
 		_my_body.visible = there
 	if not there:
 		return
-	var key := [class_index, my_team(), my_look(), my_number(), MySights.all()]
+	var key := [class_index, kit, my_team(), my_look(), my_number(), MySights.all()]
 	if _my_body == null or key != _my_body_key:
 		if _my_body != null:
 			_my_body.queue_free()
 		_my_body_key = key
-		_my_body = CharacterModel.create(class_index, defs[class_index], my_team(), my_look(), my_number(), MySights.all())
+		_my_body = CharacterModel.create(class_index, kit, my_team(), my_look(), my_number(), MySights.all())
 		_my_body.set_shadow_only(true)
 		add_child(_my_body)
 	_my_body.position = _prev_pos.lerp(state.pos, f) + _smooth + Vector3(0, _step_smooth, 0)
@@ -1740,7 +1939,7 @@ func _draw_shade() -> void:
 func _leave_my_body() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
-	var body := CharacterModel.create(class_index, defs[class_index], my_team(), my_look(), my_number(), MySights.all())
+	var body := CharacterModel.create(class_index, kit, my_team(), my_look(), my_number(), MySights.all())
 	add_child(body)
 	body.position = state.pos
 	body.rotation.y = yaw
@@ -1766,7 +1965,7 @@ func _on_death(b: StreamPeerBuffer) -> void:
 	var how := b.get_u8()
 	var victim_class := b.get_u8()
 	if log != null:
-		log.death(victim, victim_class, killer, killer_class, cause, how, Wire.get_place(b), pos)
+		log.death(victim, victim_class, killer, Gear.class_of(killer_class), cause, how, Wire.get_place(b), pos)
 		if victim == my_id and Time.get_ticks_msec() - _log_saved_at > 60000:
 			_save_log() # now and then while we wait for the respawn, in case the game gets cut off
 	if victim == my_id:
@@ -1875,10 +2074,10 @@ func _process(dt: float) -> void:
 	_poll()
 	if status != Status.PLAYING:
 		return
-	var turn := deg_to_rad(defs[class_index].ability_turn)
+	var turn := deg_to_rad(kit.ability_turn)
 	_turn_left = turn * dt + minf(_turn_left, turn * 0.02)
 	_look(dt)
-	var view := clock.view_tick() if clock.ready else 0.0
+	var view := view_now()
 	infrared = infrared_on()
 	glass = _infrared_glass() if infrared else PackedVector2Array()
 	for r: RemotePlayer in remotes.values():
@@ -1905,7 +2104,7 @@ func _process(dt: float) -> void:
 		_play_shot(_shots.pop_front(), view)
 	while not _bangs.is_empty() and float(_bangs[0][0]) <= view:
 		var bang: Array = _bangs.pop_front()
-		_show_explosion(bang[1], bang[2])
+		_show_bang(bang[3], bang[1], bang[2], bang[4])
 	var f := Engine.get_physics_interpolation_fraction()
 	if _driving and _my_car != null:
 		_my_car.place(_my_car_before.lerp(state.car_pos, f), lerp_angle(_my_car_yaw_before, state.car_yaw, f))
@@ -1918,10 +2117,14 @@ func _process(dt: float) -> void:
 		pack.position.y = 0.13 + sin(ViewClock.now() * 2.2 + pack.global_position.x) * 0.03
 	_show_drops(dt, view)
 	grenades.update(dt, view, f)
+	mines.update(dt, view, seq + tick_offset)
+	fires.update(dt, view)
+	_show_outline(f)
+	_feel_dazed(dt)
 	if _late_shell > 0.0:
 		_late_shell -= dt
 		if _late_shell <= 0.0 and alive and view_model.visible:
-			effects.shell(view_model.shell_position(), camera.global_basis.x, defs[class_index].primary.model == "shotgun")
+			effects.shell(view_model.shell_position(), camera.global_basis.x, kit.primary.model == "shotgun")
 	_update_camera(dt, f)
 	_show_my_body(dt, f)
 	_draw_shade()
@@ -1930,6 +2133,28 @@ func _process(dt: float) -> void:
 	_find_aim_target(view)
 	_hear_street(dt)
 	_hear_static(dt)
+
+
+## Where the claymore in our hands would go.
+func _show_outline(f: float) -> void:
+	if not alive or not state.holding:
+		mines.show_ghost(false)
+		return
+	var eye := _prev_pos.lerp(state.pos, f) + Vector3(0, GameConst.eye_height(state.crouch), 0)
+	var aim := _aim_angles()
+	var good := Claymore.find_from(eye, aim.x, PlayerCmd.dir_from_angles(aim.x, aim.y), world, seq + tick_offset)
+	mines.show_ghost(true, Claymore.at, good)
+
+
+## Blurry eyes and ringing ears after a concussion grenade. The picture is up to HudCanvas.
+func _feel_dazed(dt: float) -> void:
+	dazed = maxf(dazed - dt, 0.0)
+	Sfx.muffle(daze_strength())
+
+
+## 1 = can hardly see or hear anything, 0 = fine again.
+func daze_strength() -> float:
+	return smoothstep(0.0, 1.1, dazed) if alive else 0.0
 
 
 ## Footsteps sound like whatever is underfoot.
@@ -1948,6 +2173,7 @@ func _hear_static(dt: float) -> void:
 		if lost <= 0.0:
 			return
 		_hiss = AudioStreamPlayer.new()
+		_hiss.bus = Sfx.world_bus()
 		_hiss.stream = Sfx.looping("static")
 		_hiss.volume_db = -50.0
 		add_child(_hiss)
@@ -1963,6 +2189,7 @@ func _hear_static(dt: float) -> void:
 func _hear_street(dt: float) -> void:
 	if _street == null:
 		_street = AudioStreamPlayer.new()
+		_street.bus = Sfx.world_bus()
 		_street.stream = Sfx.looping("street")
 		_street.volume_db = -50.0
 		add_child(_street)
@@ -1978,7 +2205,7 @@ func _hear_street(dt: float) -> void:
 
 
 func _play_shot(s: Shot, view: float) -> void:
-	var g := defs[s.class_index].weapon(s.slot)
+	var g := s.gun
 	var from := s.eye
 	var team := 0
 	if remotes.has(s.shooter):
@@ -1990,11 +2217,16 @@ func _play_shot(s: Shot, view: float) -> void:
 			from = r.muzzle()
 	elif roster.has(s.shooter):
 		team = roster[s.shooter].team
+	if g.kind == WeaponDef.Kind.SWING:
+		Sfx.play_at("bat_swing", from, 0.0, 1.0, 0.06)
+		return
 	Sfx.play_at("shot_" + g.model, from, 2.0, 1.0, 0.04)
 	var dir := PlayerCmd.dir_from_angles(s.yaw, s.pitch)
 	effects.muzzle_flash(from, dir, g.pellets > 1 or g.scope)
-	if camera.global_position.distance_squared_to(from) < 400.0:
-		effects.shell(from - dir * 0.5, Vector3(-dir.z, 0, dir.x), g.model == "shotgun")
+	if g.kind == WeaponDef.Kind.LAUNCH:
+		return
+	if camera.global_position.distance_squared_to(from) < 400.0 and g.model not in WeaponModel.NO_SHELLS:
+		effects.shell(from - dir * 0.5, Vector3(-dir.z, 0, dir.x), g.pellets > 1)
 	_draw_bullets(s.shooter, team, s.eye, s.yaw, s.pitch, s.shot_id, s.spread, g, from, view)
 
 
@@ -2008,8 +2240,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			var move: Vector2 = (event as InputEventMouseMotion).screen_relative
 			_turn(-move.x * speed, -move.y * speed * (-1.0 if Settings.flag("invert_y") else 1.0))
 	elif event.is_action_pressed("weapon_1"):
+		_put_away = not _want_pistol
 		_want_pistol = false
 	elif event.is_action_pressed("weapon_2"):
+		_put_away = _want_pistol
 		_want_pistol = true
 	elif event.is_action_pressed("swap_gun"):
 		_want_pistol = not _want_pistol
@@ -2020,7 +2254,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _zoom_factor() -> float:
 	if state.car_on:
 		return 0.8
-	var g := defs[class_index].weapon(state.slot)
+	var g := kit.weapon(state.slot)
 	var up := state.aim_amount(g)
 	if up <= 0.0:
 		return 1.0
@@ -2029,7 +2263,7 @@ func _zoom_factor() -> float:
 
 
 func _turn(by_yaw: float, by_pitch: float) -> void:
-	if alive and state.charging and defs[class_index].ability_turn > 0.0:
+	if alive and state.charging and kit.ability_turn > 0.0:
 		# The view can't turn any faster than Bob himself does.
 		by_yaw = clampf(by_yaw, -_turn_left, _turn_left)
 		_turn_left -= absf(by_yaw)
@@ -2048,7 +2282,7 @@ func _turn(by_yaw: float, by_pitch: float) -> void:
 ## and it settles back.
 func _settle_kick(dt: float) -> void:
 	_since_shot += dt
-	var g := defs[class_index].weapon(state.slot)
+	var g := kit.weapon(state.slot)
 	var shooting := _since_shot < minf(g.fire_interval, 0.2) + 0.07
 	if not shooting:
 		_burst = 0
@@ -2092,8 +2326,7 @@ func _update_camera(dt: float, f: float) -> void:
 	_punch *= exp(-13.0 * dt)
 	_settle_kick(dt)
 	_shake = move_toward(_shake, 0.0, dt * 1.8)
-	var d := defs[class_index]
-	var g := d.weapon(state.slot)
+	var g := kit.weapon(state.slot)
 	var up := smoothstep(0.0, 1.0, state.aim_amount(g)) if alive else 0.0
 	var want := Settings.num("fov")
 	if alive and state.car_on:
@@ -2174,7 +2407,7 @@ func _find_aim_target(view: float) -> void:
 	for r: RemotePlayer in remotes.values():
 		if not r.shown or r.class_index < 0 or r.team == my_team():
 			continue
-		var d := defs[r.class_index]
+		var d := r.kit
 		var tall := d.height(r.shown_crouch)
 		var to := r.shown_pos + Vector3(0, tall * 0.55, 0) - eye
 		var along := to.dot(dir)

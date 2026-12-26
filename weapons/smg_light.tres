@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="WeaponDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/shared/weapon_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+model = "smg_light"
+display_name = "Light SMG"
+damage = 22.0
+headshot_multiplier = 1.5
+pellets = 1
+max_range = 120.0
+falloff = 0.4
+automatic = true
+fire_interval = 0.05
+magazine = 40
+reload_time = 1.7
+draw_time = 0.3
+hip_spread = 2.3
+aim_spread = 0.75
+bloom = 0.08
+bloom_limit = 1.2
+aim_time = 0.13
+aim_fov = 74.0
+aim_speed = 0.8
+scope = false
+kick_up = 0.25
+kick_side = 0.14
+window_shots = 6

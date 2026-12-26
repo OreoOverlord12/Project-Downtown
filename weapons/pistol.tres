@@ -6,7 +6,7 @@
 script = ExtResource("1")
 model = "pistol"
 display_name = "Pistol"
-damage = 38.0
+damage = 35.0
 headshot_multiplier = 2.0
 pellets = 1
 max_range = 120.0

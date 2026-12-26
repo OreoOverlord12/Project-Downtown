@@ -16,6 +16,7 @@ const DEFAULTS := {
 	"look": -1, ## skin color and age, -1 = pick one on the first start
 	"number": -1, ## on the shirt, -1 = pick one on the first start
 	"sights": {}, ## what is on which gun, see Sights
+	"gear": {}, ## which guns and grenade, see MyGear
 	"rules": RULES,
 	"news_seen": "", ## the version whose "What's new" was last closed
 	"join_address": "",

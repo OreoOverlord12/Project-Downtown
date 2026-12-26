@@ -4,7 +4,7 @@ extends RefCounted
 ## Anything in here must be the same on both sides, so change it and re-export for everyone.
 
 ## Bump this whenever the network messages change, so old and new versions refuse to mix.
-const PROTOCOL_VERSION := 12
+const PROTOCOL_VERSION := 13
 const LOOKS := 12 ## six skin colors, younger and older
 
 const TICK_RATE := 60
@@ -53,6 +53,7 @@ const SLIDE_TICKS := 60 ## how long a slide lasts
 const SLIDE_BOOST := 1.18 ## how fast it starts, as a fraction of sprinting speed
 const SLIDE_PAUSE := 45 ## ticks after it until the next one
 const SLIDE_LEAST := 14 ## ticks; letting go of crouch ends it early, but not earlier than this
+const TAPER_TICKS := 26 ## after letting go of sprint, the speed fades this long, and sliding still works
 const SLIDE_STEER := 0.012 ## how far it can be steered per tick, in radians (about 40 degrees a second)
 
 # --- Accuracy (multiplied with each gun's own spread) ---
@@ -71,9 +72,13 @@ const LAYER_CLIP := 4
 const LAYER_NO_TEAM: Array[int] = [8, 16]
 ## Window glass: stops people and bullets until it breaks, but not sight.
 const LAYER_GLASS := 32
+## Glass doors: the same, but people push through them like through any other door.
+const LAYER_GLASS_DOOR := 64
 
 # --- Match ---
 const RESPAWN_TICKS := 240
+## Dying doesn't reset a special: what's left of its cooldown goes on in the next life, minus this.
+const DEATH_DISCOUNT := 300
 const SPAWN_PROTECT_TICKS := 120
 const MATCH_END_TICKS := 720
 const HEALTH_PACK_TICKS := 900
@@ -130,6 +135,7 @@ static func class_paths() -> Array[String]:
 		"res://classes/bob.tres",
 		"res://classes/tucker.tres",
 		"res://classes/james.tres",
+		"res://classes/carl.tres",
 	]
 
 

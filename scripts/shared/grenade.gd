@@ -1,10 +1,10 @@
 class_name Grenade
 extends RefCounted
-## A grenade on its way. Where it goes only depends on how it was thrown, so the server just has
-## to tell everybody that it was thrown and when it blows up. Each game works out the rest itself.
+## Something thrown or shot that flies in an arc: grenades, Carl's Molotov, the round of his
+## launcher. Where it goes only depends on how it was thrown, so the server just has to tell
+## everybody that it was thrown and when it blows up. Each game works out the rest itself.
 
 const RADIUS := 0.06
-const GRAVITY := 17.0
 const LOB := 2.6 ## thrown a little higher than where you look
 const CARRY := 0.6 ## how much of your own speed goes into the throw
 
@@ -18,37 +18,58 @@ var before := Vector3.ZERO ## one tick earlier, to draw it in between
 var vel := Vector3.ZERO
 var age := 0
 var fuse := 150
+var kind := GrenadeDef.Kind.NORMAL
+var gravity := 17.0
+var bursts := false ## goes off when it touches something
+var burst := false ## it just did
+var wall := Vector3.UP ## the way that spot faces
 var resting := false
+var def: GrenadeDef
+var late := 0.0 ## on the server: how many ticks behind the thrower saw everybody else
+var touched := 0 ## on the server: the player it hit
 var bump := 0.0 ## how hard it hit something this tick, for the sound
 
 
-## Leaves the hand of somebody who looks where "c" says.
-static func throw(s: PlayerState, c: PlayerCmd, g: GrenadeDef, w: SimWorld, tick: float) -> Grenade:
+## Leaves the hand or the barrel of somebody who looks where "c" says, and flies in direction "dir".
+static func throw(s: PlayerState, c: PlayerCmd, g: GrenadeDef, w: SimWorld, tick: float, dir: Vector3) -> Grenade:
 	var n := Grenade.new()
 	var eye := s.eye()
-	var dir := c.aim_dir()
-	var start := eye + dir * 0.45 + Vector3(-cos(c.yaw()), 0.0, sin(c.yaw())) * 0.12
+	var side := Vector3(-cos(c.yaw()), 0.0, sin(c.yaw())) * 0.12 # out of the left hand
+	var shot := g.kind == GrenadeDef.Kind.SHELL
+	if shot:
+		side = side * -0.6 - Vector3(0.0, 0.05, 0.0)
+	var start := eye + dir * 0.45 + side
 	if w.ray_sight(eye, start + (start - eye).normalized() * 0.12, tick):
 		start = eye + (w.ray_pos - eye) * 0.5
 	n.pos = start
 	n.before = start
-	n.vel = dir * g.throw_speed + Vector3(0.0, LOB, 0.0) + Vector3(s.vel.x, 0.0, s.vel.z) * CARRY
-	n.fuse = g.fuse_ticks()
+	n.vel = dir * g.throw_speed
+	if not shot:
+		n.vel += Vector3(0.0, LOB, 0.0) + Vector3(s.vel.x, 0.0, s.vel.z) * CARRY
+	n.set_def(g)
 	return n
+
+
+func set_def(g: GrenadeDef) -> void:
+	def = g
+	kind = g.kind
+	gravity = g.gravity
+	bursts = g.bursts()
+	fuse = g.fuse_ticks()
 
 
 func is_over() -> bool:
 	return age >= fuse
 
 
-## One tick further. Windows don't stop it: the server breaks them as it flies through.
+## One tick further. Windows and glass doors don't stop it: the server breaks them as it flies through.
 func step(w: SimWorld, tick: float) -> void:
 	before = pos
 	bump = 0.0
 	age += 1
 	if resting:
 		return
-	vel.y -= GRAVITY * GameConst.DT
+	vel.y -= gravity * GameConst.DT
 	var time := GameConst.DT
 	for i in 3:
 		var motion := vel * time
@@ -60,6 +81,12 @@ func step(w: SimWorld, tick: float) -> void:
 			pos += motion
 			break
 		var n := w.ray_normal
+		if bursts:
+			pos = w.ray_pos + n * RADIUS
+			wall = n
+			burst = true
+			age = fuse
+			return
 		var into := -vel.dot(n)
 		if into <= 0.0:
 			pos += motion

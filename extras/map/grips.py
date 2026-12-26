@@ -7,11 +7,11 @@ OUT='/home/claude/art/out/'; TMP='/home/claude/art/grip/'
 unit=lambda v:np.asarray(v,float)/np.linalg.norm(v)
 # ---------------------------------------------------------------- guns
 def gun(*names):
-    import things
+    import things, arsenal
     from kit import Scene
     P=[];T=[];k=0
     for n in names:
-        s=Scene(); s.solid_on=False; getattr(things,n)(s)
+        s=Scene(); s.solid_on=False; getattr(arsenal if hasattr(arsenal,n) and not hasattr(things,n) else things,n)(s)
         for b in s.chunks['main'].values(): p=np.concatenate(b.p).astype(float); nn=np.concatenate(b.n).astype(float); t=np.concatenate(b.idx); g=np.cross(p[t[:,1]]-p[t[:,0]],p[t[:,2]]-p[t[:,0]]); w=(g*nn[t].sum(1)).sum(1)<0; t=t.copy(); t[w]=t[w][:,[0,2,1]]; P.append(p); T.append(t+k); k+=len(p)
     return np.concatenate(P),np.concatenate(T)
 class Field:
@@ -19,7 +19,7 @@ class Field:
     def __init__(s,P,T,mid,half=(.105,.105,.125),h=.003):
         q=P[T].astype(np.float32); s.o=np.asarray(mid,float)-half; s.h=h; s.n=[int(2*x/h)+1 for x in half]
         head=np.array([len(q),*s.n],np.int32).tobytes()+np.array([*s.o,h],np.float32).tobytes(); raw=head+q.tobytes(); key=TMP+'cache_'+hashlib.md5(raw).hexdigest()[:16]
-        if not os.path.exists(key): open(TMP+'in.bin','wb').write(raw); subprocess.run([TMP+'sdf',TMP+'in.bin',key],check=True)
+        if not os.path.exists(key): t=TMP+'in%d.bin'%os.getpid(); open(t,'wb').write(raw); subprocess.run([TMP+'sdf',t,key+'_'],check=True); os.replace(key+'_',key); os.remove(t)
         s.g=np.fromfile(key,np.float32).reshape(s.n[2],s.n[1],s.n[0]).astype(float)
     def __call__(s,p):
         q=(p-s.o)/s.h; m=np.array(s.n)-1.001; out=np.linalg.norm(np.maximum(np.maximum(-q,q-m),0),axis=1)*s.h; q=np.clip(q,0,m); i=q.astype(int); f=q-i; x,y,z=i.T; a,b,c=f.T; g=s.g
@@ -121,24 +121,70 @@ HOLDS={
  'shell/l':(('shotgun','@shell'),(0,-.04,-.06),dict(at=(-.010,-.062,-.040),face=(.20,.95,-.20),point=(.42,.12,-.90),palm=0.0,free=(16,.03),targets={1:((-.0175,-.013,-.064),150),2:((.0165,-.010,-.080),150),3:((.0170,-.013,-.064),130)},start=(38,42,20))),
  'bolt/r':(('sniper','sniper_bolt'),(.05,.03,0),dict(at=(.085,.020,.035),face=(-.80,.35,-.45),point=(-.35,.30,-.88),palm=0.0,free=(18,.03),targets={1:((.044,.030,-.004),130),2:((.060,.058,-.018),130),3:((.066,.046,-.012),110)},start=(40,45,22))),
 }
+# 0.7.0: (which hands need it, parts, field middle, spec). "@x": x pointing forward in front of the fingers, like a shell
+BATP=(0,-.91,-.42); SIDE=(1,.05,-.12); SIDEP=(-.08,.42,-.90)
+def pinch(w,z=-.064,**k): return dict(at=(-.010,-.062,-.040),face=(.20,.95,-.20),point=(.42,.12,-.90),palm=0.0,free=(16,.03),targets={1:((-w,-.013,z),150),2:((w-.001,-.010,z-.016),150),3:((w,-.013,z),130)},start=(38,42,20),**k)
+MORE={
+ 'rifle_heavy/r':('jim',('rifle_heavy','rifle_heavy_mag'),(0,-.05,0),rgrip((.017,-.045,.030),(0,-.016,-.045),(-.027,-.003,-.012))),
+ 'rifle_heavy/l':('jim',('rifle_heavy',),(0,.05,-.29),dict(at=(-.004,.027,-.288),face=UP,point=FW,targets={1:((-.036,.058,-.348),60)})),
+ 'rifle_heavy_mag/l':('jim',('rifle_heavy','rifle_heavy_mag'),(0,-.08,-.11),dict(at=(-.016,-.082,-.106),face=SIDE,point=SIDEP,targets={1:((-.028,-.036,-.092),45)},free=(12,.016))),
+ 'double/r':('bob',('double',),(0,-.04,0),rgrip((.018,-.038,.028),(0,-.010,-.048),(-.028,-.010,-.008))),
+ 'double/l':('bob',('double','double_tilt'),(0,.03,-.22),dict(at=(-.004,.006,-.214),face=UP,point=FW,targets={1:((-.036,.040,-.272),60)})),
+ 'double_mag/l':('bob',('double','@double_mag'),(0,-.04,-.06),pinch(.0262)),
+ 'autoshot/r':('bob',('autoshot','autoshot_mag'),(0,-.05,0),rgrip((.017,-.045,.030),(0,-.016,-.045),(-.027,-.003,-.012))),
+ 'autoshot/l':('bob',('autoshot',),(0,.04,-.27),dict(at=(-.004,.017,-.262),face=UP,point=FW,targets={1:((-.037,.050,-.322),60)})),
+ 'autoshot_mag/l':('bob',('autoshot','autoshot_mag'),(0,-.10,-.12),dict(at=(-.003,-.134,-.112),face=UP,point=FW,targets={1:((-.037,-.100,-.150),60)},free=(12,.016))),
+ 'smg_light/r':('tucker',('smg_light',),(0,-.05,0),rgrip((.017,-.045,.028),(0,-.012,-.038),(-.027,-.003,-.010))),
+ 'smg_light/l':('tucker',('smg_light','smg_light_mag'),(0,-.01,-.165),dict(at=(-.013,-.026,-.162),face=(1,0,-.10),point=(-.03,.06,-1),targets={1:((-.030,.034,-.204),75)},free=(8,.008))),
+ 'smg_light_mag/l':('tucker',('smg_light','smg_light_mag'),(0,-.10,-.10),dict(at=(-.010,-.110,-.106),face=SIDE,point=SIDEP,targets={1:((-.020,-.062,-.090),45)},free=(12,.016))),
+ 'smg_heavy/r':('tucker',('smg_heavy',),(0,-.05,0),rgrip((.017,-.045,.030),(0,-.014,-.046),(-.027,-.002,-.012))),
+ 'smg_heavy/l':('tucker',('smg_heavy','smg_heavy_mag'),(0,.02,-.20),dict(at=(-.004,.013,-.198),face=UP,point=FW,targets={1:((-.035,.046,-.246),60)},free=(8,.010))),
+ 'smg_heavy_mag/l':('tucker',('smg_heavy','smg_heavy_mag'),(0,-.10,-.11),dict(at=(-.0145,-.118,-.110),face=SIDE,point=SIDEP,targets={1:((-.026,-.068,-.096),45)},free=(12,.016))),
+ 'sniper_light/r':('james',('sniper_light',),(0,-.05,0),rgrip((.017,-.042,.032),(0,-.008,-.048),(-.027,-.008,-.008))),
+ 'sniper_light/l':('james',('sniper_light',),(0,.03,-.28),dict(at=(-.003,.0205,-.276),face=UP,point=FW,targets={1:((-.031,.046,-.336),60)})),
+ 'sniper_light_mag/l':('james',('sniper_light','sniper_light_mag'),(0,-.04,-.11),dict(at=(-.002,-.060,-.106),face=(.25,.96,0),point=(.52,0,-.85),targets={1:((-.023,-.032,-.126),70)},free=(12,.016))),
+ 'dmr/r':('james',('dmr','dmr_mag'),(0,-.05,0),rgrip((.017,-.045,.030),(0,-.016,-.045),(-.027,-.003,-.012))),
+ 'dmr/l':('james',('dmr',),(0,.05,-.305),dict(at=(-.004,.0275,-.302),face=UP,point=FW,targets={1:((-.034,.058,-.362),60)})),
+ 'dmr_mag/l':('james',('dmr','dmr_mag'),(0,-.06,-.11),dict(at=(-.0145,-.064,-.104),face=SIDE,point=SIDEP,targets={1:((-.027,-.020,-.090),45)},free=(12,.016))),
+ 'smg_old/r':('carl',('smg_old',),(0,-.05,0),rgrip((.0155,-.042,.028),(0,-.003,-.050),(-.026,-.004,-.008))),
+ 'smg_old/l':('carl',('smg_old','smg_old_mag'),(0,-.01,-.125),dict(at=(-.0175,-.026,-.120),face=(1,0,-.10),point=(.08,.14,-1),targets={1:((-.032,.044,-.160),75)},free=(8,.010))),
+ 'smg_old_mag/l':('carl',('smg_old','smg_old_mag'),(0,-.11,-.12),dict(at=(-.012,-.122,-.122),face=SIDE,point=SIDEP,targets={1:((-.023,-.074,-.108),45)},free=(12,.016))),
+ 'launcher/r':('carl',('launcher',),(0,-.04,0),rgrip((.018,-.038,.028),(0,-.012,-.050),(-.028,-.010,-.008))),
+ 'launcher/l':('carl',('launcher','launcher_tilt'),(0,.03,-.21),dict(at=(-.004,.002,-.204),face=UP,point=FW,targets={1:((-.039,.036,-.262),60)})),
+ 'launcher_mag/l':('carl',('launcher','@launcher_mag'),(0,-.02,-.08),dict(at=(-.006,-.0335,-.084),face=(.30,.95,0),point=FW,targets={1:((-.030,.000,-.120),60)},free=(12,.016))),
+ 'revolver/r':('',('revolver','revolver_tilt'),(0,-.04,0),dict(rgrip((.0155,-.040,.036),(0,-.002,-.042),(-.025,.010,-.016)),targets={2:((-.001,-.005,-.0505),260),1:((-.025,.010,-.016),60)},index0=((-12,70,10,-9),(10,60,30,-9),(-5,40,60,-9),(20,40,20,-9)))),
+ 'revolver/l':('',('revolver','revolver_tilt','+r'),(0,-.02,-.01),dict(at=(-.028,-.050,.008),face=(.95,.12,-.22),point=(.24,-.34,-.90),targets={1:((-.028,.012,-.052),75),2:((.030,-.044,-.028),45)},free=(10,.018))),
+ 'revolver_mag/l':('',('@revolver_mag',),(0,-.04,-.06),pinch(.0195,-.066)),
+ 'bat/r':('',('bat',),(0,0,-.01),dict(at=(.0145,0,-.012),face=(-1,0,0),point=BATP,targets={1:((-.018,-.004,-.044),60)},start=(62,70,40),free=(10,.012))),
+ 'bat/l':('',('bat',),(0,0,.075),dict(at=(-.0145,0,.076),face=(1,0,0),point=BATP,targets={1:((.018,-.004,.044),60)},start=(62,70,40),free=(10,.012))),
+ 'claymore/r':('',('claymore',),(.07,.08,0),dict(at=(.108,.070,.006),face=(-1,.10,-.05),point=(-.12,.22,-.95),targets={1:((.066,.112,.036),70)},free=(14,.02),start=(30,60,40))),
+ 'claymore/l':('',('claymore',),(-.07,.08,0),dict(at=(-.108,.070,.006),face=(1,.10,-.05),point=(.12,.22,-.95),targets={1:((-.066,.112,.036),70)},free=(14,.02),start=(30,60,40))),
+}
+def forward_(n):   # something small on its way into a gun, pointing forward
+    P,T=gun(n); return (P if n=='revolver_mag' else P@Rn.from_euler('x',-90,degrees=True).as_matrix().T)+np.array([0,-.0125,-.085 if n=='revolver_mag' else -.045]),T
 def shell_at():   # a shell on its way into the bottom of the shotgun: pointing forward
     P,T=gun('shell_red'); R=Rn.from_euler('x',-90,degrees=True).as_matrix(); P=P@R.T; return P+np.array([0,-.0125,-.045]),T
 _f={}
 def field_for(name,key,parts,mid,holds):
     mine='+r' in parts; k=(key,name if mine else '')
     if k not in _f:
-        P,T=gun(*[q for q in parts if q[0] not in '+@']); 
-        if '@shell' in parts: p,t=shell_at(); T=np.concatenate([T,t+len(P)]); P=np.concatenate([P,p])
-        if mine: h=Hand(name,'r'); p=posed(h,holds['pistol/r']); T=np.concatenate([T,h.T+len(P)]); P=np.concatenate([P,p])
+        P,T=gun(*[q for q in parts if q[0] not in '+@']) if any(q[0] not in '+@' for q in parts) else (np.zeros((0,3)),np.zeros((0,3),int))
+        for q in parts:
+            if q[0]=='@': p,t=shell_at() if q=='@shell' else forward_(q[1:]); T=np.concatenate([T,t+len(P)]); P=np.concatenate([P,p])
+        if mine: h=Hand(name,'r'); p=posed(h,holds[key[:-1]+'r']); T=np.concatenate([T,h.T+len(P)]); P=np.concatenate([P,p])
         _f[k]=Field(P,T,mid)
     return _f[k]
-def everything(name):
-    print(name); H={q:Hand(name,q) for q in 'lr'}; out={}
-    for key,(parts,mid,spec) in HOLDS.items():
+def everything(name,more=True,old=True,only=None):
+    print(name); H={q:Hand(name,q) for q in 'lr'}; out={}; todo=dict(HOLDS) if old else {}
+    if more: todo.update({k:v[1:] for k,v in MORE.items() if v[0] in ('',name)})
+    if only: todo={k:v for k,v in todo.items() if k in only}
+    for key,(parts,mid,spec) in todo.items():
         print('  ',key,end=' '); out[key]=solve(H[key[-1]],field_for(name,key,parts,mid,out),**spec); sys.stdout.flush()
     return H,out
-def save(name,H,out):
-    d={k:[*h['R'].reshape(-1).tolist(),*h['t'].tolist(),*[float(v) for q in h['q'] for v in Rn.from_matrix(q).as_quat()]] for k,h in out.items()}
+def save(name,H,out,keep=False):
+    d=json.load(open(OUT+f'holds_{name}.json')) if keep else {}; d|={k:[*h['R'].reshape(-1).tolist(),*h['t'].tolist(),*[float(v) for q in h['q'] for v in Rn.from_matrix(q).as_quat()]] for k,h in out.items()}
     d['size']={s:float(np.linalg.norm(H[s].J[7]-H[s].J[0])) for s in 'lr'}; json.dump(d,open(OUT+f'holds_{name}.json','w'))
 if __name__=='__main__':
-    for n in (sys.argv[1:] or ['jim','bob','tucker','james']): save(n,*everything(n))
+    # grips.py [names] [new] [only=hold,hold]: "new" works out only what came with 0.7.0 and keeps the rest
+    a=sys.argv[1:]; only=[q[5:].split(',') for q in a if q.startswith('only=')]; new='new' in a; who=[q for q in a if q!='new' and '=' not in q] or ['jim','bob','tucker','james','carl']
+    for n in who: save(n,*everything(n,old=not new or bool(only),only=only[0] if only else None),keep=new or bool(only))

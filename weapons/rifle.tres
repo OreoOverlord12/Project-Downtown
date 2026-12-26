@@ -5,13 +5,14 @@
 [resource]
 script = ExtResource("1")
 model = "rifle"
-display_name = "Automatic rifle"
+display_name = "Medium AR"
 damage = 38.0
 headshot_multiplier = 1.4
 pellets = 1
 max_range = 140.0
+falloff = 0.15
 automatic = true
-fire_interval = 0.1
+fire_interval = 0.11538
 magazine = 25
 reload_time = 1.9
 draw_time = 0.45

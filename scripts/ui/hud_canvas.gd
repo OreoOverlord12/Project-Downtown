@@ -12,6 +12,9 @@ var heal_flash := 0.0
 var _gap := 8.0
 var _heat := ColorRect.new()
 var _snow := ColorRect.new()
+var _daze := ColorRect.new()
+var _again := BackBufferCopy.new() ## lets the last one see what the others did to the picture
+var spot_denied := 0.0 ## the claymore couldn't stand there
 
 
 func _ready() -> void:
@@ -35,6 +38,18 @@ func _ready() -> void:
 	snow.shader = load("res://shaders/snow.gdshader")
 	_snow.material = snow
 	add_child(_snow)
+	_again.copy_mode = BackBufferCopy.COPY_MODE_VIEWPORT
+	_again.show_behind_parent = true
+	_again.visible = false
+	add_child(_again)
+	_daze.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_daze.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_daze.show_behind_parent = true
+	_daze.visible = false
+	var daze := ShaderMaterial.new()
+	daze.shader = load("res://shaders/daze.gdshader")
+	_daze.material = daze
+	add_child(_daze)
 
 
 func _process(dt: float) -> void:
@@ -44,6 +59,12 @@ func _process(dt: float) -> void:
 	_snow.visible = lost > 0.0
 	if lost > 0.0:
 		(_snow.material as ShaderMaterial).set_shader_parameter("amount", lost)
+	var dazed := client.daze_strength() if client != null else 0.0
+	_daze.visible = dazed > 0.0
+	_again.visible = dazed > 0.0 and (_heat.visible or _snow.visible)
+	if dazed > 0.0:
+		(_daze.material as ShaderMaterial).set_shader_parameter("amount", dazed)
+	spot_denied = maxf(0.0, spot_denied - dt)
 	heal_flash = maxf(0.0, heal_flash - dt * 2.0)
 	for i in range(arcs.size() - 1, -1, -1):
 		arcs[i].life -= dt
@@ -62,9 +83,10 @@ func _draw() -> void:
 	if client == null:
 		return
 	var c := (size * 0.5).floor()
+	_marks()
 	if not client.alive:
 		return
-	var d := client.defs[client.class_index]
+	var d := client.kit
 	var s := client.state
 
 	# Red edges when hurt or nearly dead
@@ -72,13 +94,16 @@ func _draw() -> void:
 	var red := maxf(hurt_flash * 0.55, low * (0.32 + 0.10 * sin(ViewClock.now() * 6.0)))
 	if red > 0.01:
 		_edges(Color(0.85, 0.10, 0.06, red))
+	if client.is_burning:
+		var t := ViewClock.now()
+		_edges(Color(1.0, 0.42, 0.06, 0.42 + 0.10 * sin(t * 13.0) + 0.06 * sin(t * 31.0)))
 	if heal_flash > 0.01:
 		_edges(Color(0.25, 0.90, 0.45, heal_flash * 0.35))
 
 	for a in arcs:
 		_damage_arc(c, a)
-	for at in client.grenades.dangers(s.pos, client.my_team(), d.grenade.radius + 1.2):
-		_grenade_mark(c, at, d.grenade.radius)
+	for one in client.grenades.dangers(s.pos, client.my_team()):
+		_grenade_mark(c, one[0], one[1])
 
 	var g := d.weapon(s.slot)
 	var hot := client.infrared
@@ -91,8 +116,10 @@ func _draw() -> void:
 		m.set_shader_parameter("lens_turn", CharacterModel.glass_turn(glass))
 	if s.car_on:
 		_car_sight(c, d, s)
+	elif s.holding:
+		_mine_help(c)
 	elif client.scoped():
-		SightArt.scope(self, c, size, hot, client.aim_target != null)
+		SightArt.scope(self, c, size, hot, client.aim_target != null, MySights.shape(g.model, Sights.Kind.SCOPE), MySights.color(g.model, Sights.Kind.SCOPE))
 	else:
 		_crosshair(c, g, s)
 
@@ -124,12 +151,21 @@ func _crosshair(c: Vector2, g: WeaponDef, s: PlayerState) -> void:
 	var color := Color(1.0, 0.42, 0.34) if client.aim_target != null else Color(0.96, 0.98, 1.0)
 	var up := s.aim_amount(g)
 	if up > 0.85 and Sights.kind(g.model, MySights.of(g.model)) == Sights.Kind.DOT:
-		SightArt.dot(self, c, MySights.shape(g.model), Sights.COLORS[MySights.color(g.model)])
+		SightArt.dot(self, c, MySights.shape(g.model), MySights.color(g.model))
+	if g.kind == WeaponDef.Kind.LAUNCH and s.draw_t == 0:
+		_ranges(c, g, up)
 	if s.draw_t > 0 or s.stow_t > 0:
 		return
 	color.a = clampf(1.0 - up * 1.6, 0.0, 1.0)
 	if color.a <= 0.0:
 		return
+	if g.kind == WeaponDef.Kind.SWING:
+		for side: float in [0.0, PI]:
+			draw_arc(c, 13.0, side - 0.55, side + 0.55, 12, Color(0, 0, 0, 0.55 * color.a), 4.5, true)
+			draw_arc(c, 13.0, side - 0.55, side + 0.55, 12, color, 2.2, true)
+		draw_circle(c, 1.8, color)
+		return
+	var kind: String = WeaponModel.KINDS.get(g.model, "")
 	var spread := _angle_px(Loadout.spread_degrees(s, g))
 	if g.pellets > 1:
 		_gap = lerpf(_gap, maxf(spread, 9.0), 0.35)
@@ -140,12 +176,51 @@ func _crosshair(c: Vector2, g: WeaponDef, s: PlayerState) -> void:
 		draw_circle(c, 1.8, color)
 		return
 	_gap = lerpf(_gap, maxf(spread, 5.0), 0.35)
-	var long := 6.0 if g.model == "pistol" else 9.0
+	var long := 6.0 if kind == "pistol" else 9.0
 	for v: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
-		if v == Vector2.UP and g.model == "smg":
+		if v == Vector2.UP and kind == "smg" or v == Vector2.DOWN and g.kind == WeaponDef.Kind.LAUNCH:
 			continue
 		_tick(c + v * _gap, c + v * (_gap + long), color)
 	draw_circle(c, 1.6, color)
+
+
+## Carl's rounds drop on the way. These lines show how far: put the target on the line for its distance.
+func _ranges(c: Vector2, g: WeaponDef, up: float) -> void:
+	var color := Color(1.0, 0.76, 0.30, lerpf(0.55, 0.95, up))
+	for meters: float in [20.0, 35.0, 50.0]:
+		var time := meters / g.shell.throw_speed
+		var y := _angle_px(rad_to_deg(atan(g.shell.gravity * time * time * 0.5 / meters)))
+		var wide := 13.0 - meters * 0.12
+		_tick(c + Vector2(-wide, y), c + Vector2(wide, y), color)
+		draw_string_outline(Kit.semi, c + Vector2(wide + 7.0, y + 5.0), "%d" % meters, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 4, Color(0, 0, 0, 0.55 * color.a))
+		draw_string(Kit.semi, c + Vector2(wide + 7.0, y + 5.0), "%d" % meters, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, color)
+
+
+## With the claymore in the hands.
+func _mine_help(c: Vector2) -> void:
+	draw_circle(c, 2.0, Color(0.96, 0.98, 1.0, 0.8))
+	var text := "%s: place    %s: put away" % [InputSetup.hint("fire"), InputSetup.hint("grenade")]
+	var at := Vector2(0.0, size.y * 0.60)
+	draw_string_outline(Kit.semi, at, text, HORIZONTAL_ALIGNMENT_CENTER, size.x, 22, 6, Color(0, 0, 0, 0.6))
+	draw_string(Kit.semi, at, text, HORIZONTAL_ALIGNMENT_CENTER, size.x, 22, Kit.TEXT if spot_denied <= 0.0 else Kit.BAD.lightened(0.2))
+
+
+## Enemies that a ping grenade found, also through walls.
+func _marks() -> void:
+	var cam := client.camera
+	for r: RemotePlayer in client.remotes.values():
+		if not r.shown or not (r.shown_flags & Protocol.F_MARKED) or r.team == client.my_team() or r.kit == null:
+			continue
+		var at := r.shown_pos + Vector3(0, r.kit.height(r.shown_crouch) + 0.42, 0)
+		if cam.is_position_behind(at):
+			continue
+		var p := cam.unproject_position(at)
+		var k := clampf(26.0 / maxf(cam.global_position.distance_to(at), 1.0), 0.75, 1.7) * (1.0 + 0.08 * sin(ViewClock.now() * 9.0))
+		var shape := PackedVector2Array([p + Vector2(0, 11) * k, p + Vector2(-9, -3) * k, p + Vector2(0, -11) * k, p + Vector2(9, -3) * k])
+		draw_colored_polygon(shape, Color(1.0, 0.55, 0.10, 0.92))
+		shape.append(shape[0])
+		draw_polyline(shape, Color(0.08, 0.04, 0.0, 0.85), 2.4 * k, true)
+		draw_circle(p + Vector2(0, -2) * k, 2.6 * k, Color(1.0, 0.96, 0.85))
 
 
 func _car_sight(c: Vector2, d: ClassDef, s: PlayerState) -> void:

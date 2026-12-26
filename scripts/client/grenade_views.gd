@@ -1,7 +1,11 @@
 class_name GrenadeViews
 extends Node3D
-## Draws every grenade in the air and on the ground. Our own flies the moment it leaves our hand;
-## everybody else's follows the match clock, like the people who threw them.
+## Draws everything that was thrown or shot in an arc: grenades, Carl's bottles and the rounds of
+## his launcher. Our own flies the moment it leaves our hand; everybody else's follows the match
+## clock, like the people who threw them.
+
+## One of our own that goes off by touching something just did, on this screen.
+signal burst_here(g: Grenade)
 
 class View:
 	var g: Grenade
@@ -11,6 +15,8 @@ class View:
 	var turn := 0.0
 	var puff := 0.0
 	var shown := Vector3.ZERO
+	var size := 1.35
+	var done := false ## it went off here already, before the server said so
 
 const GIVE_UP := 90 ## ticks after its time is up without a bang: then it was a dud
 
@@ -39,11 +45,14 @@ func on_thrown(g: Grenade, me: int, color: Color) -> void:
 	_add(g, false, color)
 
 
-func blew_up(id: int) -> void:
+## The server says it went off at "at". True if we have shown that already.
+func blew_up(id: int, at: Vector3) -> bool:
 	for i in _views.size():
 		if _views[i].g.id == id:
+			var before := _views[i].done and _views[i].g.pos.distance_to(at) < 1.5
 			_drop(i)
-			return
+			return before
+	return false
 
 
 func forget() -> void:
@@ -52,19 +61,19 @@ func forget() -> void:
 
 
 ## The ones that could hurt us: everybody's but our team's, unless it's our own. Gives back the
-## places of those whose blast reaches this far.
-func dangers(at: Vector3, team: int, reach: float) -> Array[Vector3]:
-	var out: Array[Vector3] = []
+## places of those whose blast reaches this far, each with the size of the blast.
+func dangers(at: Vector3, team: int) -> Array[Array]:
+	var out: Array[Array] = []
 	for v in _views:
-		if (v.mine or v.g.team != team) and v.node.visible and v.shown.distance_to(at + Vector3(0, 0.9, 0)) < reach:
-			out.append(v.shown)
+		if (v.mine or v.g.team != team) and v.node.visible and v.g.kind in [GrenadeDef.Kind.NORMAL, GrenadeDef.Kind.CONCUSSION] and v.shown.distance_to(at + Vector3(0, 0.9, 0)) < v.g.def.radius + 1.2:
+			out.append([v.shown, v.g.def.radius])
 	return out
 
 
 func places() -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	for v in _views:
-		if v.node.visible:
+		if v.node.visible and not v.g.bursts:
 			out.append(v.shown)
 	return out
 
@@ -74,9 +83,14 @@ func _add(g: Grenade, mine: bool, color: Color) -> void:
 	v.g = g
 	v.mine = mine
 	v.node = Node3D.new()
-	v.node.scale = Vector3.ONE * 1.35 # a bit bigger than life, so you can see it coming
+	v.size = 1.35 if g.kind != GrenadeDef.Kind.MOLOTOV else 1.15 # a bit bigger than life, so you can see it coming
+	v.node.scale = Vector3.ONE * v.size
 	add_child(v.node)
-	Things.add(v.node, "grenade", Things.material(color))
+	var made := Things.add(v.node, g.def.model if g.def != null else "grenade", Things.material(color))
+	if g.kind == GrenadeDef.Kind.SHELL: # it points where it flies, and its middle is on the way
+		made.transform = Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3(0, 0, 0.05))
+	elif g.kind == GrenadeDef.Kind.MOLOTOV:
+		v.node.add_child(ViewModel.burning_rag(false))
 	v.node.position = g.pos
 	v.node.visible = mine
 	v.shown = g.pos
@@ -101,6 +115,10 @@ func step_mine(tick: float) -> void:
 			v.g.age += 1
 		else:
 			_step(v, tick)
+			if v.g.burst and not v.done:
+				v.done = true
+				v.node.visible = false
+				burst_here.emit(v.g)
 
 
 func _step(v: View, tick: float) -> void:
@@ -116,7 +134,7 @@ func update(dt: float, view: float, part: float) -> void:
 		var g := v.g
 		var since := view - g.thrown_at
 		if not v.mine:
-			v.node.visible = since >= 0.0
+			v.node.visible = since >= 0.0 and not v.g.burst
 			while g.age < since and g.age < g.fuse + GIVE_UP + 1:
 				_step(v, g.thrown_at + g.age + 1)
 			part = clampf(since - (g.age - 1), 0.0, 1.0)
@@ -127,9 +145,13 @@ func update(dt: float, view: float, part: float) -> void:
 		var speed := g.vel.length()
 		v.turn += dt * (minf(speed, 14.0) * 1.35)
 		v.node.position = at
-		v.node.basis = (Basis(v.axis, v.turn) * Basis(Vector3.BACK, 0.35)).scaled(Vector3.ONE * 1.35)
+		if g.kind == GrenadeDef.Kind.SHELL:
+			if speed > 0.1:
+				v.node.basis = Basis.looking_at(g.vel, Vector3.UP if absf(g.vel.normalized().y) < 0.98 else Vector3.RIGHT).scaled(Vector3.ONE * v.size)
+		else:
+			v.node.basis = (Basis(v.axis, v.turn) * Basis(Vector3.BACK, 0.35)).scaled(Vector3.ONE * v.size)
 		v.shown = at
 		v.puff -= dt
 		if v.puff <= 0.0 and speed > 3.0 and v.node.visible:
-			v.puff = 0.03
-			_effects.smoke_trail(at)
+			v.puff = 0.03 if not g.bursts else 0.014
+			_effects.smoke_trail(at, g.kind == GrenadeDef.Kind.MOLOTOV)

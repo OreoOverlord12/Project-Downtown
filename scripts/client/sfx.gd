@@ -15,6 +15,11 @@ var _music: Array[AudioStreamPlayer] = [] ## two, so one tune can fade into the 
 var _tune := ""
 var _fade: Array[float] = [0.0, 0.0]
 var _on := 0
+const WORLD := &"World"
+var _bus := 0
+var _deaf: AudioEffectLowPassFilter
+var _dull := 0.0
+var _ringing: AudioStreamPlayer
 
 
 func _ready() -> void:
@@ -22,13 +27,25 @@ func _ready() -> void:
 	_silent = DisplayServer.get_name() == "headless"
 	if _silent:
 		return
+	# Everything but the ringing in the ears goes through here, so it can be muffled.
+	AudioServer.add_bus()
+	_bus = AudioServer.bus_count - 1
+	AudioServer.set_bus_name(_bus, WORLD)
+	AudioServer.set_bus_send(_bus, &"Master")
+	_deaf = AudioEffectLowPassFilter.new()
+	AudioServer.add_bus_effect(_bus, _deaf)
+	AudioServer.set_bus_effect_enabled(_bus, 0, false)
+	_ringing = AudioStreamPlayer.new()
+	add_child(_ringing)
 	for i in 2:
 		var m := AudioStreamPlayer.new()
 		m.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
+		m.bus = WORLD
 		add_child(m)
 		_music.append(m)
 	for i in VOICES_2D:
 		var p := AudioStreamPlayer.new()
+		p.bus = WORLD
 		add_child(p)
 		_pool_2d.append(p)
 	for i in VOICES_3D:
@@ -38,8 +55,32 @@ func _ready() -> void:
 		p.max_distance = 90.0
 		p.attenuation_filter_cutoff_hz = 9000.0
 		p.attenuation_filter_db = -14.0
+		p.bus = WORLD
 		add_child(p)
 		_pool_3d.append(p)
+
+
+## Where the sounds of the match go.
+func world_bus() -> StringName:
+	return &"Master" if _silent else WORLD
+
+
+## After a concussion grenade: everything sounds far away, and the ears ring. 1 = as bad as it
+## gets, 0 = all is well again.
+func muffle(amount: float) -> void:
+	if _silent or amount == _dull:
+		return
+	if _dull <= 0.0 and amount > 0.0:
+		_ringing.stream = _get_stream("ringing")
+		_ringing.volume_db = -9.0 + linear_to_db(maxf(Settings.num("effects_volume"), 0.0001))
+		if _ringing.stream != null:
+			_ringing.play()
+	_dull = amount
+	AudioServer.set_bus_effect_enabled(_bus, 0, amount > 0.0)
+	_deaf.cutoff_hz = 20000.0 * pow(0.022, clampf(amount, 0.0, 1.0))
+	AudioServer.set_bus_volume_db(_bus, -9.0 * amount)
+	if amount <= 0.0:
+		_ringing.stop()
 
 
 func _get_stream(sound: String) -> AudioStream:

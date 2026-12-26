@@ -27,8 +27,8 @@ static func dot(on: CanvasItem, c: Vector2, shape: int, color: Color, k := 1.0) 
 			on.draw_circle(c, 2.0 * k, bright)
 
 
-## The picture through James's scope.
-static func scope(on: CanvasItem, c: Vector2, size: Vector2, hot: bool, on_target: bool) -> void:
+## The picture through James's scope. "mark" is what sits in the middle, see Sights.MARKS.
+static func scope(on: CanvasItem, c: Vector2, size: Vector2, hot: bool, on_target: bool, mark := 0, color := Sights.COLORS[0]) -> void:
 	var r := size.y * 0.42
 	var dark := Color(0.01, 0.012, 0.016, 1.0)
 	# A thick ring drawn so its inside edge is the lens.
@@ -41,8 +41,29 @@ static func scope(on: CanvasItem, c: Vector2, size: Vector2, hot: bool, on_targe
 	on.draw_line(c + Vector2(gap, 0), c + Vector2(r, 0), line, 2.0)
 	on.draw_line(c + Vector2(0, gap), c + Vector2(0, r), line, 2.0)
 	on.draw_line(c - Vector2(0, r), c - Vector2(0, gap), line, 2.0)
-	on.draw_line(c - Vector2(gap, 0), c + Vector2(gap, 0), Color(0, 0, 0, 0.55), 1.0)
-	on.draw_line(c - Vector2(0, gap), c + Vector2(0, gap), Color(0, 0, 0, 0.55), 1.0)
-	on.draw_circle(c, 2.4, Color(1.0, 0.25, 0.18))
+	middle(on, c, mark, color, gap)
 	if on_target:
-		on.draw_arc(c, 9.0, 0, TAU, 28, Color(1.0, 0.35, 0.25, 0.9), 1.6, true)
+		on.draw_arc(c, 11.0, 0, TAU, 28, Color(1.0, 0.35, 0.25, 0.9), 1.6, true)
+
+
+## The mark in the middle of a scope: a dot, an arrow tip, or a small ring with nothing in it.
+static func middle(on: CanvasItem, c: Vector2, mark: int, color: Color, gap: float, k := 1.0) -> void:
+	var thin := Color(0, 0, 0, 0.55)
+	var edge := Color(0.0, 0.0, 0.0, 0.40)
+	match mark:
+		Sights.Mark.CARAT:
+			# The tip is where the bullets go.
+			for v: Vector2 in [Vector2.LEFT, Vector2.RIGHT]:
+				on.draw_line(c + v * 11.0 * k, c + v * gap, thin, 1.0)
+			var tip := PackedVector2Array([c + Vector2(-7.0, 9.0) * k, c + Vector2(0.0, 0.5) * k, c + Vector2(7.0, 9.0) * k])
+			on.draw_polyline(tip, edge, 4.4 * k, true)
+			on.draw_polyline(tip, color, 2.4 * k, true)
+		Sights.Mark.RING:
+			for v: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+				on.draw_line(c + v * 6.5 * k, c + v * gap, thin, 1.0)
+			on.draw_arc(c, 4.6 * k, 0.0, TAU, 24, edge, 3.6 * k, true)
+			on.draw_arc(c, 4.6 * k, 0.0, TAU, 24, color, 1.8 * k, true)
+		_:
+			on.draw_line(c - Vector2(gap, 0), c + Vector2(gap, 0), thin, 1.0)
+			on.draw_line(c - Vector2(0, gap), c + Vector2(0, gap), thin, 1.0)
+			on.draw_circle(c, 2.4 * k, color)

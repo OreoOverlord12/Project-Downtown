@@ -24,6 +24,7 @@ static func build(frame: Node3D, info: MapDoor) -> Array[Node3D]:
 		Things.add(leaf, MODELS[info.style], mat)
 		if info.style == MapDoor.Style.GLASS:
 			var pane := Things.add(leaf, "glass_pane", load("res://textures/glass.tres"))
+			pane.name = "Glass"
 			pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		out.append(hinge)
 	return out

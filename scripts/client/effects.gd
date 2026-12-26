@@ -253,6 +253,59 @@ func explosion(pos: Vector3, radius: float) -> void:
 		_mark(Transform3D(Basis(Vector3.RIGHT, -PI * 0.5) * Basis(Vector3.BACK, randf() * TAU), Vector3(pos.x, y + 0.022, pos.z)), radius * 0.85, 5, 1.0)
 
 
+## A black spot on the floor.
+func scorch(pos: Vector3, size: float) -> void:
+	_mark(Transform3D(Basis(Vector3.RIGHT, -PI * 0.5) * Basis(Vector3.BACK, randf() * TAU), pos + Vector3(0, 0.021, 0)), size, 5, 0.9)
+
+
+## Smoke and sparks above a burning floor.
+func fire_smoke(pos: Vector3) -> void:
+	_puff(pos + Vector3(0, randf_range(0.5, 1.1), 0), Vector3(randf_range(-0.3, 0.3), randf_range(1.2, 2.2), randf_range(-0.3, 0.3)), 0.45, 0.9, Color(0.16, 0.15, 0.15, 0.34), randf_range(0.8, 1.4), 0.25, 0.8)
+	if randf() < 0.6 * amount:
+		_spark(pos + Vector3(0, 0.3, 0), Vector3(randf_range(-0.8, 0.8), randf_range(1.5, 3.6), randf_range(-0.8, 0.8)), randf_range(0.4, 0.8), 0.016)
+
+
+## Carl's bottle breaks and the fire starts.
+func bottle(pos: Vector3) -> void:
+	flash(pos + Vector3(0, 0.5, 0), Color(1.0, 0.55, 0.2), 5.0, 7.0, 0.3)
+	for i in _n(12):
+		_bit(pos, _scatter(3.0) + Vector3(0, 2.2, 0), Vector3(1, 0.7, 0.2) * randf_range(0.02, 0.05), Color(0.45, 0.30, 0.12).lightened(randf() * 0.3), randf_range(0.5, 1.1))
+	for i in _n(9):
+		var v := _scatter(1.0).normalized()
+		v.y = absf(v.y) * 0.7
+		_puff(pos + Vector3(0, 0.2, 0) + v * 0.2, v * randf_range(1.5, 4.0), randf_range(0.5, 0.9), 1.0, Color(0.20, 0.17, 0.15, 0.9), randf_range(0.35, 0.6), 1.0, 3.0)
+	for i in _n(12):
+		_spark(pos + Vector3(0, 0.15, 0), _scatter(4.0) + Vector3(0, 3.0, 0), randf_range(0.2, 0.5), 0.02)
+
+
+## A concussion grenade: a white flash, and a ring of dust that races outwards.
+func concussion(pos: Vector3, radius: float) -> void:
+	flash(pos + Vector3(0, 0.6, 0), Color(0.92, 0.96, 1.0), 12.0, radius * 2.0, 0.25)
+	for i in _n(7):
+		_puff(pos + Vector3(0, 0.4, 0) + _scatter(0.3), _scatter(2.0) + Vector3(0, 1.0, 0), 0.9, 1.6, Color(0.90, 0.92, 0.95, 0.75), randf_range(0.3, 0.55), 0.0, 3.0)
+	for i in _n(20):
+		var a := TAU * i / 20.0 + randf() * 0.2
+		var out := Vector3(cos(a), 0, sin(a))
+		_puff(pos + out * 0.4 + Vector3(0, 0.2, 0), out * radius * 2.6, 0.5, 1.1, Color(0.88, 0.89, 0.92, 0.45), randf_range(0.35, 0.55), 0.0, 3.6)
+		var s := _streak(Color(0.90, 0.95, 1.0, 0.9), randf_range(0.15, 0.3), 0.03)
+		if s != null:
+			s.from = pos + Vector3(0, 0.3, 0) + out * 0.3
+			s.vel = out * randf_range(12.0, 20.0) + Vector3(0, randf_range(0.0, 4.0), 0)
+
+
+## A ping grenade: rings that race outwards along the floor and through the air.
+func ping(pos: Vector3, radius: float, color: Color) -> void:
+	flash(pos + Vector3(0, 0.5, 0), color, 4.0, 9.0, 0.3)
+	for ring in 2:
+		for i in 40:
+			var a := TAU * (i + 0.5 * ring) / 40.0
+			var out := Vector3(cos(a), 0.0, sin(a))
+			var s := _streak(Color(color.lightened(0.2), 0.95), 0.55, 0.035)
+			if s != null:
+				s.from = pos + Vector3(0, 0.15 + 0.9 * ring, 0) + out * 0.3
+				s.vel = out * radius * 1.7 + Vector3(0, 2.4, 0)
+
+
 ## Someone going down. Takes a copy of the character and lets it fall.
 func fall_down(model: CharacterModel, vel: Vector3, push: Vector3) -> void:
 	if model == null or DisplayServer.get_name() == "headless":
@@ -364,8 +417,11 @@ func dust(pos: Vector3, count := 4, size := 0.35) -> void:
 		_puff(pos + _scatter(0.25) * Vector3(1, 0, 1) + Vector3(0, 0.08, 0), _scatter(1.2) * Vector3(1, 0.1, 1) + Vector3(0, 0.25, 0), size, size * 1.6, Color(0.80, 0.77, 0.72, 0.30), randf_range(0.4, 0.65))
 
 
-func smoke_trail(pos: Vector3) -> void:
-	_puff(pos, Vector3(0, 0.2, 0), 0.16, 0.3, Color(0.8, 0.8, 0.8, 0.28), 0.4)
+func smoke_trail(pos: Vector3, burning := false) -> void:
+	if burning:
+		_puff(pos, Vector3(0, 0.5, 0), 0.16, 0.22, Color(0.25, 0.22, 0.20, 0.6), 0.28, 0.9)
+	else:
+		_puff(pos, Vector3(0, 0.2, 0), 0.16, 0.3, Color(0.8, 0.8, 0.8, 0.28), 0.4)
 
 
 func sparkle(pos: Vector3, color: Color, count := 14) -> void:

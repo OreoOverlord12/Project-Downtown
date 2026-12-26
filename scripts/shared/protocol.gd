@@ -11,7 +11,7 @@ enum C { ## sent by players
 	LET_IN, ## host only: open the router for a friend's address
 	RESTART, ## host only: start a new match
 	CLOSE_SERVER, ## host only
-	LOOK, ## face, age and skin color, and the number on the shirt
+	LOOK, ## face, age and skin color, the number on the shirt, sights and guns
 	CHOOSING, ## opened (1) or closed (0) the class screen; nobody respawns while it's open
 	CHAT, ## wrote something, to everybody (0) or the own team (1)
 	VOICE, ## 40 ms of talking, see VoiceCode
@@ -33,7 +33,7 @@ enum S { ## sent by the server
 	HIT,
 	HURT,
 	HEAL,
-	BLAST, ## an RC car, a grenade or a Hellfire bullet went off, or a car lost its driver
+	BLAST, ## something went off, see Bang
 	DOOR,
 	DECOY, ## somebody sent out a copy of themselves
 	DECOY_END,
@@ -54,6 +54,10 @@ enum S { ## sent by the server
 	HEIRS, ## who takes over if the host leaves, best first
 	BATON, ## for those: how the match stands
 	MOVE, ## see Move
+	MINE, ## somebody put down a claymore
+	MINE_NEWS, ## somebody walked in front of it (1), or it's gone without a bang (0)
+	FIRE, ## the floor burns
+	DAZE, ## a concussion grenade got you
 }
 
 ## A host says this to somebody who wants in at the wrong moment. The game looks again by itself then.
@@ -66,6 +70,9 @@ enum Move {
 	GONE, ## the host is gone without a warning
 	ELSEWHERE, ## the others have gone on without this host; follow them with the game code
 }
+
+## What went off, in a BLAST message
+enum Bang { CAR_BROKE, CAR, HELLFIRE, GRENADE, SHELL, CLAYMORE, CONCUSSION, PING, BOTTLE }
 
 enum Phase { PLAYING, ENDED }
 
@@ -81,10 +88,16 @@ const F_CHARGE := 128
 const F_CAR := 256 ## holding the controller, with the car's position added
 const F_HELLFIRE := 512
 const F_SLIDE := 1024
-const F_CROUCH_SHIFT := 12 ## how far down they are, 0..15, in the top four bits
+const F_CROUCH_SHIFT := 12 ## how far down they are, 0..15, in four bits
+const F_CROUCH_BITS := 15
+const F_HOLDING := 65536 ## a claymore in the hands
+const F_BURNING := 131072
+const F_MARKED := 262144 ## found by a ping grenade
+const F_DAZED := 524288
+const F_MORE_SHIFT := 16 ## these last ones travel in a byte of their own
 
 # How somebody died
-enum Kill { GUN, PISTOL, HEADSHOT, CAR, CHARGE, FALL, SWITCHED, HELLFIRE, GRENADE }
+enum Kill { GUN, PISTOL, HEADSHOT, CAR, CHARGE, FALL, SWITCHED, HELLFIRE, GRENADE, LAUNCHER, FIRE, CLAYMORE, BAT }
 
 # More about a death, for the logbook
 const HOW_HEAD := 1
@@ -92,6 +105,7 @@ const HOW_PISTOL := 2
 const HOW_HELLFIRE := 4
 const HOW_DECOY := 8 ## one of Tucker's copies did it
 const HOW_LATE := 16 ## they did it to themselves, but somebody had hurt them just before
+const HOW_GUN_SHIFT := 5 ## which of the class's guns, in two bits
 
 # Flags in a HIT message
 const HIT_HEAD := 1
@@ -101,6 +115,7 @@ const HIT_CAR := 8
 const HIT_SPLASH := 16
 const HIT_DECOY := 32 ## that kill was only a copy
 const HIT_ARMOR := 64 ## most of it bounced off Bob while he was charging
+const HIT_FIRE := 128
 
 const NO_NUMBER := 255 ## nothing on the shirt
 const CHAT_LENGTH := 120 ## longest message somebody can write

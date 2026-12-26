@@ -22,7 +22,7 @@ const ACTIONS: Array[Array] = [
 	["ability", "Special ability", ["k:E"], ["b:9"]],
 	["grenade", "Throw grenade", ["k:G"], ["b:10"]],
 	["weapon_1", "Main gun", ["k:1"], []],
-	["weapon_2", "Pistol", ["k:2"], []],
+	["weapon_2", "Second weapon", ["k:2"], []],
 	["swap_gun", "Swap guns", ["m:4", "m:5"], ["b:3"]],
 	["pick_class", "Change class", ["k:C"], ["b:11"]],
 	["scoreboard", "Scores", ["k:Tab"], ["b:4"]],

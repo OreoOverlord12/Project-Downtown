@@ -35,12 +35,18 @@ static func step(s: PlayerState, c: PlayerCmd, d: ClassDef, w: SimWorld, _tick: 
 	_crouch(s, c, w, wish)
 
 	# Sprinting only works forwards, standing up, and not while aiming.
-	var aiming := (c.buttons & PlayerCmd.AIM) != 0 and s.reload_t == 0 and s.draw_t == 0
+	var gun := d.weapon(s.slot)
+	var aiming := (c.buttons & PlayerCmd.AIM) != 0 and s.reload_t == 0 and s.draw_t == 0 and not s.holding and gun.kind != WeaponDef.Kind.SWING
 	s.sprinting = (c.buttons & PlayerCmd.SPRINT) != 0 and c.move_y > 40 and absi(c.move_x) <= c.move_y + 10 \
 		and not aiming and s.crouch == 0 and not driving and not s.charging
 
-	var gun := d.weapon(s.slot)
-	var speed := d.sprint_speed if s.sprinting else d.walk_speed
+	# Letting go of sprint slows down bit by bit, and until that's over, a slide can still begin.
+	if s.sprinting:
+		s.taper = GameConst.TAPER_TICKS
+	elif s.taper > 0:
+		s.taper = s.taper - 1 if c.move_y > 40 and absi(c.move_x) <= c.move_y + 10 and not aiming and s.crouch == 0 and not driving and not s.charging else 0
+
+	var speed := lerpf(d.walk_speed, d.sprint_speed, float(s.taper) / GameConst.TAPER_TICKS)
 	speed *= lerpf(1.0, GameConst.CROUCH_SPEED, GameConst.crouch_amount(s.crouch))
 	speed *= lerpf(1.0, gun.aim_speed, s.aim_amount(gun))
 	speed *= amount
@@ -70,7 +76,7 @@ static func step(s: PlayerState, c: PlayerCmd, d: ClassDef, w: SimWorld, _tick: 
 		ev.jumped = true
 
 	if s.charging:
-		# Straight ahead. Where the player looks steers it, but he's too heavy to turn quickly.
+		# Straight ahead, wherever the player looks.
 		var off := wrapi(c.yaw_q - s.charge_yaw, -32768, 32768)
 		s.charge_yaw = (s.charge_yaw + clampi(off, -d.turn_step(), d.turn_step())) & 0xFFFF
 		var ahead := charge_ahead(s) * d.ability_speed
@@ -132,7 +138,8 @@ static func charge_ahead(s: PlayerState) -> Vector3:
 	return Vector3(-sin(yaw), 0.0, -cos(yaw))
 
 
-## Crouching while sprinting starts a slide. So does landing from a jump with both held down.
+## Crouching while sprinting, or right after it, starts a slide. So does landing from a jump with
+## both held down.
 static func _slide(s: PlayerState, c: PlayerCmd, pressed: int, d: ClassDef, m: Mover, driving: bool, ev: SimEvents) -> void:
 	if s.slide_wait > 0:
 		s.slide_wait -= 1
@@ -148,9 +155,10 @@ static func _slide(s: PlayerState, c: PlayerCmd, pressed: int, d: ClassDef, m: M
 		return
 	var both := PlayerCmd.CROUCH | PlayerCmd.SPRINT
 	var landing := s.coyote < GameConst.COYOTE_TICKS and (c.buttons & both) == both and c.move_y > 40
-	if (s.sprinting and (pressed & PlayerCmd.CROUCH)) or landing:
+	if ((s.sprinting or s.taper > 0) and (pressed & PlayerCmd.CROUCH)) or landing:
 		s.slide_t = GameConst.SLIDE_TICKS
 		s.slide_wait = GameConst.SLIDE_TICKS + GameConst.SLIDE_PAUSE
+		s.taper = 0
 		m.vel = flat / speed * d.sprint_speed * GameConst.SLIDE_BOOST + Vector3(0.0, m.vel.y, 0.0)
 		ev.slid = true
 

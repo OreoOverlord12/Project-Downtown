@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="ClassDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/shared/class_def.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/shared/weapon_def.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/shared/grenade_def.gd" id="3"]
+[ext_resource type="Resource" path="res://weapons/smg_old.tres" id="4"]
+[ext_resource type="Resource" path="res://weapons/launcher.tres" id="5"]
+[ext_resource type="Resource" path="res://weapons/grenade.tres" id="6"]
+[ext_resource type="Resource" path="res://weapons/claymore.tres" id="7"]
+[ext_resource type="Resource" path="res://weapons/nade_conc.tres" id="8"]
+[ext_resource type="Resource" path="res://weapons/nade_ping.tres" id="9"]
+[ext_resource type="Resource" path="res://weapons/molotov.tres" id="10"]
+
+[resource]
+script = ExtResource("1")
+primaries = Array[ExtResource("2")]([ExtResource("4")])
+secondaries = Array[ExtResource("2")]([ExtResource("5")])
+grenades = Array[ExtResource("3")]([ExtResource("6"), ExtResource("7"), ExtResource("8"), ExtResource("9")])
+ability_throws = ExtResource("10")
+display_name = "Carl"
+description = "Weak SMG and a grenade launcher."
+body = "carl"
+health = 150
+walk_speed = 5.0
+sprint_speed = 6.9
+body_radius = 0.33
+body_height = 1.81
+head_radius = 0.145
+ability_name = "Molotov"
+ability_type = 4
+ability_text = "Sets the floor on fire for 6 seconds."
+ability_cooldown = 30.0
+ability_first_wait = 30.0
+ability_duration = 0.0
+ability_power = 0.0
+ability_speed = 0.0
+ability_range = 3.5

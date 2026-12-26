@@ -745,14 +745,14 @@ func _open_picker() -> void:
 	p.deployed.connect(func(i: int) -> void:
 		Settings.put("class_index", i)
 		Settings.save_file()
-		var wait := client.alive and i != client.class_index
+		var wait := client.alive and MyGear.outfit(client.defs, i) != client.kit
 		client.deploy(i)
 		_close_overlay()
 		if wait:
 			# If we're still at the base the switch happens right away and this never shows.
 			await get_tree().create_timer(0.7).timeout
-			if client != null and hud != null and client.alive and client.class_index != i and client.next_class == i:
-				hud.say("%s after respawn" % client.defs[i].display_name, "", 2.5))
+			if client != null and hud != null and client.alive and MyGear.outfit(client.defs, i) != client.kit and client.next_class == i:
+				hud.say("%s after respawn" % (client.defs[i].display_name if client.class_index != i else "New weapons"), "", 2.5))
 	p.look_changed.connect(func() -> void:
 		Settings.save_file()
 		client.send_look())

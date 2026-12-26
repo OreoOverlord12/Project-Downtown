@@ -5,14 +5,14 @@
 [resource]
 script = ExtResource("1")
 model = "sniper"
-display_name = "Sniper rifle"
+display_name = "Heavy sniper"
 damage = 75.0
-headshot_multiplier = 2.5
+headshot_multiplier = 3.0
 pellets = 1
 max_range = 220.0
 automatic = true
-fire_interval = 1.25
-magazine = 5
+fire_interval = 1.33333
+magazine = 3
 reload_time = 2.4
 draw_time = 0.6
 hip_spread = 4.6
@@ -26,3 +26,4 @@ scope = true
 kick_up = 3.0
 kick_side = 0.5
 window_shots = 1
+hellfire = 1.0

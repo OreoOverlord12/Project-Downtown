@@ -4,7 +4,7 @@ extends RefCounted
 ## and who plays with how many kills. The host sends this to whoever is next in line all the
 ## time, so it's already there when it's needed.
 
-const FORMAT := 1
+const FORMAT := 2
 const LONGEST := 3600 ## bytes; a message to a server can't be longer than 4000
 const MOST_SEATS := 40
 
@@ -21,6 +21,7 @@ class Seat:
 	var kills := 0
 	var deaths := 0
 	var damage := 0
+	var wait := 0 ## seconds until the special of that class is ready
 	var proof := "" ## see proof_of()
 	var stat_code := ""
 	var since := 0 ## when they left, on this PC's clock; isn't sent
@@ -93,6 +94,7 @@ func to_bytes() -> PackedByteArray:
 		b.put_u16(mini(s.kills, 65535))
 		b.put_u16(mini(s.deaths, 65535))
 		b.put_u16(mini(s.damage, 65535))
+		b.put_u8(clampi(s.wait, 0, 255))
 		Wire.put_text(b, s.name)
 		if not s.is_bot:
 			Wire.put_text(b, s.proof)
@@ -133,7 +135,7 @@ static func from_bytes(raw: PackedByteArray) -> Baton:
 	t.match_no = b.get_u16()
 	t.match_began = b.get_u32() & 0x3FFFFFFF
 	for i in b.get_u8():
-		if b.get_available_bytes() < 13:
+		if b.get_available_bytes() < 14:
 			return null
 		var s := Seat.new()
 		s.id = b.get_u8()
@@ -148,6 +150,7 @@ static func from_bytes(raw: PackedByteArray) -> Baton:
 		s.kills = b.get_u16()
 		s.deaths = b.get_u16()
 		s.damage = b.get_u16()
+		s.wait = b.get_u8()
 		s.name = Wire.clean_text(Wire.get_text(b), 24)
 		if not s.is_bot:
 			s.proof = Wire.get_text(b)

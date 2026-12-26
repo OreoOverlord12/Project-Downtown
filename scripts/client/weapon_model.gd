@@ -1,7 +1,8 @@
 class_name WeaponModel
 extends Node3D
-## A gun (or the RC controller) made of a few parts that can move: magazine, pump, slide
-## and bolt. The grip is at the origin and the barrel points forward (-Z).
+## A gun (or the RC controller, or the claymore) made of a few parts that can move: magazine,
+## pump, slide, bolt, and barrels or a cylinder that fold out. The grip is at the origin and the
+## barrel points forward (-Z).
 
 ## Where one hand goes: from one hold (see PersonData.holds) part of the way to another.
 class Grab:
@@ -12,6 +13,19 @@ class Grab:
 
 const PUMP_WAY := 0.085 ## how far the pump and the bolt slide
 const BOLT_WAY := 0.080
+## Everything there is a model for, and what kind of thing it is: how it's held and carried.
+const KINDS := {"rifle": "rifle", "rifle_heavy": "rifle", "shotgun": "shotgun", "double": "shotgun", "autoshot": "shotgun", "launcher": "shotgun",
+	"smg": "smg", "smg_light": "smg", "smg_heavy": "smg", "smg_old": "smg", "sniper": "sniper", "sniper_light": "sniper", "dmr": "sniper",
+	"pistol": "pistol", "revolver": "pistol", "bat": "bat", "controller": "controller", "claymore": "claymore"}
+## Guns with a part that folds out to load them: where it hangs, around what, and how far.
+const FOLDS := {
+	"double": [Vector3(0.0, 0.014, -0.092), Vector3.RIGHT, -0.62],
+	"launcher": [Vector3(0.0, 0.010, -0.094), Vector3.RIGHT, -0.66],
+	"revolver": [Vector3(-0.010, 0.020, 0.0), Vector3.BACK, 1.45],
+}
+## Where new rounds go in, on the part that folds out, and how far they stick out before that.
+const CHAMBERS := {"double": Vector3(0.0, 0.052, -0.070), "launcher": Vector3(0.0, 0.050, -0.058), "revolver": Vector3(0.0, 0.0385, -0.039)}
+const NO_SHELLS: Array[String] = ["double", "launcher", "revolver", "bat"] ## nothing flies out when they shoot
 
 var model := ""
 var muzzle := Vector3.ZERO ## where bullets leave, from the grip
@@ -25,6 +39,7 @@ var mag: MeshInstance3D
 var pump: MeshInstance3D
 var slide: MeshInstance3D
 var bolt: MeshInstance3D
+var tilt: Node3D ## the part that folds out, turning around its hinge
 var shell: MeshInstance3D ## the one Bob is putting in
 var shell_turn := 0.0 ## turns the hand around the shell, for when the gun is tipped far over
 var _slide_t := 0.0
@@ -35,13 +50,20 @@ var _hot := false
 
 static func create(p_model: String, team: int, held := false, with_sight := 0) -> WeaponModel:
 	var w := WeaponModel.new()
-	w.model = p_model if p_model in ["rifle", "shotgun", "smg", "sniper", "pistol", "controller"] else "rifle"
+	w.model = p_model if KINDS.has(p_model) else "rifle"
 	var mat := Things.material(GameConst.cloth_color(team), held)
 	var body := Things.add(w, w.model, mat)
 	w.mag = Things.add(w, w.model + "_mag", mat)
 	w.pump = Things.add(w, w.model + "_pump", mat)
 	w.slide = Things.add(w, w.model + "_slide", mat)
 	w.bolt = Things.add(w, w.model + "_bolt", mat)
+	if FOLDS.has(w.model):
+		w.tilt = Node3D.new()
+		w.tilt.position = FOLDS[w.model][0]
+		w.add_child(w.tilt)
+		var part := Things.add(w.tilt, w.model + "_tilt", mat)
+		part.position = -w.tilt.position
+		w.mag.visible = false # it's in the barrel, or still in the pocket
 	if w.model == "shotgun":
 		w.shell = Things.add(w, "shell_red", mat)
 		w.shell.basis = Basis(Vector3.RIGHT, -PI * 0.5)
@@ -49,8 +71,13 @@ static func create(p_model: String, team: int, held := false, with_sight := 0) -
 	w.muzzle = body.mesh.get_meta("muzzle", Vector3(0, 0, -0.5))
 	w.sight = body.mesh.get_meta("sight", Vector3(0, 0.09, 0))
 	w.shoulder = w.sight.z
-	# On the pistol it rides on the slide.
-	w.aimer = Things.add(w.slide if w.slide != null else w as Node3D, Sights.model(w.model, with_sight), mat)
+	# On the pistol it rides on the slide, on the double barrel on the barrels.
+	var on := w as Node3D
+	if w.slide != null:
+		on = w.slide
+	elif w.model == "double":
+		on = w.tilt.get_child(0)
+	w.aimer = Things.add(on, Sights.model(w.model, with_sight), mat)
 	if w.aimer != null:
 		w.sight = w.aimer.mesh.get_meta("sight", w.sight)
 		w.far = (w.aimer.mesh.get_meta("far", Vector3(w.far, 0, 0)) as Vector3).x
@@ -63,13 +90,16 @@ static func create(p_model: String, team: int, held := false, with_sight := 0) -
 	return w
 
 
+func kind() -> String:
+	return KINDS[model]
+
+
 ## While looked at through the infrared scope. In a red dot sight only the part behind the glass
 ## is infrared, so nothing changes then.
 func set_heat(on: bool) -> void:
 	_hot = on
-	for n in get_children():
-		if n is MeshInstance3D and n != shell:
-			(n as MeshInstance3D).visible = not on or n != mag
+	if mag != null and tilt == null:
+		mag.visible = not on
 
 
 ## A shot: the slide flies back, or the pump or bolt gets worked afterwards.
@@ -159,8 +189,10 @@ func left_hand(data: PersonData, k: float, busy: float) -> Grab:
 		g.at.origin.z += pulled() * PUMP_WAY
 	if shell != null:
 		shell.visible = false
-	if busy <= 0.0 or model == "controller":
+	if busy <= 0.0 or not data.holds.has(model + "_mag/l") and shell == null:
 		return g
+	if tilt != null:
+		return _fold_and_load(data, k, busy, g)
 	if model == "shotgun":
 		# Down for a shell, up to the loading port, and in with it.
 		g.to = "shell/l"
@@ -192,6 +224,31 @@ func left_hand(data: PersonData, k: float, busy: float) -> Grab:
 	return g
 
 
+## The double barrel, the launcher and the revolver: open it, get new rounds, put them in, close it.
+func _fold_and_load(data: PersonData, k: float, busy: float, g: Grab) -> Grab:
+	var drum := model == "revolver"
+	var open := smoothstep(0.05, 0.17, k) * (1.0 - smoothstep(0.84, 0.96, k)) * busy
+	_fold(open)
+	var folded := Transform3D(tilt.basis, tilt.position - tilt.basis * tilt.position)
+	var on := g.at if drum else folded * g.at # that hand moves the barrels
+	var rest := Transform3D(Basis.IDENTITY, Vector3(0.0, -0.0125, -0.085)) if drum else Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3(0.0, -0.0125, -0.045))
+	var now := Transform3D((folded.basis if not drum else Basis.IDENTITY) * rest.basis, folded * (CHAMBERS[model] as Vector3))
+	var away := 1.0 - smoothstep(0.34, 0.55, k)
+	var out := 1.0 - smoothstep(0.58, 0.69, k)
+	var back := folded.basis * Vector3.BACK if not drum else Vector3.BACK
+	now.origin += back * out * (0.060 if drum else 0.105) + Vector3(-0.09, -0.27, 0.12) * away
+	g.to = model + "_mag/l"
+	g.part = smoothstep(0.17, 0.28, k) * (1.0 - smoothstep(0.70, 0.82, k)) * busy
+	g.at = between(on, now * rest.affine_inverse() * data.hold(g.to).wrist, g.part, Vector3(-0.03, -0.05, 0.02))
+	mag.transform = now
+	mag.visible = k > 0.28 and k < (0.71 if drum else 0.84) and not _hot
+	return g
+
+
+func _fold(open: float) -> void:
+	tilt.basis = Basis(FOLDS[model][1], float(FOLDS[model][2]) * open)
+
+
 ## On the way from one place to another a hand swings a little wide, so it doesn't pass
 ## through the gun.
 static func between(a: Transform3D, b: Transform3D, t: float, wide: Vector3) -> Transform3D:
@@ -203,7 +260,10 @@ static func between(a: Transform3D, b: Transform3D, t: float, wide: Vector3) -> 
 
 
 func reload_over() -> void:
-	if mag != null:
+	if tilt != null:
+		_fold(0.0)
+		mag.visible = false
+	elif mag != null:
 		mag.position = Vector3.ZERO
 		mag.visible = not _hot
 	if shell != null:

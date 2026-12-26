@@ -8,7 +8,8 @@ enum Hull { STAND, CROUCH, CAR }
 const CAR_RADIUS := 0.2
 const MARGIN := 0.004
 
-## A door. People push straight through it, but it stops bullets and sight while closed.
+## A door. People push straight through it, but it stops bullets and sight while closed. A glass
+## door doesn't stop sight, and no bullets either once its glass is broken.
 class Door:
 	var id := 0
 	var pos := Vector3.ZERO ## middle of the doorway, at the floor
@@ -25,6 +26,9 @@ class Door:
 	var side := 1.0 ## which way it swings: away from whoever came through
 	var hold_until := 0
 	var keeps_out := -1 ## stays shut for this team
+	var glass := false
+	var glass_damage := 0.0 ## 1 = the glass is gone; that lasts until a new match, or a new door
+	var glass_gone := false
 	var body: RID
 	var shape: RID
 	var to_local := Transform3D.IDENTITY
@@ -168,7 +172,7 @@ func sweep(from: Vector3, motion: Vector3) -> bool:
 
 ## The way of a bullet: a straight line from "from" to "to". "tick" decides which doors were open.
 func ray(from: Vector3, to: Vector3, tick: float) -> bool:
-	_ray.collision_mask = GameConst.LAYER_WORLD | GameConst.LAYER_DOOR | GameConst.LAYER_GLASS
+	_ray.collision_mask = GameConst.LAYER_WORLD | GameConst.LAYER_DOOR | GameConst.LAYER_GLASS | GameConst.LAYER_GLASS_DOOR
 	_ray.exclude = _open_doors(tick)
 	return _cast(from, to)
 
@@ -198,6 +202,13 @@ func pane_between(from: Vector3, to: Vector3) -> int:
 	_ray.collision_mask = GameConst.LAYER_GLASS
 	_ray.exclude = []
 	return ray_pane if _cast(from, to) else 0
+
+
+## The unbroken glass door between two points that was closed at that moment, or 0.
+func glass_door_between(from: Vector3, to: Vector3, tick: float) -> int:
+	_ray.collision_mask = GameConst.LAYER_GLASS_DOOR
+	_ray.exclude = _open_doors(tick)
+	return ray_door if _cast(from, to) else 0
 
 
 ## For looking for floors: everything a player can stand on.
@@ -235,13 +246,14 @@ func add_door(id: int, xf: Transform3D, width: float, height: float, style: int,
 	d.width = width
 	d.height = height
 	d.style = style
+	d.glass = style == MapDoor.Style.GLASS
 	var flat := Transform3D(Basis(Vector3.UP, d.yaw), d.pos)
 	d.to_local = flat.affine_inverse()
 	d.shape = PhysicsServer3D.box_shape_create()
 	PhysicsServer3D.shape_set_data(d.shape, Vector3(width * 0.5, height * 0.5, 0.035))
 	d.body = PhysicsServer3D.body_create()
 	PhysicsServer3D.body_set_mode(d.body, PhysicsServer3D.BODY_MODE_STATIC)
-	PhysicsServer3D.body_set_collision_layer(d.body, GameConst.LAYER_DOOR)
+	PhysicsServer3D.body_set_collision_layer(d.body, GameConst.LAYER_GLASS_DOOR if d.glass else GameConst.LAYER_DOOR)
 	PhysicsServer3D.body_set_collision_mask(d.body, 0)
 	PhysicsServer3D.body_add_shape(d.body, d.shape)
 	PhysicsServer3D.body_set_state(d.body, PhysicsServer3D.BODY_STATE_TRANSFORM, flat.translated_local(Vector3(0, height * 0.5, 0)))
@@ -258,6 +270,14 @@ func get_door(id: int) -> Door:
 ## Call after changing a door.
 func doors_changed() -> void:
 	_open_tick = -1.0
+
+
+## Breaks the glass of a glass door, or puts a new one in. The rest of the door stays.
+func set_door_glass(d: Door, gone: bool) -> void:
+	d.glass_gone = gone and d.glass
+	d.glass_damage = 1.0 if d.glass_gone else 0.0
+	if d.glass:
+		PhysicsServer3D.body_set_collision_layer(d.body, 0 if gone else GameConst.LAYER_GLASS_DOOR)
 
 
 func _open_doors(tick: float) -> Array[RID]:

@@ -3,7 +3,7 @@ from people import *
 import kit
 from kit import M
 SK=(1.0,1.0,1.0)  # skin parts are painted white and tinted in the game
-SPECS=dict(jim=(1.84,.15,.05),bob=(1.92,.50,1.65),tucker=(1.79,-.05,-.45),james=(1.88,-.25,-.30))
+SPECS=dict(jim=(1.84,.15,.05),bob=(1.92,.50,1.65),tucker=(1.79,-.05,-.45),james=(1.88,-.25,-.30),carl=(1.81,.40,.38))
 I_=lambda n:BONES.index(n)
 def cut(p,f,w,s):
     """splits a surface where s changes sign -> (part above, part below), each (points, triangles, weights)"""
@@ -146,14 +146,14 @@ def skin_arm(per,v,J,s,ratio=.35,frm=0.0):
 def tm(**k): m=M('plain','ffffff',glow=1.0,**k); return m
 def cloth_bvh(c): return BVHTree.FromPolygons([tuple(q) for q in c.p],[tuple(int(x) for x in t) for t in c.f])
 def on(bv,o,d,out=.006): h=bv.ray_cast(mathutils.Vector([float(x) for x in o]),mathutils.Vector([float(x) for x in d])); return None if h[0] is None else np.array(h[0])+np.array(d)*-out
-HAIRC={'jim':(.23,.15,.09),'bob':(.30,.17,.08),'tucker':(.10,.08,.07),'james':(.42,.30,.16)}
-GREY={'jim':(.55,.53,.51),'bob':(.66,.64,.61),'tucker':(.42,.41,.41),'james':(.74,.72,.69)}
+HAIRC={'jim':(.23,.15,.09),'bob':(.30,.17,.08),'tucker':(.10,.08,.07),'james':(.42,.30,.16),'carl':(.37,.21,.11)}
+GREY={'jim':(.55,.53,.51),'bob':(.66,.64,.61),'tucker':(.42,.41,.41),'james':(.74,.72,.69),'carl':(.60,.58,.55)}
 BELLY=[('stomach/stomach-pregnant-incr',1.0),('torso/torso-scale-horiz-incr',.55),('hip/hip-scale-horiz-incr',.9)]
 def make(name,old=False):
-    H,mu,we=SPECS[name]; ex={'jim':[],'bob':[('head/head-fat-incr',.7)]+BELLY,'tucker':[('head/head-oval',.6)],'james':[('head/head-rectangular',.6)]}[name]; v=body(mu,we,ex,.80 if old else 0); v,J=frame(v,H); per=Person(name+('_old' if old else '')); at=Atlas({'jim':1,'bob':2,'tucker':3,'james':4}[name]); hx=J[4]; hy=J[0][1]; ny=J[3][1]
+    H,mu,we=SPECS[name]; ex={'jim':[],'bob':[('head/head-fat-incr',.7)]+BELLY,'tucker':[('head/head-oval',.6)],'james':[('head/head-rectangular',.6)],'carl':[('head/head-square',.6)]}[name]; v=body(mu,we,ex,.80 if old else 0); v,J=frame(v,H); per=Person(name+('_old' if old else '')); at=Atlas({'jim':1,'bob':2,'tucker':3,'james':4,'carl':5}[name]); hx=J[4]; hy=J[0][1]; ny=J[3][1]
     mouth=(joint(v,RIG['bones']['oris05']['tail'])[1]+joint(v,RIG['bones']['oris01']['tail'])[1])/2
     P,t,w=head_part(v,.17); per.add(P,t,w,SK,.5,'face'); eyes=eye_parts(per,v,J,None); ey=eyes[0][1]; HC=(GREY if old else HAIRC)[name]
-    at.face(J,eyes,mouth,(HC,.0080 if name=='bob' else .0068),beard=({'jim':.42,'james':.75,'tucker':.45} if old else {'james':.30}).get(name,0),hairc=HC,old=old); eye_paint(at,{'jim':(.28,.42,.55),'bob':(.36,.24,.13),'tucker':(.30,.20,.12),'james':(.30,.46,.34)}[name])
+    at.face(J,eyes,mouth,(HC,.0080 if name in ('bob','carl') else .0068),beard=({'jim':.42,'james':.75,'tucker':.45,'carl':.70} if old else {'james':.30,'carl':.42}).get(name,0),hairc=HC,old=old); eye_paint(at,{'jim':(.28,.42,.55),'bob':(.36,.24,.13),'tucker':(.30,.20,.12),'james':(.30,.46,.34),'carl':(.38,.34,.20)}[name])
     for s in 'lr':
         P,t,w,fw=hand_part(v,s,.40); per.add(P,t,w,(.16,.17,.19) if name=='james' else SK,0 if name=='james' else .5,'white',fw=fw)
     T1=(1,1,1); at_=lambda t:(lambda p,w:np.where(armt(p,w,J)>-1,(armt(p,w,J)-t)*.25,-.3))
@@ -208,18 +208,42 @@ def make(name,old=False):
             for x in (-1,1):
                 o=np.array([x*.112,ny-.150,J[2][2]]); pts=[on(bv,o+np.array([x*.018*max(0,math.cos(math.radians(g)-1.2)),0,0])+np.array([0,math.sin(math.radians(g))*.5,-math.cos(math.radians(g))*.5]),(0,-math.sin(math.radians(g)),math.cos(math.radians(g))),.007) for g in np.linspace(-38,128,12)]; pts=[p for p in pts if p is not None]; k=len(pts); pts=np.array(pts); t=np.gradient(pts,axis=0); t/=np.linalg.norm(t,axis=1,keepdims=True); cn=pts-o; cn[:,0]=0; cn/=np.linalg.norm(cn,axis=1,keepdims=True); sd=np.cross(cn,t); sd/=np.linalg.norm(sd,axis=1,keepdims=True); mt=M('plain','3a3428'); V=np.concatenate([pts+sd*.021,pts-sd*.021]); tr=[t_ for i in range(k-1) for t_ in ((i,i+1,k+i+1),(i,k+i+1,k+i))]; n=np.concatenate([cn,cn]); q.tris(V,n,[(0,0)]*(2*k),tr,mt); q.tris(V,n,[(0,0)]*(2*k),[t_[::-1] for t_ in tr],mt)
         per.rigid(pack,'chest')
+    if name=='carl':
+        GR=(.36,.38,.42); sl=garment(per,v,lambda p,w:np.where(armt(p,w,J)>-1,np.minimum(armt(p,w,J)+.12,1.95-armt(p,w,J))*.25,-.3),lambda p,w:.016+.010*w[:,B('fore_l','fore_r')].sum(1),4); sl.color([(at_(1.76),(.24,.25,.28),0.0)],GR,0.0)
+        c=top(per,v,J,.070,.02,.031,5,pads=.004,flare=.004,neck=(-.022,.036)); c.color([],T1); collar(per,c,J,.050,.012,(.72,.72,.72),flare=.0)
+        pants(per,v,J,.015,cuff=.060,loose=.010).color([],(.25,.28,.22),0.0); shoes(per,v,J,(.46,.32,.19),(.15,.13,.12),.055,lace=(.80,.72,.52)); hair(per,v,J,ey,HC,.007,under=.030,back=-.088)
+        for i in range(9): y=hy-.055+i*.072; [at.line([(-.196,y),(-.10,y-.004),(.10,y-.004),(.196,y)],b,.55,2) for b in (False,True)]
+        at.line([(0,hy-.07),(0,ny+.04)],c=.25,w=3); [at.line([(x*.012,hy-.07),(x*.012,ny+.04)],c=.65) for x in (-1,1)]; [at.line([(x*.085,hy+.115),(x*.155,hy+.020)],c=.30,w=3) for x in (-1,1)]
+        for s in 'lr': k=1 if s=='r' else -1; a,b=J[I_('thigh_'+s)],J[I_('shin_'+s)]; per.rigid(lambda q:(q.box((.026,.150,.125),(a[0]*.45+b[0]*.55+k*.090,a[1]*.45+b[1]*.55,a[2]*.45+b[2]*.55+.004),M('plain','3f4638'),.010,roll=k*6),q.box((.032,.040,.130),(a[0]*.45+b[0]*.55+k*.085,a[1]*.45+b[1]*.55+.062,a[2]*.45+b[2]*.55+.004),M('plain','363c30'),.008,roll=k*6)),'thigh_'+s)
+        def beanie(q):
+            c=(hx[0],ey+.052,hx[2]-.004); R=.1085; sq=(.94,1.10); q.lathe([(R*.98,-.024),(R*1.035,-.022),(R*1.065,-.012),(R*1.065,.014),(R*1.035,.024),(R*1.0,.025)],c,tm(),28,squash=sq); q.lathe([(R*1.005,.018),(R*1.0,.040),(R*.93,.070),(R*.74,.098),(R*.44,.116),(R*.14,.122),(0,.1225)],c,tm(),28,squash=sq)
+            for i in range(28): a=(i+.5)*2*math.pi/28; q.box((.0035,.034,.003),(c[0]+R*1.066*sq[0]*math.cos(a),c[1]+.001,c[2]+R*1.066*sq[1]*math.sin(a)),M('plain','d8d8d8',glow=1.0),0,yaw=90-math.degrees(a))
+        per.rigid(beanie,'head'); hb=BVHTree.FromPolygons([tuple(q) for q in v],[tuple(int(x) for x in t) for t in HEADF])
+        def tash(q):
+            for x in (-1,1):
+                pts=[]
+                for i,u in enumerate(np.linspace(.02,1,7)): xx=hx[0]+x*.036*u; yy=mouth+.0135-.0115*u**1.7; h=on(hb,(xx,yy,hx[2]-.4),(0,0,1),.0030); pts.append(h if h is not None else np.array([xx,yy,hx[2]-.10]))
+                q.tube(pts,[.0066,.0074,.0076,.0070,.0058,.0042,.0018],M('plain','%02x%02x%02x'%tuple(int(255*z) for z in HC)),8)
+        per.rigid(tash,'head')
+        def belt(q):
+            y=hy+.002; bv=cloth_bvh(c)
+            for k,(x,z0) in enumerate(((-1,-.10),(-1,-.045))):   # two bottles on the left
+                h=on(bv,(-.6,hy-.03,J[0][2]+z0),(1,0,0),.026); h=np.array([-.21,hy-.03,J[0][2]+z0]) if h is None else h; q.box((.050,.085,.052),(h[0],h[1]-.030,h[2]),M('plain','4a4033'),.010); q.lathe([(0,0),(.0205,0),(.0205,.040),(.0110,.066),(.0095,.090),(.0115,.092),(.0115,.098),(0,.099)],(h[0],h[1]-.008,h[2]),M('plain',['5c3f1a','2f4a30'][k],gloss=.8),12); q.tube([(h[0],h[1]+.088,h[2]),(h[0]-.004,h[1]+.104,h[2]),(h[0]-.013,h[1]+.102,h[2]+.004)],.0052,M('plain','cfc8b6'),6)
+            for i in range(3):   # fat rounds on the right
+                h=on(bv,(.6,hy-.030,J[0][2]-.105+i*.050),(-1,0,0),.020); h=np.array([.21,hy-.03,J[0][2]-.105+i*.05]) if h is None else h; q.box((.044,.050,.046),(h[0],h[1]-.012,h[2]),M('plain','3a3428'),.008); q.lathe([(0,0),(.0165,0),(.0165,.040),(.0120,.056),(.0050,.063),(0,.064)],(h[0],h[1]-.002,h[2]),M('plain','c9a227',gloss=.5),12)
+        per.rigid(belt,'hips')
     return per.finish(J,at.img())
 def arms(name):
     """the same sleeves and hands again, finer, for the first person view"""
-    H,mu,we=SPECS[name]; v=body(mu,min(we,1.1),[]); v,J=frame(v,H); per=Person('arms_'+name); at=Atlas({'jim':1,'bob':2,'tucker':3,'james':4}[name])
+    H,mu,we=SPECS[name]; v=body(mu,min(we,1.1),[]); v,J=frame(v,H); per=Person('arms_'+name); at=Atlas({'jim':1,'bob':2,'tucker':3,'james':4,'carl':5}[name])
     glove=(.16,.17,.19); on_=lambda t:(lambda p,w:(armt(p,w,J)-t)*.25)
     for s in 'lr': P,t,w,fw=hand_part(v,s,1.0); per.add(P,t,w,glove if name=='james' else SK,0 if name=='james' else .5,'white',fw=fw); np.savez('/home/claude/art/out/hand_%s_%s.npz'%(name,s),P=P,T=t,W=fw[:,:15] if s=='l' else fw[:,15:],J=J[[8 if s=='l' else 12]+list(range(21,36) if s=='l' else range(36,51))])
     if name=='bob':
         for s in 'lr': skin_arm(per,v,J,s,1.0,.2)
     else:
-        off,puff,frm,c1={'jim':(.019,.012,1.72,.56),'tucker':(.024,.014,1.74,.70),'james':(.023,.010,1.80,.62)}[name]
-        c=garment(per,v,lambda p,w:np.where(armt(p,w,J)>-1,np.minimum(armt(p,w,J)-.12,1.95-armt(p,w,J))*.25,-.3),lambda p,w:off+puff*w[:,B('fore_l','fore_r')].sum(1),4); c.color([(on_(frm),(c1,)*3,1.0)],(1,1,1))
+        off,puff,frm,c1={'jim':(.019,.012,1.72,.56),'tucker':(.024,.014,1.74,.70),'james':(.023,.010,1.80,.62),'carl':(.018,.010,1.76,.80)}[name]
+        c=garment(per,v,lambda p,w:np.where(armt(p,w,J)>-1,np.minimum(armt(p,w,J)-.12,1.95-armt(p,w,J))*.25,-.3),lambda p,w:off+puff*w[:,B('fore_l','fore_r')].sum(1),4); c.color([(on_(frm),(c1,)*3,1.0)],(1,1,1)) if name!='carl' else c.color([(on_(frm),(.24,.25,.28),0.0)],(.36,.38,.42),0.0)
     return per.finish(J,at.img())
 if __name__=='__main__':
-    for n in (sys.argv[1:] or ['jim','bob','tucker','james']):
+    for n in (sys.argv[1:] or ['jim','bob','tucker','james','carl']):
         make(n); make(n,True); arms(n)

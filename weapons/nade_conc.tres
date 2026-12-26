@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="GrenadeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/shared/grenade_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Concussion"
+text = "Blurry sight and ringing ears for 3 seconds."
+kind = 2
+model = "nade_conc"
+count = 1
+again = 15.0
+fuse = 1.5
+throw_speed = 19.0
+damage = 10.0
+radius = 7.0
+push = 3.0
+lasts = 3.0

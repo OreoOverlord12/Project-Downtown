@@ -21,6 +21,7 @@ const MAX_GUESS_TICKS := 7.0 ## how long to keep someone moving when updates sto
 var id := 0
 var team := 0
 var class_index := -1
+var kit: ClassDef ## their class with the guns they have in this life
 var spawn_count := -1
 var player_name := ""
 var health_percent := 100
@@ -46,6 +47,8 @@ var _pose := CharacterModel.Pose.new()
 var _defs: Array[ClassDef]
 var _look := Vector2.ZERO
 var _spawn_effect := false
+var _code := -1 ## class and guns, see Gear.pack()
+var _flames: Array[MeshInstance3D] = [] ## while they're on fire
 var _friendly := false
 
 
@@ -66,10 +69,10 @@ func setup(p_id: int, defs: Array[ClassDef]) -> void:
 	Settings.changed.connect(func() -> void: fit_tag(_tag_size()))
 
 
-## Throws a grenade. "leaves" is how many seconds until it leaves the hand.
-func throw(leaves: float) -> void:
+## Throws something. "leaves" is how many seconds until it leaves the hand.
+func throw(leaves: float, what: String) -> void:
 	if model != null:
-		model.throw(leaves)
+		model.throw(leaves, what)
 
 
 func set_info(p_name: String, p_team: int, friendly: bool, is_decoy := false) -> void:
@@ -119,20 +122,22 @@ func _rebuild() -> void:
 		model = null
 	if class_index < 0:
 		return
-	model = CharacterModel.create(class_index, _defs[class_index], team, look, number, sights)
+	model = CharacterModel.create(class_index, kit, team, look, number, sights)
 	add_child(model)
-	_label.position = Vector3(0, _defs[class_index].body_height + 0.35, 0)
+	_label.position = Vector3(0, kit.body_height + 0.35, 0)
 
 
-## A new position from the server.
-func push(s: Sample, p_spawn: int, p_class: int, p_health: int) -> void:
+## A new position from the server. "p_code" is what they are and have in their hands, see Gear.
+func push(s: Sample, p_spawn: int, p_code: int, p_health: int) -> void:
 	health_percent = p_health
 	if p_spawn != spawn_count:
 		spawn_count = p_spawn
 		_samples.clear()
 		_spawn_effect = true
-		if p_class != class_index:
-			class_index = p_class
+		if p_code != _code:
+			_code = p_code
+			class_index = Gear.class_of(p_code)
+			kit = Gear.unpack(p_code, _defs)
 			_rebuild()
 	if not _samples.is_empty() and s.tick <= _samples[-1].tick:
 		return
@@ -233,6 +238,7 @@ func show_at(view_tick: float, dt: float, eye_pos: Vector3) -> void:
 		model.set_glow(0.5 if shown_flags & Protocol.F_PROTECTED else (0.28 if shown_flags & Protocol.F_CHARGE else 0.0))
 		if model.last_step:
 			stepped = true
+	_show_fire((shown_flags & Protocol.F_BURNING) != 0)
 	if a.car != Vector3.INF:
 		if _car == null:
 			_car = CarView.create(team)
@@ -244,6 +250,20 @@ func show_at(view_tick: float, dt: float, eye_pos: Vector3) -> void:
 		_car.run(dt, moved, absf(moved.y) < 1.0, false, _friendly)
 	else:
 		_hide_car()
+
+
+## A few flames around the body.
+func _show_fire(on: bool) -> void:
+	if on and _flames.is_empty():
+		for i in 4:
+			var f := ViewModel.burning_rag(false)
+			(f.material_override as ShaderMaterial).set_shader_parameter("start", 0.13 + i * 0.27)
+			f.position = Vector3([-0.16, 0.17, 0.02, -0.04][i], [0.35, 0.55, 0.95, 0.15][i], [0.08, -0.06, 0.12, -0.12][i])
+			f.scale = Vector3([0.42, 0.40, 0.46, 0.38][i], [0.85, 0.80, 0.75, 0.70][i], 0.4)
+			add_child(f)
+			_flames.append(f)
+	for f in _flames:
+		f.visible = on
 
 
 func take_spawn_effect() -> bool:

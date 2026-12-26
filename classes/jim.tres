@@ -1,17 +1,25 @@
 [gd_resource type="Resource" script_class="ClassDef" format=3]
 
 [ext_resource type="Script" path="res://scripts/shared/class_def.gd" id="1"]
-[ext_resource type="Resource" path="res://weapons/rifle.tres" id="2"]
-[ext_resource type="Resource" path="res://weapons/pistol.tres" id="3"]
-[ext_resource type="Resource" path="res://weapons/grenade.tres" id="4"]
+[ext_resource type="Script" path="res://scripts/shared/weapon_def.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/shared/grenade_def.gd" id="3"]
+[ext_resource type="Resource" path="res://weapons/rifle.tres" id="4"]
+[ext_resource type="Resource" path="res://weapons/rifle_heavy.tres" id="5"]
+[ext_resource type="Resource" path="res://weapons/pistol.tres" id="6"]
+[ext_resource type="Resource" path="res://weapons/revolver.tres" id="7"]
+[ext_resource type="Resource" path="res://weapons/bat.tres" id="8"]
+[ext_resource type="Resource" path="res://weapons/grenade.tres" id="9"]
+[ext_resource type="Resource" path="res://weapons/claymore.tres" id="10"]
+[ext_resource type="Resource" path="res://weapons/nade_conc.tres" id="11"]
+[ext_resource type="Resource" path="res://weapons/nade_ping.tres" id="12"]
 
 [resource]
 script = ExtResource("1")
-primary = ExtResource("2")
-secondary = ExtResource("3")
-grenade = ExtResource("4")
+primaries = Array[ExtResource("2")]([ExtResource("4"), ExtResource("5")])
+secondaries = Array[ExtResource("2")]([ExtResource("6"), ExtResource("7"), ExtResource("8")])
+grenades = Array[ExtResource("3")]([ExtResource("9"), ExtResource("10"), ExtResource("11"), ExtResource("12")])
 display_name = "Jim"
-description = "Rifle. Medium speed."
+description = "Assault rifles. Medium speed."
 body = "jim"
 health = 150
 walk_speed = 5.0
@@ -22,8 +30,9 @@ head_radius = 0.14
 ability_name = "RC car"
 ability_type = 0
 ability_text = "Drives an RC car with a bomb on it."
-ability_cooldown = 22.0
+ability_cooldown = 60.0
+ability_first_wait = 30.0
 ability_duration = 10.0
-ability_power = 210.0
-ability_speed = 12.0
-ability_range = 4.8
+ability_power = 200.0
+ability_speed = 10.2
+ability_range = 4.0

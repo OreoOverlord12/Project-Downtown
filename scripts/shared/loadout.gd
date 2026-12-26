@@ -7,9 +7,10 @@ const FIRE_BUFFER := 7 ## a click slightly before the gun is ready still counts
 const HEAT_FADE := 4 ## how fast extra spread fades, in 1/100 degree per tick
 const THROW_TICKS := 32 ## how long throwing a grenade keeps your hands busy
 const THROW_LEAVES := 20 ## with this much of it left, the grenade leaves the hand
+const PLACE_TICKS := 18 ## how long the hands are busy after putting down a claymore
 
 
-static func step(s: PlayerState, c: PlayerCmd, d: ClassDef, w: SimWorld, _tick: int, ev: SimEvents) -> void:
+static func step(s: PlayerState, c: PlayerCmd, d: ClassDef, w: SimWorld, tick: int, ev: SimEvents) -> void:
 	var pressed := c.buttons & ~s.buttons
 	if s.fire_cd > 0:
 		s.fire_cd -= 1
@@ -27,13 +28,20 @@ static func step(s: PlayerState, c: PlayerCmd, d: ClassDef, w: SimWorld, _tick: 
 		s.ability_t -= 1
 	elif s.ability_cd > 0:
 		s.ability_cd -= 1
+	if s.grenade_t > 0:
+		s.grenade_t -= 1
+		if s.grenade_t == 0 and s.grenades < d.grenade.count:
+			s.grenades += 1
+			s.grenade_t = d.grenade.again_ticks() if s.grenades < d.grenade.count else 0
+			ev.grenade_back = true
 
-	_ability(s, c, pressed, d, w, ev)
-	_grenade(s, pressed, ev)
-	var hands_full := s.car_on or s.stow_t > 0 or s.throw_t > 0
-
-	# Switching between the main gun and the pistol.
+	# Switching between the main gun and the second one. That also puts a claymore away.
 	var want := 1 if (c.buttons & PlayerCmd.PISTOL) else 0
+	if want != s.slot:
+		s.holding = false
+	_ability(s, c, pressed, d, w, ev)
+	_grenade(s, c, pressed, d, w, tick, ev)
+	var hands_full := s.car_on or s.stow_t > 0 or s.throw_t > 0 or s.holding
 	if want != s.slot and not hands_full:
 		s.slot = want
 		s.draw_t = d.weapon(want).draw_ticks()
@@ -60,7 +68,7 @@ static func step(s: PlayerState, c: PlayerCmd, d: ClassDef, w: SimWorld, _tick: 
 			s.pump = g.one_at_a_time and s.loaded() == 0
 			ev.reload_started = true
 
-	if (c.buttons & PlayerCmd.AIM) and s.reload_t == 0 and s.draw_t == 0 and not hands_full and not s.charging:
+	if (c.buttons & PlayerCmd.AIM) and s.reload_t == 0 and s.draw_t == 0 and not hands_full and not s.charging and g.kind != WeaponDef.Kind.SWING:
 		s.aim_t = mini(s.aim_t + 1, g.aim_ticks())
 	else:
 		s.aim_t = maxi(s.aim_t - 2, 0)
@@ -71,7 +79,8 @@ static func step(s: PlayerState, c: PlayerCmd, d: ClassDef, w: SimWorld, _tick: 
 	var trigger := s.fire_buffer > 0 or (g.automatic and (c.buttons & PlayerCmd.FIRE) != 0)
 	if trigger and s.reload_t == 0 and s.draw_t == 0 and cooling == 0 and s.loaded() > 0:
 		var wait := g.fire_ticks(g.magazine - s.loaded())
-		s.set_loaded(s.loaded() - 1)
+		if g.kind != WeaponDef.Kind.SWING:
+			s.set_loaded(s.loaded() - 1)
 		if s.slot == 1:
 			s.pistol_cd = wait
 		else:
@@ -116,21 +125,55 @@ static func _close(s: PlayerState, g: WeaponDef, ev: SimEvents) -> void:
 	ev.pumped = s.pump
 
 
-## The gun stays in one hand while the other one throws, so nothing else works meanwhile.
-static func _grenade(s: PlayerState, pressed: int, ev: SimEvents) -> void:
+## The gun stays in one hand while the other one throws, so nothing else works meanwhile. A
+## claymore needs both hands: the first press takes it out, a click puts it down.
+static func _grenade(s: PlayerState, c: PlayerCmd, pressed: int, d: ClassDef, w: SimWorld, tick: int, ev: SimEvents) -> void:
 	if s.throw_t > 0:
 		s.throw_t -= 1
 		ev.thrown = s.throw_t == THROW_LEAVES
-	elif pressed & PlayerCmd.GRENADE and not s.car_on:
-		if s.grenades <= 0 or s.charging or s.stow_t > 0:
-			ev.no_grenade = true
-			return
-		s.grenades -= 1
-		s.throw_t = THROW_TICKS
-		s.reload_t = 0
-		s.closing = false
-		s.pump = false
-		ev.throw_started = true
+		return
+	if s.holding:
+		if (pressed & PlayerCmd.GRENADE) or s.charging or s.car_on or s.grenades <= 0:
+			s.holding = false
+			s.draw_t = d.weapon(s.slot).draw_ticks()
+			ev.mine_away = true
+		elif pressed & PlayerCmd.FIRE:
+			if not Claymore.find(s, c, w, tick):
+				ev.no_spot = true
+				return
+			s.holding = false
+			_use_grenade(s, d)
+			s.throw_t = PLACE_TICKS
+			ev.mine_placed = true
+			ev.mine_at = Claymore.at
+		return
+	if not (pressed & PlayerCmd.GRENADE) or s.car_on:
+		return
+	if s.grenades <= 0 or s.charging or s.stow_t > 0:
+		ev.no_grenade = true
+		return
+	_stop_reload(s)
+	if d.grenade.kind == GrenadeDef.Kind.CLAYMORE:
+		s.holding = true
+		s.aim_t = 0
+		ev.mine_out = true
+		return
+	_use_grenade(s, d)
+	s.throws_special = false
+	s.throw_t = THROW_TICKS
+	ev.throw_started = true
+
+
+static func _use_grenade(s: PlayerState, d: ClassDef) -> void:
+	s.grenades -= 1
+	if s.grenade_t == 0:
+		s.grenade_t = d.grenade.again_ticks()
+
+
+static func _stop_reload(s: PlayerState) -> void:
+	s.reload_t = 0
+	s.closing = false
+	s.pump = false
 
 
 static func _ability(s: PlayerState, c: PlayerCmd, pressed: int, d: ClassDef, w: SimWorld, ev: SimEvents) -> void:
@@ -156,12 +199,13 @@ static func _ability(s: PlayerState, c: PlayerCmd, pressed: int, d: ClassDef, w:
 		return
 	s.ability_t = d.duration_ticks()
 	s.ability_cd = d.cooldown_ticks()
+	if s.holding:
+		s.holding = false
+		s.draw_t = d.weapon(s.slot).draw_ticks()
 	match d.ability_type:
 		ClassDef.Ability.RC_CAR:
 			RcCar.start(s, c.yaw(), w)
-			s.reload_t = 0
-			s.closing = false
-			s.pump = false
+			_stop_reload(s)
 			s.aim_t = 0
 			ev.car_started = true
 		ClassDef.Ability.CHARGE:
@@ -170,6 +214,16 @@ static func _ability(s: PlayerState, c: PlayerCmd, pressed: int, d: ClassDef, w:
 			s.charge_blocked = 0
 			s.aim_t = 0
 			ev.charge_started = true
+			if s.ammo == 0:
+				s.ammo = 1 # one for the end of the run
+				ev.refilled = true
+				if s.slot == 0:
+					_stop_reload(s)
+		ClassDef.Ability.MOLOTOV:
+			s.throws_special = true
+			s.throw_t = THROW_TICKS
+			_stop_reload(s)
+			ev.throw_started = true
 		ClassDef.Ability.DECOY:
 			ev.decoy = true
 		ClassDef.Ability.HELLFIRE:
@@ -192,7 +246,7 @@ static func spread_degrees(s: PlayerState, g: WeaponDef) -> float:
 	return lerpf(hip, aimed, up * up) * steady + s.heat * 0.01 * lerpf(1.0, 0.6, up) * steady
 
 
-## James's Hellfire: does the bullet that was just fired explode? Only the rifle's do.
+## James's Hellfire: does the bullet that was just fired explode? Only those of his main gun do.
 static func bullets_explode(s: PlayerState, d: ClassDef) -> bool:
 	return d.ability_type == ClassDef.Ability.HELLFIRE and s.ability_t > 0 and s.slot == 0
 

@@ -10,6 +10,7 @@ damage = 9.0
 headshot_multiplier = 1.25
 pellets = 24
 max_range = 120.0
+falloff = 0.15
 automatic = true
 fire_interval = 0.8
 magazine = 6

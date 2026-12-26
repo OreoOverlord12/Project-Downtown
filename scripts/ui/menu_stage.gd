@@ -1,6 +1,6 @@
 class_name MenuStage
 extends Node3D
-## The scene behind the main menu: the four classes on the crossing in front of the diner.
+## The scene behind the main menu: the classes on the crossing in front of the diner.
 
 const SPOT := Vector3(3.0, 0.0, -1.2)
 
@@ -29,10 +29,10 @@ func _ready() -> void:
 	var skins := range(GameConst.LOOKS)
 	skins.shuffle() # different people every time
 	for i in defs.size():
-		var m := CharacterModel.create(i, defs[i], GameConst.TEAM_RED if i % 2 == 0 else GameConst.TEAM_BLUE, skins[i % skins.size()], [7, 52, 23, 11][i])
+		var m := CharacterModel.create(i, defs[i], GameConst.TEAM_RED if i % 2 == 0 else GameConst.TEAM_BLUE, skins[i % skins.size()], [7, 52, 23, 11, 40][i % 5])
 		add_child(m)
-		m.position = SPOT + Vector3(0.05 + i * 1.02, 0.0, [0.1, -0.35, 0.05, -0.30][i])
-		m.rotation.y = PI + [0.35, 0.12, -0.10, -0.32][i]
+		m.position = SPOT + Vector3(-0.05 + i * 0.86, 0.0, [0.1, -0.35, 0.05, -0.30, 0.05][i % 5])
+		m.rotation.y = PI + [0.35, 0.16, -0.02, -0.18, -0.36][i % 5]
 		_models.append(m)
 		var p := CharacterModel.Pose.new()
 		p.flags = Protocol.F_ALIVE | Protocol.F_GROUND

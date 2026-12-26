@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="WeaponDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/shared/weapon_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+model = "autoshot"
+display_name = "Automatic shotgun"
+damage = 5.5
+headshot_multiplier = 1.25
+pellets = 18
+max_range = 120.0
+falloff = 0.15
+automatic = true
+fire_interval = 0.32
+magazine = 8
+reload_time = 2.6
+draw_time = 0.55
+hip_spread = 2.0
+aim_spread = 1.45
+bloom = 0.1
+bloom_limit = 0.8
+aim_time = 0.24
+aim_fov = 76.0
+aim_speed = 0.55
+scope = false
+kick_up = 1.5
+kick_side = 0.35
+window_shots = 1

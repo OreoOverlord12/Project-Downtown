@@ -11,11 +11,12 @@ extends RefCounted
 const TURN_SPEED: Array[float] = [2.4, 3.6, 5.6] ## radians per second, by skill
 const AIM_ERROR: Array[float] = [0.175, 0.118, 0.050] ## radians
 const REACTION: Array[int] = [40, 27, 16] ## ticks before it starts shooting
-const PREFERRED_RANGE: Array[float] = [13.0, 4.0, 8.0, 26.0] ## Jim, Bob, Tucker, James
+## How far away they like to be with every kind of gun, and the distance beyond which they use its sights.
+const PREFERRED_RANGE := {"rifle": 13.0, "shotgun": 4.0, "smg": 8.0, "sniper": 26.0, "pistol": 9.0, "bat": 1.0}
+const AIM_FROM := {"rifle": 9.0, "shotgun": 9.0, "smg": 10.0, "sniper": 7.0, "pistol": 9.0, "bat": 999.0}
 const DODGE_TIME: Array[Vector2i] = [Vector2i(90, 200), Vector2i(75, 170), Vector2i(55, 130)] ## ticks they keep going one way in a fight
 const DODGE_WEIGHT: Array[float] = [0.026, 0.032, 0.045] ## how fast they can change their mind: bots have some weight to them
 const WALK_WEIGHT := 0.15 ## the same while just walking around
-const AIM_FROM: Array[float] = [9.0, 9.0, 10.0, 7.0] ## uses the sights beyond this distance
 
 enum Way { LEFT, MIDDLE, RIGHT, INSIDE }
 
@@ -83,6 +84,10 @@ var _throw_look := Vector2.ZERO
 var _throw_goal := Vector3.INF ## where we'd like it to go off
 var _throw_tries: Array[float] = [] ## how high to throw, still to be checked
 var _throw_off := INF ## how far off the best one is
+var _throw_def: GrenadeDef ## what to throw
+var _throw_button := PlayerCmd.GRENADE
+var _mine_until := 0 ## busy putting down a claymore
+var _in_doubt := {} ## claymores of the others that we saw, and whether we do something about them
 var _noticed := {} ## grenades that lie close, and when we react to them
 
 
@@ -116,7 +121,10 @@ func on_spawn(yaw: float) -> void:
 	_next_throw = server.tick + _rng.randi_range(120, 400)
 	_throw_until = 0
 	_throw_goal = Vector3.INF
+	_throw_tries.clear()
+	_mine_until = 0
 	_noticed.clear()
+	_in_doubt.clear()
 	_stuck_check = server.tick + 60
 	_stuck_count = 0
 	_stuck_pos = me.state.pos
@@ -171,12 +179,14 @@ func think() -> PlayerCmd:
 		_yaw = _throw_look.x
 		_pitch = _throw_look.y
 		if tick < _throw_until - 8:
-			c.buttons |= PlayerCmd.GRENADE
+			c.buttons |= _throw_button
 		if _pistol:
 			c.buttons |= PlayerCmd.PISTOL
 		_steer(c, Vector3.ZERO)
 		return c
-	if not decoy and s.grenades > 0:
+	if tick < _mine_until or s.holding:
+		return _put_down_mine(c, tick)
+	if not decoy:
 		_think_about_throwing(d, enemy, tick)
 
 	var move := Vector3.ZERO
@@ -208,9 +218,11 @@ func think() -> PlayerCmd:
 			sprint = true
 			if move.length_squared() > 0.01:
 				_turn_to(_look_ahead(move), 0.0, 0.8)
-		if _pistol and tick % 20 == 0:
-			_pistol = false
-		if s.loaded() < d.weapon(s.slot).magazine * (0.9 if d.primary.one_at_a_time else 0.5) and s.reload_t == 0:
+		if tick % 20 == 0:
+			# Carl needs his launcher in the hands to load it.
+			_pistol = not decoy and d.secondary.kind == WeaponDef.Kind.LAUNCH and s.pistol_ammo == 0
+		var loaded_with := d.weapon(s.slot)
+		if s.loaded() < loaded_with.magazine * (0.99 if loaded_with.one_at_a_time or loaded_with.magazine < 4 else 0.5) and s.reload_t == 0:
 			c.buttons |= PlayerCmd.RELOAD
 		if decoy and _rng.randf() < 0.01:
 			c.buttons |= PlayerCmd.JUMP
@@ -225,6 +237,11 @@ func think() -> PlayerCmd:
 			if enemy == null:
 				_turn_to(_look_ahead(away), 0.0)
 			c.buttons &= ~PlayerCmd.CROUCH
+
+	if not server.blazes.is_empty():
+		var out := _out_of_fire(move)
+		if out != Vector3.INF:
+			move = out
 
 	# Give teammates some room.
 	for o: GameServer.Player in server.players.values():
@@ -290,58 +307,77 @@ func _steer(c: PlayerCmd, move: Vector3) -> void:
 
 
 ## Somebody who just ducked behind something, or who stands still far enough away, is worth one.
+## The same goes for Carl's Molotov. Pings go to where nobody has looked yet, and claymores to
+## places where somebody might come through.
 func _think_about_throwing(d: ClassDef, enemy: GameServer.Player, tick: int) -> void:
 	if not _throw_tries.is_empty():
-		_try_throw(d, tick)
+		_try_throw(tick)
 		return
-	if tick < _next_throw or me.state.throw_t > 0 or me.state.charging or not me.state.on_ground:
+	var s := me.state
+	if tick < _next_throw or s.throw_t > 0 or s.charging or not s.on_ground:
 		return
 	_next_throw = tick + _rng.randi_range(18, 40)
 	_throw_goal = Vector3.INF
+	var special := d.ability_type == ClassDef.Ability.MOLOTOV and s.ability_cd == 0
+	if s.grenades <= 0 and not special:
+		return
+	if special and s.grenades > 0 and _rng.randf() < 0.4:
+		special = false
+	_throw_def = d.ability_throws if special else d.grenade
+	_throw_button = PlayerCmd.ABILITY if special else PlayerCmd.GRENADE
 	var luck := _rng.randf()
-	if enemy != null:
-		if _seen_for > 25 and enemy.state.vel.length() < 1.5 and luck < 0.30:
-			_throw_goal = enemy.state.pos
-	elif tick - _last_seen_tick > 15 and tick - _last_seen_tick < 200 and luck < 0.55:
-		_throw_goal = _last_seen
+	match _throw_def.kind:
+		GrenadeDef.Kind.CLAYMORE:
+			if enemy == null and luck < 0.22 and (tick < _wait_until or _at_a_door()):
+				_mine_until = tick + 34
+			return
+		GrenadeDef.Kind.PING:
+			if enemy == null and luck < 0.10:
+				_throw_goal = server.nav.closest(me.team, s.pos + Vector3(-sin(_yaw), 0.0, -cos(_yaw)) * _rng.randf_range(11.0, 18.0))
+		_:
+			if enemy != null:
+				if _seen_for > 25 and enemy.state.vel.length() < 1.5 and luck < 0.30 or special and _seen_for > 25 and luck < 0.12:
+					_throw_goal = enemy.state.pos
+			elif tick - _last_seen_tick > 15 and tick - _last_seen_tick < 200 and luck < 0.55:
+				_throw_goal = _last_seen
 	if _throw_goal == Vector3.INF:
 		return
-	var eye := me.state.eye()
+	var eye := s.eye()
 	var far := Vector2(_throw_goal.x - eye.x, _throw_goal.z - eye.z).length()
-	if far < 8.0 or far > 27.0:
+	if far < _throw_def.radius + 3.0 and _throw_def.kind != GrenadeDef.Kind.PING or far > 27.0:
 		return
 	# Which heights would come down about there? Those get a closer look, one every tick.
 	var list: Array[Vector2] = []
 	for i in 14:
 		var high := -0.20 + i * 0.075
-		var up := sin(high) * d.grenade.throw_speed + Grenade.LOB
-		var under := up * up + 2.0 * Grenade.GRAVITY * (eye.y - _throw_goal.y)
+		var up := sin(high) * _throw_def.throw_speed + Grenade.LOB
+		var under := up * up + 2.0 * _throw_def.gravity * (eye.y - _throw_goal.y)
 		if under > 0.0:
-			var reach := cos(high) * d.grenade.throw_speed * (up + sqrt(under)) / Grenade.GRAVITY
-			list.append(Vector2(absf(reach * 1.12 + 1.0 - far), high))
+			var reach := cos(high) * _throw_def.throw_speed * (up + sqrt(under)) / _throw_def.gravity
+			list.append(Vector2(absf(reach * (1.12 if not _throw_def.bursts() else 1.0) + (1.0 if not _throw_def.bursts() else 0.0) - far), high))
 	list.sort()
 	for q in list.slice(0, 4):
 		_throw_tries.append(q.y)
-	_throw_off = 3.2
+	_throw_off = 3.2 if _throw_def.kind != GrenadeDef.Kind.PING else 7.0
 
 
 ## Follows one possible throw all the way to the bang.
-func _try_throw(d: ClassDef, tick: int) -> void:
+func _try_throw(tick: int) -> void:
 	var c := PlayerCmd.new()
 	var eye := me.state.eye()
 	var yaw := atan2(eye.x - _throw_goal.x, eye.z - _throw_goal.z)
 	c.set_look(yaw, _throw_tries.pop_front())
-	var g := Grenade.throw(me.state, c, d.grenade, server.world, tick)
+	var g := Grenade.throw(me.state, c, _throw_def, server.world, tick, c.aim_dir())
 	g.vel -= Vector3(me.state.vel.x, 0.0, me.state.vel.z) * Grenade.CARRY # we'll be standing still
 	while not g.is_over() and not g.resting:
 		g.step(server.world, tick)
 	var off := g.pos.distance_to(_throw_goal)
-	if off < _throw_off and g.pos.distance_to(me.state.pos) > d.grenade.radius + 0.8:
+	if off < _throw_off and (g.pos.distance_to(me.state.pos) > _throw_def.radius + 0.8 or _throw_def.kind == GrenadeDef.Kind.PING):
 		_throw_off = off
 		_throw_look = Vector2(c.yaw(), c.pitch())
 	if not _throw_tries.is_empty():
 		return
-	if _throw_off < 3.2:
+	if _throw_off < (3.2 if _throw_def.kind != GrenadeDef.Kind.PING else 7.0):
 		var miss: float = [0.09, 0.05, 0.02][skill]
 		_throw_look += Vector2(_rng.randf_range(-miss, miss), _rng.randf_range(-miss, miss))
 		_throw_until = tick + 16
@@ -349,10 +385,55 @@ func _try_throw(d: ClassDef, tick: int) -> void:
 		_next_throw = tick + 90 # no way to get it there from here
 
 
+## Did we just come through a door that isn't our own?
+func _at_a_door() -> bool:
+	for door in server.world.doors:
+		if door.keeps_out < 0 and door.pos.distance_squared_to(me.state.pos) < 6.0:
+			return true
+	return false
+
+
+## Takes the claymore out, looks at the floor in front, and puts it down.
+func _put_down_mine(c: PlayerCmd, tick: int) -> PlayerCmd:
+	var s := me.state
+	var left := _mine_until - tick
+	_turn_to(_look_at_yaw if tick < _wait_until else _yaw, -0.75)
+	if not s.holding:
+		if left > 26 and s.grenades > 0:
+			c.buttons |= PlayerCmd.GRENADE
+		elif left < 20:
+			_mine_until = 0
+	elif left < 12:
+		c.buttons |= (PlayerCmd.FIRE if left > 0 else PlayerCmd.GRENADE) if tick % 2 == 0 else 0
+		if left < -20:
+			_mine_until = 0
+	if _pistol:
+		c.buttons |= PlayerCmd.PISTOL
+	_steer(c, Vector3.ZERO)
+	return c
+
+
+## Somebody's fire is in the way: get out of it, or wait in front of it. INF if there is none.
+func _out_of_fire(move: Vector3) -> Vector3:
+	var pos := me.state.pos
+	for z in server.blazes:
+		if z.team == me.team and z.owner != me.id:
+			continue
+		var gap := pos - z.middle
+		if absf(gap.y) > 2.5 or Vector2(gap.x, gap.z).length() > z.def.radius + 2.0:
+			continue
+		if server.in_blaze(z, pos):
+			gap.y = 0.0
+			return gap.normalized() if gap.length() > 0.3 else Vector3(sin(_yaw), 0.0, cos(_yaw))
+		if move.length_squared() > 0.01 and server.in_blaze(z, pos + move.normalized() * 1.0):
+			return Vector3.ZERO
+	return Vector3.INF
+
+
 ## Which way to run from a grenade nearby, once we noticed it.
 func _away_from_grenades(tick: int) -> Vector3:
 	for g in server.grenades:
-		if g.team == me.team and g.owner != me.id:
+		if g.team == me.team and g.owner != me.id or g.kind not in [GrenadeDef.Kind.NORMAL, GrenadeDef.Kind.CONCUSSION]:
 			continue
 		var gap := me.state.pos - g.pos
 		if absf(gap.y) > 2.6:
@@ -521,6 +602,13 @@ func _errand(tick: int) -> Vector3:
 		if far > 2.0 and far < 24.0:
 			return _last_seen
 		_last_seen_tick = -9999
+	# Somebody's ping grenade shows an enemy close by.
+	if (tick + me.id) % 20 == 0 and not decoy:
+		for o: GameServer.Player in server.players.values():
+			if o.team != me.team and o.alive and tick < o.marked_until and o.state.pos.distance_to(me.state.pos) < 26.0:
+				_last_seen = o.state.pos
+				_last_seen_tick = tick - 20
+				return _last_seen
 	# Heard a fight right around the corner? Some go and have a look.
 	if (tick + me.id) % 40 == 0 and _rng.randf() < (0.4 if _way == Way.MIDDLE else 0.15):
 		var noise := server.nearest_noise(me.state.pos, me.team, 17.0)
@@ -610,10 +698,14 @@ func _fight(c: PlayerCmd, d: ClassDef, enemy: GameServer.Player) -> Vector3:
 	var eye := s.eye()
 	var tall := ed.height(down)
 	var aim := enemy.state.pos + Vector3(0.0, tall * (0.88 if _go_for_head else 0.62), 0.0)
+	var dist := (aim - eye).length()
+	if g.kind == WeaponDef.Kind.LAUNCH:
+		# At their feet, a bit ahead of them, and higher the further away they are.
+		var time := dist / g.shell.throw_speed
+		aim = enemy.state.pos + Vector3(enemy.state.vel.x, 0.0, enemy.state.vel.z) * time * [0.2, 0.55, 0.9][skill] + Vector3(0.0, 0.35 + 0.5 * g.shell.gravity * time * time, 0.0)
 	var gap := aim - eye
-	var dist := gap.length()
 	var steady := lerpf(1.0, 0.17 if g.scope else 0.8, s.aim_amount(g))
-	if g.pellets > 1:
+	if g.pellets > 1 or g.kind != WeaponDef.Kind.BULLETS:
 		steady *= 1.3 # one good hit is enough with these
 	_wander_aim(tick, 2.2 if decoy else steady)
 	var off := _turn_to(atan2(-gap.x, -gap.z) + _error.x, atan2(gap.y, Vector2(gap.x, gap.z).length()) + _error.y + _climb)
@@ -646,7 +738,8 @@ func _fight(c: PlayerCmd, d: ClassDef, enemy: GameServer.Player) -> Vector3:
 			_turn_around(tick) # a wall there
 	# Right in front of somebody a full-speed dodge is nearly impossible to follow.
 	side *= _strafe * lerpf(0.48 + 0.12 * skill, 1.0, clampf((dist - 3.0) / 9.0, 0.0, 1.0))
-	var ideal := PREFERRED_RANGE[me.class_index] if me.class_index < PREFERRED_RANGE.size() else 10.0
+	var kind: String = WeaponModel.KINDS.get(d.primary.model, "rifle") if not (_pistol and d.secondary.kind == WeaponDef.Kind.SWING) else "bat"
+	var ideal: float = PREFERRED_RANGE.get(kind, 10.0)
 	var push := clampf((dist - ideal) / 5.0, -1.0, 1.0)
 	var move := side + toward * push
 	_dodging = true
@@ -660,14 +753,21 @@ func _fight(c: PlayerCmd, d: ClassDef, enemy: GameServer.Player) -> Vector3:
 	if _rng.randf() < [0.0006, 0.0012, 0.0024][skill] * (2.0 if decoy else 1.0):
 		c.buttons |= PlayerCmd.JUMP
 
-	# Pull out the pistol when the main gun runs dry, or when a sniper gets jumped.
-	if not decoy and skill > 0:
-		if not _pistol and ((s.ammo == 0 and dist < 16.0) or (d.primary.scope and dist < 6.0)):
+	# Pull out the second weapon when the main gun runs dry, or when a sniper gets jumped. Carl uses
+	# his launcher whenever it's loaded and nobody is too close for it.
+	if not decoy and d.secondary.kind == WeaponDef.Kind.LAUNCH:
+		if not _pistol and s.pistol_ammo > 0 and dist > 6.0 and dist < 32.0 and tick % 10 == 0 and _rng.randf() < 0.35:
 			_pistol = true
-		elif _pistol and (s.pistol_ammo == 0 or dist > (12.0 if d.primary.scope else 22.0)):
+		elif _pistol and (s.pistol_ammo == 0 or dist < 4.5):
+			_pistol = false
+	elif not decoy and skill > 0:
+		var reach := 16.0 if d.secondary.kind != WeaponDef.Kind.SWING else 5.0
+		if not _pistol and ((s.ammo == 0 and dist < reach) or (d.primary.scope and dist < minf(6.0, reach))):
+			_pistol = true
+		elif _pistol and (s.pistol_ammo == 0 or dist > (12.0 if d.primary.scope else 22.0) * reach / 16.0):
 			_pistol = false
 
-	var far := AIM_FROM[me.class_index] if me.class_index < AIM_FROM.size() else 10.0
+	var far: float = AIM_FROM.get(WeaponModel.KINDS.get(g.model, "rifle"), 10.0)
 	var sights := dist > far and not decoy
 	if sights:
 		c.buttons |= PlayerCmd.AIM
@@ -675,6 +775,11 @@ func _fight(c: PlayerCmd, d: ClassDef, enemy: GameServer.Player) -> Vector3:
 	if decoy:
 		tolerance *= 2.5
 	var in_range := dist < (24.0 if g.pellets > 1 else 75.0)
+	if g.kind == WeaponDef.Kind.SWING:
+		in_range = dist < g.max_range + 0.2
+		tolerance = 0.5
+	elif g.kind == WeaponDef.Kind.LAUNCH:
+		in_range = dist > 4.5
 	# Shoot in bursts, like people do. The aim climbs meanwhile, and they are slow to correct it.
 	if tick >= _pause_until and tick >= _burst_until:
 		_burst_until = tick + _rng.randi_range(20, 50)
@@ -684,7 +789,7 @@ func _fight(c: PlayerCmd, d: ClassDef, enemy: GameServer.Player) -> Vector3:
 		if not sights or not g.scope or s.aim_amount(g) > 0.95:
 			if g.automatic or tick % 11 == 0:
 				c.buttons |= PlayerCmd.FIRE
-				if s.fire_cd <= 1 and g.automatic:
+				if (s.fire_cd if s.slot == 0 else s.pistol_cd) <= 1 and g.automatic:
 					_climb += deg_to_rad(g.kick_up) * [0.8, 0.5, 0.3][skill]
 	if not decoy:
 		_use_ability(d, enemy, dist, off)
@@ -791,6 +896,18 @@ func _find_car_target() -> Vector3:
 				_car_decided[o.id] = _rng.randf() < [0.3, 0.6, 0.9][skill]
 			if _car_decided[o.id]:
 				_car_target = o.id
+		for m in server.mines: # a claymore of theirs is worth a shot too
+			var at := Claymore.middle(m.at)
+			if m.team == me.team or m.trips_at > 0 or at.distance_squared_to(eye) > 250.0 or at.distance_squared_to(eye) < 30.0 or server.world.ray_sight(eye, at + (eye - at).normalized() * 0.2, server.tick):
+				continue
+			if not _in_doubt.has(m.id):
+				_in_doubt[m.id] = _rng.randf() < [0.2, 0.5, 0.85][skill]
+			if _in_doubt[m.id]:
+				return at
+	elif not server.mines.is_empty():
+		for m in server.mines:
+			if m.team != me.team and _in_doubt.get(m.id, false) and Claymore.middle(m.at).distance_squared_to(me.state.eye()) < 250.0:
+				return Claymore.middle(m.at)
 	var who: GameServer.Player = server.players.get(_car_target)
 	return RcCar.middle(who.state.car_pos) if who != null and who.state.car_on else Vector3.INF
 
@@ -807,14 +924,14 @@ func _shoot_at_car(c: PlayerCmd, d: ClassDef, at: Vector3) -> void:
 func _wander_aim(tick: int, scale: float) -> void:
 	if tick >= _error_until:
 		_error_until = tick + _rng.randi_range(12, 34)
-		var size := AIM_ERROR[skill] * scale
+		var size := AIM_ERROR[skill] * scale * (3.0 if server.tick < me.dazed_until else 1.0)
 		_error_to = Vector2(_rng.randfn(0.0, size), _rng.randfn(0.0, size * 0.6))
 	_error = _error.lerp(_error_to, 0.12)
 
 
 ## Turns the view toward an angle and returns how far off it still is.
 func _turn_to(yaw: float, pitch: float, rate := 1.0) -> float:
-	var most := TURN_SPEED[skill] * GameConst.DT * rate
+	var most := TURN_SPEED[skill] * GameConst.DT * rate * (0.5 if server.tick < me.dazed_until else 1.0)
 	var dy := wrapf(yaw - _yaw, -PI, PI)
 	var dp := pitch - _pitch
 	# Fast when far away, gentle at the end, like a hand on a mouse.
@@ -836,7 +953,7 @@ func _use_ability(d: ClassDef, enemy: GameServer.Player, dist: float, off: float
 	var eager := 0.6 + 0.5 * skill
 	match d.ability_type:
 		ClassDef.Ability.CHARGE:
-			if dist > 2.5 and dist < 20.0 and off < 0.35 and absf(enemy.state.pos.y - s.pos.y) < 1.2 and _rng.randf() < 0.05 * eager:
+			if dist > 2.0 and dist < d.ability_speed * d.ability_duration * 0.95 and off < 0.35 and absf(enemy.state.pos.y - s.pos.y) < 1.2 and _rng.randf() < 0.05 * eager:
 				_press_ability = true
 		ClassDef.Ability.DECOY:
 			if dist > 6.0 and dist < 35.0 and _rng.randf() < 0.012 * eager:

@@ -11,6 +11,8 @@ class View:
 	var splinters := Color.WHITE
 	var open := false
 	var broken := false
+	var panes: Array[Node3D] = [] ## the glass in a glass door
+	var glass_gone := false
 	var waiting: Array[Array] = [] ## changes to show once the match clock gets there
 
 const SWING := deg_to_rad(98.0)
@@ -32,6 +34,9 @@ func setup(map: GameMap, world: SimWorld, effects: Effects) -> void:
 		frame.global_transform = nodes[i].global_transform
 		v.hinge = DoorModel.build(frame, nodes[i])
 		v.splinters = DoorModel.splinter_color(nodes[i])
+		for h in v.hinge:
+			for n in h.find_children("Glass", "", true, false):
+				v.panes.append(n as Node3D)
 		_views.append(v)
 
 
@@ -39,10 +44,12 @@ func is_open(id: int) -> bool:
 	return id > 0 and id <= _views.size() and absf(_views[id - 1].angle) > 0.5
 
 
-func on_message(id: int, state: int, side: float, tick: int) -> void:
+func on_message(id: int, state: int, side: float, tick: int, glass_gone: bool, at_once: bool) -> void:
 	var d := _world.get_door(id)
 	if d == null:
 		return
+	if d.glass and d.glass_gone != glass_gone:
+		_world.set_door_glass(d, glass_gone)
 	# The rules side of it (what stops bullets) keeps exact times.
 	if state == Protocol.DoorState.CLOSED:
 		d.open = false
@@ -54,7 +61,7 @@ func on_message(id: int, state: int, side: float, tick: int) -> void:
 		d.open = state == Protocol.DoorState.OPEN
 		d.broken = state == Protocol.DoorState.BROKEN
 	_world.doors_changed()
-	_views[id - 1].waiting.append([tick, state, side])
+	_views[id - 1].waiting.append([tick if not at_once else 0, state, side, glass_gone])
 
 
 func update(dt: float, view_tick: float, me: PlayerState) -> void:
@@ -66,6 +73,12 @@ func update(dt: float, view_tick: float, me: PlayerState) -> void:
 				v.side = 1.0 if (v.door.to_local * (me.car_pos if me.car_on else me.pos)).z > 0.0 else -1.0
 		while not v.waiting.is_empty() and view_tick >= int(v.waiting[0][0]):
 			var change: Array = v.waiting.pop_front()
+			if change[3] != v.glass_gone and not v.panes.is_empty():
+				v.glass_gone = change[3]
+				if v.glass_gone and not v.broken and change[1] != Protocol.DoorState.BROKEN:
+					_shatter(v, change[2])
+				for n in v.panes:
+					n.visible = not v.glass_gone
 			if change[1] == Protocol.DoorState.BROKEN:
 				if not v.broken:
 					v.broken = true
@@ -98,6 +111,13 @@ func _pose(v: View) -> void:
 	for i in v.hinge.size():
 		v.hinge[i].visible = true
 		v.hinge[i].rotation.y = eased * v.side * (1.0 if v.hinge[i].position.x < 0.0 else -1.0)
+
+
+## Only the glass of a glass door. The rest of it goes on swinging.
+func _shatter(v: View, side: float) -> void:
+	var away := v.door.to_local.basis.inverse() * Vector3(0, 0, -side)
+	_effects.glass_burst(v.door.pos + Vector3(0, 1.1, 0), v.door.yaw, v.door.width * 0.85, v.door.height * 0.8, away, Color.TRANSPARENT)
+	Sfx.play_at("glass_break%d" % randi_range(1, 2), v.door.pos + Vector3(0, 1, 0), 2.0, 1.05, 0.07)
 
 
 func _smash(v: View, side: float) -> void:

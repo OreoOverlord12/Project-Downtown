@@ -1,32 +1,41 @@
 [gd_resource type="Resource" script_class="ClassDef" format=3]
 
 [ext_resource type="Script" path="res://scripts/shared/class_def.gd" id="1"]
-[ext_resource type="Resource" path="res://weapons/shotgun.tres" id="2"]
-[ext_resource type="Resource" path="res://weapons/pistol.tres" id="3"]
-[ext_resource type="Resource" path="res://weapons/grenade.tres" id="4"]
+[ext_resource type="Script" path="res://scripts/shared/weapon_def.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/shared/grenade_def.gd" id="3"]
+[ext_resource type="Resource" path="res://weapons/shotgun.tres" id="4"]
+[ext_resource type="Resource" path="res://weapons/double.tres" id="5"]
+[ext_resource type="Resource" path="res://weapons/autoshot.tres" id="6"]
+[ext_resource type="Resource" path="res://weapons/pistol.tres" id="7"]
+[ext_resource type="Resource" path="res://weapons/revolver.tres" id="8"]
+[ext_resource type="Resource" path="res://weapons/bat.tres" id="9"]
+[ext_resource type="Resource" path="res://weapons/grenade.tres" id="10"]
+[ext_resource type="Resource" path="res://weapons/claymore.tres" id="11"]
+[ext_resource type="Resource" path="res://weapons/nade_conc.tres" id="12"]
+[ext_resource type="Resource" path="res://weapons/nade_ping.tres" id="13"]
 
 [resource]
 script = ExtResource("1")
-primary = ExtResource("2")
-secondary = ExtResource("3")
-grenade = ExtResource("4")
+primaries = Array[ExtResource("2")]([ExtResource("4"), ExtResource("5"), ExtResource("6")])
+secondaries = Array[ExtResource("2")]([ExtResource("7"), ExtResource("8"), ExtResource("9")])
+grenades = Array[ExtResource("3")]([ExtResource("10"), ExtResource("11"), ExtResource("12"), ExtResource("13")])
 display_name = "Bob"
-description = "Shotgun. Slow, most health."
+description = "Shotguns. Slow, most health."
 body = "bob"
-health = 260
+health = 220
 walk_speed = 4.3
 sprint_speed = 5.9
 can_slide = false
 body_radius = 0.42
 body_height = 1.9
 head_radius = 0.15
-ability_name = "Charge"
+ability_name = "Dash"
 ability_type = 1
-ability_text = "Runs through people and doors."
-ability_cooldown = 12.0
-ability_duration = 2.5
-ability_power = 120.0
+ability_text = "Runs through people and doors for 1 second."
+ability_cooldown = 25.0
+ability_first_wait = 25.0
+ability_duration = 1.0
+ability_power = 115.0
 ability_speed = 9.8
 ability_range = 9.0
-ability_turn = 90.0
 ability_armor = 0.667

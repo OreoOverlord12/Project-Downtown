@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="GrenadeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/shared/grenade_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Round"
+text = ""
+kind = 5
+model = "launcher_mag"
+count = 1
+again = 0.0
+fuse = 6.0
+throw_speed = 48.0
+gravity = 9.0
+damage = 130.0
+radius = 3.6
+push = 7.0

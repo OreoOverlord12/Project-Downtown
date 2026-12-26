@@ -84,6 +84,7 @@ func _ready() -> void:
 	client.healed.connect(func(_a: int) -> void: canvas.heal_flash = 1.0)
 	client.denied.connect(func() -> void: _deny = 0.35)
 	client.no_grenade.connect(func() -> void: _deny_grenade = 0.35)
+	client.no_spot.connect(func() -> void: canvas.spot_denied = 0.4)
 	client.feed.connect(_on_feed)
 	client.died.connect(_on_died)
 	client.spawned.connect(_on_spawned)
@@ -340,7 +341,9 @@ func _on_hit(amount: int, flags: int, spot: Vector3, early: bool) -> void:
 	l.add_theme_font_size_override("font_size", 36 if head else (32 if kill else 28))
 
 
-func _on_hurt(amount: int, from: Vector3) -> void:
+func _on_hurt(amount: int, from: Vector3, cause: int) -> void:
+	if cause == Protocol.Kill.FIRE:
+		return # the edges of the screen burn already
 	canvas.hurt_flash = clampf(canvas.hurt_flash + 0.25 + amount / 90.0, 0.0, 1.0)
 	canvas.arcs.append({"from": from, "life": 1.3, "size": clampf(amount / 80.0, 0.0, 1.0)})
 	if canvas.arcs.size() > 6:
@@ -357,8 +360,7 @@ func _on_feed(killer: GameClient.Entry, victim: GameClient.Entry, cause: int, ki
 	var items: Array = []
 	if killer != null and killer.id != victim.id:
 		items.append(Kit.label(killer.name, 14, GameConst.team_color(killer.team).lightened(0.35), Kit.semi))
-		var how := _how(cause, killer_class)
-		items.append(Kit.label(how if how.left(2) == how.left(2).to_upper() else how.to_lower(), 13, Kit.DIM))
+		items.append(Kit.label(_how(cause, killer_class), 13, Kit.DIM))
 	else:
 		items.append(Kit.label("own mistake", 13, Kit.DIM))
 	items.append(Kit.label(victim.name, 14, GameConst.team_color(victim.team).lightened(0.35), Kit.semi))
@@ -404,7 +406,7 @@ func _process(dt: float) -> void:
 	if client == null or client.status != GameClient.Status.PLAYING:
 		return
 	var now := ViewClock.now()
-	var d := client.defs[client.class_index]
+	var d := client.kit
 	var s := client.state
 	for p in _playing_parts:
 		p.visible = client.alive
@@ -417,16 +419,19 @@ func _process(dt: float) -> void:
 		_health_bar.value = lerpf(_health_bar.value, part, 1.0 - exp(-14.0 * dt))
 		_health_fill.bg_color = Kit.BAD if part < 0.35 else (Kit.ACCENT if part < 0.6 else Kit.GOOD)
 		var g := d.weapon(s.slot)
-		_ammo.text = "..." if s.reload_t > 0 and not g.one_at_a_time else str(s.loaded())
-		_ammo.add_theme_color_override("font_color", Kit.BAD if s.loaded() <= ceili(g.magazine * 0.2) and s.reload_t == 0 else Color.WHITE)
-		_ammo_max.text = "/ %d" % g.magazine
+		var bat := g.kind == WeaponDef.Kind.SWING
+		_ammo.text = "" if bat else ("..." if s.reload_t > 0 and not g.one_at_a_time else str(s.loaded()))
+		_ammo.add_theme_color_override("font_color", Kit.BAD if s.loaded() <= floori(g.magazine * 0.2) and s.reload_t == 0 else Color.WHITE)
+		_ammo_max.text = "/ %d" % g.magazine if not bat else ""
 		_weapon.text = g.display_name
 		var other := d.weapon(1 - s.slot)
-		_other.text = "%s  %s  %d" % [InputSetup.hint("swap_gun" if InputSetup.using_pad else ("weapon_1" if s.slot == 1 else "weapon_2")), other.display_name, s.ammo if s.slot == 1 else s.pistol_ammo]
+		_other.text = "%s  %s" % [InputSetup.hint("swap_gun" if InputSetup.using_pad else ("weapon_1" if s.slot == 1 else "weapon_2")), other.display_name]
+		if other.kind != WeaponDef.Kind.SWING:
+			_other.text += "  %d" % (s.ammo if s.slot == 1 else s.pistol_ammo)
 		for part_of in _gun_parts:
 			part_of.visible = not s.car_on
 		_deny_grenade = maxf(_deny_grenade - dt, 0.0)
-		_grenade.text = "%s  Grenade  %d" % [InputSetup.hint("grenade"), s.grenades]
+		_grenade.text = "%s  %s  %s" % [InputSetup.hint("grenade"), d.grenade.display_name, str(s.grenades) if s.grenades > 0 or s.grenade_t == 0 else "%d s" % ceili(s.grenade_t * GameConst.DT)]
 		_grenade.add_theme_color_override("font_color", Kit.BAD if _deny_grenade > 0.0 else Kit.DIM)
 		_grenade.modulate.a = 1.0 if s.grenades > 0 or _deny_grenade > 0.0 else 0.45
 		_update_ability(d, s, dt)
@@ -467,7 +472,7 @@ func _process(dt: float) -> void:
 				l.modulate.a = clampf(n.life * 3.0, 0.0, 1.0)
 
 	var quiet := client.silence()
-	_warn.text = "Connection problem... %d" % ceili(quiet) if quiet > 1.0 else ""
+	_warn.text = "Connection problem... %d" % ceili(quiet) if quiet > 1.0 else ("Pinged: enemies see where you are" if client.alive and client.is_marked else "")
 
 	if net_details:
 		_net.text = "%d FPS\nPing %d ms   lost %.1f%%\nOthers shown %d ms late (jitter %d ms)\nPosition fixes %d, largest %.2f m\nInputs waiting on server %d\nHits seen %d, confirmed %d" % [Engine.get_frames_per_second(), client.ping_ms, client.loss_percent, client.clock.delay * 1000.0, client.clock.jitter * 1000.0, client.stat_corrections, client.stat_correction_size, client.server_queue, client.stat_early_hits, client.stat_confirmed_hits]
@@ -496,7 +501,7 @@ func _update_ability(d: ClassDef, s: PlayerState, dt: float) -> void:
 		fill = s.ability_t / float(d.duration_ticks())
 		match d.ability_type:
 			ClassDef.Ability.RC_CAR: state = "%s: set it off" % InputSetup.hint("ability")
-			ClassDef.Ability.CHARGE: state = "Charging"
+			ClassDef.Ability.CHARGE: state = "Running"
 			ClassDef.Ability.DECOY: state = "Out there"
 			ClassDef.Ability.HELLFIRE: state = "Bullets explode"
 	elif s.ability_cd > 0:
@@ -515,28 +520,29 @@ func _update_ability(d: ClassDef, s: PlayerState, dt: float) -> void:
 	_ability_state.add_theme_color_override("font_color", Kit.ACCENT if ready else Kit.DIM)
 
 
-## Short, for the list of who got whom.
-func _how(cause: int, killer_class: int) -> String:
-	var d := client.defs[clampi(killer_class, 0, client.defs.size() - 1)]
+## Short, for the list of who got whom. "code" is the class and the guns of whoever did it, see Gear.
+func _how(cause: int, code: int) -> String:
 	match cause:
 		Protocol.Kill.HEADSHOT: return "head shot"
-		Protocol.Kill.PISTOL: return d.secondary.display_name
 		Protocol.Kill.CAR: return "RC car"
-		Protocol.Kill.CHARGE: return "charge"
+		Protocol.Kill.CHARGE: return "dash"
 		Protocol.Kill.HELLFIRE: return "Hellfire"
 		Protocol.Kill.GRENADE: return "grenade"
+		Protocol.Kill.CLAYMORE: return "claymore"
+		Protocol.Kill.FIRE: return "fire"
+		Protocol.Kill.LAUNCHER: return "grenade launcher"
+		Protocol.Kill.BAT: return "baseball bat"
 		Protocol.Kill.FALL: return "fall"
-	return d.primary.display_name
+	var gun := Gear.unpack(code, client.defs).weapon(Gear.slot_of(code)).display_name
+	# "Heavy AR" becomes "heavy AR", but "DMR" and "Uzi" stay as they are.
+	return gun if gun == gun.to_upper() or gun in NAMES else gun.left(1).to_lower() + gun.substr(1)
 
 
-func _with(cause: int, killer_class: int) -> String:
-	match cause:
-		Protocol.Kill.HEADSHOT: return "a head shot"
-		Protocol.Kill.CAR: return "an RC car"
-		Protocol.Kill.CHARGE: return "a charge"
-		Protocol.Kill.HELLFIRE: return "Hellfire"
-		Protocol.Kill.GRENADE: return "a grenade"
-	var gun := _how(cause, killer_class)
-	if gun != gun.to_upper():
-		gun = gun.to_lower()
-	return ("an " if gun.left(1).to_lower() in ["a", "e", "i", "o", "u", "s"] and (gun == gun.to_upper() or gun.left(1) != "s") else "a ") + gun
+const NAMES: Array[String] = ["Uzi"]
+
+
+func _with(cause: int, code: int) -> String:
+	var how := _how(cause, code)
+	if cause in [Protocol.Kill.HELLFIRE, Protocol.Kill.FIRE]:
+		return how
+	return ("an " if how.left(1).to_lower() in ["a", "e", "i", "o", "u"] or cause == Protocol.Kill.CAR else "a ") + how

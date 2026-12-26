@@ -4,9 +4,14 @@
 
 [resource]
 script = ExtResource("1")
+display_name = "Grenade"
+text = "Explodes after 1.5 seconds."
+kind = 0
+model = "grenade"
 count = 1
-fuse = 2.5
-throw_speed = 17.0
+again = 15.0
+fuse = 1.5
+throw_speed = 19.0
 damage = 175.0
 radius = 5.0
 push = 8.0

@@ -3,16 +3,33 @@ extends Resource
 ## One gun. Open weapons/rifle.tres (and the others) in Godot and change the numbers in the
 ## Inspector. The host's numbers are sent to everyone who joins.
 
+enum Kind {
+	BULLETS,
+	SWING, ## the baseball bat: hits what's right in front, needs no bullets
+	LAUNCH, ## Carl's launcher: shoots a round that flies in an arc, see "shell"
+}
+
 @export var display_name := "Gun"
+@export var kind := Kind.BULLETS
 
 @export_group("Damage")
-## Damage per bullet or pellet. It is the same at every distance.
+## Damage per bullet or pellet, up close.
 @export_range(0.0, 500.0, 0.1) var damage := 38.0
 ## Damage is multiplied by this on a head shot. 1 means heads take normal damage.
 @export_range(1.0, 5.0, 0.05) var headshot_multiplier := 2.0
 @export_range(1, 40, 1) var pellets := 1
-## Bullets stop here (meters). Longer than anything you can see on the map.
-@export_range(5.0, 300.0, 1.0) var max_range := 140.0
+## Bullets stop here (meters). Longer than anything you can see on the map. For the bat: how far
+## it reaches.
+@export_range(1.0, 300.0, 0.1) var max_range := 140.0
+## Damage drops with distance: nothing is lost up to the first number of meters...
+@export_range(0.0, 300.0, 1.0) var falloff_from := 55.0
+## ...and from the second one on, this much of it is gone. 0.15 means 15% less. 0 means none.
+@export_range(1.0, 300.0, 1.0) var falloff_full := 100.0
+@export_range(0.0, 1.0, 0.01) var falloff := 0.0
+## How strong James's Hellfire makes the bullets of this gun. 1 = all of the damage written in his file.
+@export_range(0.0, 1.0, 0.01) var hellfire := 1.0
+## Launcher only: what it shoots.
+@export var shell: GrenadeDef
 ## How many shots break a window.
 @export_range(1, 30, 1) var window_shots := 3
 ## How many shots set off Jim's RC car.
@@ -58,8 +75,13 @@ extends Resource
 @export_range(0.0, 10.0, 0.01) var kick_side := 0.15
 
 @export_group("Looks")
-## Which model and sound to use: rifle, shotgun, smg, sniper or pistol.
+## Which model and sound to use, like "rifle". The models are in the "models" folder.
 @export var model := "rifle"
+
+
+## How much of the damage is left this many meters away, from 0 to 1.
+func strength_at(meters: float) -> float:
+	return 1.0 - falloff * clampf((meters - falloff_from) / maxf(falloff_full - falloff_from, 0.01), 0.0, 1.0)
 
 
 ## How long until the next shot, after "before" others from the same magazine. The game counts in

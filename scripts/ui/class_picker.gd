@@ -1,11 +1,11 @@
 class_name ClassPicker
 extends Control
-## The "choose your class" screen. Works with the mouse, number keys 1-4, or a controller.
+## The "choose your class" screen. Works with the mouse, the number keys, or a controller.
 ## Picking a class only selects it; the Deploy button puts you in the match.
 
 signal deployed(index: int)
 signal cancelled
-signal look_changed ## or what is on a gun
+signal look_changed ## or the guns, or what is on them
 
 var _defs: Array[ClassDef]
 var _team := 0
@@ -20,6 +20,7 @@ var _number_field: LineEdit
 var _models: Array[CharacterModel] = []
 var _cards: Array[Button] = []
 var _swatches: Array[Button] = []
+var _gun_names: Array[Label] = []
 var _views: Array[SubViewport] = []
 var _pose := CharacterModel.Pose.new()
 var _center := CenterContainer.new()
@@ -52,7 +53,7 @@ func _ready() -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(title)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 14)
+	row.add_theme_constant_override("separation", 12)
 	col.add_child(row)
 	for i in _defs.size():
 		row.add_child(_card(i))
@@ -69,7 +70,7 @@ func _ready() -> void:
 	var line := Kit.line_of([balance, _deploy, weapons], 14)
 	line.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_child(line)
-	var how := "1-4: pick. Enter: deploy." if not InputSetup.using_pad else "A: pick. X: deploy. Y: info."
+	var how := "1-%d: pick. Enter: deploy." % _defs.size() if not InputSetup.using_pad else "A: pick. X: deploy. Y: info."
 	how += " %s: switch class later." % InputSetup.hint("pick_class") if _first else " Changes at once in your base, otherwise on respawn."
 	_how = how
 	_hint = Kit.label(how, 20, Kit.DIM)
@@ -118,7 +119,7 @@ func _go() -> void:
 func _card(i: int) -> Control:
 	var d := _defs[i]
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(278, 404)
+	b.custom_minimum_size = Vector2(234, 404)
 	b.add_theme_stylebox_override("focus", Kit.outline(Color(Kit.TEXT, 0.75), 10) if InputSetup.using_pad else StyleBoxEmpty.new())
 	b.pressed.connect(func() -> void:
 		Sfx.play("ui_click")
@@ -129,7 +130,7 @@ func _card(i: int) -> Control:
 	var m := MarginContainer.new()
 	m.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for side: String in ["left", "right", "top", "bottom"]:
-		m.add_theme_constant_override("margin_" + side, 16)
+		m.add_theme_constant_override("margin_" + side, 14)
 	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(m)
 	var v := Kit.column(5)
@@ -139,10 +140,12 @@ func _card(i: int) -> Control:
 	var head := Kit.line_of([Kit.label(d.display_name, 32, Kit.TEXT, Kit.bold), Kit.spacer(), Kit.label(str(i + 1), 24, Kit.DIM, Kit.semi)])
 	v.add_child(head)
 	v.add_child(_portrait(i, d))
-	v.add_child(_meter("Health", d.health / 260.0, str(d.health)))
+	v.add_child(_meter("Health", d.health / 220.0, str(d.health)))
 	v.add_child(_meter("Speed", (d.sprint_speed - 4.4) / 5.1, "%.1f" % d.sprint_speed))
 	v.add_child(Kit.spacer(2))
-	v.add_child(Kit.label(d.primary.display_name, 20, Kit.DIM, Kit.semi))
+	var gun := Kit.label(MyGear.outfit(_defs, i).primary.display_name, 20, Kit.DIM, Kit.semi)
+	_gun_names.append(gun)
+	v.add_child(gun)
 	var info := Kit.button("Info", func() -> void: _open_info(i))
 	info.custom_minimum_size = Vector2(62, 28)
 	info.add_theme_font_size_override("font_size", 18)
@@ -181,7 +184,10 @@ func _open_weapons() -> void:
 		room.add_theme_constant_override("margin_" + side, 28)
 	back.add_child(room)
 	var page := WeaponsPage.create(_defs, _team, _current)
-	page.saved.connect(func() -> void: _set_look(_look))
+	page.saved.connect(func() -> void:
+		for i in _defs.size():
+			_gun_names[i].text = MyGear.outfit(_defs, i).primary.display_name
+		_set_look(_look))
 	page.finished.connect(_close_top)
 	room.add_child(page)
 	_put_on_top(back)
@@ -264,7 +270,7 @@ func _set_look(look: int) -> void:
 	_paint_swatches()
 	for i in _models.size():
 		var old := _models[i]
-		var m := CharacterModel.create(i, _defs[i], _team, _look, GameClient.wanted_number(), MySights.all())
+		var m := CharacterModel.create(i, MyGear.outfit(_defs, i), _team, _look, GameClient.wanted_number(), MySights.all())
 		old.get_parent().add_child(m)
 		m.rotation = old.rotation
 		old.queue_free()
@@ -320,7 +326,7 @@ func _portrait(i: int, d: ClassDef) -> Control:
 	env.environment.ambient_light_color = Color(0.75, 0.80, 0.90)
 	env.environment.ambient_light_energy = 0.55
 	world.add_child(env)
-	var model := CharacterModel.create(i, d, _team, _look, GameClient.wanted_number(), MySights.all())
+	var model := CharacterModel.create(i, MyGear.outfit(_defs, i), _team, _look, GameClient.wanted_number(), MySights.all())
 	_pose.flags = Protocol.F_ALIVE | Protocol.F_GROUND
 	world.add_child(model)
 	model.rotation.y = 0.5
