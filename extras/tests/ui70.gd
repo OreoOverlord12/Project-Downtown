@@ -21,14 +21,15 @@ func _ready() -> void:
 	if "weapons" in what or "wheel" in what:
 		press(main.menu, "Weapons"); await frames(3); var p: WeaponsPage = main.menu.find_children("*", "WeaponsPage", true, false)[0]
 		if "weapons" in what:
-			for i in p._places.size():
-				p._at = i; p._fill(); await frames(2); await shot("place%d" % i)
-				if i in [1, 4, 6] or "all" in what:
+			for both in ([0, 1, 2, 12, 13, 14] if not "all" in what else range(15)):
+				var q: int = both / 3; var i: int = both % 3
+				p._show_person(q); p._at = i; p._fill(); await frames(2); await shot("person%d_place%d" % [q, i])
+				if q == 4 and i == 1 or "all" in what:
 					for k in range(1, p._places[i].things.size()):
-						p._places[i].now = k; p._places[i].pick.call(k); p._fill(); await frames(2); await shot("place%d_%d" % [i, k])
+						p._places[i].now = k; p._places[i].pick.call(k); p._fill(); await frames(2); await shot("person%d_place%d_%d" % [q, i, k])
 		if "wheel" in what:
-			p._at = 0; p._places[0].now = 0; MyGear.pick_main(main.menu.defs[0] if "defs" in main.menu else ClassDef.load_all()[0], 0); MySights.pick("rifle", 1); MySights.pick_color("rifle", Sights.Kind.DOT, 5); MySights.pick_own("rifle", Sights.Kind.DOT, Color.from_hsv(0.83, 0.8, 1.0)); p._fill(); await frames(2); await shot("wheel_dot")
-			p._at = 3
+			p._show_person(0); p._at = 0; p._places[0].now = 0; MyGear.pick_main(main.menu.defs[0] if "defs" in main.menu else ClassDef.load_all()[0], 0); MySights.pick("rifle", 1); MySights.pick_color("rifle", Sights.Kind.DOT, 5); MySights.pick_own("rifle", Sights.Kind.DOT, Color.from_hsv(0.83, 0.8, 1.0)); p._fill(); await frames(2); await shot("wheel_dot")
+			p._show_person(3); p._at = 0
 			for k in 3:
 				MySights.pick_shape("sniper", Sights.Kind.SCOPE, k); MySights.pick_color("sniper", Sights.Kind.SCOPE, [0, 1, 5][k]); p._fill(); await frames(2); await shot("scope%d" % k)
 		press(main.menu, "Save"); await frames(2)

@@ -1,7 +1,7 @@
-**Freeze after a match fixed**
+**Weapons for every character**
 
-- Fixed: the game could freeze after a match with other players if somebody threw a Molotov or fired the grenade launcher at the very end.
-- Ping grenade: markers are red for players and yellow for decoys.
-- Sniper scope: the ring in the middle is a bit smaller.
+- Weapons page: one character at a time, each with their own primary, secondary and grenade.
+- Carl: the grenade launcher is his primary. Secondary: old SMG, pistol, revolver or baseball bat.
+- Claymores beep more quietly.
 
 If you already have 0.5.5 or newer, just start the game: it updates itself. Otherwise pick your file below: the one ending in `-Windows.zip` or `-Linux.zip`. The `update-` files are only for the game itself.

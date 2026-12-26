@@ -47,10 +47,20 @@ static func from(d: Dictionary) -> LogPage:
 	p.lives = _flat(d.lives, LIFE)
 	p.deaths = _flat(d.deaths, DEATH)
 	p.specials = _flat(d.specials, SPECIAL)
+	if Updater.is_newer("0.7.2", String(d.game)):
+		p._swap_carl()
 	p._places_size = int(d.get("places_size", 0))
 	if p._places_size > 0 and p._places_size < 64000000:
 		p._places = Marshalls.base64_to_raw(String(d.get("places", "")))
 	return p
+
+
+## Up to 0.7.1 Carl's SMG was his main gun and the launcher his second one.
+func _swap_carl() -> void:
+	var carl := classes.find("Carl")
+	for i in range(0, deaths.size(), DEATH):
+		if carl >= 0 and deaths[i + 2] == carl and LogStats.by_gun(deaths[i + 5], deaths[i + 6]):
+			deaths[i + 6] ^= Protocol.HOW_PISTOL
 
 
 static func _flat(rows: Array, width: int) -> PackedInt32Array:

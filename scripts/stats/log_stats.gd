@@ -229,7 +229,7 @@ static func what_did_it(cause: int, how: int) -> int:
 		return What.HEAD
 	if how & Protocol.HOW_PISTOL:
 		return What.SECOND
-	return What.GUN if cause in [Protocol.Kill.GUN, Protocol.Kill.HEADSHOT] else What.OTHER
+	return What.GUN if cause in [Protocol.Kill.GUN, Protocol.Kill.HEADSHOT, Protocol.Kill.LAUNCHER] else What.OTHER
 
 
 ## The RC car, a dash, a decoy, Hellfire or fire.

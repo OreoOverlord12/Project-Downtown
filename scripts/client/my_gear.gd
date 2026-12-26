@@ -38,32 +38,37 @@ static func main_of(d: ClassDef) -> int:
 	return _find("main_" + d.body, _models(d.primaries))
 
 
-static func second(defs: Array[ClassDef]) -> int:
-	return _find("second", _models(defs[0].secondaries))
+static func second_of(d: ClassDef) -> int:
+	return _find(_key("second", d), _models(d.secondaries))
 
 
-static func nade(defs: Array[ClassDef]) -> int:
-	return _find("grenade", _nades(defs[0]))
+static func nade_of(d: ClassDef) -> int:
+	return _find(_key("grenade", d), _nades(d))
+
+
+## Up to 0.7.1 the second weapon and the grenade were the same for everybody. That pick still counts
+## until there's one for this class. Carl had no choice of second weapons then.
+static func _key(what: String, d: ClassDef) -> String:
+	var own := what + "_" + d.body
+	return own if _saved().has(own) or (what == "second" and d.body == "carl") else what
 
 
 static func pick_main(d: ClassDef, i: int) -> void:
 	_put("main_" + d.body, d.primaries[i].model)
 
 
-static func pick_second(defs: Array[ClassDef], i: int) -> void:
-	_put("second", defs[0].secondaries[i].model)
+static func pick_second(d: ClassDef, i: int) -> void:
+	_put("second_" + d.body, d.secondaries[i].model)
 
 
-static func pick_nade(defs: Array[ClassDef], i: int) -> void:
-	_put("grenade", defs[0].grenades[i].model)
+static func pick_nade(d: ClassDef, i: int) -> void:
+	_put("grenade_" + d.body, d.grenades[i].model)
 
 
 static func all(defs: Array[ClassDef]) -> Gear:
 	var g := Gear.new()
 	for i in defs.size():
-		g.set_main(i, main_of(defs[i]))
-	g.second = second(defs)
-	g.nade = nade(defs)
+		g.put(i, main_of(defs[i]), second_of(defs[i]), nade_of(defs[i]))
 	return g
 
 

@@ -21,9 +21,9 @@ Nothing has to be installed. You only download it once: after that the game **up
 | **Bob** | Shotgun, double barrel, automatic shotgun | A dash through people, doors and windows |
 | **Tucker** | Uzi, light SMG, heavy SMG | Three decoys that run around and shoot |
 | **James** | Heavy sniper, light sniper, DMR | Hellfire: body heat in the scope and exploding bullets |
-| **Carl** | Old SMG and a grenade launcher | A Molotov that sets the floor on fire |
+| **Carl** | Grenade launcher, and an old SMG as his secondary | A Molotov that sets the floor on fire |
 
-Everybody but Carl also takes a pistol, a revolver or a baseball bat, and everybody takes one kind of grenade: normal, claymore, concussion or ping. The **Weapons** page has all of them, and iron sights, red dots and scopes to go with them.
+Everybody also takes a pistol, a revolver or a baseball bat, and one kind of grenade: normal, claymore, concussion or ping. The **Weapons** page has all of them, and iron sights, red dots and scopes to go with them.
 
 ## Playing with friends
 

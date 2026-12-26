@@ -18,7 +18,7 @@ func clear() -> void:
 	for p in sv.world.panes: sv.world.set_pane(p, false)
 func add(id: int, team: int, cls: int, at: Vector3, main := 0, second := 0, nade := 0) -> GameServer.Player:
 	var p := GameServer.Player.new(); p.id = id; p.is_bot = true; p.team = team; p.class_index = cls; p.next_class = cls; p.brain = Still.new(sv, p, 0); p.name = "x%d" % id; p.deployed = true; sv._wait_anew(p); sv.players[id] = p; sv._spawn(p)
-	p.gear = Gear.new(); p.gear.set_main(cls, main); p.gear.second = second; p.gear.nade = nade; p.kit = p.gear.outfit(sv.defs[cls], cls); var cd := p.state.ability_cd; p.state.reset(at, p.kit, team); p.state.ability_cd = cd; p.protect_until = 0; p.health = p.kit.health; return p
+	p.gear = Gear.new(); p.gear.put(cls, main, second, nade); p.kit = p.gear.outfit(sv.defs[cls], cls); var cd := p.state.ability_cd; p.state.reset(at, p.kit, team); p.state.ability_cd = cd; p.protect_until = 0; p.health = p.kit.health; return p
 func br(p: GameServer.Player) -> Still: return p.brain as Still
 func aim(p: GameServer.Player, at: Vector3) -> void: var g := at - p.state.eye(); br(p).yaw = atan2(-g.x, -g.z); br(p).pitch = atan2(g.y, Vector2(g.x, g.z).length())
 func tap(p: GameServer.Player, b: int, n := 2) -> void: var had := br(p).btn; br(p).btn = had | b; step(n); br(p).btn = had
@@ -46,7 +46,7 @@ func run() -> void:
 		[1, 0, 0, 0, 216, 0, .15, 75, 6, 0], [1, 1, 0, 0, 264, 0, .15, 0, 2, 0], [1, 2, 0, 0, 99, 0, .15, 0, 8, 0],
 		[2, 0, 0, 0, 30, 45, .40, 1012, 34, 0], [2, 1, 0, 0, 22, 33, .40, 1200, 40, 0], [2, 2, 0, 0, 36, 54, .40, 640, 25, 0],
 		[3, 0, 0, 0, 75, 225, 0., 45, 3, 2.4], [3, 1, 0, 0, 50, 125, 0., 120, 7, 2.0], [3, 2, 0, 0, 60, 180, 0., 90, 5, 2.0],
-		[4, 0, 0, 0, 20, 32, .25, 0, 25, 0], [0, 0, 0, 1, 35, 70, 0., 360, 12, 0], [0, 0, 1, 1, 50, 100, 0., 60, 6, 0]]
+		[4, 0, 0, 1, 20, 32, .25, 0, 25, 0], [0, 0, 0, 1, 35, 70, 0., 360, 12, 0], [0, 0, 1, 1, 50, 100, 0., 60, 6, 0]]
 	for w: Array in want:
 		var g := (sv.defs[w[0]].secondaries[w[2]] if w[3] == 1 else sv.defs[w[0]].primaries[w[1]]) as WeaponDef
 		var body := hit(w[0], w[1], w[2], w[3], 4.0 if g.pellets > 1 else 12.0, false); var head := hit(w[0], w[1], w[2], w[3], 12.0, true) if g.pellets == 1 else 0
@@ -135,9 +135,10 @@ func run() -> void:
 	ok("burns for %.1f s" % ((sv.tick - z.until) / 60.0 + 6.0), near((sv.tick - z.until) / 60.0, 0, 0.35)); a.state.pos = SPOT + Vector3(10, 0, 0); a.health = 150; sv._start_blaze(a, SPOT + Vector3(10, 0.3, 0), sv.defs[4].ability_throws); step(60); ok("Carl's own fire hurts him half as much: %d in 1 s" % (150 - a.health), 150 - a.health >= 15 and 150 - a.health <= 25)
 	clear(); a = add(1, 0, 4, SPOT); a.state.ability_cd = 0; br(a).yaw = -PI / 2; br(a).pitch = -0.1; step(5); tap(a, E); t = 0; while sv.blazes.is_empty() and t < 300: step(); t += 1
 	ok("thrown with E: burns after %.2f s, %.1f m away, again in %.0f s" % [t / 60.0, sv.blazes[0].middle.distance_to(a.state.pos) if sv.blazes.size() > 0 else -1.0, a.state.ability_cd / 60.0], sv.blazes.size() == 1 and a.state.ability_cd > 26 * 60)
-	clear(); a = add(1, 0, 4, SPOT); b = add(2, 1, 1, SPOT + Vector3(16, 0, 0)); br(a).btn = P; step(50); br(a).btn |= PlayerCmd.AIM; aim(a, b.state.pos + Vector3(0, 1.3, 0)); br(a).pitch += 0.03; step(30); tap(a, F); t = 0; while b.health == 220 and t < 120: step(); t += 1
+	clear(); a = add(1, 0, 4, SPOT); b = add(2, 1, 1, SPOT + Vector3(16, 0, 0)); step(50); br(a).btn |= PlayerCmd.AIM; aim(a, b.state.pos + Vector3(0, 1.3, 0)); br(a).pitch += 0.03; step(30); tap(a, F); t = 0; while b.health == 220 and t < 120: step(); t += 1
 	ok("launcher, direct hit: %d damage" % (220 - b.health), 220 - b.health >= 100); t = 0; while a.state.loaded() == 0 and t < 600: step(); t += 1
-	ok("loaded again after %.1f s" % (t / 60.0), t / 60.0 > 4.5 and t / 60.0 < 7.0); br(a).btn = 0; step(60); ok("SMG: %d in it" % a.kit.primary.magazine, a.kit.primary.magazine == 25)
+	ok("loaded again after %.1f s" % (t / 60.0), t / 60.0 > 4.5 and t / 60.0 < 7.0); br(a).btn = P; step(60); ok("SMG: %d in it" % a.state.loaded(), a.kit.weapon(a.state.slot).model == "smg_old" and a.state.loaded() == 25)
+	for k in [1, 2, 3]: clear(); a = add(1, 0, 4, SPOT, 0, k); br(a).btn = P; step(60); ok("   or %s" % a.kit.secondary.display_name, a.state.slot == 1 and a.kit.secondary.model == ["", "pistol", "revolver", "bat"][k])
 
 	printerr("glass doors"); clear(); var gl := sv.world.doors.filter(func(d: SimWorld.Door) -> bool: return d.glass); ok("%d of %d doors are glass" % [gl.size(), sv.world.doors.size()], gl.size() > 0); var d: SimWorld.Door = gl[0]; var way := Vector3(sin(d.yaw), 0, cos(d.yaw)); if sv.world.ray_world(d.pos + Vector3(0, 1, 0) + way * 0.4, d.pos + Vector3(0, 1, 0) + way * 5): way = -way
 	a = add(1, 0, 0, d.pos + way * 5 + Vector3(0, 0.1, 0)); b = add(2, 1, 1, d.pos - way * 4 + Vector3(0, 0.1, 0)); br(a).btn = PlayerCmd.AIM; aim(a, d.pos + Vector3(0, 1.1, 0)); step(30); aim(a, b.state.pos + Vector3(0, 1.1, 0)); var shots := 0

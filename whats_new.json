@@ -105,5 +105,9 @@
  {"version": "0.7.1", "title": "Freeze after a match fixed", "news": [
   "Fixed: the game could freeze after a match with other players if somebody threw a Molotov or fired the grenade launcher at the very end.",
   "Ping grenade: markers are red for players and yellow for decoys.",
-  "Sniper scope: the ring in the middle is a bit smaller."]}
+  "Sniper scope: the ring in the middle is a bit smaller."]},
+ {"version": "0.7.2", "title": "Weapons for every character", "news": [
+  "Weapons page: one character at a time, each with their own primary, secondary and grenade.",
+  "Carl: the grenade launcher is his primary. Secondary: old SMG, pistol, revolver or baseball bat.",
+  "Claymores beep more quietly."]}
 ]

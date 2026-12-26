@@ -448,7 +448,7 @@ func _weapons_tab(page: Control) -> void:
 			spawns[title] = int(spawns.get(title, 0)) + all
 	page.add_child(_table(heads, rows, -1, shares))
 	page.add_child(Kit.spacer(6))
-	page.add_child(_title("Second weapons", "The same for every class. The grenade launcher is only Carl's."))
+	page.add_child(_title("Second weapons", "The same for every class. The old SMG is only Carl's."))
 	rows = []
 	for title: String in second:
 		rows.append(["", _left(title)] + _gun_cells(second[title], spawns[title]))

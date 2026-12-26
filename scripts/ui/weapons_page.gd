@@ -1,18 +1,15 @@
 class_name WeaponsPage
 extends VBoxContainer
-## Which guns and grenade you take along, and what is on every gun. Opens from the main menu and
-## from the class screen.
-##
-## Every class has a place for its main gun (see "places"); the second weapon and the grenade are
-## the same for all of them. What can be picked is written in the files of the classes.
+## Which guns and grenade every character takes along, and what is on every gun. Opens from the main
+## menu and from the class screen, and shows one character at a time: primary, secondary, grenade.
+## What can be picked is written in the files of the classes.
 
 signal finished
 signal saved
 
-## One place for something to pick: "Jim's main gun", or the grenade that everybody has.
+## One place for something to pick, like the primary.
 class Place:
-	var who := "" ## whose it is
-	var class_index := 0 ## whose hands hold it in the picture
+	var title := ""
 	var things: Array[Resource] = [] ## guns, or grenades
 	var now := 0
 	var pick: Callable
@@ -21,14 +18,15 @@ const DOT_BUTTON := Vector2(64, 40)
 
 var _defs: Array[ClassDef]
 var _team := GameConst.TEAM_BLUE
-var _start := 0
-var _places: Array[Place] = []
+var _who := 0 ## the character that shows
+var _places: Array[Place] = [] ## what this one takes along
 var _at := 0
 var _sights_before := {}
 var _gear_before := {}
 var _done := false
 var _list := Kit.column(6)
 var _rows := Kit.column(4)
+var _name: Label
 var _title: Label
 var _numbers := HBoxContainer.new()
 var _gun_picture: GunPicture
@@ -37,12 +35,12 @@ var _wheel_room := AspectRatioContainer.new() ## where the gun's picture is othe
 var _wheel: ColorWheel
 
 
-## "start" is the class whose gun shows first.
+## "start" is the class that shows first.
 static func create(defs: Array[ClassDef], team: int, start: int) -> WeaponsPage:
 	var p := WeaponsPage.new()
 	p._defs = defs
 	p._team = team
-	p._start = start
+	p._who = clampi(start, 0, defs.size() - 1)
 	return p
 
 
@@ -54,9 +52,12 @@ func _ready() -> void:
 	save.custom_minimum_size.x = 120
 	var back := Kit.button("Cancel", _on_cancel)
 	back.custom_minimum_size.x = 100
-	add_child(Kit.line_of([Kit.label("Weapons", 34, Kit.TEXT, Kit.bold), Kit.spacer(), back, save]))
-	_find_places()
-	_at = clampi(_start, 0, _places.size() - 1)
+	_name = Kit.label("", 40, Kit.TEXT, Kit.bold)
+	_name.custom_minimum_size.x = 116
+	var names := _defs.map(func(d: ClassDef) -> String: return d.display_name)
+	var people := Kit.choice(names, _who, _show_person)
+	people.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	add_child(Kit.line_of([_name, people, Kit.spacer(), back, save]))
 	var body := HBoxContainer.new()
 	body.add_theme_constant_override("separation", 18)
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -89,26 +90,24 @@ func _ready() -> void:
 		_fit_list())
 	rows.size_flags_vertical = Control.SIZE_FILL
 	right.add_child(rows)
-	_fill()
+	_show_person(_who)
 	save.grab_focus.call_deferred(not InputSetup.using_pad)
 
 
-func _find_places() -> void:
-	for i in _defs.size():
-		var d := _defs[i]
-		_add_place(d.display_name, i, d.primaries, MyGear.main_of(d), func(k: int) -> void: MyGear.pick_main(d, k))
-	var hands := clampi(_start, 0, _defs.size() - 1)
-	if _defs[hands].secondaries.size() < 2:
-		hands = 0
-	var without := _defs.filter(func(d: ClassDef) -> bool: return d.secondaries.size() < 2)
-	_add_place("Everyone" + ("" if without.is_empty() else " but " + without[0].display_name), hands, _defs[0].secondaries, MyGear.second(_defs), func(k: int) -> void: MyGear.pick_second(_defs, k))
-	_add_place("Everyone", hands, _defs[0].grenades, MyGear.nade(_defs), func(k: int) -> void: MyGear.pick_nade(_defs, k))
+func _show_person(who: int) -> void:
+	_who = who
+	var d := _defs[who]
+	_name.text = d.display_name
+	_places.clear()
+	_add_place("Primary", d.primaries, MyGear.main_of(d), func(k: int) -> void: MyGear.pick_main(d, k))
+	_add_place("Secondary", d.secondaries, MyGear.second_of(d), func(k: int) -> void: MyGear.pick_second(d, k))
+	_add_place("Grenade", d.grenades, MyGear.nade_of(d), func(k: int) -> void: MyGear.pick_nade(d, k))
+	_fill()
 
 
-func _add_place(who: String, class_index: int, things: Array, now: int, pick: Callable) -> void:
+func _add_place(title: String, things: Array, now: int, pick: Callable) -> void:
 	var p := Place.new()
-	p.who = who
-	p.class_index = class_index
+	p.title = title
 	p.things.assign(things)
 	p.now = now
 	p.pick = pick
@@ -129,14 +128,14 @@ func _fill() -> void:
 		var b := Kit.button("", func() -> void:
 			_at = i
 			_fill())
-		b.custom_minimum_size = Vector2(0, 58)
+		b.custom_minimum_size = Vector2(0, 66)
 		var words := Kit.column(-4)
 		words.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		words.offset_left = 14
 		words.alignment = BoxContainer.ALIGNMENT_CENTER
 		words.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		words.add_child(Kit.label(p.things[p.now].display_name, 22, Kit.TEXT, Kit.semi))
-		words.add_child(Kit.label(p.who, 17, Kit.DIM))
+		words.add_child(Kit.label(p.title, 24, Kit.TEXT, Kit.semi))
+		words.add_child(Kit.label(p.things[p.now].display_name, 18, Kit.DIM))
 		for w: Control in words.get_children():
 			w.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(words)
@@ -152,7 +151,7 @@ func _fill() -> void:
 
 ## In a small window the buttons on the left get a bit flatter, so that all of them show at once.
 func _fit_list() -> void:
-	var tall := clampf((size.y - 74.0 - 6.0 * (_places.size() - 1)) / _places.size(), 47.0, 58.0)
+	var tall := clampf((size.y - 74.0 - 6.0 * (_places.size() - 1)) / _places.size(), 47.0, 66.0)
 	for b: Control in _list.get_children():
 		b.custom_minimum_size.y = tall
 
@@ -224,7 +223,7 @@ func _show() -> void:
 		return
 	var sight := MySights.of(g.model)
 	_gun_picture.show_thing(g.model, _team, sight)
-	_sight_picture.show_view(place.class_index, g, _team, sight)
+	_sight_picture.show_view(_who, g, _team, sight)
 
 
 func _row(title: String, control: Control) -> Control:

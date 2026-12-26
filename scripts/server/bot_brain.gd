@@ -219,8 +219,8 @@ func think() -> PlayerCmd:
 			if move.length_squared() > 0.01:
 				_turn_to(_look_ahead(move), 0.0, 0.8)
 		if tick % 20 == 0:
-			# Carl needs his launcher in the hands to load it.
-			_pistol = not decoy and d.secondary.kind == WeaponDef.Kind.LAUNCH and s.pistol_ammo == 0
+			# Carl needs a gun in the hands to load it: the launcher first, then the other one.
+			_pistol = not decoy and d.primary.kind == WeaponDef.Kind.LAUNCH and s.ammo > 0 and s.pistol_ammo < d.secondary.magazine * 0.5
 		var loaded_with := d.weapon(s.slot)
 		if s.loaded() < loaded_with.magazine * (0.99 if loaded_with.one_at_a_time or loaded_with.magazine < 4 else 0.5) and s.reload_t == 0:
 			c.buttons |= PlayerCmd.RELOAD
@@ -739,6 +739,8 @@ func _fight(c: PlayerCmd, d: ClassDef, enemy: GameServer.Player) -> Vector3:
 	# Right in front of somebody a full-speed dodge is nearly impossible to follow.
 	side *= _strafe * lerpf(0.48 + 0.12 * skill, 1.0, clampf((dist - 3.0) / 9.0, 0.0, 1.0))
 	var kind: String = WeaponModel.KINDS.get(d.primary.model, "rifle") if not (_pistol and d.secondary.kind == WeaponDef.Kind.SWING) else "bat"
+	if d.primary.kind == WeaponDef.Kind.LAUNCH and kind != "bat":
+		kind = "smg" # not as close as a shotgun
 	var ideal: float = PREFERRED_RANGE.get(kind, 10.0)
 	var push := clampf((dist - ideal) / 5.0, -1.0, 1.0)
 	var move := side + toward * push
@@ -755,10 +757,13 @@ func _fight(c: PlayerCmd, d: ClassDef, enemy: GameServer.Player) -> Vector3:
 
 	# Pull out the second weapon when the main gun runs dry, or when a sniper gets jumped. Carl uses
 	# his launcher whenever it's loaded and nobody is too close for it.
-	if not decoy and d.secondary.kind == WeaponDef.Kind.LAUNCH:
-		if not _pistol and s.pistol_ammo > 0 and dist > 6.0 and dist < 32.0 and tick % 10 == 0 and _rng.randf() < 0.35:
+	if not decoy and d.primary.kind == WeaponDef.Kind.LAUNCH:
+		var near := 5.0 if d.secondary.kind == WeaponDef.Kind.SWING else (75.0 if d.secondary.automatic else 25.0)
+		if not _pistol and ((s.ammo == 0 and dist < near) or dist < 4.5 or (dist > 32.0 and dist < near)):
 			_pistol = true
-		elif _pistol and (s.pistol_ammo == 0 or dist < 4.5):
+		elif _pistol and dist > near + 2.0:
+			_pistol = false
+		elif _pistol and s.ammo > 0 and dist > 6.0 and dist < 32.0 and tick % 10 == 0 and _rng.randf() < 0.35:
 			_pistol = false
 	elif not decoy and skill > 0:
 		var reach := 16.0 if d.secondary.kind != WeaponDef.Kind.SWING else 5.0

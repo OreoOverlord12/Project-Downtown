@@ -13,7 +13,7 @@ func _ready() -> void:
 	var defs := c.defs; var reasons := {}; var total := 0; var played := 0; var did := {}; var B := [PlayerCmd.FIRE, PlayerCmd.AIM, PlayerCmd.RELOAD, PlayerCmd.ABILITY, PlayerCmd.GRENADE, PlayerCmd.PISTOL, PlayerCmd.JUMP, PlayerCmd.CROUCH, PlayerCmd.SPRINT]
 	for life in 999:
 		if played > int(a.get("secs", "60")) * 60: break
-		var cls := life % 5; MyGear.pick_main(defs[cls], rng.randi() % defs[cls].primaries.size()); MyGear.pick_second(defs, rng.randi() % 3); MyGear.pick_nade(defs, rng.randi() % 4); c.send_look()
+		var cls := life % 5; MyGear.pick_main(defs[cls], rng.randi() % defs[cls].primaries.size()); MyGear.pick_second(defs[cls], rng.randi() % defs[cls].secondaries.size()); MyGear.pick_nade(defs[cls], rng.randi() % 4); c.send_look()
 		if c.alive: c.ask_respawn()
 		await ticks(20); c.deploy(cls); keys = 0; move = Vector2i.ZERO
 		for i in 900: await ticks(1); if c.alive and c.class_index == cls: break

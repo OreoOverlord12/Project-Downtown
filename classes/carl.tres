@@ -10,15 +10,18 @@
 [ext_resource type="Resource" path="res://weapons/nade_conc.tres" id="8"]
 [ext_resource type="Resource" path="res://weapons/nade_ping.tres" id="9"]
 [ext_resource type="Resource" path="res://weapons/molotov.tres" id="10"]
+[ext_resource type="Resource" path="res://weapons/pistol.tres" id="11"]
+[ext_resource type="Resource" path="res://weapons/revolver.tres" id="12"]
+[ext_resource type="Resource" path="res://weapons/bat.tres" id="13"]
 
 [resource]
 script = ExtResource("1")
-primaries = Array[ExtResource("2")]([ExtResource("4")])
-secondaries = Array[ExtResource("2")]([ExtResource("5")])
+primaries = Array[ExtResource("2")]([ExtResource("5")])
+secondaries = Array[ExtResource("2")]([ExtResource("4"), ExtResource("11"), ExtResource("12"), ExtResource("13")])
 grenades = Array[ExtResource("3")]([ExtResource("6"), ExtResource("7"), ExtResource("8"), ExtResource("9")])
 ability_throws = ExtResource("10")
 display_name = "Carl"
-description = "Weak SMG and a grenade launcher."
+description = "Grenade launcher and a weak SMG."
 body = "carl"
 health = 150
 walk_speed = 5.0

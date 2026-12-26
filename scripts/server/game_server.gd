@@ -904,11 +904,13 @@ func _least_used_class(team: int) -> int:
 ## Bots try out all the guns too. Most of them like the usual second weapon and grenade best.
 func _bot_gear(class_index: int) -> Gear:
 	var g := Gear.new()
-	g.set_main(class_index, _rng.randi() % maxi(1, defs[class_index].primaries.size()))
 	var dice := _rng.randf()
-	g.second = 0 if dice < 0.6 else (1 if dice < 0.88 else 2)
+	var second := 0 if dice < 0.6 else (1 if dice < 0.88 else 2)
+	if defs[class_index].secondaries.size() > 3 and dice >= 0.94:
+		second = 3
 	dice = _rng.randf()
-	g.nade = 0 if dice < 0.52 else (3 if dice < 0.70 else (2 if dice < 0.85 else 1))
+	var nade := 0 if dice < 0.52 else (3 if dice < 0.70 else (2 if dice < 0.85 else 1))
+	g.put(class_index, _rng.randi() % maxi(1, defs[class_index].primaries.size()), second, nade)
 	return g
 
 
@@ -2109,7 +2111,9 @@ func _kill(o: Player, by: Player, cause: Protocol.Kill, push: Vector3) -> void:
 	var how := 0
 	var from := by.state.pos if by != null else o.state.pos
 	if by != null and cause in [Protocol.Kill.GUN, Protocol.Kill.PISTOL, Protocol.Kill.HEADSHOT, Protocol.Kill.HELLFIRE, Protocol.Kill.LAUNCHER, Protocol.Kill.BAT]:
-		var second := by.state.slot == 1 or cause in [Protocol.Kill.LAUNCHER, Protocol.Kill.BAT]
+		var second := by.state.slot == 1 or cause == Protocol.Kill.BAT
+		if cause == Protocol.Kill.LAUNCHER: # they may hold the other gun by the time it lands
+			second = def_of(by).primary.kind != WeaponDef.Kind.LAUNCH
 		if cause == Protocol.Kill.HEADSHOT: how |= Protocol.HOW_HEAD
 		if second: how |= Protocol.HOW_PISTOL
 		if Loadout.bullets_explode(by.state, def_of(by)): how |= Protocol.HOW_HELLFIRE

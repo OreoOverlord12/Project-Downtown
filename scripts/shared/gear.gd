@@ -1,48 +1,44 @@
 class_name Gear
 extends RefCounted
-## The guns somebody wants: a main gun for every class, and one second weapon and one kind of
-## grenade for all of them. The numbers are places in the lists of ClassDef.
+## The guns somebody wants: a main gun, a second weapon and a kind of grenade for every class. The
+## numbers are places in the lists of ClassDef.
 
 const CLASSES := 5
-const SECONDS := 3
-const NADES := 4
 
 var mains := PackedByteArray([0, 0, 0, 0, 0])
-var second := 0
-var nade := 0
+var seconds := PackedByteArray([0, 0, 0, 0, 0])
+var nades := PackedByteArray([0, 0, 0, 0, 0])
 
 
-func main(class_index: int) -> int:
-	return mains[class_index] if class_index >= 0 and class_index < mains.size() else 0
-
-
-func set_main(class_index: int, pick: int) -> void:
-	if class_index >= 0 and class_index < mains.size():
-		mains[class_index] = clampi(pick, 0, 3)
+## Every pick is 0 to 3.
+func put(class_index: int, main: int, second: int, nade: int) -> void:
+	if class_index >= 0 and class_index < CLASSES:
+		mains[class_index] = clampi(main, 0, 3)
+		seconds[class_index] = clampi(second, 0, 3)
+		nades[class_index] = clampi(nade, 0, 3)
 
 
 func outfit(d: ClassDef, class_index: int) -> ClassDef:
-	return d.outfit(main(class_index), second, nade)
+	if class_index < 0 or class_index >= CLASSES:
+		return d.outfit(0, 0, 0)
+	return d.outfit(mains[class_index], seconds[class_index], nades[class_index])
 
 
 func same(o: Gear) -> bool:
-	return mains == o.mains and second == o.second and nade == o.nade
+	return mains == o.mains and seconds == o.seconds and nades == o.nades
 
 
 func write(b: StreamPeerBuffer) -> void:
-	for m in mains:
-		b.put_u8(m)
-	b.put_u8(second | (nade << 4))
+	for i in CLASSES:
+		b.put_u8(mains[i] | (seconds[i] << 2) | (nades[i] << 4))
 
 
 static func read(b: StreamPeerBuffer) -> Gear:
 	var g := Gear.new()
-	if b.get_available_bytes() > CLASSES:
+	if b.get_available_bytes() >= CLASSES:
 		for i in CLASSES:
-			g.mains[i] = b.get_u8() & 3
-		var both := b.get_u8()
-		g.second = both & 3
-		g.nade = (both >> 4) & 3
+			var v := b.get_u8()
+			g.put(i, v & 3, (v >> 2) & 3, (v >> 4) & 3)
 	return g
 
 

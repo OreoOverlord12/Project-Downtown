@@ -163,5 +163,5 @@ func update(dt: float, view: float, now: float) -> void:
 		if t >= v.next_beep:
 			v.next_beep = maxf(v.next_beep, t - 5.0) + (BEEP if v.ends - t > LAST else HURRY)
 			v.blink = 0.10
-			Sfx.play_at("mine_beep", v.node.global_position, -5.0, 1.0, 0.0)
+			Sfx.play_at("mine_beep", v.node.global_position, -15.0, 1.0, 0.0)
 		v.light.visible = v.blink > 0.0
