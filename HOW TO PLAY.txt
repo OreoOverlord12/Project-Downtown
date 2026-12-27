@@ -91,6 +91,16 @@ VOICE CHAT
   Nobody hears you? On Windows, look at Settings > Privacy & security > Microphone, and let
   desktop apps use it.
 
+THINGS THAT BREAK
+  Fences, streetlights, signs, crates, benches, trash cans, dumpsters, shelves, furniture and more:
+  they get battered first, then they break, and stay that way until the next match. Buildings,
+  cars, trees and concrete never break.
+  Wood breaks quickly. Metal takes few hits from explosions, but a lot of bullets.
+  Bullets go through thin things and lose damage on the way: a little in glass, about a third in a
+  fence, more in crates and wooden doors. Sniper rifles get through the most, shotguns the least.
+  After two things a bullet stops. The doors of the houses you start in stop everything.
+  Bob's dash goes right through fences, crates and light furniture.
+
 THE CLASSES
   Jim    Assault rifles. RC car: for 10 seconds you drive a little car with a bomb on it. The
          picture gets worse the further away it is: from about 45 meters you can hardly see

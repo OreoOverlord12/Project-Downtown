@@ -24,7 +24,7 @@ func leap(p: SimWorld.Pane, side: float, from: float, at: float, sprint: bool, c
 	return best
 func run() -> void:
 	await physics_frame; await physics_frame
-	w = SimWorld.new(); w.setup(vp.find_world_3d()); map.add_doors(w); map.add_windows(w); defs = ClassDef.load_all(); var bad := 0; var small := 0; var jumped := 0
+	w = SimWorld.new(); w.setup(vp.find_world_3d()); map.add_doors(w); map.add_windows(w); map.add_props(w); defs = ClassDef.load_all(); var bad := 0; var small := 0; var jumped := 0
 	for p in w.panes:
 		var m := p.to_local.affine_inverse(); var notes: Array[String] = []; var leak := 0; var blind := 0; var stuck := 0; var total := 0; var what := {}
 		for side: float in [1.0, -1.0]:

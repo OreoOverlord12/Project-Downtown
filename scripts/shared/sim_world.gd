@@ -29,6 +29,7 @@ class Door:
 	var glass := false
 	var glass_damage := 0.0 ## 1 = the glass is gone; that lasts until a new match, or a new door
 	var glass_gone := false
+	var wear := 0.0 ## on the server: what bullets did to it, 1 = it falls to pieces
 	var body: RID
 	var shape: RID
 	var to_local := Transform3D.IDENTITY
@@ -63,6 +64,58 @@ class Pane:
 		var q := to_local * feet
 		return absf(q.z) < reach and absf(q.x) < width * 0.5 + GameConst.HULL_RADIUS and q.y < height * 0.5 and q.y + GameConst.HULL_HEIGHT > -height * 0.5
 
+## Something on the map that can break, see Breakable. It stays gone for the rest of the match.
+class Prop:
+	var id := 0
+	var def: Breakable.Kind
+	var place := Transform3D.IDENTITY ## where it stands
+	var to_local := Transform3D.IDENTITY
+	var bounds := AABB() ## seen from there
+	var middle := Vector3.ZERO
+	var size := 1.0 ## from its middle to the furthest corner
+	var damage := 0.0 ## 1 = broken
+	var broken := false
+	var broken_at := 0
+	var broken_by := 0 ## that player saw it at once; on the players' side, -1 is the player
+	var stands_on := 0 ## the number of the thing below it, or 0
+	var carries: Array[int] = [] ## and of those on top of it
+	var boxes: Array[Transform3D] = [] ## from the world into each of its boxes
+	var halves: PackedVector3Array = []
+	var body: RID
+	var clip: RID ## the part that only stops people, like the room below a table
+	var shapes: Array[RID] = []
+
+	func distance_to(p: Vector3) -> float:
+		var q := to_local * p
+		return q.distance_to(q.clamp(bounds.position, bounds.end))
+
+	## Would somebody standing at "feet" be within "reach" of it?
+	func touches(feet: Vector3, reach: float) -> bool:
+		var q := to_local * feet
+		var low := bounds.position
+		var high := bounds.end
+		return q.x > low.x - reach and q.x < high.x + reach and q.z > low.z - reach and q.z < high.z + reach and q.y < high.y and q.y + GameConst.HULL_HEIGHT > low.y
+
+	## How many meters of it a bullet on this line has to get through.
+	func way_through(from: Vector3, dir: Vector3) -> float:
+		var sum := 0.0
+		for i in boxes.size():
+			var a := boxes[i] * from
+			var d := boxes[i].basis * dir
+			var first := 0.0
+			var last := 1000.0
+			for k in 3:
+				if absf(d[k]) < 0.00001:
+					if absf(a[k]) > halves[i][k]:
+						last = -1.0
+				else:
+					var t := -a[k] / d[k]
+					var h := halves[i][k] / absf(d[k])
+					first = maxf(first, t - h)
+					last = minf(last, t + h)
+			sum += maxf(last - first, 0.0)
+		return sum
+
 # Results of the last sweep()
 var travel := Vector3.ZERO
 var remainder := Vector3.ZERO
@@ -74,15 +127,20 @@ var ray_pos := Vector3.ZERO
 var ray_normal := Vector3.UP
 var ray_door := 0 ## id of the door that was hit, or 0
 var ray_pane := 0 ## id of the window that was hit, or 0
+var ray_prop := 0 ## number of the breakable thing that was hit, or 0
 var ray_body := RID()
 var ray_part := 0 ## which box of that body
 
 var doors: Array[Door] = []
 var panes: Array[Pane] = []
+var props: Array[Prop] = []
 var bushes: Array[Transform3D] = [] ## see GameMap.get_bushes, turned around: from the world into the box
 var _holes: Array[Pane] = [] ## broken windows big enough to get through
 var _door_of: Dictionary[RID, int] = {}
 var _pane_of: Dictionary[RID, int] = {}
+var _prop_of: Dictionary[RID, int] = {}
+var viewer := 0 ## whose shot it is, for things that broke a moment ago, see Prop.broken_by
+var _fading: Array[Prop] = [] ## see LAYER_GONE
 
 var _space: RID
 var _direct: PhysicsDirectSpaceState3D
@@ -117,7 +175,7 @@ func setup(world: World3D) -> void:
 				var body := PhysicsServer3D.body_create()
 				PhysicsServer3D.body_set_mode(body, PhysicsServer3D.BODY_MODE_KINEMATIC)
 				PhysicsServer3D.body_set_collision_layer(body, 0)
-				PhysicsServer3D.body_set_collision_mask(body, GameConst.LAYER_WORLD | GameConst.LAYER_CLIP | GameConst.LAYER_NO_TEAM[team] | glass)
+				PhysicsServer3D.body_set_collision_mask(body, (GameConst.LAYER_WORLD if glass == 0 else GameConst.LAYER_SOLID) | GameConst.LAYER_CLIP | GameConst.LAYER_NO_TEAM[team] | glass)
 				PhysicsServer3D.body_add_shape(body, _shapes[hull])
 				PhysicsServer3D.body_set_space(body, _space)
 				PhysicsServer3D.body_set_state(body, PhysicsServer3D.BODY_STATE_TRANSFORM, Transform3D(Basis.IDENTITY, Vector3(0, -500, 0)))
@@ -138,6 +196,12 @@ func cleanup() -> void:
 		PhysicsServer3D.free_rid(p.body)
 		PhysicsServer3D.free_rid(p.shape)
 	panes.clear()
+	for p in props:
+		for r in [p.body, p.clip] + p.shapes:
+			if r.is_valid():
+				PhysicsServer3D.free_rid(r)
+	props.clear()
+	_fading.clear()
 	for r in _bodies:
 		PhysicsServer3D.free_rid(r)
 	for r in _shapes:
@@ -147,7 +211,7 @@ func cleanup() -> void:
 
 
 ## Which body the next sweeps are for: someone standing, crouching, or a toy car. Bob's charge
-## goes straight through glass.
+## goes straight through glass, fences and everything else that is light.
 func use_hull(hull: Hull, team: int, through_glass := false) -> void:
 	_current = _bodies[hull * 2 + (team & 1) + (6 if through_glass else 0)]
 	match hull:
@@ -173,14 +237,32 @@ func sweep(from: Vector3, motion: Vector3) -> bool:
 
 ## The way of a bullet: a straight line from "from" to "to". "tick" decides which doors were open.
 func ray(from: Vector3, to: Vector3, tick: float) -> bool:
-	_ray.collision_mask = GameConst.LAYER_WORLD | GameConst.LAYER_DOOR | GameConst.LAYER_GLASS | GameConst.LAYER_GLASS_DOOR
-	_ray.exclude = _open_doors(tick)
+	return ray_through(from, to, tick, [])
+
+
+## The same, for a bullet that has gone through "skip" already. What broke only a moment ago still
+## counts for somebody who saw it standing when they shot.
+func ray_through(from: Vector3, to: Vector3, tick: float, skip: Array[RID]) -> bool:
+	_ray.collision_mask = GameConst.LAYER_SOLID | GameConst.LAYER_DOOR | GameConst.LAYER_GLASS | GameConst.LAYER_GLASS_DOOR
+	var past := _open_doors(tick)
+	if not skip.is_empty() or not _fading.is_empty():
+		past = past + skip
+		for i in range(_fading.size() - 1, -1, -1):
+			var p := _fading[i]
+			if tick > p.broken_at + GameConst.MAX_REWIND_TICKS + 4 or tick < p.broken_at - 400:
+				PhysicsServer3D.body_set_collision_layer(p.body, 0)
+				_fading.remove_at(i)
+			elif tick >= p.broken_at or (viewer != 0 and p.broken_by == viewer):
+				past.append(p.body)
+		if not _fading.is_empty():
+			_ray.collision_mask |= GameConst.LAYER_GONE
+	_ray.exclude = past
 	return _cast(from, to)
 
 
 ## Can someone at "from" see "to"? Glass doesn't block the view.
 func ray_sight(from: Vector3, to: Vector3, tick: float) -> bool:
-	_ray.collision_mask = GameConst.LAYER_WORLD | GameConst.LAYER_DOOR
+	_ray.collision_mask = GameConst.LAYER_SOLID | GameConst.LAYER_DOOR
 	_ray.exclude = _open_doors(tick)
 	return _cast(from, to)
 
@@ -195,14 +277,15 @@ func in_bush(p: Vector3) -> bool:
 
 ## A bullet from someone standing in a doorway: doors don't matter.
 func ray_past_doors(from: Vector3, to: Vector3) -> bool:
-	_ray.collision_mask = GameConst.LAYER_WORLD | GameConst.LAYER_GLASS
+	_ray.collision_mask = GameConst.LAYER_SOLID | GameConst.LAYER_GLASS
 	_ray.exclude = []
 	return _cast(from, to)
 
 
 ## Same, but only solid parts of the map count.
 func ray_world(from: Vector3, to: Vector3) -> bool:
-	_ray.collision_mask = GameConst.LAYER_WORLD
+	_ray.collision_mask = GameConst.LAYER_SOLID
+	_ray.exclude = []
 	return _cast(from, to)
 
 
@@ -222,7 +305,8 @@ func glass_door_between(from: Vector3, to: Vector3, tick: float) -> int:
 
 ## For looking for floors: everything a player can stand on.
 func ray_floor(from: Vector3, to: Vector3) -> bool:
-	_ray.collision_mask = GameConst.LAYER_WORLD | GameConst.LAYER_CLIP
+	_ray.collision_mask = GameConst.LAYER_SOLID | GameConst.LAYER_CLIP
+	_ray.exclude = []
 	return _cast(from, to)
 
 
@@ -232,6 +316,7 @@ func _cast(from: Vector3, to: Vector3) -> bool:
 	var hit := _direct.intersect_ray(_ray)
 	ray_door = 0
 	ray_pane = 0
+	ray_prop = 0
 	if hit.is_empty():
 		ray_pos = to
 		return false
@@ -241,6 +326,7 @@ func _cast(from: Vector3, to: Vector3) -> bool:
 	ray_part = hit.shape
 	ray_door = _door_of.get(ray_body, 0)
 	ray_pane = _pane_of.get(ray_body, 0)
+	ray_prop = _prop_of.get(ray_body, 0)
 	return true
 
 
@@ -361,3 +447,69 @@ func window_ahead(feet: Vector3, way: Vector3) -> Pane:
 			if toward > 0.45 or (absf(q.z) < 0.2 and absf(toward) > 0.45):
 				return p
 	return null
+
+
+# --- Everything else that breaks -----------------------------------------------------------
+
+func add_prop(id: int, list: MapProps, i: int) -> Prop:
+	var p := Prop.new()
+	p.id = id
+	p.def = Breakable.kind(list.kind_of(i))
+	p.place = list.place_of(i)
+	p.to_local = p.place.affine_inverse()
+	p.bounds = list.bounds_of(i)
+	p.middle = p.place * p.bounds.get_center()
+	p.size = p.bounds.size.length() * 0.5
+	p.stands_on = list.stands_on(i) + 1
+	var some := list.boxes_of(i)
+	for k in range(some.x, some.x + some.y):
+		var clip := list.box_layer(k) == GameConst.LAYER_CLIP
+		var body := p.clip if clip else p.body
+		if not body.is_valid():
+			body = PhysicsServer3D.body_create()
+			PhysicsServer3D.body_set_mode(body, PhysicsServer3D.BODY_MODE_STATIC)
+			PhysicsServer3D.body_set_collision_mask(body, 0)
+			if clip:
+				p.clip = body
+			else:
+				p.body = body
+				_prop_of[body] = id
+		var shape := PhysicsServer3D.box_shape_create()
+		PhysicsServer3D.shape_set_data(shape, list.box_half(k))
+		p.shapes.append(shape)
+		var at := list.box_transform(k)
+		PhysicsServer3D.body_add_shape(body, shape, at)
+		if not clip:
+			p.boxes.append(at.affine_inverse())
+			p.halves.append(list.box_half(k))
+	_set_layers(p)
+	for body in [p.body, p.clip]:
+		if body.is_valid():
+			PhysicsServer3D.body_set_space(body, _space)
+	props.append(p)
+	return p
+
+
+func get_prop(id: int) -> Prop:
+	return props[id - 1] if id > 0 and id <= props.size() else null
+
+
+## Takes something away, or puts it back like new.
+func set_prop(p: Prop, broken: bool, tick := 0) -> void:
+	p.damage = 1.0 if broken else 0.0
+	if broken == p.broken:
+		return
+	p.broken = broken
+	p.broken_at = tick
+	p.broken_by = 0
+	_fading.erase(p)
+	if broken and tick > 0:
+		_fading.append(p)
+	_set_layers(p)
+
+
+func _set_layers(p: Prop) -> void:
+	if p.body.is_valid():
+		PhysicsServer3D.body_set_collision_layer(p.body, (GameConst.LAYER_GONE if p in _fading else 0) if p.broken else (GameConst.LAYER_LIGHT if p.def.light else GameConst.LAYER_WORLD))
+	if p.clip.is_valid():
+		PhysicsServer3D.body_set_collision_layer(p.clip, 0 if p.broken else GameConst.LAYER_CLIP)

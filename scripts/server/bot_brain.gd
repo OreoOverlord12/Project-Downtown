@@ -69,6 +69,12 @@ var _hide_at := Vector3.INF
 var _hid_this_life := 0
 var _press_ability := false
 var _next_ability := 0
+# Things that break
+var _through_until := 0 ## goes on shooting at somebody who just went behind a fence or a door
+var _through_for := -1 ## the moment we saw them last, so it's only decided once
+var _smash := 0 ## the thing in our way that has to go
+var _smash_until := 0
+
 # Getting unstuck
 var _stuck_pos := Vector3.ZERO
 var _stuck_check := 0
@@ -207,6 +213,10 @@ func think() -> PlayerCmd:
 			_turn_to(_run_yaw, 0.0)
 		elif car != Vector3.INF:
 			_shoot_at_car(c, d, car)
+		elif tick < _smash_until and _smash_it(c, d):
+			pass
+		elif not decoy and _shoot_through(c, d, tick):
+			pass
 		elif tick < _wait_until:
 			_turn_to(_look_at_yaw + sin(tick * 0.021 + me.id) * _look_wide, 0.0, 0.35)
 			if d.primary.scope:
@@ -268,6 +278,8 @@ func think() -> PlayerCmd:
 			_run_until = 0
 			_hide_until = 0
 			_stuck_count += 1
+			if _stuck_count > 1 and not decoy:
+				_look_what_blocks(tick)
 			if _stuck_count > 3:
 				_last_seen_tick = -9999 # whatever we were after, forget it
 				_spot = null
@@ -799,6 +811,57 @@ func _fight(c: PlayerCmd, d: ClassDef, enemy: GameServer.Player) -> Vector3:
 	if not decoy:
 		_use_ability(d, enemy, dist, off)
 	return move
+
+
+## Somebody just went behind something thin. Better bots send a few bullets after them.
+func _shoot_through(c: PlayerCmd, d: ClassDef, tick: int) -> bool:
+	var s := me.state
+	var g := d.weapon(s.slot)
+	if skill == 0 or tick - _last_seen_tick > 40 or g.kind != WeaponDef.Kind.BULLETS or s.reload_t > 0 or s.loaded() == 0:
+		return false
+	var eye := s.eye()
+	var to := _last_seen + Vector3(0.0, 1.0, 0.0) - eye
+	if _through_for != _last_seen_tick:
+		_through_for = _last_seen_tick
+		_through_until = 0
+		if _rng.randf() < [0.0, 0.35, 0.6][skill] and to.length() < 30.0:
+			Piercing.trace(server.world, eye, to.normalized(), to.length(), g.pierce, server.tick, func(_o: SimWorld.Door) -> bool: return false)
+			if not Piercing.stopped and not Piercing.holes.is_empty() and Piercing.strength(INF) >= 0.4:
+				_through_until = tick + _rng.randi_range(15, 35)
+	if tick >= _through_until:
+		return false
+	_wander_aim(tick, 1.6)
+	var off := _turn_to(atan2(-to.x, -to.z) + _error.x, atan2(to.y, Vector2(to.x, to.z).length()) + _error.y)
+	if off < 0.10 and (g.automatic or tick % 11 == 0):
+		c.buttons |= PlayerCmd.FIRE
+	return true
+
+
+## Not getting anywhere: is it something that can break?
+func _look_what_blocks(tick: int) -> void:
+	var way := Vector3(_going.x, 0.0, _going.z)
+	if way.length_squared() < 0.01:
+		return
+	var knee := me.state.pos + Vector3(0.0, 0.45, 0.0)
+	if server.world.ray_world(knee, knee + way.normalized() * 1.3) and server.world.ray_prop != 0:
+		var p := server.world.get_prop(server.world.ray_prop)
+		if p.def.light or p.def.health < 200.0:
+			_smash = p.id
+			_smash_until = tick + 90
+
+
+## Shoots or hits what's in the way.
+func _smash_it(c: PlayerCmd, d: ClassDef) -> bool:
+	var p := server.world.get_prop(_smash)
+	var g := d.weapon(me.state.slot)
+	if p == null or p.broken or p.distance_to(me.state.pos) > 3.0 or g.kind == WeaponDef.Kind.LAUNCH:
+		_smash_until = 0
+		return false
+	var to := p.middle - me.state.eye()
+	var off := _turn_to(atan2(-to.x, -to.z), atan2(to.y, Vector2(to.x, to.z).length()))
+	if off < 0.15 and (g.automatic or server.tick % 11 == 0):
+		c.buttons |= PlayerCmd.FIRE
+	return true
 
 
 func _turn_around(tick: int) -> void:

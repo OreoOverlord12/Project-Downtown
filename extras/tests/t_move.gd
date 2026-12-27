@@ -19,7 +19,7 @@ func run() -> void:
 	await physics_frame
 	w = SimWorld.new()
 	w.setup(vp.find_world_3d())
-	map.add_doors(w); map.add_windows(w)
+	map.add_doors(w); map.add_windows(w); map.add_props(w)
 	defs = ClassDef.load_all()
 	print("fingerprint ", map.fingerprint(), " spawns ", map.get_spawns(0).size(), map.get_spawns(1).size(), " packs ", map.get_health_packs().size())
 	test_drop(); test_run(); test_ramp(); test_stairs(); test_jump(); test_wall(); test_new(); test_fuzz(); test_replay(); perf()

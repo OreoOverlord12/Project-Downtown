@@ -4,7 +4,7 @@ extends RefCounted
 ## Anything in here must be the same on both sides, so change it and re-export for everyone.
 
 ## Bump this whenever the network messages change, so old and new versions refuse to mix.
-const PROTOCOL_VERSION := 16
+const PROTOCOL_VERSION := 17
 const LOOKS := 12 ## six skin colors, younger and older
 
 const TICK_RATE := 60
@@ -78,6 +78,11 @@ const LAYER_GLASS := 32
 const LAYER_GLASS_DOOR := 64
 ## Not a hit box at all: the inside of a bush. It only slows RC cars down.
 const LAYER_BUSH := 128
+## Breakable things that Bob runs right through. The heavier ones are in LAYER_WORLD.
+const LAYER_LIGHT := 256
+## Things that broke a moment ago. For somebody with a slow connection they're still standing.
+const LAYER_GONE := 512
+const LAYER_SOLID := LAYER_WORLD | LAYER_LIGHT
 
 # --- Match ---
 const RESPAWN_TICKS := 240

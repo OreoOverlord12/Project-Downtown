@@ -1,10 +1,11 @@
-**Bigger blasts and open bushes**
+**Things break**
 
-- Every explosion destroys enemy RC cars within 3 meters, unless something solid is in the way.
-- Grenade launcher: up to 200 damage instead of 150, blast radius of 5 meters instead of 4.2.
-- Bushes and hedges no longer block people or bullets. They slow RC cars down.
-- Sliding works for up to a second after sprinting instead of half a second.
-- Revolver: casings show in the closed cylinder, and the wrists bend normally during a reload.
-- Double barrel: normal fingers during a reload.
+- Over 500 things on the map can break: fences, streetlights, signs, crates, benches, dumpsters, shelves and furniture. They stay broken until the next match.
+- Guns, explosions, the bat, fire and Bob's dash all break them. Metal takes more than wood.
+- Bullets go through thin things like fences, crates and doors, and lose damage on the way. Walls still stop everything.
+- The first bullet goes through a window now, instead of only breaking it.
+- Wooden and metal doors break after enough bullets. They come back after 45 seconds, like before.
+- Bots walk through broken fences, and sometimes shoot through thin things after you.
+- What's broken stays broken when another player takes over as host.
 
 If you already have 0.5.5 or newer, just start the game: it updates itself. Otherwise pick your file below: the one ending in `-Windows.zip` or `-Linux.zip`. The `update-` files are only for the game itself.

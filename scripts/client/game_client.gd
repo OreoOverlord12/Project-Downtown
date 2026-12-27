@@ -85,6 +85,7 @@ var _indoors := false
 var _late_shell := 0.0 ## pump and bolt guns throw out the empty shell a bit later
 var doors: DoorViews
 var panes: PaneViews
+var props: PropViews
 var grenades: GrenadeViews
 var mines: MineViews
 var fires: FireViews
@@ -369,6 +370,7 @@ func _build_view() -> void:
 	world.setup(get_world_3d())
 	map.add_doors(world)
 	map.add_windows(world)
+	map.add_props(world)
 	effects.world = world
 	doors = DoorViews.new()
 	add_child(doors)
@@ -376,9 +378,13 @@ func _build_view() -> void:
 	panes = PaneViews.new()
 	add_child(panes)
 	panes.setup(map, world, effects)
+	props = PropViews.new()
+	add_child(props)
+	props.setup(map, world, effects)
 	grenades = GrenadeViews.new()
 	add_child(grenades)
 	grenades.setup(world, effects)
+	props.grenades = grenades
 	grenades.burst_here.connect(_on_burst_here)
 	mines = MineViews.new()
 	add_child(mines)
@@ -574,6 +580,7 @@ func warm_up() -> void:
 	tag.setup(0, defs)
 	tag.visible = true
 	tag.set_info("Name", 0, true)
+	props.warm_up(shelf.global_position + Vector3(1.5, 1.0, 0))
 	var calm := 0
 	var began := Time.get_ticks_msec()
 	for frame in 90:
@@ -664,6 +671,8 @@ func _on_message(data: PackedByteArray) -> void:
 		Protocol.S.PACK: _on_pack(b)
 		Protocol.S.PANE: panes.on_hit(b)
 		Protocol.S.PANES: panes.on_all(b)
+		Protocol.S.PROP: props.on_hit(b)
+		Protocol.S.PROPS: props.on_all(b)
 		Protocol.S.GRENADE: _on_grenade(b)
 		Protocol.S.MINE: _on_mine(b)
 		Protocol.S.MINE_NEWS:
@@ -1661,7 +1670,7 @@ func _swing_here(c: PlayerCmd, g: WeaponDef) -> void:
 					return
 	var ahead := look * Vector3.FORWARD
 	if world.ray(eye, eye + ahead * g.max_range, view):
-		var surface := MapSolids.Surface.GLASS as int if world.ray_pane != 0 else map.surface_at(world.ray_body, world.ray_part)
+		var surface: int = MapSolids.Surface.GLASS as int if world.ray_pane != 0 else (Breakable.SURFACE[world.get_prop(world.ray_prop).def.stuff] if world.ray_prop != 0 else map.surface_at(world.ray_body, world.ray_part))
 		var spot := world.ray_pos
 		effects.impact(spot, world.ray_normal, surface, false, true)
 		if world.ray_pane == 0:
@@ -1690,18 +1699,21 @@ func _draw_bullets(shooter: int, shooter_team: int, eye: Vector3, p_yaw: float, 
 			dirs[0] = _bend(eye, dirs[0], g, view)
 	elif remotes.has(shooter):
 		fire = g.scope and (remotes[shooter].shown_flags & Protocol.F_HELLFIRE) != 0
+	var walks := func(o: SimWorld.Door) -> bool: return shooter == my_id and doors.is_open(o.id)
+	world.viewer = -1 if shooter == my_id else 0
 	for n in dirs.size():
 		var dir := dirs[n]
-		var solid := world.ray(eye, eye + dir * g.max_range, view)
-		if solid and world.ray_door != 0 and shooter == my_id and doors.is_open(world.ray_door):
-			solid = world.ray_past_doors(eye, eye + dir * g.max_range)
+		Piercing.trace(world, eye, dir, g.max_range, 0.0 if fire else g.pierce, view, walks)
+		var solid := Piercing.stopped
 		var stop := world.ray_pos
 		var normal := world.ray_normal
 		var door := world.ray_door
 		var pane := world.ray_pane
 		if door != 0 and world.get_door(door).glass:
 			pane = -door
-		var surface := MapSolids.Surface.GLASS as int if pane != 0 else (map.surface_at(world.ray_body, world.ray_part) if solid else 0)
+		var prop := world.ray_prop if solid else 0
+		var key := pane if pane > 0 else (props.mark_key(prop) if prop != 0 else 0)
+		var surface: int = MapSolids.Surface.GLASS as int if pane != 0 else ((Breakable.SURFACE[world.get_prop(prop).def.stuff] if prop != 0 else map.surface_at(world.ray_body, world.ray_part)) if solid else 0)
 		var reach := eye.distance_to(stop)
 		var who: RemotePlayer = null
 		var car_spot := Vector3.INF
@@ -1723,6 +1735,9 @@ func _draw_bullets(shooter: int, shooter_team: int, eye: Vector3, p_yaw: float, 
 		if shooter != my_id and shooter_team != my_team() and alive:
 			reach = minf(reach, Ballistics.ray_player(eye, dir, state.pos, kit, GameConst.crouch_amount(state.crouch)))
 		var end := eye + dir * reach
+		for h in Piercing.holes: # what it went through on the way
+			if h.at < reach and (not many or n % 3 == 0):
+				_show_hole(h, dir, not many)
 		if not many or n % 4 == 0:
 			effects.tracer(muzzle, end, g.scope, many, fire)
 		if fire and shooter == my_id and (solid or who != null or car_spot != Vector3.INF):
@@ -1739,14 +1754,15 @@ func _draw_bullets(shooter: int, shooter_team: int, eye: Vector3, p_yaw: float, 
 				if head and g.headshot_multiplier > 1.0:
 					to_head[who.id] = int(to_head.get(who.id, 0)) + 1
 		elif solid and end.is_equal_approx(stop):
-			effects.impact(end, normal, surface, not many or n % 5 == 0, door != 0, maxi(pane, 0))
+			effects.impact(end, normal, surface, not many or n % 5 == 0, door != 0, key)
 			if pane != 0:
 				if not glass:
 					glass = true
 					Sfx.play_at("glass_hit", stop, -4.0, 1.0, 0.12)
 			elif not ricochet and (many or g.scope or randf() < 0.3):
 				ricochet = true
-				Sfx.play_at("hit_wood" if surface == MapSolids.Surface.WOOD else "ricochet", stop, -12.0, 1.0, 0.2)
+				Sfx.play_at("hit_wood" if surface == MapSolids.Surface.WOOD else ("hit_metal" if prop != 0 and surface == MapSolids.Surface.METAL else "ricochet"), stop, -12.0, 1.0, 0.2)
+	world.viewer = 0
 	if shooter == my_id and got_one and phase == Protocol.Phase.PLAYING:
 		# Don't make far-away players wait for the round trip to know they hit.
 		var got_head := false
@@ -1759,6 +1775,23 @@ func _draw_bullets(shooter: int, shooter_team: int, eye: Vector3, p_yaw: float, 
 		hit.emit(0, Protocol.HIT_HEAD if got_head else 0, Vector3.ZERO, true)
 		if Settings.flag("hit_sound"):
 			Sfx.play("hit_head" if got_head else "hit", -6.0, 1.0, 0.02)
+
+
+## A bullet went through something: a hole in front, and bits flying out at the back.
+func _show_hole(h: Piercing.Hole, dir: Vector3, full: bool) -> void:
+	var glass_there := h.pane != 0 or (h.door != 0 and world.get_door(h.door).glass)
+	var surface := MapSolids.Surface.GLASS as int
+	if h.prop != 0:
+		surface = Breakable.SURFACE[world.get_prop(h.prop).def.stuff]
+	elif not glass_there:
+		surface = MapSolids.Surface.METAL if world.get_door(h.door).style == MapDoor.Style.METAL else MapSolids.Surface.WOOD
+	effects.impact(h.pos, h.normal, surface, full, h.door != 0, h.pane if h.pane != 0 else (props.mark_key(h.prop) if h.prop != 0 else 0))
+	if glass_there:
+		Sfx.play_at("glass_hit", h.pos, -4.0, 1.0, 0.12)
+	else:
+		effects.exit_hole(h.out, dir, surface, full)
+		if full:
+			Sfx.play_at("hit_wood" if surface != MapSolids.Surface.METAL else "hit_metal", h.pos, -11.0, 1.0, 0.15)
 
 
 ## Where our Hellfire bullet really goes. The server works it out the same way.
@@ -2119,6 +2152,7 @@ func _process(dt: float) -> void:
 		_my_car.set_hurry(state.ability_t * GameConst.DT)
 	doors.update(dt, view, state if alive else null)
 	panes.update(view)
+	props.update(view, dt)
 	for pack in _packs:
 		pack.rotation.y += dt * 0.9
 		pack.position.y = 0.13 + sin(ViewClock.now() * 2.2 + pack.global_position.x) * 0.03

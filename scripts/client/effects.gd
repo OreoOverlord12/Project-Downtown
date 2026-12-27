@@ -202,6 +202,35 @@ func impact(pos: Vector3, normal: Vector3, surface := 0, full := true, on_door :
 		_mark(Transform3D(Basis.looking_at(-normal, up) * Basis(Vector3.BACK, turn), pos + normal * 0.006), randf_range(0.085, 0.12) * (1.7 if surface == MapSolids.Surface.GLASS else 1.0), kind, 1.0, pane)
 
 
+## Where a bullet comes out at the back of something thin.
+func exit_hole(pos: Vector3, dir: Vector3, surface: int, full := true) -> void:
+	var color := SURFACE_COLORS[clampi(surface, 0, SURFACE_COLORS.size() - 1)]
+	for i in _n(4 if full else 1):
+		_bit(pos, dir * randf_range(2.0, 6.0) + _scatter(1.2), Vector3(0.6, randf_range(1.0, 2.6), 0.5) * randf_range(0.012, 0.026) if surface == MapSolids.Surface.WOOD else Vector3.ONE * randf_range(0.012, 0.024), color.darkened(randf() * 0.3), randf_range(0.25, 0.5))
+	if surface == MapSolids.Surface.METAL:
+		for i in _n(3 if full else 1):
+			_spark(pos, dir * randf_range(3.0, 8.0) + _scatter(1.5), randf_range(0.08, 0.2))
+
+
+## Chips and dust from something that got battered or broke. "box" is its size, seen from "place".
+func break_up(place: Transform3D, box: AABB, dir: Vector3, color: Color, stuff: int, much: float, force: float) -> void:
+	var wood := stuff == Breakable.Stuff.WOOD
+	var push := lerpf(1.0, 6.0, force)
+	for i in _n(roundi(15.0 * much)):
+		var at := place * (box.position + box.size * Vector3(randf(), randf(), randf()))
+		var size := Vector3(randf_range(0.02, 0.05), randf_range(0.08, 0.26), 0.018) if wood else Vector3(1, randf_range(0.5, 1), randf_range(0.2, 0.6)) * randf_range(0.025, 0.07)
+		_bit(at, dir * push * randf_range(0.4, 1.3) + _scatter(1.5) + Vector3(0, 1.4, 0), size, color.darkened(randf() * 0.35), randf_range(0.7, 1.5))
+	if stuff == Breakable.Stuff.METAL:
+		sparks(place * box.get_center(), roundi(7.0 * much))
+	for i in _n(roundi(4.0 * much)): # thin and quickly gone, so nobody can hide behind it
+		_puff(place * (box.position + box.size * Vector3(randf(), randf() * 0.7, randf())), dir * push * 0.2 + _scatter(0.4), 0.35, 0.7, Color(0.78, 0.74, 0.68, 0.30), randf_range(0.35, 0.6))
+
+
+func sparks(pos: Vector3, count: int) -> void:
+	for i in _n(count):
+		_spark(pos, _scatter(4.0) + Vector3(0, 1.5, 0), randf_range(0.12, 0.35))
+
+
 ## A window broke, so the bullet holes in it go too.
 func clear_marks(pane: int) -> void:
 	for i in _mark_count:

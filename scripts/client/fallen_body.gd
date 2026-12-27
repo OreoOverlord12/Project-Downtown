@@ -67,7 +67,7 @@ func _body(bone: int, from: Vector3, to: Vector3, radius: float, mass: float, ax
 	p.mass = mass
 	p.friction = 0.9
 	p.collision_layer = LAYER
-	p.collision_mask = GameConst.LAYER_WORLD | GameConst.LAYER_DOOR | GameConst.LAYER_GLASS_DOOR
+	p.collision_mask = GameConst.LAYER_SOLID | GameConst.LAYER_DOOR | GameConst.LAYER_GLASS_DOOR
 	p.angular_damp = 2.2
 	p.linear_damp = 0.05
 	p.joint_offset = Transform3D(axis, Vector3.ZERO)

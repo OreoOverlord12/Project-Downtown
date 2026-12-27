@@ -26,4 +26,5 @@ scope = true
 kick_up = 1.9
 kick_side = 0.4
 window_shots = 1
+pierce = 2.8
 hellfire = 0.65

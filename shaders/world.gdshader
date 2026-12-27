@@ -6,6 +6,9 @@ render_mode ambient_light_disabled, specular_disabled;
 
 uniform sampler2DArray surfaces : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D light_map : filter_linear, repeat_disable;
+// The same without the things that can break, and where those are gone. See PropViews.
+uniform sampler2D bare_map : filter_linear, repeat_disable, hint_default_black;
+uniform sampler2D gone_map : filter_linear, repeat_disable, hint_default_black;
 varying flat vec3 info; // texture, shine, glow
 varying vec3 tint;
 varying vec2 sun_and_shine;
@@ -17,6 +20,10 @@ void vertex() {
 
 void fragment() {
 	vec4 baked = texture(light_map, UV2);
+	float gone = textureLod(gone_map, UV2, 0.0).r;
+	if (gone > 0.004) {
+		baked = mix(baked, textureLod(bare_map, UV2, 0.0), gone);
+	}
 	vec3 light = unpack_light(baked.rgb);
 	vec3 paint = real(texture(surfaces, vec3(UV, info.x)).rgb) * tint;
 	float edge = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);

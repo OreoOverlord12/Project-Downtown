@@ -155,6 +155,7 @@ var defs: Array[ClassDef] = []
 var players: Dictionary[int, Player] = {}
 var world := SimWorld.new()
 var map: GameMap
+var wreck := Wreckage.new() ## everything that breaks, except for doors and windows
 var nav: BotNav
 var bot_map := BotMap.new()
 var homes := HomePicker.new()
@@ -259,12 +260,14 @@ func start(options: Options) -> void:
 	world.setup(_viewport.find_world_3d())
 	map.add_doors(world)
 	map.add_windows(world)
+	map.add_props(world)
 	for t in map.get_health_packs():
 		var pack := Pack.new()
 		pack.pos = t.origin
 		packs.append(pack)
 	nav = BotNav.new()
-	nav.build(map)
+	nav.build(map, world)
+	wreck.setup(self)
 	bot_map.setup(map, nav, world)
 	homes.setup(self)
 
@@ -1125,6 +1128,7 @@ func _fire_bullets(p: Player, c: PlayerCmd, d: ClassDef, view: float, spread: fl
 	var bang := Vector3.INF ## where a Hellfire bullet blows up
 	var glass: Dictionary[int, int] = {} ## how many hit each window; doors count as negative numbers
 	var glass_at: Dictionary[int, Vector3] = {}
+	var wood: Dictionary[int, float] = {} ## damage to other things that break; doors count as negative numbers
 	var tripped: Array[Mine] = []
 	# Doors the shooter is walking through don't stop their own bullets.
 	var solid := func(a: Vector3, b: Vector3) -> bool:
@@ -1144,14 +1148,21 @@ func _fire_bullets(p: Player, c: PlayerCmd, d: ClassDef, view: float, spread: fl
 		var reach := eye.distance_to(world.ray_pos) if solid.call(eye, eye + dirs[0] * g.max_range) else g.max_range
 		dirs[0] = Ballistics.bend(eye, dirs[0], reach, warm, sizes, warm_downs, d.homing_body, d.homing_head, solid)
 	_note_shot(p, c, spread, dirs[0] if fire else Vector3.ZERO)
+	var walks := func(o: SimWorld.Door) -> bool: return _walks_through(p, o)
+	world.viewer = p.id
 	for dir in dirs:
-		var limit := g.max_range
+		Piercing.trace(world, eye, dir, g.max_range, 0.0 if fire else g.pierce, view, walks)
+		var limit := minf(Piercing.reach, g.max_range)
 		var pane := 0
-		if solid.call(eye, eye + dir * g.max_range):
-			limit = minf(eye.distance_to(world.ray_pos), g.max_range)
+		var prop := 0
+		var door := 0
+		if Piercing.stopped:
 			pane = world.ray_pane
-			if world.ray_door != 0 and world.get_door(world.ray_door).glass:
-				pane = -world.ray_door
+			prop = world.ray_prop
+			door = world.ray_door
+			if door != 0 and world.get_door(door).glass:
+				pane = -door
+				door = 0
 		var best := limit
 		var victim := -1
 		var car := -1
@@ -1179,7 +1190,7 @@ func _fire_bullets(p: Player, c: PlayerCmd, d: ClassDef, view: float, spread: fl
 					tripped.append(m)
 		if victim >= 0:
 			var o := targets[victim]
-			var amount := g.damage * g.strength_at(best) if not fire else d.ability_power * g.hellfire
+			var amount := g.damage * g.strength_at(best) * Piercing.strength(best) if not fire else d.ability_power * g.hellfire
 			if head and g.headshot_multiplier > 1.0:
 				amount *= g.headshot_multiplier if not fire else 50.0 # nobody survives that
 				heads[o.id] = heads.get(o.id, 0.0) + amount
@@ -1189,11 +1200,25 @@ func _fire_bullets(p: Player, c: PlayerCmd, d: ClassDef, view: float, spread: fl
 			car_hits[cars[car].id] = car_hits.get(cars[car].id, 0) + 1
 		if fire and best < g.max_range:
 			bang = eye + dir * maxf(best - 0.08, 0.0)
+		for h in Piercing.holes:
+			if h.at >= best:
+				break
+			if h.pane != 0 or (h.door != 0 and world.get_door(h.door).glass):
+				var k := h.pane if h.pane != 0 else -h.door
+				glass[k] = glass.get(k, 0) + 1
+				glass_at[k] = h.pos
+			else:
+				var k := h.prop if h.prop != 0 else -h.door
+				wood[k] = wood.get(k, 0.0) + g.damage * g.strength_at(h.at) * h.before
 		if victim >= 0 or car >= 0:
 			continue
 		if pane != 0:
 			glass[pane] = glass.get(pane, 0) + 1
 			glass_at[pane] = eye + dir * best
+		elif (prop != 0 or door != 0) and best == limit:
+			var k := prop if prop != 0 else -door
+			wood[k] = wood.get(k, 0.0) + g.damage * g.strength_at(best) * Piercing.strength(best)
+	world.viewer = 0
 	var cause := Protocol.Kill.PISTOL if p.state.slot == 1 else (Protocol.Kill.HELLFIRE if fire else Protocol.Kill.GUN)
 	if fire:
 		for id: int in hurt:
@@ -1206,6 +1231,12 @@ func _fire_bullets(p: Player, c: PlayerCmd, d: ClassDef, view: float, spread: fl
 		_hit_car(players.get(id), p, 1.0 / g.car_shots, c.seq) # one bullet or pellet is enough, except from a decoy
 	for id: int in glass:
 		_hit_glass(id, _share(g, glass[id], 0.25) / g.window_shots, glass_at[id], aim, p)
+	for id: int in wood:
+		if id > 0:
+			wreck.bullet(id, wood[id], aim, p)
+		else:
+			_wear_door(world.get_door(-id), wood[id], Breakable.Cause.BULLET, p.state.pos)
+	wreck.tell(p)
 	for m in tripped:
 		m.trips_at = tick
 	if bang != Vector3.INF:
@@ -1255,13 +1286,21 @@ func _swing(p: Player, c: PlayerCmd, d: ClassDef, view: float) -> void:
 	for m in mines:
 		if m.team != p.team and eye.distance_to(Claymore.middle(m.at)) < g.max_range and (Claymore.middle(m.at) - eye).normalized().dot(aim) > 0.75:
 			m.trips_at = tick
-	for turn: float in [0.0, 0.25, -0.25]:
-		var way := look * (Basis(Vector3.UP, turn) * Vector3.FORWARD)
+	var swung: Array[int] = []
+	for turn: float in [0.0, 0.25, -0.25, 9.0]:
+		var way := look * (Basis(Vector3.UP, turn) * Vector3.FORWARD) if turn < 9.0 else (aim + Vector3(0.0, -0.7, 0.0)).normalized() # low things too
 		if world.ray(eye, eye + way * g.max_range, view):
+			var what := world.ray_prop if world.ray_prop != 0 else -world.ray_door
+			if world.ray_prop != 0 and what not in swung:
+				wreck.hit(world.get_prop(what), g.damage, Breakable.Cause.BAT, aim, p)
+			elif world.ray_door != 0 and what not in swung:
+				_wear_door(world.get_door(-what), g.damage, Breakable.Cause.BAT, p.state.pos)
+			swung.append(what)
 			if world.ray_pane != 0:
 				_hit_glass(world.ray_pane, 1.0, world.ray_pos, aim, p)
 			elif world.ray_door != 0 and world.get_door(world.ray_door).glass:
 				_hit_glass(-world.ray_door, 1.0, world.ray_pos, aim, p)
+	wreck.tell(p)
 
 
 ## Guns with pellets need a decent part of them on something for a full hit.
@@ -1423,6 +1462,9 @@ func _boom(p: Player, center: Vector3, radius: float, power: float, push: float,
 	for pane in world.panes:
 		if not pane.broken and pane.distance_to(center) < radius * 0.85:
 			_break_pane(pane, center, p)
+	if not gentle:
+		wreck.blast(center, radius, power, p)
+		wreck.tell(p)
 	for m in mines:
 		if m.team != p.team and m.trips_at == 0 and not gentle and m.at.origin.distance_to(center) < radius * 0.8:
 			m.trips_at = tick + 3
@@ -1735,6 +1777,9 @@ func _update_blazes() -> void:
 			blazes.remove_at(i)
 	if phase != Protocol.Phase.PLAYING:
 		return
+	for z in blazes:
+		wreck.burn(z, BURN_EVERY * GameConst.DT, players.get(z.owner))
+	wreck.tell(null)
 	for o: Player in players.values():
 		if not o.alive or tick < o.protect_until:
 			continue
@@ -1794,6 +1839,10 @@ func _charge_hits(p: Player, d: ClassDef, view: float, c: PlayerCmd) -> void:
 	for pane in world.panes:
 		if not pane.broken and pane.touches(s.pos + ahead * 0.55, 0.5):
 			_break_pane(pane, s.pos, p)
+	wreck.charge(s, ahead, p)
+	if _ev.charge_crashed:
+		wreck.crash(s, ahead, d.ability_power, p)
+	wreck.tell(p)
 	for o: Player in players.values():
 		if o.team == p.team or not o.alive or o.id in p.slammed or not rewind(o, view):
 			continue
@@ -1943,6 +1992,8 @@ func _set_door(d: SimWorld.Door, state: Protocol.DoorState) -> void:
 			return
 		if d.broken:
 			world.set_door_glass(d, false) # it's a new door
+		if d.broken:
+			d.wear = 0.0
 		d.open = false
 		d.broken = false
 		d.closed_at = tick + GameConst.DOOR_SWING_TICKS
@@ -1959,6 +2010,16 @@ func _smash_door(d: SimWorld.Door, from: Vector3) -> void:
 	d.side = 1.0 if (d.to_local * from).z > 0.0 else -1.0
 	d.hold_until = tick + GameConst.DOOR_REPAIR_TICKS
 	_set_door(d, Protocol.DoorState.BROKEN)
+
+
+## Bullets and bats wear down doors that aren't made of glass. The doors of the houses don't mind.
+func _wear_door(d: SimWorld.Door, amount: float, cause: Breakable.Cause, from: Vector3) -> void:
+	if d == null or d.broken or d.glass or d.keeps_out >= 0 or phase != Protocol.Phase.PLAYING:
+		return
+	var metal := d.style == MapDoor.Style.METAL
+	d.wear += amount * Breakable.HARM[Breakable.Stuff.METAL if metal else Breakable.Stuff.WOOD][cause] / (Breakable.METAL_DOOR_HEALTH if metal else Breakable.DOOR_HEALTH)
+	if d.wear >= 1.0:
+		_smash_door(d, from)
 
 
 ## Whoever did it sees it at once; for everyone else it happens together with the shot.
@@ -2362,6 +2423,10 @@ func _new_match() -> void:
 	for pane in world.panes:
 		world.set_pane(pane, false)
 	_broadcast(GameConst.CH_EVENTS, _panes_message())
+	for d in world.doors:
+		d.wear = 0.0
+	wreck.reset()
+	_broadcast(GameConst.CH_EVENTS, wreck.everything())
 	for i in packs.size():
 		packs[i].ready_at = 0
 		_broadcast(GameConst.CH_EVENTS, _pack_message(i))
@@ -2450,6 +2515,7 @@ func _send_welcome(p: Player) -> void:
 		if d.open or d.broken or d.glass_gone:
 			_send(p, GameConst.CH_EVENTS, _door_message(d))
 	_send(p, GameConst.CH_EVENTS, _panes_message())
+	_send(p, GameConst.CH_EVENTS, wreck.everything())
 	for o: Player in players.values():
 		if o.decoy_of != 0:
 			_send(p, GameConst.CH_EVENTS, _decoy_message(o))
@@ -2983,6 +3049,7 @@ func _make_baton() -> Baton:
 	t.winner = winner
 	t.match_no = match_no
 	t.match_began = match_began
+	t.wreck = wreck.to_bits()
 	# Real people first, in case there isn't enough room for everybody.
 	for humans: bool in [true, false]:
 		for p: Player in players.values():
@@ -3053,6 +3120,7 @@ func _take_baton(t: Baton) -> void:
 	scores = t.scores.duplicate()
 	winner = t.winner
 	phase_end_tick = t.phase_end_tick
+	wreck.from_bits(t.wreck)
 	_seats.clear()
 	var highest := 0
 	for s in t.seats:

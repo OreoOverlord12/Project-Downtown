@@ -23,7 +23,7 @@ func walk(d: SimWorld.Door, x: float, side: float, team: int, cls: int) -> Strin
 	return "stops at %.2f (y %.2f)" % [best, (d.to_local * s.pos).y]
 func run() -> void:
 	await physics_frame; await physics_frame
-	w = SimWorld.new(); w.setup(vp.find_world_3d()); map.add_doors(w); map.add_windows(w); defs = ClassDef.load_all(); var bad := 0
+	w = SimWorld.new(); w.setup(vp.find_world_3d()); map.add_doors(w); map.add_windows(w); map.add_props(w); defs = ClassDef.load_all(); var bad := 0
 	for d in w.doors:
 		var notes: Array[String] = []; var xs: Array[float] = []; var n := maxi(8, int(d.width / 0.08)); for i in n: xs.append(-d.width * 0.5 + d.width * (i + 0.5) / n)
 		var ys: Array[float] = []; for i in 24: ys.append(d.height * (i + 0.5) / 24)

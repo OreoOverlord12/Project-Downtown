@@ -121,5 +121,13 @@
   "Bushes and hedges no longer block people or bullets. They slow RC cars down.",
   "Sliding works for up to a second after sprinting instead of half a second.",
   "Revolver: casings show in the closed cylinder, and the wrists bend normally during a reload.",
-  "Double barrel: normal fingers during a reload."]}
+  "Double barrel: normal fingers during a reload."]},
+ {"version": "0.7.5", "title": "Things break", "news": [
+  "Over 500 things on the map can break: fences, streetlights, signs, crates, benches, dumpsters, shelves and furniture. They stay broken until the next match.",
+  "Guns, explosions, the bat, fire and Bob's dash all break them. Metal takes more than wood.",
+  "Bullets go through thin things like fences, crates and doors, and lose damage on the way. Walls still stop everything.",
+  "The first bullet goes through a window now, instead of only breaking it.",
+  "Wooden and metal doors break after enough bullets. They come back after 45 seconds, like before.",
+  "Bots walk through broken fences, and sometimes shoot through thin things after you.",
+  "What's broken stays broken when another player takes over as host."]}
 ]

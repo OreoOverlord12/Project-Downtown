@@ -12,12 +12,18 @@ const CHUNK := 24.0
 
 @export var display_name := "Map"
 @export var solids: MapSolids
+## What can break. Leave empty for a map where nothing does.
+@export var props: MapProps
 ## Where bots can walk, worked out in advance (red, then blue). Leave empty to have the
 ## game work it out when the match starts.
 @export var walk_maps: Array[NavigationMesh] = []
 
 ## The picture of the map, for maps where that is a separate file. Servers leave it out.
 @export_file("*.tscn") var look_path := ""
+## How the things that break look, for maps with such things. Servers leave it out too.
+@export_file("*.res") var pieces_path := ""
+## And the light behind them.
+@export_file("*.res") var bare_path := ""
 ## What you see before your first spawn: from where, and looking at what.
 @export var view_from := Vector3(-6, 17, 24)
 @export var view_to := Vector3(0, 1, 0)
@@ -186,6 +192,17 @@ func add_windows(world: SimWorld) -> void:
 		world.add_pane(i + 1, Vector3(v[o], v[o + 1], v[o + 2]), v[o + 3], v[o + 4], v[o + 5], int(v[o + 8]))
 
 
+## And for everything else that breaks.
+func add_props(world: SimWorld) -> void:
+	if props == null:
+		return
+	for i in props.count():
+		world.add_prop(i + 1, props, i)
+	for p in world.props:
+		if p.stands_on > 0:
+			world.get_prop(p.stands_on).carries.append(p.id)
+
+
 func _markers(group: String) -> Array[Transform3D]:
 	var out: Array[Transform3D] = []
 	var node := get_node_or_null(group)
@@ -218,6 +235,10 @@ func fingerprint() -> int:
 	if solids != null:
 		out ^= solids.boxes.to_byte_array().hex_encode().hash()
 		out ^= solids.panes.to_byte_array().hex_encode().hash()
+	if props != null:
+		out ^= props.things.to_byte_array().hex_encode().hash()
+		out ^= props.boxes.to_byte_array().hex_encode().hash()
+		out ^= "|".join(props.kinds).hash()
 	return out & 0x7FFFFFFF
 
 

@@ -58,6 +58,8 @@ enum S { ## sent by the server
 	MINE_NEWS, ## somebody walked in front of it (1), or it's gone without a bang (0)
 	FIRE, ## the floor burns
 	DAZE, ## a concussion grenade got you
+	PROP, ## fences, lamps, crates and so on got hit, or broke
+	PROPS, ## all of those that aren't like new, for someone who just joined or a new match
 }
 
 ## A host says this to somebody who wants in at the wrong moment. The game looks again by itself then.

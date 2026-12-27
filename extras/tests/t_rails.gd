@@ -11,7 +11,7 @@ func go(from: Vector3, dir: Vector3, cls: int, each: Callable, jump := false) ->
 		if each.call(s.pos): return
 func run() -> void:
 	await physics_frame; await physics_frame
-	w = SimWorld.new(); w.setup(vp.find_world_3d()); map.add_doors(w); map.add_windows(w); defs = ClassDef.load_all()
+	w = SimWorld.new(); w.setup(vp.find_world_3d()); map.add_doors(w); map.add_windows(w); map.add_props(w); defs = ClassDef.load_all()
 	var rails: Array = JSON.parse_string(FileAccess.get_file_as_string("/home/claude/art/out/city.json")).rails; var all := 0; var bad_all := 0
 	for r: Array in rails:
 		var a := Vector3(r[1], r[2], r[3]); var b := Vector3(r[4], r[5], r[6]); var flat := Vector3(b.x - a.x, 0, b.z - a.z); var L := flat.length(); var e := flat / L; var n := e.cross(Vector3.UP); var tries := 0; var bad := 0; var worst := ""

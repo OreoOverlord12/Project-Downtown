@@ -4,7 +4,7 @@ extends RefCounted
 ## and who plays with how many kills. The host sends this to whoever is next in line all the
 ## time, so it's already there when it's needed.
 
-const FORMAT := 2
+const FORMAT := 3
 const LONGEST := 3600 ## bytes; a message to a server can't be longer than 4000
 const MOST_SEATS := 40
 
@@ -48,6 +48,7 @@ var scores: Array[int] = [0, 0]
 var winner := -1
 var match_no := 0
 var match_began := 0
+var wreck := PackedByteArray() ## what is broken, see Wreckage.to_bits
 var seats: Array[Seat] = []
 
 
@@ -79,6 +80,8 @@ func to_bytes() -> PackedByteArray:
 	b.put_8(winner)
 	b.put_u16(match_no & 0xFFFF)
 	b.put_u32(match_began)
+	b.put_u8(mini(wreck.size(), 255))
+	b.put_data(wreck.slice(0, 255))
 	var count_at := b.get_position()
 	b.put_u8(0)
 	var count := 0
@@ -134,6 +137,11 @@ static func from_bytes(raw: PackedByteArray) -> Baton:
 	t.winner = clampi(b.get_8(), -1, 1)
 	t.match_no = b.get_u16()
 	t.match_began = b.get_u32() & 0x3FFFFFFF
+	var bits := b.get_u8()
+	if b.get_available_bytes() <= bits:
+		return null
+	if bits > 0:
+		t.wreck = b.get_data(bits)[1]
 	for i in b.get_u8():
 		if b.get_available_bytes() < 14:
 			return null

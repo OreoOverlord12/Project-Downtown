@@ -24,7 +24,7 @@ func leap(p: SimWorld.Pane, side: float, from: float, at: float, sprint: bool, c
 	return best
 func run() -> void:
 	await physics_frame; await physics_frame
-	w = SimWorld.new(); w.setup(vp.find_world_3d()); map.add_doors(w); map.add_windows(w); defs = ClassDef.load_all(); var bad := 0; var n := 0
+	w = SimWorld.new(); w.setup(vp.find_world_3d()); map.add_doors(w); map.add_windows(w); map.add_props(w); defs = ClassDef.load_all(); var bad := 0; var n := 0
 	for p in w.panes:
 		if absf(p.pos.x) < 41.5: continue
 		var mine := 0 if p.pos.x < 0 else 1; w.set_pane(p, true); n += 1

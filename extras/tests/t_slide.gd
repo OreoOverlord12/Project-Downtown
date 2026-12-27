@@ -28,7 +28,7 @@ func run(s: PlayerState, cls: int, buttons: int, y := 1.0, yaw := -PI / 2) -> vo
 func flat(s: PlayerState) -> float: return Vector2(s.vel.x, s.vel.z).length()
 func go(vp: SubViewport, map: GameMap) -> void:
 	await physics_frame; await physics_frame
-	w = SimWorld.new(); w.setup(vp.find_world_3d()); map.add_doors(w); map.add_windows(w); defs = ClassDef.load_all()
+	w = SimWorld.new(); w.setup(vp.find_world_3d()); map.add_doors(w); map.add_windows(w); map.add_props(w); defs = ClassDef.load_all()
 	find_free()
 	for cls in 4:
 		var s := mk(cls); for i in 40: run(s, cls, S)

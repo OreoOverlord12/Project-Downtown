@@ -55,6 +55,14 @@ func blew_up(id: int, at: Vector3) -> bool:
 	return false
 
 
+## What they lay on is gone.
+func loosen(p: SimWorld.Prop) -> void:
+	var list: Array[Grenade] = []
+	for v in _views:
+		list.append(v.g)
+	Wreckage.loosen(list, p)
+
+
 func forget() -> void:
 	while not _views.is_empty():
 		_drop(0)

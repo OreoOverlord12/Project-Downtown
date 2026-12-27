@@ -32,6 +32,9 @@ enum Kind {
 @export var shell: GrenadeDef
 ## How many shots break a window.
 @export_range(1, 30, 1) var window_shots := 3
+## How well bullets get through thin things, like fences and doors. Every thing takes some of it, and
+## the damage goes down along with it: see Breakable. 0 means nothing gets through.
+@export_range(0.0, 10.0, 0.05) var pierce := 1.0
 ## How many shots set off Jim's RC car.
 @export_range(1, 30, 1) var car_shots := 1
 

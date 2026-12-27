@@ -10,10 +10,12 @@ var _meshes: Array[NavigationMesh] = []
 # For picking random places: all walkable triangles, and their areas added up.
 var _corners: Array[PackedVector3Array] = []
 var _areas: Array[PackedFloat32Array] = []
+var _gaps: Array[Array] = [[], []] ## for each team: ways through broken fences, from one side to the other
+var _open: Array[int] = []
 var _rng := RandomNumberGenerator.new()
 
 
-func build(map: GameMap) -> void:
+func build(map: GameMap, _world: SimWorld = null) -> void:
 	for team in 2:
 		var mesh: NavigationMesh = map.walk_maps[team] if team < map.walk_maps.size() else null
 		if mesh == null:
@@ -68,6 +70,15 @@ static func bake(map: Node3D, team: int) -> NavigationMesh:
 	mesh.filter_baking_aabb = AABB(Vector3(-200, -2, -200), Vector3(400, 11, 400))
 	var source := NavigationMeshSourceGeometryData3D.new()
 	NavigationServer3D.parse_source_geometry_data(mesh, source, map)
+	# Things that can break stand in the way like everything else.
+	var props := (map as GameMap).props
+	if props != null:
+		for i in props.count():
+			var some := props.boxes_of(i)
+			for k in range(some.x, some.x + some.y):
+				var box := BoxMesh.new()
+				box.size = props.box_half(k) * 2.0
+				source.add_mesh_array(box.get_mesh_arrays(), props.box_transform(k))
 	NavigationServer3D.bake_from_source_geometry_data(mesh, source)
 	var starts := PackedVector3Array()
 	for t in (map as GameMap).get_spawns(team):
@@ -140,7 +151,28 @@ func polygon_count() -> int:
 func path(team: int, from: Vector3, to: Vector3) -> PackedVector3Array:
 	if not is_ready():
 		return PackedVector3Array()
-	return NavigationServer3D.map_get_path(_maps[team], from, to, true)
+	var way := NavigationServer3D.map_get_path(_maps[team], from, to, true)
+	if _gaps[team].is_empty():
+		return way
+	# Is it shorter through one of the gaps? Only the most promising one gets worked out.
+	var least := _length(way) - 1.5 if not way.is_empty() and way[-1].distance_to(to) < 1.0 else 60.0
+	var a := Vector3.ZERO
+	var b := Vector3.INF
+	for gap: PackedVector3Array in _gaps[team]:
+		for k in 2:
+			var far := from.distance_to(gap[k]) + gap[k].distance_to(gap[1 - k]) + gap[1 - k].distance_to(to)
+			if far < least:
+				least = far
+				a = gap[k]
+				b = gap[1 - k]
+	if b == Vector3.INF:
+		return way
+	var first := NavigationServer3D.map_get_path(_maps[team], from, a, true)
+	var second := NavigationServer3D.map_get_path(_maps[team], b, to, true)
+	if first.is_empty() or second.is_empty() or second[-1].distance_to(to) > 1.0 or first[-1].distance_to(a) > 0.5:
+		return way
+	first.append_array(second)
+	return first if way.is_empty() or way[-1].distance_to(to) > 1.0 or _length(first) < _length(way) - 1.0 else way
 
 
 ## Anywhere on the ground or in a building.
@@ -173,7 +205,44 @@ func closest(team: int, p: Vector3) -> Vector3:
 	return NavigationServer3D.map_get_closest_point(_maps[team], p)
 
 
+## A fence is gone: from now on the way may lead through there. Everything else that breaks stands in
+## the open, where people walk around it anyway. The engine would need several milliseconds to take up
+## a change in its own map, which is too long in the middle of a fight, so path() does it.
+func open_up(p: SimWorld.Prop) -> void:
+	if p.def.group != "fences" or p.id in _open:
+		return
+	_open.append(p.id)
+	for team in _maps.size():
+		var ends: Array[Vector3] = []
+		for side: float in [-0.8, 0.8]:
+			var want := p.place * Vector3(p.bounds.get_center().x, 0.1, side)
+			var got := closest(team, want)
+			if got.distance_to(want) < 0.8:
+				ends.append(got)
+		if ends.size() == 2 and ends[0].distance_to(ends[1]) > 0.6:
+			_gaps[team].append(PackedVector3Array(ends))
+
+
+## All fences stand again.
+func close_up() -> void:
+	_open.clear()
+	for g in _gaps:
+		g.clear()
+
+
+func open_ways() -> int:
+	return _gaps[0].size() + _gaps[1].size()
+
+
+static func _length(way: PackedVector3Array) -> float:
+	var sum := 0.0
+	for i in range(1, way.size()):
+		sum += way[i].distance_to(way[i - 1])
+	return sum
+
+
 func cleanup() -> void:
+	close_up()
 	for r in _regions:
 		NavigationServer3D.free_rid(r)
 	for m in _maps:

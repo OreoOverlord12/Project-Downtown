@@ -27,3 +27,4 @@ scope = false
 kick_up = 0.3875
 kick_side = 0.1875
 window_shots = 5
+pierce = 0.9
