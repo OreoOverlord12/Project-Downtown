@@ -4,7 +4,7 @@ extends RefCounted
 ## Anything in here must be the same on both sides, so change it and re-export for everyone.
 
 ## Bump this whenever the network messages change, so old and new versions refuse to mix.
-const PROTOCOL_VERSION := 15
+const PROTOCOL_VERSION := 16
 const LOOKS := 12 ## six skin colors, younger and older
 
 const TICK_RATE := 60
@@ -53,7 +53,9 @@ const SLIDE_TICKS := 60 ## how long a slide lasts
 const SLIDE_BOOST := 1.18 ## how fast it starts, as a fraction of sprinting speed
 const SLIDE_PAUSE := 45 ## ticks after it until the next one
 const SLIDE_LEAST := 14 ## ticks; letting go of crouch ends it early, but not earlier than this
-const TAPER_TICKS := 26 ## after letting go of sprint, the speed fades this long, and sliding still works
+const TAPER_TICKS := 26 ## after letting go of sprint, the speed fades this long
+const SLIDE_WINDOW := 60 ## and this long a slide can still begin
+const SLIDE_WINDOW_STILL := 30 ## the same for somebody who has already stopped
 const SLIDE_STEER := 0.012 ## how far it can be steered per tick, in radians (about 40 degrees a second)
 
 # --- Accuracy (multiplied with each gun's own spread) ---
@@ -74,6 +76,8 @@ const LAYER_NO_TEAM: Array[int] = [8, 16]
 const LAYER_GLASS := 32
 ## Glass doors: the same, but people push through them like through any other door.
 const LAYER_GLASS_DOOR := 64
+## Not a hit box at all: the inside of a bush. It only slows RC cars down.
+const LAYER_BUSH := 128
 
 # --- Match ---
 const RESPAWN_TICKS := 240

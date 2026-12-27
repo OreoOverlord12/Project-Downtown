@@ -8,9 +8,10 @@ signal case_out(at: Vector3, vel: Vector3, model: String, size: float)
 static var FOLD_AT := Vector3(-0.040, 0.020, -0.180) ## where the gun goes while it's open, and how it's turned
 static var FOLD_TURN := Vector3(-0.100, 0.450, 0.800)
 static var DRUM_AT := Vector3(0.050, 0.030, -0.130)
-static var DRUM_TURN := Vector3(-0.500, -0.100, 0.300)
+static var DRUM_TURN := Vector3(0.100, 0.300, 0.000)
+static var DRUM_TIP := Vector3(1.00, 0.0, 0.0) ## and this much more while the empty casings drop out
 static var LOAD_SHOULDER := Vector3(-0.360, -0.400, -0.120) ## while loading, the left arm comes in from the side, so it isn't in the way
-const LOAD_SHOULDER_R := Vector3(0.420, -0.470, -0.120)
+static var LOAD_SHOULDER_R := Vector3(0.300, -0.450, 0.000)
 const LENS := 58.0 ## must match "lens" in shaders/held.gdshaderinc
 const SHOULDER_R := Vector3(0.215, -0.265, 0.10)
 const SHOULDER_L := Vector3(-0.175, -0.285, 0.06)
@@ -373,7 +374,7 @@ func update(dt: float, s: PlayerState, g: WeaponDef, look: Vector2) -> void:
 			turn += FOLD_TURN * tuck
 		"revolver": # up, so the empty casings drop out, then down for the new ones
 			at += DRUM_AT * tuck + Vector3(0.0, 0.0, 0.0) * weapon.tip
-			turn += (DRUM_TURN + Vector3(1.35, 0.0, 0.0) * weapon.tip) * tuck
+			turn += (DRUM_TURN + DRUM_TIP * weapon.tip) * tuck
 		_:
 			at += Vector3(-0.040, 0.080, -0.010) * tuck
 			turn += Vector3(0.20, 0.22, -0.55) * tuck

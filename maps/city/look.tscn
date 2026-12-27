@@ -80,7 +80,7 @@ adjustment_enabled = true
 adjustment_contrast = 1.07
 adjustment_saturation = 1.14
 
-[node name="Look" type="Node3D" unique_id=1403873680]
+[node name="Look" type="Node3D" unique_id=1241608277]
 script = ExtResource("1_ony74")
 air_up = ExtResource("2_5u4h2")
 air_down = ExtResource("3_a6yi0")
@@ -97,209 +97,209 @@ other_side = {
 "redyard": ExtResource("5_x3k5r")
 }
 
-[node name="road0" type="MeshInstance3D" parent="." unique_id=957650647]
+[node name="road0" type="MeshInstance3D" parent="." unique_id=492398639]
 cast_shadow = 0
 gi_mode = 0
 mesh = ExtResource("12_a4npr")
 
-[node name="street0" type="MeshInstance3D" parent="." unique_id=354651564]
+[node name="street0" type="MeshInstance3D" parent="." unique_id=1749439595]
 cast_shadow = 0
 gi_mode = 0
 mesh = ExtResource("13_qjl05")
 
-[node name="cars0" type="MeshInstance3D" parent="." unique_id=851832606]
+[node name="cars0" type="MeshInstance3D" parent="." unique_id=260973615]
 cast_shadow = 0
 gi_mode = 0
 mesh = ExtResource("14_v788f")
 
-[node name="avenue0" type="MeshInstance3D" parent="." unique_id=1520598973]
+[node name="avenue0" type="MeshInstance3D" parent="." unique_id=73151015]
 cast_shadow = 0
 gi_mode = 0
 mesh = ExtResource("15_3iupp")
 
-[node name="back0" type="MeshInstance3D" parent="." unique_id=418536339]
+[node name="back0" type="MeshInstance3D" parent="." unique_id=315881297]
 cast_shadow = 0
 gi_mode = 0
 mesh = ExtResource("16_1wdpv")
 
-[node name="redhouse" type="MeshInstance3D" parent="." unique_id=2128124670]
+[node name="redhouse" type="MeshInstance3D" parent="." unique_id=1510826551]
 cast_shadow = 0
 gi_mode = 0
 mesh = ExtResource("17_j8ord")
 
-[node name="redhouse_in" type="MeshInstance3D" parent="." unique_id=1796559749]
+[node name="redhouse_in" type="MeshInstance3D" parent="." unique_id=1515677359]
 cast_shadow = 0
 gi_mode = 0
 visibility_range_end = 60.0
 mesh = ExtResource("18_4mmee")
 
-[node name="redyard" type="MeshInstance3D" parent="." unique_id=1778209217]
+[node name="redyard" type="MeshInstance3D" parent="." unique_id=2103347463]
 cast_shadow = 0
 gi_mode = 0
 mesh = ExtResource("19_r76r6")
 
-[node name="redleft" type="MeshInstance3D" parent="." unique_id=272510328]
+[node name="redleft" type="MeshInstance3D" parent="." unique_id=120714225]
 cast_shadow = 0
 gi_mode = 0
 mesh = ExtResource("20_hhau8")
 
-[node name="redleft_in" type="MeshInstance3D" parent="." unique_id=1580244893]
+[node name="redleft_in" type="MeshInstance3D" parent="." unique_id=1939843682]
 cast_shadow = 0
 gi_mode = 0
 visibility_range_end = 60.0
 mesh = ExtResource("21_0brvn")
 
-[node name="redright" type="MeshInstance3D" parent="." unique_id=738110875]
+[node name="redright" type="MeshInstance3D" parent="." unique_id=173433722]
 cast_shadow = 0
 gi_mode = 0
 mesh = ExtResource("22_5ha8n")
 
-[node name="redright_in" type="MeshInstance3D" parent="." unique_id=1872338168]
+[node name="redright_in" type="MeshInstance3D" parent="." unique_id=1180851584]
 cast_shadow = 0
 gi_mode = 0
 visibility_range_end = 60.0
 mesh = ExtResource("23_bne3v")
 
-[node name="far0" type="MeshInstance3D" parent="." unique_id=14106408]
+[node name="far0" type="MeshInstance3D" parent="." unique_id=1248955035]
 cast_shadow = 0
 gi_mode = 0
 mesh = ExtResource("24_bmeo3")
 
-[node name="diner" type="MeshInstance3D" parent="." unique_id=1153076027]
+[node name="diner" type="MeshInstance3D" parent="." unique_id=156111107]
 cast_shadow = 0
 gi_mode = 0
 mesh = ExtResource("25_606ns")
 
-[node name="diner_in" type="MeshInstance3D" parent="." unique_id=2096900523]
+[node name="diner_in" type="MeshInstance3D" parent="." unique_id=1046889573]
 cast_shadow = 0
 gi_mode = 0
 visibility_range_end = 60.0
 mesh = ExtResource("26_fvwq5")
 
-[node name="books" type="MeshInstance3D" parent="." unique_id=1919233076]
+[node name="books" type="MeshInstance3D" parent="." unique_id=27387437]
 cast_shadow = 0
 gi_mode = 0
 mesh = ExtResource("27_t3e2b")
 
-[node name="books_in" type="MeshInstance3D" parent="." unique_id=1150571159]
+[node name="books_in" type="MeshInstance3D" parent="." unique_id=2073007459]
 cast_shadow = 0
 gi_mode = 0
 visibility_range_end = 60.0
 mesh = ExtResource("28_6anux")
 
-[node name="laundry" type="MeshInstance3D" parent="." unique_id=32478936]
+[node name="laundry" type="MeshInstance3D" parent="." unique_id=484137873]
 cast_shadow = 0
 gi_mode = 0
 mesh = ExtResource("29_xc6nv")
 
-[node name="laundry_in" type="MeshInstance3D" parent="." unique_id=855018480]
+[node name="laundry_in" type="MeshInstance3D" parent="." unique_id=1625378437]
 cast_shadow = 0
 gi_mode = 0
 visibility_range_end = 60.0
 mesh = ExtResource("30_7r3yk")
 
-[node name="road1" type="MeshInstance3D" parent="." unique_id=605601053]
+[node name="road1" type="MeshInstance3D" parent="." unique_id=361557913]
 cast_shadow = 0
 gi_mode = 0
 mesh = ExtResource("31_ciy5w")
 
-[node name="street1" type="MeshInstance3D" parent="." unique_id=858007030]
+[node name="street1" type="MeshInstance3D" parent="." unique_id=232776330]
 cast_shadow = 0
 gi_mode = 0
 mesh = ExtResource("32_j4tc7")
 
-[node name="cars1" type="MeshInstance3D" parent="." unique_id=2077223582]
+[node name="cars1" type="MeshInstance3D" parent="." unique_id=2013723816]
 cast_shadow = 0
 gi_mode = 0
 mesh = ExtResource("33_jvx72")
 
-[node name="avenue1" type="MeshInstance3D" parent="." unique_id=989381076]
+[node name="avenue1" type="MeshInstance3D" parent="." unique_id=963421160]
 cast_shadow = 0
 gi_mode = 0
 mesh = ExtResource("34_cyb4w")
 
-[node name="back1" type="MeshInstance3D" parent="." unique_id=2129813844]
+[node name="back1" type="MeshInstance3D" parent="." unique_id=826809836]
 cast_shadow = 0
 gi_mode = 0
 mesh = ExtResource("35_jg788")
 
-[node name="bluehouse" type="MeshInstance3D" parent="." unique_id=1672741022]
+[node name="bluehouse" type="MeshInstance3D" parent="." unique_id=1602993613]
 cast_shadow = 0
 gi_mode = 0
 mesh = ExtResource("36_pt23r")
 
-[node name="bluehouse_in" type="MeshInstance3D" parent="." unique_id=2137153205]
+[node name="bluehouse_in" type="MeshInstance3D" parent="." unique_id=686920130]
 cast_shadow = 0
 gi_mode = 0
 visibility_range_end = 60.0
 mesh = ExtResource("37_42j5r")
 
-[node name="blueyard" type="MeshInstance3D" parent="." unique_id=841485158]
+[node name="blueyard" type="MeshInstance3D" parent="." unique_id=628816366]
 cast_shadow = 0
 gi_mode = 0
 mesh = ExtResource("38_n58st")
 
-[node name="blueleft" type="MeshInstance3D" parent="." unique_id=1640347713]
+[node name="blueleft" type="MeshInstance3D" parent="." unique_id=744068325]
 cast_shadow = 0
 gi_mode = 0
 mesh = ExtResource("39_axp87")
 
-[node name="blueleft_in" type="MeshInstance3D" parent="." unique_id=1613858577]
+[node name="blueleft_in" type="MeshInstance3D" parent="." unique_id=227301901]
 cast_shadow = 0
 gi_mode = 0
 visibility_range_end = 60.0
 mesh = ExtResource("40_qk37v")
 
-[node name="blueright" type="MeshInstance3D" parent="." unique_id=1784201471]
+[node name="blueright" type="MeshInstance3D" parent="." unique_id=1924007888]
 cast_shadow = 0
 gi_mode = 0
 mesh = ExtResource("41_a6r43")
 
-[node name="blueright_in" type="MeshInstance3D" parent="." unique_id=1655879880]
+[node name="blueright_in" type="MeshInstance3D" parent="." unique_id=1815884816]
 cast_shadow = 0
 gi_mode = 0
 visibility_range_end = 60.0
 mesh = ExtResource("42_vo26d")
 
-[node name="far1" type="MeshInstance3D" parent="." unique_id=179672282]
+[node name="far1" type="MeshInstance3D" parent="." unique_id=822875978]
 cast_shadow = 0
 gi_mode = 0
 mesh = ExtResource("43_pqi5e")
 
-[node name="market" type="MeshInstance3D" parent="." unique_id=115985970]
+[node name="market" type="MeshInstance3D" parent="." unique_id=750017400]
 cast_shadow = 0
 gi_mode = 0
 mesh = ExtResource("44_1wewj")
 
-[node name="market_in" type="MeshInstance3D" parent="." unique_id=1379482093]
+[node name="market_in" type="MeshInstance3D" parent="." unique_id=180337234]
 cast_shadow = 0
 gi_mode = 0
 visibility_range_end = 60.0
 mesh = ExtResource("45_oxken")
 
-[node name="records" type="MeshInstance3D" parent="." unique_id=1723391110]
+[node name="records" type="MeshInstance3D" parent="." unique_id=1970299516]
 cast_shadow = 0
 gi_mode = 0
 mesh = ExtResource("46_nlhjb")
 
-[node name="records_in" type="MeshInstance3D" parent="." unique_id=25478648]
+[node name="records_in" type="MeshInstance3D" parent="." unique_id=627458555]
 cast_shadow = 0
 gi_mode = 0
 visibility_range_end = 60.0
 mesh = ExtResource("47_nqx2f")
 
-[node name="coffee" type="MeshInstance3D" parent="." unique_id=638053764]
+[node name="coffee" type="MeshInstance3D" parent="." unique_id=1648543657]
 cast_shadow = 0
 gi_mode = 0
 mesh = ExtResource("48_wgvps")
 
-[node name="coffee_in" type="MeshInstance3D" parent="." unique_id=1637584708]
+[node name="coffee_in" type="MeshInstance3D" parent="." unique_id=1184966978]
 cast_shadow = 0
 gi_mode = 0
 visibility_range_end = 60.0
 mesh = ExtResource("49_st3qq")
 
-[node name="Sun" type="DirectionalLight3D" parent="." unique_id=235053532]
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=1664350536]
 transform = Transform3D(0.8526013, -0.38668543, 0.3514904, 0, 0.67262906, 0.73997986, -0.5225621, -0.6309078, 0.57348436, 0, 0, 0)
 light_color = Color(1, 0.9436378, 0.8496114, 1)
 light_energy = 1.62
@@ -309,5 +309,5 @@ shadow_normal_bias = 1.2
 directional_shadow_mode = 0
 directional_shadow_max_distance = 45.0
 
-[node name="Sky" type="WorldEnvironment" parent="." unique_id=498935938]
+[node name="Sky" type="WorldEnvironment" parent="." unique_id=1395299063]
 environment = SubResource("Environment_mwssb")

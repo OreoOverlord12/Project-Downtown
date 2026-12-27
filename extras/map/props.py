@@ -216,11 +216,13 @@ def tree(s,h=6.0,r=1.9,seed=0,grate=True,tint='e8f6d0',n=95):
 def bush(s,w=.9,h=.8,d=.9,n=16,seed=0,tint='d8edc0',solid=True):
     g=np.random.default_rng(seed)
     for i in range(n): v=g.normal(size=3); v/=np.linalg.norm(v); v[1]=abs(v[1])*.9; s.card((v[0]*w*.33,h*.35+v[1]*h*.38,v[2]*d*.33),min(w,h,1.2)*g.uniform(.75,1.0),g.random()*6.3,g.uniform(-.9,.9),M('plain',tint).but(tint=lin(hexc(tint))*g.uniform(.75,1.05)),.35,(0,0,0),g.random()*3)
-    if solid: s.solid((0,h*.4,0),(w*.7,h*.8,d*.7),layer=CLIP)
+    if solid: s.solid((0,h*.4,0),(w*.8,h*.8,d*.8),layer=BUSH)   # nothing solid: it only slows RC cars down
 def hedge(s,L,h=1.0,d=.7,seed=0,tint='c4dcae'):
-    g=np.random.default_rng(seed); s.box((L-.1,h*.84,d*.5),(0,h*.42,0),M('plain','2c4720'),.05); n=int(L*h*26)
+    g=np.random.default_rng(seed); n=int(L*h*26)
+    # Leaves all the way through, darker towards the middle, because people walk into it.
+    for i in range(int(L*h*34)): x=g.uniform(-L/2+.08,L/2-.08); y=g.uniform(.10,h*.86); z=g.uniform(-d*.28,d*.28); s.card((x,y,z),g.uniform(.44,.62),g.random()*6.3,g.uniform(-.9,.9),M('plain',tint).but(tint=lin(hexc(tint))*g.uniform(.34,.60)),.12,(x,h*.3,0),g.random()*3)
     for i in range(n): f=g.integers(5); x=g.uniform(-L/2,L/2); y=g.uniform(.12,h); z=g.uniform(-d/2,d/2); p={0:(x,y,d*.40),1:(x,y,-d*.40),2:(x,h*.93,z),3:(x,h*.93,z),4:(x,y,d*.40 if i%2 else -d*.40)}[int(f)]; s.card(p,g.uniform(.42,.62),g.random()*6.3,g.uniform(-1,1),M('plain',tint).but(tint=lin(hexc(tint))*g.uniform(.72,1.05)),.2,(p[0],h*.3,0),g.random()*3)
-    s.solid((0,h/2,0),(L,h,d*.8),surf='grass')
+    s.solid((0,h/2,0),(L,h,d*.9),layer=BUSH)
 def planter(s,w=1.4,d=.5,h=.45,c='a99f90',flowers=True,seed=0):
     s.box((w,h,d),(0,h/2,0),M('concrete',c),.02); s.box((w-.10,.02,d-.10),(0,h+.002,0),M('dirt'),.002); g=np.random.default_rng(seed)
     for i in range(int(w*7)): s.card((g.uniform(-w/2+.15,w/2-.15),h+.16,g.uniform(-d/2+.1,d/2-.1)),.42,g.random()*6.3,g.uniform(-.4,.4),M('plain','d2ebb8'),.4,(0,h-.2,0),g.random()*3)

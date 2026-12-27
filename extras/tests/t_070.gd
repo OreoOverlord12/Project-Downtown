@@ -111,7 +111,7 @@ func run() -> void:
 	printerr("sprint"); clear(); a = add(1, 0, 0, SPOT); a.state.slides = true; br(a).yaw = -PI / 2; br(a).fwd = 127; br(a).btn = PlayerCmd.SPRINT; step(60); var top := a.state.vel.length(); br(a).btn = 0; step(8); var mid := a.state.vel.length(); step(40); var low := a.state.vel.length()
 	ok("%.2f m/s, after letting go %.2f and then %.2f" % [top, mid, low], near(top, 7.0, 0.05) and mid > 6.0 and mid < 6.95 and near(low, 5.0, 0.05))
 	for late: int in [5, 15, 22, 45]:
-		a.state.pos = SPOT; a.state.slide_wait = 0; br(a).btn = PlayerCmd.SPRINT; step(60); br(a).btn = 0; step(late); a.state.slide_wait = 0; br(a).btn = PlayerCmd.CROUCH; step(2); ok("crouch %.2f s after letting go: %s" % [late / 60.0, "slides" if a.state.slide_t > 0 else "no slide"], (a.state.slide_t > 0) == (late < 26)); br(a).btn = 0; step(60)
+		a.state.pos = SPOT; a.state.slide_wait = 0; br(a).btn = PlayerCmd.SPRINT; step(60); br(a).btn = 0; step(late); a.state.slide_wait = 0; br(a).btn = PlayerCmd.CROUCH; step(2); ok("crouch %.2f s after letting go: %s" % [late / 60.0, "slides" if a.state.slide_t > 0 else "no slide"], (a.state.slide_t > 0) == (late < 60)); br(a).btn = 0; step(60)
 
 	printerr("Jim's car"); clear(); a = add(1, 0, 0, SPOT); a.state.ability_cd = 0; br(a).yaw = -PI / 2; step(3); tap(a, E); br(a).fwd = 127; step(150); ok("top speed %.1f m/s, 15%% less than 12" % a.state.car_vel.length(), near(a.state.car_vel.length(), 10.2, 0.3)); br(a).fwd = 0
 	b = add(2, 1, 0, a.state.car_pos + Vector3(0.3, 0.05, 0)); b.kit = b.kit.duplicate(); b.kit._carry(0, 0, 0); b.health = 1000; sv._car_blast(a, a.kit, sv.tick, 0); ok("right next to it: %d damage" % (1000 - b.health), 1000 - b.health >= 188 and 1000 - b.health <= 200)

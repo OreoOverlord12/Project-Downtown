@@ -98,6 +98,8 @@ func _build_solids(parent: Node3D) -> void:
 	for i in solids.count():
 		var xf := solids.transform_of(i)
 		var layer := solids.layer_of(i)
+		if layer == GameConst.LAYER_BUSH:
+			continue # see get_bushes
 		var key := Vector3i(floori(xf.origin.x / CHUNK), floori(xf.origin.z / CHUNK), layer)
 		var body: StaticBody3D = bodies.get(key)
 		if body == null:
@@ -141,6 +143,16 @@ func get_homes(team: int) -> Array[Array]:
 	return out
 
 
+## The insides of all bushes and hedges: boxes around their own middle.
+func get_bushes() -> Array[Transform3D]:
+	var out: Array[Transform3D] = []
+	if solids != null:
+		for i in solids.count():
+			if solids.layer_of(i) == GameConst.LAYER_BUSH:
+				out.append(solids.transform_of(i) * Transform3D(Basis.from_scale(solids.half_of(i)), Vector3.ZERO))
+	return out
+
+
 func get_health_packs() -> Array[Transform3D]:
 	return _markers("HealthPacks")
 
@@ -161,8 +173,11 @@ func add_doors(world: SimWorld) -> void:
 		world.add_door(i + 1, d.global_transform, d.width, d.height, d.style, d.keeps_out)
 
 
-## The same for all windows.
+## The same for all windows, and it learns where the bushes are.
 func add_windows(world: SimWorld) -> void:
+	world.bushes.clear()
+	for b in get_bushes():
+		world.bushes.append(b.affine_inverse())
 	if solids == null:
 		return
 	var v := solids.panes

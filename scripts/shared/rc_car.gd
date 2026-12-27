@@ -7,6 +7,7 @@ const TURN_RATE := 6.5
 const ACCEL := 16.0
 const BRAKE := 24.0
 const HOP := 4.4
+const BUSH_DRAG := 10.0 ## leaves take this share of its speed per second: the longer it is in there, the slower
 const STEP := 0.24
 const STOW_TICKS := 22 ## time to put the controller away afterwards
 
@@ -73,6 +74,9 @@ static func step(s: PlayerState, c: PlayerCmd, pressed: int, d: ClassDef, w: Sim
 			m.on_ground = false
 	if not m.on_ground:
 		m.vel.y = maxf(m.vel.y - GameConst.GRAVITY * GameConst.DT, -GameConst.MAX_FALL_SPEED)
+	if w.in_bush(middle(m.pos)):
+		var kept := exp(-BUSH_DRAG * GameConst.DT)
+		m.vel = Vector3(m.vel.x * kept, m.vel.y, m.vel.z * kept)
 	m.move(w)
 	s.car_pos = m.pos
 	s.car_vel = m.vel

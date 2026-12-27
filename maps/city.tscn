@@ -6,7 +6,7 @@
 [ext_resource type="NavigationMesh" path="res://maps/city/walk_blue.res" id="4_wxle6"]
 [ext_resource type="Script" path="res://scripts/shared/map_door.gd" id="5_pxgdh"]
 
-[node name="City" type="Node3D" unique_id=276196096]
+[node name="City" type="Node3D" unique_id=39068196]
 script = ExtResource("1_omvc4")
 display_name = "City"
 solids = ExtResource("2_ruo5i")
@@ -15,185 +15,185 @@ look_path = "res://maps/city/look.tscn"
 view_from = Vector3(-15.5, 6.2, 3.4)
 view_to = Vector3(2, 1.6, -6)
 
-[node name="RedSpawns" type="Node3D" parent="." unique_id=1313216605]
+[node name="RedSpawns" type="Node3D" parent="." unique_id=1865506422]
 
-[node name="RedSpawn1" type="Marker3D" parent="RedSpawns" unique_id=426598671]
+[node name="RedSpawn1" type="Marker3D" parent="RedSpawns" unique_id=1504139463]
 transform = Transform3D(0.6, 0, -0.8, 0, 1, 0, 0.8, 0, 0.6, -44, 0.32, 0.6)
 
-[node name="RedSpawn2" type="Marker3D" parent="RedSpawns" unique_id=1236084052]
+[node name="RedSpawn2" type="Marker3D" parent="RedSpawns" unique_id=1669202513]
 transform = Transform3D(0.12933917, 0, -0.9916004, 0, 1, 0, 0.9916004, 0, 0.12933917, -46.6, 0.32, -0.3)
 
-[node name="RedSpawn3" type="Marker3D" parent="RedSpawns" unique_id=660208049]
+[node name="RedSpawn3" type="Marker3D" parent="RedSpawns" unique_id=1656520134]
 transform = Transform3D(0.44721356, 0, -0.89442724, 0, 1, 0, 0.89442724, 0, 0.44721356, -46, 0.32, 1.1)
 
-[node name="RedSpawn4" type="Marker3D" parent="RedSpawns" unique_id=1628779825]
+[node name="RedSpawn4" type="Marker3D" parent="RedSpawns" unique_id=1424884378]
 transform = Transform3D(0.6985367, 0, -0.7155742, 0, 1, 0, 0.7155742, 0, 0.6985367, -46.2, 0.32, 3.2)
 
-[node name="RedSpawn5" type="Marker3D" parent="RedSpawns" unique_id=1459668399]
+[node name="RedSpawn5" type="Marker3D" parent="RedSpawns" unique_id=1122973493]
 transform = Transform3D(-0.9980526, 0, -0.06237826, 0, 1, 0, 0.06237826, 0, -0.9980526, -50.3, 0.32, 6.4)
 
-[node name="RedSpawn6" type="Marker3D" parent="RedSpawns" unique_id=1392298246]
+[node name="RedSpawn6" type="Marker3D" parent="RedSpawns" unique_id=924197369]
 transform = Transform3D(0.99227786, 0, -0.12403473, 0, 1, 0, 0.12403473, 0, 0.99227786, -52.6, 0.32, 2.1)
 
-[node name="RedSpawn7" type="Marker3D" parent="RedSpawns" unique_id=1232526832]
+[node name="RedSpawn7" type="Marker3D" parent="RedSpawns" unique_id=1307515722]
 transform = Transform3D(-0.9090648, 0, 0.4166547, 0, 1, 0, -0.4166547, 0, -0.9090648, -52, 0.32, -3.6)
 
-[node name="RedSpawn8" type="Marker3D" parent="RedSpawns" unique_id=2075713791]
+[node name="RedSpawn8" type="Marker3D" parent="RedSpawns" unique_id=418564755]
 transform = Transform3D(0.4788521, 0, -0.8778956, 0, 1, 0, 0.8778956, 0, 0.4788521, -49.6, 0.32, -5.6)
 
-[node name="RedSpawns2" type="Node3D" parent="." unique_id=2027778539]
+[node name="RedSpawns2" type="Node3D" parent="." unique_id=41944089]
 
-[node name="RedSpawn2_1" type="Marker3D" parent="RedSpawns2" unique_id=1611575058]
+[node name="RedSpawn2_1" type="Marker3D" parent="RedSpawns2" unique_id=1239279066]
 transform = Transform3D(1.1924881e-08, 0, -1, 0, 1, 0, 1, 0, 1.1924881e-08, -44.7, 0.32, 18.1)
 
-[node name="RedSpawn2_2" type="Marker3D" parent="RedSpawns2" unique_id=245145051]
+[node name="RedSpawn2_2" type="Marker3D" parent="RedSpawns2" unique_id=1633585747]
 transform = Transform3D(1.1924881e-08, 0, -1, 0, 1, 0, 1, 0, 1.1924881e-08, -46.2, 0.32, 19.1)
 
-[node name="RedSpawn2_3" type="Marker3D" parent="RedSpawns2" unique_id=1479693125]
+[node name="RedSpawn2_3" type="Marker3D" parent="RedSpawns2" unique_id=370731198]
 transform = Transform3D(1.1924881e-08, 0, -1, 0, 1, 0, 1, 0, 1.1924881e-08, -47.3, 0.32, 17.8)
 
-[node name="RedSpawn2_4" type="Marker3D" parent="RedSpawns2" unique_id=839090450]
+[node name="RedSpawn2_4" type="Marker3D" parent="RedSpawns2" unique_id=1948424193]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -50.2, 0.32, 17.8)
 
-[node name="RedSpawn2_5" type="Marker3D" parent="RedSpawns2" unique_id=1630287024]
+[node name="RedSpawn2_5" type="Marker3D" parent="RedSpawns2" unique_id=681193420]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -51.4, 0.32, 18.9)
 
-[node name="RedSpawn2_6" type="Marker3D" parent="RedSpawns2" unique_id=1996379158]
+[node name="RedSpawn2_6" type="Marker3D" parent="RedSpawns2" unique_id=2107400190]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -51.7, 0.32, 20.75)
 
-[node name="RedSpawn2_7" type="Marker3D" parent="RedSpawns2" unique_id=2121262896]
+[node name="RedSpawn2_7" type="Marker3D" parent="RedSpawns2" unique_id=1184190506]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -47.15, 0.32, 23.4)
 
-[node name="RedSpawn2_8" type="Marker3D" parent="RedSpawns2" unique_id=1865119264]
+[node name="RedSpawn2_8" type="Marker3D" parent="RedSpawns2" unique_id=190638584]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -51.9, 0.32, 22.35)
 
-[node name="RedSpawns3" type="Node3D" parent="." unique_id=385464199]
+[node name="RedSpawns3" type="Node3D" parent="." unique_id=2092770138]
 
-[node name="RedSpawn3_1" type="Marker3D" parent="RedSpawns3" unique_id=1265315093]
+[node name="RedSpawn3_1" type="Marker3D" parent="RedSpawns3" unique_id=1638285491]
 transform = Transform3D(1.1924881e-08, 0, -1, 0, 1, 0, 1, 0, 1.1924881e-08, -44.7, 0.32, -18.1)
 
-[node name="RedSpawn3_2" type="Marker3D" parent="RedSpawns3" unique_id=1984862815]
+[node name="RedSpawn3_2" type="Marker3D" parent="RedSpawns3" unique_id=1154037547]
 transform = Transform3D(1.1924881e-08, 0, -1, 0, 1, 0, 1, 0, 1.1924881e-08, -46.2, 0.32, -19.1)
 
-[node name="RedSpawn3_3" type="Marker3D" parent="RedSpawns3" unique_id=23521098]
+[node name="RedSpawn3_3" type="Marker3D" parent="RedSpawns3" unique_id=570284711]
 transform = Transform3D(1.1924881e-08, 0, -1, 0, 1, 0, 1, 0, 1.1924881e-08, -47.3, 0.32, -17.8)
 
-[node name="RedSpawn3_4" type="Marker3D" parent="RedSpawns3" unique_id=1314940494]
+[node name="RedSpawn3_4" type="Marker3D" parent="RedSpawns3" unique_id=38819913]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -50.2, 0.32, -17.8)
 
-[node name="RedSpawn3_5" type="Marker3D" parent="RedSpawns3" unique_id=137106413]
+[node name="RedSpawn3_5" type="Marker3D" parent="RedSpawns3" unique_id=1983789357]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -51.4, 0.32, -18.9)
 
-[node name="RedSpawn3_6" type="Marker3D" parent="RedSpawns3" unique_id=1103409258]
+[node name="RedSpawn3_6" type="Marker3D" parent="RedSpawns3" unique_id=1351207730]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -51.7, 0.32, -20.75)
 
-[node name="RedSpawn3_7" type="Marker3D" parent="RedSpawns3" unique_id=947523598]
+[node name="RedSpawn3_7" type="Marker3D" parent="RedSpawns3" unique_id=1055638644]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -47.15, 0.32, -23.4)
 
-[node name="RedSpawn3_8" type="Marker3D" parent="RedSpawns3" unique_id=1795022645]
+[node name="RedSpawn3_8" type="Marker3D" parent="RedSpawns3" unique_id=2142186673]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -51.9, 0.32, -22.35)
 
-[node name="BlueSpawns" type="Node3D" parent="." unique_id=527925499]
+[node name="BlueSpawns" type="Node3D" parent="." unique_id=1286081651]
 
-[node name="BlueSpawn1" type="Marker3D" parent="BlueSpawns" unique_id=1388121469]
+[node name="BlueSpawn1" type="Marker3D" parent="BlueSpawns" unique_id=1730392013]
 transform = Transform3D(-0.60000014, 0, 0.7999999, 0, 1, 0, -0.7999999, 0, -0.60000014, 44, 0.32, -0.6)
 
-[node name="BlueSpawn2" type="Marker3D" parent="BlueSpawns" unique_id=362350651]
+[node name="BlueSpawn2" type="Marker3D" parent="BlueSpawns" unique_id=742839622]
 transform = Transform3D(-0.1293392, 0, 0.9916004, 0, 1, 0, -0.9916004, 0, -0.1293392, 46.6, 0.32, 0.3)
 
-[node name="BlueSpawn3" type="Marker3D" parent="BlueSpawns" unique_id=1044980812]
+[node name="BlueSpawn3" type="Marker3D" parent="BlueSpawns" unique_id=586826025]
 transform = Transform3D(-0.4472138, 0, 0.8944271, 0, 1, 0, -0.8944271, 0, -0.4472138, 46, 0.32, -1.1)
 
-[node name="BlueSpawn4" type="Marker3D" parent="BlueSpawns" unique_id=957912718]
+[node name="BlueSpawn4" type="Marker3D" parent="BlueSpawns" unique_id=1056495223]
 transform = Transform3D(-0.69853663, 0, 0.71557426, 0, 1, 0, -0.71557426, 0, -0.69853663, 46.2, 0.32, -3.2)
 
-[node name="BlueSpawn5" type="Marker3D" parent="BlueSpawns" unique_id=522223748]
+[node name="BlueSpawn5" type="Marker3D" parent="BlueSpawns" unique_id=709311279]
 transform = Transform3D(0.9980526, 0, 0.062378287, 0, 1, 0, -0.062378287, 0, 0.9980526, 50.3, 0.32, -6.4)
 
-[node name="BlueSpawn6" type="Marker3D" parent="BlueSpawns" unique_id=1605265876]
+[node name="BlueSpawn6" type="Marker3D" parent="BlueSpawns" unique_id=251487624]
 transform = Transform3D(-0.99227786, 0, 0.124034666, 0, 1, 0, -0.124034666, 0, -0.99227786, 52.6, 0.32, -2.1)
 
-[node name="BlueSpawn7" type="Marker3D" parent="BlueSpawns" unique_id=2120529367]
+[node name="BlueSpawn7" type="Marker3D" parent="BlueSpawns" unique_id=736719731]
 transform = Transform3D(0.9090648, 0, -0.4166547, 0, 1, 0, 0.4166547, 0, 0.9090648, 52, 0.32, 3.6)
 
-[node name="BlueSpawn8" type="Marker3D" parent="BlueSpawns" unique_id=711234483]
+[node name="BlueSpawn8" type="Marker3D" parent="BlueSpawns" unique_id=1607952246]
 transform = Transform3D(-0.47885212, 0, 0.8778956, 0, 1, 0, -0.8778956, 0, -0.47885212, 49.6, 0.32, 5.6)
 
-[node name="BlueSpawns2" type="Node3D" parent="." unique_id=1243859061]
+[node name="BlueSpawns2" type="Node3D" parent="." unique_id=377257213]
 
-[node name="BlueSpawn2_1" type="Marker3D" parent="BlueSpawns2" unique_id=250279605]
+[node name="BlueSpawn2_1" type="Marker3D" parent="BlueSpawns2" unique_id=1517340662]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 44.7, 0.32, -18.1)
 
-[node name="BlueSpawn2_2" type="Marker3D" parent="BlueSpawns2" unique_id=1527133808]
+[node name="BlueSpawn2_2" type="Marker3D" parent="BlueSpawns2" unique_id=159007758]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 46.2, 0.32, -19.1)
 
-[node name="BlueSpawn2_3" type="Marker3D" parent="BlueSpawns2" unique_id=2017429161]
+[node name="BlueSpawn2_3" type="Marker3D" parent="BlueSpawns2" unique_id=858848878]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 47.3, 0.32, -17.8)
 
-[node name="BlueSpawn2_4" type="Marker3D" parent="BlueSpawns2" unique_id=465031551]
+[node name="BlueSpawn2_4" type="Marker3D" parent="BlueSpawns2" unique_id=2093691134]
 transform = Transform3D(-1, 0, 8.742278e-08, 0, 1, 0, -8.742278e-08, 0, -1, 50.2, 0.32, -17.8)
 
-[node name="BlueSpawn2_5" type="Marker3D" parent="BlueSpawns2" unique_id=1026566636]
+[node name="BlueSpawn2_5" type="Marker3D" parent="BlueSpawns2" unique_id=1245324590]
 transform = Transform3D(-1, 0, 8.742278e-08, 0, 1, 0, -8.742278e-08, 0, -1, 51.4, 0.32, -18.9)
 
-[node name="BlueSpawn2_6" type="Marker3D" parent="BlueSpawns2" unique_id=1684499124]
+[node name="BlueSpawn2_6" type="Marker3D" parent="BlueSpawns2" unique_id=590160296]
 transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 51.7, 0.32, -20.75)
 
-[node name="BlueSpawn2_7" type="Marker3D" parent="BlueSpawns2" unique_id=2047029070]
+[node name="BlueSpawn2_7" type="Marker3D" parent="BlueSpawns2" unique_id=1199033705]
 transform = Transform3D(-1, 0, 8.742278e-08, 0, 1, 0, -8.742278e-08, 0, -1, 47.15, 0.32, -23.4)
 
-[node name="BlueSpawn2_8" type="Marker3D" parent="BlueSpawns2" unique_id=440272194]
+[node name="BlueSpawn2_8" type="Marker3D" parent="BlueSpawns2" unique_id=1487763408]
 transform = Transform3D(-1, 0, 8.742278e-08, 0, 1, 0, -8.742278e-08, 0, -1, 51.9, 0.32, -22.35)
 
-[node name="BlueSpawns3" type="Node3D" parent="." unique_id=1110671604]
+[node name="BlueSpawns3" type="Node3D" parent="." unique_id=428538504]
 
-[node name="BlueSpawn3_1" type="Marker3D" parent="BlueSpawns3" unique_id=1400609625]
+[node name="BlueSpawn3_1" type="Marker3D" parent="BlueSpawns3" unique_id=741067647]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 44.7, 0.32, 18.1)
 
-[node name="BlueSpawn3_2" type="Marker3D" parent="BlueSpawns3" unique_id=1323550186]
+[node name="BlueSpawn3_2" type="Marker3D" parent="BlueSpawns3" unique_id=961801470]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 46.2, 0.32, 19.1)
 
-[node name="BlueSpawn3_3" type="Marker3D" parent="BlueSpawns3" unique_id=762347914]
+[node name="BlueSpawn3_3" type="Marker3D" parent="BlueSpawns3" unique_id=1165688152]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 47.3, 0.32, 17.8)
 
-[node name="BlueSpawn3_4" type="Marker3D" parent="BlueSpawns3" unique_id=1767637647]
+[node name="BlueSpawn3_4" type="Marker3D" parent="BlueSpawns3" unique_id=381638315]
 transform = Transform3D(1, 0, -2.220446e-16, 0, 1, 0, 2.220446e-16, 0, 1, 50.2, 0.32, 17.8)
 
-[node name="BlueSpawn3_5" type="Marker3D" parent="BlueSpawns3" unique_id=197759978]
+[node name="BlueSpawn3_5" type="Marker3D" parent="BlueSpawns3" unique_id=2143934434]
 transform = Transform3D(1, 0, -2.220446e-16, 0, 1, 0, 2.220446e-16, 0, 1, 51.4, 0.32, 18.9)
 
-[node name="BlueSpawn3_6" type="Marker3D" parent="BlueSpawns3" unique_id=1782873902]
+[node name="BlueSpawn3_6" type="Marker3D" parent="BlueSpawns3" unique_id=1256864135]
 transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 51.7, 0.32, 20.75)
 
-[node name="BlueSpawn3_7" type="Marker3D" parent="BlueSpawns3" unique_id=566248112]
+[node name="BlueSpawn3_7" type="Marker3D" parent="BlueSpawns3" unique_id=1412650628]
 transform = Transform3D(1, 0, -2.220446e-16, 0, 1, 0, 2.220446e-16, 0, 1, 47.15, 0.32, 23.4)
 
-[node name="BlueSpawn3_8" type="Marker3D" parent="BlueSpawns3" unique_id=55321780]
+[node name="BlueSpawn3_8" type="Marker3D" parent="BlueSpawns3" unique_id=1603486188]
 transform = Transform3D(1, 0, -2.220446e-16, 0, 1, 0, 2.220446e-16, 0, 1, 51.9, 0.32, 22.35)
 
-[node name="HealthPacks" type="Node3D" parent="." unique_id=1568227259]
+[node name="HealthPacks" type="Node3D" parent="." unique_id=283329044]
 
-[node name="HealthPack1" type="Marker3D" parent="HealthPacks" unique_id=70843515]
+[node name="HealthPack1" type="Marker3D" parent="HealthPacks" unique_id=190175089]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.9, 0.12, -18.5)
 
-[node name="HealthPack2" type="Marker3D" parent="HealthPacks" unique_id=42058239]
+[node name="HealthPack2" type="Marker3D" parent="HealthPacks" unique_id=1038636339]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -23.2, 3.62, -15.5)
 
-[node name="HealthPack3" type="Marker3D" parent="HealthPacks" unique_id=725713389]
+[node name="HealthPack3" type="Marker3D" parent="HealthPacks" unique_id=376980219]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17.6, 0.12, -20.7)
 
-[node name="HealthPack4" type="Marker3D" parent="HealthPacks" unique_id=625526197]
+[node name="HealthPack4" type="Marker3D" parent="HealthPacks" unique_id=73599143]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -7, 0.12, 21.1)
 
-[node name="HealthPack5" type="Marker3D" parent="HealthPacks" unique_id=1703463747]
+[node name="HealthPack5" type="Marker3D" parent="HealthPacks" unique_id=815864798]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 20.6, 3.62, 16.1)
 
-[node name="HealthPack6" type="Marker3D" parent="HealthPacks" unique_id=981800291]
+[node name="HealthPack6" type="Marker3D" parent="HealthPacks" unique_id=1179429978]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -17.6, 0.12, 20.7)
 
-[node name="Doors" type="Node3D" parent="." unique_id=1863760983]
+[node name="Doors" type="Node3D" parent="." unique_id=1543183004]
 
-[node name="Door1" type="Marker3D" parent="Doors" unique_id=592262778]
+[node name="Door1" type="Marker3D" parent="Doors" unique_id=864413366]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -42, 0.3, -0.9)
 script = ExtResource("5_pxgdh")
 width = 1.23
@@ -202,7 +202,7 @@ style = 1
 color = Color(0.94509804, 0.9254902, 0.8784314, 1)
 keeps_out = 1
 
-[node name="Door2" type="Marker3D" parent="Doors" unique_id=1823019309]
+[node name="Door2" type="Marker3D" parent="Doors" unique_id=499479912]
 transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -55, 0.3, -0.35)
 script = ExtResource("5_pxgdh")
 width = 1.23
@@ -211,7 +211,7 @@ style = 1
 color = Color(0.94509804, 0.9254902, 0.8784314, 1)
 keeps_out = 1
 
-[node name="Door3" type="Marker3D" parent="Doors" unique_id=1370071480]
+[node name="Door3" type="Marker3D" parent="Doors" unique_id=663012829]
 transform = Transform3D(1, 0, -2.4492937e-16, 0, 1, 0, 2.4492937e-16, 0, 1, -50.2, 0.3, 8)
 script = ExtResource("5_pxgdh")
 width = 1.23
@@ -220,42 +220,42 @@ style = 1
 color = Color(0.94509804, 0.9254902, 0.8784314, 1)
 keeps_out = 1
 
-[node name="Door4" type="Marker3D" parent="Doors" unique_id=472028953]
+[node name="Door4" type="Marker3D" parent="Doors" unique_id=2014220547]
 transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -48.5, 0.3, -6.2)
 script = ExtResource("5_pxgdh")
 width = 1.18
 height = 2.0900000000000003
 color = Color(0.94509804, 0.9254902, 0.8784314, 1)
 
-[node name="Door5" type="Marker3D" parent="Doors" unique_id=1688103455]
+[node name="Door5" type="Marker3D" parent="Doors" unique_id=754022368]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -43, 0.3, -3)
 script = ExtResource("5_pxgdh")
 width = 1.18
 height = 2.0900000000000003
 color = Color(0.94509804, 0.9254902, 0.8784314, 1)
 
-[node name="Door6" type="Marker3D" parent="Doors" unique_id=1227909776]
+[node name="Door6" type="Marker3D" parent="Doors" unique_id=68972433]
 transform = Transform3D(1, 0, -2.4492937e-16, 0, 1, 0, 2.4492937e-16, 0, 1, -49.75, 0.3, -1.2)
 script = ExtResource("5_pxgdh")
 width = 1.18
 height = 2.0900000000000003
 color = Color(0.94509804, 0.9254902, 0.8784314, 1)
 
-[node name="Door7" type="Marker3D" parent="Doors" unique_id=448432523]
+[node name="Door7" type="Marker3D" parent="Doors" unique_id=596343043]
 transform = Transform3D(1, 0, -2.4492937e-16, 0, 1, 0, 2.4492937e-16, 0, 1, -53.1, 0.3, -1.2)
 script = ExtResource("5_pxgdh")
 width = 1.18
 height = 2.0900000000000003
 color = Color(0.94509804, 0.9254902, 0.8784314, 1)
 
-[node name="Door8" type="Marker3D" parent="Doors" unique_id=795791437]
+[node name="Door8" type="Marker3D" parent="Doors" unique_id=408483527]
 transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -51.2, 0.3, -6.2)
 script = ExtResource("5_pxgdh")
 width = 1.18
 height = 2.0900000000000003
 color = Color(0.94509804, 0.9254902, 0.8784314, 1)
 
-[node name="Door9" type="Marker3D" parent="Doors" unique_id=972593799]
+[node name="Door9" type="Marker3D" parent="Doors" unique_id=615861126]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -42, 3.35, -0.62)
 script = ExtResource("5_pxgdh")
 width = 1.23
@@ -264,42 +264,42 @@ style = 1
 color = Color(0.94509804, 0.9254902, 0.8784314, 1)
 keeps_out = 1
 
-[node name="Door10" type="Marker3D" parent="Doors" unique_id=544994929]
+[node name="Door10" type="Marker3D" parent="Doors" unique_id=820221980]
 transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -48.4, 3.35, 1.05)
 script = ExtResource("5_pxgdh")
 width = 1.13
 height = 2.0900000000000003
 color = Color(0.94509804, 0.9254902, 0.8784314, 1)
 
-[node name="Door11" type="Marker3D" parent="Doors" unique_id=2012409131]
+[node name="Door11" type="Marker3D" parent="Doors" unique_id=925945600]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -44, 3.35, 3.9)
 script = ExtResource("5_pxgdh")
 width = 1.18
 height = 2.0900000000000003
 color = Color(0.94509804, 0.9254902, 0.8784314, 1)
 
-[node name="Door12" type="Marker3D" parent="Doors" unique_id=1163770761]
+[node name="Door12" type="Marker3D" parent="Doors" unique_id=1735895878]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -49.15, 3.35, 3.9)
 script = ExtResource("5_pxgdh")
 width = 1.08
 height = 2.0900000000000003
 color = Color(0.94509804, 0.9254902, 0.8784314, 1)
 
-[node name="Door13" type="Marker3D" parent="Doors" unique_id=1949377098]
+[node name="Door13" type="Marker3D" parent="Doors" unique_id=5479403]
 transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -49.9, 3.35, 2.15)
 script = ExtResource("5_pxgdh")
 width = 1.18
 height = 2.0900000000000003
 color = Color(0.94509804, 0.9254902, 0.8784314, 1)
 
-[node name="Door14" type="Marker3D" parent="Doors" unique_id=975712614]
+[node name="Door14" type="Marker3D" parent="Doors" unique_id=281559599]
 transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -49.9, 3.35, -1.2)
 script = ExtResource("5_pxgdh")
 width = 1.18
 height = 2.0900000000000003
 color = Color(0.94509804, 0.9254902, 0.8784314, 1)
 
-[node name="Door15" type="Marker3D" parent="Doors" unique_id=271372879]
+[node name="Door15" type="Marker3D" parent="Doors" unique_id=616343395]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -43, 0.3, 18.05)
 script = ExtResource("5_pxgdh")
 width = 1.23
@@ -308,7 +308,7 @@ style = 1
 color = Color(0.9372549, 0.90588236, 0.84705883, 1)
 keeps_out = 1
 
-[node name="Door16" type="Marker3D" parent="Doors" unique_id=835138273]
+[node name="Door16" type="Marker3D" parent="Doors" unique_id=583049586]
 transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -53, 0.3, 20.75)
 script = ExtResource("5_pxgdh")
 width = 1.23
@@ -317,7 +317,7 @@ style = 1
 color = Color(0.9372549, 0.90588236, 0.84705883, 1)
 keeps_out = 1
 
-[node name="Door17" type="Marker3D" parent="Doors" unique_id=1416876887]
+[node name="Door17" type="Marker3D" parent="Doors" unique_id=1562332462]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -50, 0.3, 14.9)
 script = ExtResource("5_pxgdh")
 width = 1.23
@@ -326,28 +326,28 @@ style = 1
 color = Color(0.9372549, 0.90588236, 0.84705883, 1)
 keeps_out = 1
 
-[node name="Door18" type="Marker3D" parent="Doors" unique_id=893024771]
+[node name="Door18" type="Marker3D" parent="Doors" unique_id=928555899]
 transform = Transform3D(1, 0, -2.4492937e-16, 0, 1, 0, 2.4492937e-16, 0, 1, -47.4, 0.3, 21.5)
 script = ExtResource("5_pxgdh")
 width = 1.18
 height = 2.0900000000000003
 color = Color(0.94509804, 0.9254902, 0.8784314, 1)
 
-[node name="Door19" type="Marker3D" parent="Doors" unique_id=1493560437]
+[node name="Door19" type="Marker3D" parent="Doors" unique_id=2014928700]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -51.85, 0.3, 21.5)
 script = ExtResource("5_pxgdh")
 width = 1.18
 height = 2.0900000000000003
 color = Color(0.94509804, 0.9254902, 0.8784314, 1)
 
-[node name="Door20" type="Marker3D" parent="Doors" unique_id=158967983]
+[node name="Door20" type="Marker3D" parent="Doors" unique_id=2127539221]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -49.4, 0.3, 21.5)
 script = ExtResource("5_pxgdh")
 width = 1.13
 height = 2.0900000000000003
 color = Color(0.94509804, 0.9254902, 0.8784314, 1)
 
-[node name="Door21" type="Marker3D" parent="Doors" unique_id=1554245617]
+[node name="Door21" type="Marker3D" parent="Doors" unique_id=188884694]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -43, 0.3, -18.05)
 script = ExtResource("5_pxgdh")
 width = 1.23
@@ -356,7 +356,7 @@ style = 1
 color = Color(0.41568628, 0.27450982, 0.21176471, 1)
 keeps_out = 1
 
-[node name="Door22" type="Marker3D" parent="Doors" unique_id=1754857297]
+[node name="Door22" type="Marker3D" parent="Doors" unique_id=728586573]
 transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -53, 0.3, -20.75)
 script = ExtResource("5_pxgdh")
 width = 1.23
@@ -365,7 +365,7 @@ style = 1
 color = Color(0.41568628, 0.27450982, 0.21176471, 1)
 keeps_out = 1
 
-[node name="Door23" type="Marker3D" parent="Doors" unique_id=729237662]
+[node name="Door23" type="Marker3D" parent="Doors" unique_id=2132155269]
 transform = Transform3D(1, 0, -2.4492937e-16, 0, 1, 0, 2.4492937e-16, 0, 1, -50, 0.3, -14.9)
 script = ExtResource("5_pxgdh")
 width = 1.23
@@ -374,28 +374,28 @@ style = 1
 color = Color(0.41568628, 0.27450982, 0.21176471, 1)
 keeps_out = 1
 
-[node name="Door24" type="Marker3D" parent="Doors" unique_id=236937177]
+[node name="Door24" type="Marker3D" parent="Doors" unique_id=47544711]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -47.4, 0.3, -21.5)
 script = ExtResource("5_pxgdh")
 width = 1.18
 height = 2.0900000000000003
 color = Color(0.94509804, 0.9254902, 0.8784314, 1)
 
-[node name="Door25" type="Marker3D" parent="Doors" unique_id=2085744760]
+[node name="Door25" type="Marker3D" parent="Doors" unique_id=1405087617]
 transform = Transform3D(1, 0, -2.4492937e-16, 0, 1, 0, 2.4492937e-16, 0, 1, -49.4, 0.3, -21.5)
 script = ExtResource("5_pxgdh")
 width = 1.13
 height = 2.0900000000000003
 color = Color(0.94509804, 0.9254902, 0.8784314, 1)
 
-[node name="Door26" type="Marker3D" parent="Doors" unique_id=1613623933]
+[node name="Door26" type="Marker3D" parent="Doors" unique_id=766900145]
 transform = Transform3D(1, 0, -2.4492937e-16, 0, 1, 0, 2.4492937e-16, 0, 1, -51.85, 0.3, -21.5)
 script = ExtResource("5_pxgdh")
 width = 1.18
 height = 2.0900000000000003
 color = Color(0.94509804, 0.9254902, 0.8784314, 1)
 
-[node name="Door27" type="Marker3D" parent="Doors" unique_id=1519503794]
+[node name="Door27" type="Marker3D" parent="Doors" unique_id=213669723]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.6, 0.12, -7.5)
 script = ExtResource("5_pxgdh")
 width = 1.88
@@ -404,7 +404,7 @@ style = 2
 double = true
 color = Color(0.76862746, 0.7882353, 0.8, 1)
 
-[node name="Door28" type="Marker3D" parent="Doors" unique_id=1796994475]
+[node name="Door28" type="Marker3D" parent="Doors" unique_id=170957736]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 10, 0.12, -11.9)
 script = ExtResource("5_pxgdh")
 width = 1.23
@@ -412,7 +412,7 @@ height = 2.14
 style = 1
 color = Color(0.70980394, 0.20392157, 0.16862746, 1)
 
-[node name="Door29" type="Marker3D" parent="Doors" unique_id=1552329654]
+[node name="Door29" type="Marker3D" parent="Doors" unique_id=1018255979]
 transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -12, 0.12, -19.7)
 script = ExtResource("5_pxgdh")
 width = 1.23
@@ -420,7 +420,7 @@ height = 2.14
 style = 4
 color = Color(0.47843137, 0.5019608, 0.52156866, 1)
 
-[node name="Door30" type="Marker3D" parent="Doors" unique_id=28889553]
+[node name="Door30" type="Marker3D" parent="Doors" unique_id=5768375]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 5, 0.12, -23)
 script = ExtResource("5_pxgdh")
 width = 1.23
@@ -428,7 +428,7 @@ height = 2.14
 style = 4
 color = Color(0.47843137, 0.5019608, 0.52156866, 1)
 
-[node name="Door31" type="Marker3D" parent="Doors" unique_id=789147256]
+[node name="Door31" type="Marker3D" parent="Doors" unique_id=1550971407]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -10.4, 0.12, -16.7)
 script = ExtResource("5_pxgdh")
 width = 1.23
@@ -436,7 +436,7 @@ height = 2.14
 style = 3
 color = Color(0.7882353, 0.8039216, 0.8156863, 1)
 
-[node name="Door32" type="Marker3D" parent="Doors" unique_id=68488886]
+[node name="Door32" type="Marker3D" parent="Doors" unique_id=903343004]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 2.6, 0.12, -16.7)
 script = ExtResource("5_pxgdh")
 width = 1.23
@@ -444,7 +444,7 @@ height = 2.14
 style = 3
 color = Color(0.7882353, 0.8039216, 0.8156863, 1)
 
-[node name="Door33" type="Marker3D" parent="Doors" unique_id=931087209]
+[node name="Door33" type="Marker3D" parent="Doors" unique_id=430127992]
 transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 4, 0.12, -20.7)
 script = ExtResource("5_pxgdh")
 width = 1.23
@@ -452,14 +452,14 @@ height = 2.14
 style = 3
 color = Color(0.7882353, 0.8039216, 0.8156863, 1)
 
-[node name="Door34" type="Marker3D" parent="Doors" unique_id=1765223597]
+[node name="Door34" type="Marker3D" parent="Doors" unique_id=1402276660]
 transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 6, 0.12, -19.3)
 script = ExtResource("5_pxgdh")
 width = 1.18
 height = 2.0900000000000003
 color = Color(0.4862745, 0.2901961, 0.20784314, 1)
 
-[node name="Door35" type="Marker3D" parent="Doors" unique_id=1135986697]
+[node name="Door35" type="Marker3D" parent="Doors" unique_id=1778349668]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -18.4, 0.12, -7.5)
 script = ExtResource("5_pxgdh")
 width = 1.33
@@ -467,7 +467,7 @@ height = 2.14
 style = 2
 color = Color(0.24705882, 0.18431373, 0.2901961, 1)
 
-[node name="Door36" type="Marker3D" parent="Doors" unique_id=1826491173]
+[node name="Door36" type="Marker3D" parent="Doors" unique_id=692685780]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -24.6, 0.12, -23)
 script = ExtResource("5_pxgdh")
 width = 1.23
@@ -475,7 +475,7 @@ height = 2.14
 style = 4
 color = Color(0.41960785, 0.43529412, 0.4509804, 1)
 
-[node name="Door37" type="Marker3D" parent="Doors" unique_id=585472553]
+[node name="Door37" type="Marker3D" parent="Doors" unique_id=209613066]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -26.4, 3.62, -23)
 script = ExtResource("5_pxgdh")
 width = 1.18
@@ -484,7 +484,7 @@ style = 4
 hinge_right = true
 color = Color(0.41960785, 0.43529412, 0.4509804, 1)
 
-[node name="Door38" type="Marker3D" parent="Doors" unique_id=78381374]
+[node name="Door38" type="Marker3D" parent="Doors" unique_id=2146495383]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 23, 0.12, -7.5)
 script = ExtResource("5_pxgdh")
 width = 1.33
@@ -492,7 +492,7 @@ height = 2.14
 style = 2
 color = Color(0.76862746, 0.7882353, 0.8, 1)
 
-[node name="Door39" type="Marker3D" parent="Doors" unique_id=2053185593]
+[node name="Door39" type="Marker3D" parent="Doors" unique_id=418536484]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 28, 0.12, -15.5)
 script = ExtResource("5_pxgdh")
 width = 1.23
@@ -500,7 +500,7 @@ height = 2.14
 style = 1
 color = Color(0.16862746, 0.54901963, 0.6392157, 1)
 
-[node name="Door40" type="Marker3D" parent="Doors" unique_id=2055418587]
+[node name="Door40" type="Marker3D" parent="Doors" unique_id=2118220796]
 transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 14, 0.12, -20.7)
 script = ExtResource("5_pxgdh")
 width = 1.23
@@ -508,7 +508,7 @@ height = 2.14
 style = 4
 color = Color(0.47843137, 0.5019608, 0.52156866, 1)
 
-[node name="Door41" type="Marker3D" parent="Doors" unique_id=67723572]
+[node name="Door41" type="Marker3D" parent="Doors" unique_id=473184658]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 25, 0.12, -23)
 script = ExtResource("5_pxgdh")
 width = 1.23
@@ -516,21 +516,21 @@ height = 2.14
 style = 4
 color = Color(0.47843137, 0.5019608, 0.52156866, 1)
 
-[node name="Door42" type="Marker3D" parent="Doors" unique_id=1169516149]
+[node name="Door42" type="Marker3D" parent="Doors" unique_id=419374354]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 16.4, 0.12, -18.5)
 script = ExtResource("5_pxgdh")
 width = 1.23
 height = 2.0900000000000003
 color = Color(0.37254903, 0.6392157, 0.6784314, 1)
 
-[node name="Door43" type="Marker3D" parent="Doors" unique_id=1277965315]
+[node name="Door43" type="Marker3D" parent="Doors" unique_id=646047434]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 25.6, 0.12, -18.5)
 script = ExtResource("5_pxgdh")
 width = 1.23
 height = 2.0900000000000003
 color = Color(0.37254903, 0.6392157, 0.6784314, 1)
 
-[node name="Door44" type="Marker3D" parent="Doors" unique_id=159721643]
+[node name="Door44" type="Marker3D" parent="Doors" unique_id=1670615949]
 transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 42, 0.3, 0.9)
 script = ExtResource("5_pxgdh")
 width = 1.23
@@ -539,7 +539,7 @@ style = 1
 color = Color(0.94509804, 0.9254902, 0.8784314, 1)
 keeps_out = 0
 
-[node name="Door45" type="Marker3D" parent="Doors" unique_id=1192772239]
+[node name="Door45" type="Marker3D" parent="Doors" unique_id=2068443358]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 55, 0.3, 0.35)
 script = ExtResource("5_pxgdh")
 width = 1.23
@@ -548,7 +548,7 @@ style = 1
 color = Color(0.94509804, 0.9254902, 0.8784314, 1)
 keeps_out = 0
 
-[node name="Door46" type="Marker3D" parent="Doors" unique_id=1313312268]
+[node name="Door46" type="Marker3D" parent="Doors" unique_id=211283205]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 50.2, 0.3, -8)
 script = ExtResource("5_pxgdh")
 width = 1.23
@@ -557,42 +557,42 @@ style = 1
 color = Color(0.94509804, 0.9254902, 0.8784314, 1)
 keeps_out = 0
 
-[node name="Door47" type="Marker3D" parent="Doors" unique_id=35367480]
+[node name="Door47" type="Marker3D" parent="Doors" unique_id=834667523]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 48.5, 0.3, 6.2)
 script = ExtResource("5_pxgdh")
 width = 1.18
 height = 2.0900000000000003
 color = Color(0.94509804, 0.9254902, 0.8784314, 1)
 
-[node name="Door48" type="Marker3D" parent="Doors" unique_id=1916645541]
+[node name="Door48" type="Marker3D" parent="Doors" unique_id=781755299]
 transform = Transform3D(1, 0, -2.4492937e-16, 0, 1, 0, 2.4492937e-16, 0, 1, 43, 0.3, 3)
 script = ExtResource("5_pxgdh")
 width = 1.18
 height = 2.0900000000000003
 color = Color(0.94509804, 0.9254902, 0.8784314, 1)
 
-[node name="Door49" type="Marker3D" parent="Doors" unique_id=506514046]
+[node name="Door49" type="Marker3D" parent="Doors" unique_id=391239867]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 49.75, 0.3, 1.2)
 script = ExtResource("5_pxgdh")
 width = 1.18
 height = 2.0900000000000003
 color = Color(0.94509804, 0.9254902, 0.8784314, 1)
 
-[node name="Door50" type="Marker3D" parent="Doors" unique_id=1647465812]
+[node name="Door50" type="Marker3D" parent="Doors" unique_id=344246825]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 53.1, 0.3, 1.2)
 script = ExtResource("5_pxgdh")
 width = 1.18
 height = 2.0900000000000003
 color = Color(0.94509804, 0.9254902, 0.8784314, 1)
 
-[node name="Door51" type="Marker3D" parent="Doors" unique_id=1744392960]
+[node name="Door51" type="Marker3D" parent="Doors" unique_id=214576136]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 51.2, 0.3, 6.2)
 script = ExtResource("5_pxgdh")
 width = 1.18
 height = 2.0900000000000003
 color = Color(0.94509804, 0.9254902, 0.8784314, 1)
 
-[node name="Door52" type="Marker3D" parent="Doors" unique_id=270627124]
+[node name="Door52" type="Marker3D" parent="Doors" unique_id=1178659476]
 transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 42, 3.35, 0.62)
 script = ExtResource("5_pxgdh")
 width = 1.23
@@ -601,42 +601,42 @@ style = 1
 color = Color(0.94509804, 0.9254902, 0.8784314, 1)
 keeps_out = 0
 
-[node name="Door53" type="Marker3D" parent="Doors" unique_id=1609849333]
+[node name="Door53" type="Marker3D" parent="Doors" unique_id=872209250]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 48.4, 3.35, -1.05)
 script = ExtResource("5_pxgdh")
 width = 1.13
 height = 2.0900000000000003
 color = Color(0.94509804, 0.9254902, 0.8784314, 1)
 
-[node name="Door54" type="Marker3D" parent="Doors" unique_id=369516315]
+[node name="Door54" type="Marker3D" parent="Doors" unique_id=1400141080]
 transform = Transform3D(1, 0, -2.4492937e-16, 0, 1, 0, 2.4492937e-16, 0, 1, 44, 3.35, -3.9)
 script = ExtResource("5_pxgdh")
 width = 1.18
 height = 2.0900000000000003
 color = Color(0.94509804, 0.9254902, 0.8784314, 1)
 
-[node name="Door55" type="Marker3D" parent="Doors" unique_id=708193995]
+[node name="Door55" type="Marker3D" parent="Doors" unique_id=1607619418]
 transform = Transform3D(1, 0, -2.4492937e-16, 0, 1, 0, 2.4492937e-16, 0, 1, 49.15, 3.35, -3.9)
 script = ExtResource("5_pxgdh")
 width = 1.08
 height = 2.0900000000000003
 color = Color(0.94509804, 0.9254902, 0.8784314, 1)
 
-[node name="Door56" type="Marker3D" parent="Doors" unique_id=1781740030]
+[node name="Door56" type="Marker3D" parent="Doors" unique_id=218939044]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 49.9, 3.35, -2.15)
 script = ExtResource("5_pxgdh")
 width = 1.18
 height = 2.0900000000000003
 color = Color(0.94509804, 0.9254902, 0.8784314, 1)
 
-[node name="Door57" type="Marker3D" parent="Doors" unique_id=160211124]
+[node name="Door57" type="Marker3D" parent="Doors" unique_id=2019354770]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 49.9, 3.35, 1.2)
 script = ExtResource("5_pxgdh")
 width = 1.18
 height = 2.0900000000000003
 color = Color(0.94509804, 0.9254902, 0.8784314, 1)
 
-[node name="Door58" type="Marker3D" parent="Doors" unique_id=439956640]
+[node name="Door58" type="Marker3D" parent="Doors" unique_id=1956963419]
 transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 43, 0.3, -18.05)
 script = ExtResource("5_pxgdh")
 width = 1.23
@@ -645,7 +645,7 @@ style = 1
 color = Color(0.9137255, 0.8862745, 0.83137256, 1)
 keeps_out = 0
 
-[node name="Door59" type="Marker3D" parent="Doors" unique_id=378332870]
+[node name="Door59" type="Marker3D" parent="Doors" unique_id=1281760827]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 53, 0.3, -20.75)
 script = ExtResource("5_pxgdh")
 width = 1.23
@@ -654,7 +654,7 @@ style = 1
 color = Color(0.9137255, 0.8862745, 0.83137256, 1)
 keeps_out = 0
 
-[node name="Door60" type="Marker3D" parent="Doors" unique_id=509462850]
+[node name="Door60" type="Marker3D" parent="Doors" unique_id=1594753543]
 transform = Transform3D(1, 0, -2.4492937e-16, 0, 1, 0, 2.4492937e-16, 0, 1, 50, 0.3, -14.9)
 script = ExtResource("5_pxgdh")
 width = 1.23
@@ -663,28 +663,28 @@ style = 1
 color = Color(0.9137255, 0.8862745, 0.83137256, 1)
 keeps_out = 0
 
-[node name="Door61" type="Marker3D" parent="Doors" unique_id=1481019264]
+[node name="Door61" type="Marker3D" parent="Doors" unique_id=718737811]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 47.4, 0.3, -21.5)
 script = ExtResource("5_pxgdh")
 width = 1.18
 height = 2.0900000000000003
 color = Color(0.94509804, 0.9254902, 0.8784314, 1)
 
-[node name="Door62" type="Marker3D" parent="Doors" unique_id=1901961570]
+[node name="Door62" type="Marker3D" parent="Doors" unique_id=1261118475]
 transform = Transform3D(1, 0, -2.4492937e-16, 0, 1, 0, 2.4492937e-16, 0, 1, 51.85, 0.3, -21.5)
 script = ExtResource("5_pxgdh")
 width = 1.18
 height = 2.0900000000000003
 color = Color(0.94509804, 0.9254902, 0.8784314, 1)
 
-[node name="Door63" type="Marker3D" parent="Doors" unique_id=1641223889]
+[node name="Door63" type="Marker3D" parent="Doors" unique_id=1012887979]
 transform = Transform3D(1, 0, -2.4492937e-16, 0, 1, 0, 2.4492937e-16, 0, 1, 49.4, 0.3, -21.5)
 script = ExtResource("5_pxgdh")
 width = 1.13
 height = 2.0900000000000003
 color = Color(0.94509804, 0.9254902, 0.8784314, 1)
 
-[node name="Door64" type="Marker3D" parent="Doors" unique_id=1692047520]
+[node name="Door64" type="Marker3D" parent="Doors" unique_id=1947545821]
 transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 43, 0.3, 18.05)
 script = ExtResource("5_pxgdh")
 width = 1.23
@@ -693,7 +693,7 @@ style = 1
 color = Color(0.33333334, 0.3764706, 0.41568628, 1)
 keeps_out = 0
 
-[node name="Door65" type="Marker3D" parent="Doors" unique_id=982947438]
+[node name="Door65" type="Marker3D" parent="Doors" unique_id=824057349]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 53, 0.3, 20.75)
 script = ExtResource("5_pxgdh")
 width = 1.23
@@ -702,7 +702,7 @@ style = 1
 color = Color(0.33333334, 0.3764706, 0.41568628, 1)
 keeps_out = 0
 
-[node name="Door66" type="Marker3D" parent="Doors" unique_id=1245419275]
+[node name="Door66" type="Marker3D" parent="Doors" unique_id=2097552792]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 50, 0.3, 14.9)
 script = ExtResource("5_pxgdh")
 width = 1.23
@@ -711,28 +711,28 @@ style = 1
 color = Color(0.33333334, 0.3764706, 0.41568628, 1)
 keeps_out = 0
 
-[node name="Door67" type="Marker3D" parent="Doors" unique_id=198329030]
+[node name="Door67" type="Marker3D" parent="Doors" unique_id=312776476]
 transform = Transform3D(1, 0, -2.4492937e-16, 0, 1, 0, 2.4492937e-16, 0, 1, 47.4, 0.3, 21.5)
 script = ExtResource("5_pxgdh")
 width = 1.18
 height = 2.0900000000000003
 color = Color(0.94509804, 0.9254902, 0.8784314, 1)
 
-[node name="Door68" type="Marker3D" parent="Doors" unique_id=268355179]
+[node name="Door68" type="Marker3D" parent="Doors" unique_id=1650048039]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 49.4, 0.3, 21.5)
 script = ExtResource("5_pxgdh")
 width = 1.13
 height = 2.0900000000000003
 color = Color(0.94509804, 0.9254902, 0.8784314, 1)
 
-[node name="Door69" type="Marker3D" parent="Doors" unique_id=1576086975]
+[node name="Door69" type="Marker3D" parent="Doors" unique_id=402565502]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 51.85, 0.3, 21.5)
 script = ExtResource("5_pxgdh")
 width = 1.18
 height = 2.0900000000000003
 color = Color(0.94509804, 0.9254902, 0.8784314, 1)
 
-[node name="Door70" type="Marker3D" parent="Doors" unique_id=68960574]
+[node name="Door70" type="Marker3D" parent="Doors" unique_id=1583966434]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 4.6, 0.12, 7.5)
 script = ExtResource("5_pxgdh")
 width = 1.88
@@ -741,7 +741,7 @@ style = 2
 double = true
 color = Color(0.24705882, 0.3529412, 0.2901961, 1)
 
-[node name="Door71" type="Marker3D" parent="Doors" unique_id=2000348225]
+[node name="Door71" type="Marker3D" parent="Doors" unique_id=1716799811]
 transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -10, 0.12, 11.9)
 script = ExtResource("5_pxgdh")
 width = 1.23
@@ -749,7 +749,7 @@ height = 2.14
 style = 1
 color = Color(0.18431373, 0.49019608, 0.2901961, 1)
 
-[node name="Door72" type="Marker3D" parent="Doors" unique_id=926845656]
+[node name="Door72" type="Marker3D" parent="Doors" unique_id=1108848201]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 12, 0.12, 20.4)
 script = ExtResource("5_pxgdh")
 width = 1.23
@@ -757,7 +757,7 @@ height = 2.14
 style = 4
 color = Color(0.47843137, 0.5019608, 0.52156866, 1)
 
-[node name="Door73" type="Marker3D" parent="Doors" unique_id=278449324]
+[node name="Door73" type="Marker3D" parent="Doors" unique_id=251601807]
 transform = Transform3D(1, 0, -2.4492937e-16, 0, 1, 0, 2.4492937e-16, 0, 1, -5, 0.12, 23)
 script = ExtResource("5_pxgdh")
 width = 1.23
@@ -765,7 +765,7 @@ height = 2.14
 style = 4
 color = Color(0.47843137, 0.5019608, 0.52156866, 1)
 
-[node name="Door74" type="Marker3D" parent="Doors" unique_id=1954312777]
+[node name="Door74" type="Marker3D" parent="Doors" unique_id=92319725]
 transform = Transform3D(1, 0, -2.4492937e-16, 0, 1, 0, 2.4492937e-16, 0, 1, 10, 0.12, 19)
 script = ExtResource("5_pxgdh")
 width = 1.68
@@ -774,7 +774,7 @@ style = 3
 double = true
 color = Color(0.7882353, 0.8039216, 0.8156863, 1)
 
-[node name="Door75" type="Marker3D" parent="Doors" unique_id=1933889270]
+[node name="Door75" type="Marker3D" parent="Doors" unique_id=1210992870]
 transform = Transform3D(1, 0, -2.4492937e-16, 0, 1, 0, 2.4492937e-16, 0, 1, -4.9, 0.12, 19)
 script = ExtResource("5_pxgdh")
 width = 1.23
@@ -782,7 +782,7 @@ height = 2.14
 style = 3
 color = Color(0.7882353, 0.8039216, 0.8156863, 1)
 
-[node name="Door76" type="Marker3D" parent="Doors" unique_id=2059032577]
+[node name="Door76" type="Marker3D" parent="Doors" unique_id=1315964927]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 18.4, 0.12, 7.5)
 script = ExtResource("5_pxgdh")
 width = 1.33
@@ -790,7 +790,7 @@ height = 2.14
 style = 2
 color = Color(0.13725491, 0.15686275, 0.17254902, 1)
 
-[node name="Door77" type="Marker3D" parent="Doors" unique_id=1968095808]
+[node name="Door77" type="Marker3D" parent="Doors" unique_id=1814395482]
 transform = Transform3D(1, 0, -2.4492937e-16, 0, 1, 0, 2.4492937e-16, 0, 1, 24.6, 0.12, 23)
 script = ExtResource("5_pxgdh")
 width = 1.23
@@ -798,7 +798,7 @@ height = 2.14
 style = 4
 color = Color(0.41960785, 0.43529412, 0.4509804, 1)
 
-[node name="Door78" type="Marker3D" parent="Doors" unique_id=1220713791]
+[node name="Door78" type="Marker3D" parent="Doors" unique_id=1614215034]
 transform = Transform3D(1, 0, -2.4492937e-16, 0, 1, 0, 2.4492937e-16, 0, 1, 26.4, 3.62, 23)
 script = ExtResource("5_pxgdh")
 width = 1.18
@@ -807,7 +807,7 @@ style = 4
 hinge_right = true
 color = Color(0.41960785, 0.43529412, 0.4509804, 1)
 
-[node name="Door79" type="Marker3D" parent="Doors" unique_id=1187321796]
+[node name="Door79" type="Marker3D" parent="Doors" unique_id=1286889913]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -23, 0.12, 7.5)
 script = ExtResource("5_pxgdh")
 width = 1.33
@@ -815,7 +815,7 @@ height = 2.14
 style = 2
 color = Color(0.18431373, 0.22745098, 0.21176471, 1)
 
-[node name="Door80" type="Marker3D" parent="Doors" unique_id=1667371752]
+[node name="Door80" type="Marker3D" parent="Doors" unique_id=1886138241]
 transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -28, 0.12, 15.5)
 script = ExtResource("5_pxgdh")
 width = 1.23
@@ -823,7 +823,7 @@ height = 2.14
 style = 1
 color = Color(0.18431373, 0.22745098, 0.21176471, 1)
 
-[node name="Door81" type="Marker3D" parent="Doors" unique_id=491752161]
+[node name="Door81" type="Marker3D" parent="Doors" unique_id=1135029488]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -14, 0.12, 20.7)
 script = ExtResource("5_pxgdh")
 width = 1.23
@@ -831,7 +831,7 @@ height = 2.14
 style = 4
 color = Color(0.47843137, 0.5019608, 0.52156866, 1)
 
-[node name="Door82" type="Marker3D" parent="Doors" unique_id=299726644]
+[node name="Door82" type="Marker3D" parent="Doors" unique_id=1033886422]
 transform = Transform3D(1, 0, -2.4492937e-16, 0, 1, 0, 2.4492937e-16, 0, 1, -25, 0.12, 23)
 script = ExtResource("5_pxgdh")
 width = 1.23
@@ -839,14 +839,14 @@ height = 2.14
 style = 4
 color = Color(0.47843137, 0.5019608, 0.52156866, 1)
 
-[node name="Door83" type="Marker3D" parent="Doors" unique_id=1582767349]
+[node name="Door83" type="Marker3D" parent="Doors" unique_id=442689934]
 transform = Transform3D(1, 0, -2.4492937e-16, 0, 1, 0, 2.4492937e-16, 0, 1, -16.4, 0.12, 18.5)
 script = ExtResource("5_pxgdh")
 width = 1.23
 height = 2.0900000000000003
 color = Color(0.41960785, 0.2901961, 0.20784314, 1)
 
-[node name="Door84" type="Marker3D" parent="Doors" unique_id=1416307974]
+[node name="Door84" type="Marker3D" parent="Doors" unique_id=1905622600]
 transform = Transform3D(1, 0, -2.4492937e-16, 0, 1, 0, 2.4492937e-16, 0, 1, -25.6, 0.12, 18.5)
 script = ExtResource("5_pxgdh")
 width = 1.23

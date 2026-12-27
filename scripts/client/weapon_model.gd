@@ -32,6 +32,7 @@ const DRUM_WIDE := 0.0128
 const RIM := {"double": 0.0022, "launcher": 0.0042, "revolver": 0.0016} ## this much of a round stays outside
 const LONG := {"double": 0.075, "launcher": 0.112, "revolver": 0.050} ## this far behind the hole a round is lined up
 const SHY := {"double": 0.024, "launcher": 0.030, "revolver": 0.018} ## the hand stops this far from the hole
+static var DRUM_ROLL := 0.3 ## how far that hand is turned around the round
 const LOAD_AT := 2.1 ## where on the drum the next round goes in (an angle, 0 = right, up from there)
 enum {EMPTY, FULL, CASE}
 const NO_SHELLS: Array[String] = ["double", "launcher", "revolver", "bat"] ## nothing flies out when they shoot
@@ -309,6 +310,7 @@ func sync(loaded: int) -> void:
 		have += 1
 	if _open <= 0.0 and _drum != null:
 		_drum_goal = -_top * TAU / DRUM_HOLES
+		_show([])
 
 
 func _first_free() -> int:
@@ -418,7 +420,7 @@ func _show(free: Array[int]) -> void:
 		if spot >= 0 and spot < _done:
 			what = FULL
 		var m := _in[i]
-		m.visible = _open > 0.0 and what != EMPTY and not _hot
+		m.visible = (_open > 0.0 or _drum != null) and what != EMPTY and not _hot # a closed revolver still shows its brass
 		m.mesh = _case_mesh if what == CASE else _round_mesh
 		var home: Vector3 = _on_drum(i, 0.0) if _drum != null else (HOLES[model][i] as Vector3) - tilt.position
 		m.position = home + Vector3(0.0, 0.0, float(RIM[model]) + (_slid if what == CASE else 0.0))
@@ -430,7 +432,8 @@ func _load_hand(data: PersonData, busy: float, g: Grab) -> Grab:
 	if _drum == null: # that hand moves the barrels
 		on = Transform3D(tilt.basis, tilt.position - tilt.basis * tilt.position) * g.at
 	var out := tilt.basis * Vector3.BACK
-	var now := Transform3D(tilt.basis * POINTS, _hole(_next) + out * (float(RIM[model]) + _off) + pocket * _away)
+	# The drum rolls to the side, but the hand with a round comes up from below.
+	var now := Transform3D((tilt.basis if _drum == null else Basis(Vector3.BACK, DRUM_ROLL)) * POINTS, _hole(_next) + out * (float(RIM[model]) + _off) + pocket * _away)
 	var rest := Transform3D(POINTS, Vector3(0.0, -0.0125, -0.045)) # that's how the hold was made
 	g.to = model + "_round/l"
 	g.part = _hand * busy

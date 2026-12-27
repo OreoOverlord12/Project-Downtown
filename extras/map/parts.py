@@ -1,6 +1,6 @@
 """Walls with openings, windows, shopfronts, stairs, roofs. Used by every building."""
 from kit import *
-CLIP=4
+CLIP=4; BUSH=128   # 128 is a soft spot: the inside of a bush
 def around(x0,x1,H,holes):
     """cuts a wall with holes (left, bottom, right, top) into as few solid boxes as possible; holes may sit above each other"""
     xs=sorted({x0,x1,*[min(max(q,x0),x1) for r in holes for q in (r[0],r[2])]}); out=[]; live={}

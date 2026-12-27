@@ -79,6 +79,7 @@ var ray_part := 0 ## which box of that body
 
 var doors: Array[Door] = []
 var panes: Array[Pane] = []
+var bushes: Array[Transform3D] = [] ## see GameMap.get_bushes, turned around: from the world into the box
 var _holes: Array[Pane] = [] ## broken windows big enough to get through
 var _door_of: Dictionary[RID, int] = {}
 var _pane_of: Dictionary[RID, int] = {}
@@ -182,6 +183,14 @@ func ray_sight(from: Vector3, to: Vector3, tick: float) -> bool:
 	_ray.collision_mask = GameConst.LAYER_WORLD | GameConst.LAYER_DOOR
 	_ray.exclude = _open_doors(tick)
 	return _cast(from, to)
+
+
+func in_bush(p: Vector3) -> bool:
+	for b in bushes:
+		var q := b * p
+		if absf(q.x) < 1.0 and absf(q.y) < 1.0 and absf(q.z) < 1.0:
+			return true
+	return false
 
 
 ## A bullet from someone standing in a doorway: doors don't matter.

@@ -31,7 +31,7 @@ static func step(s: PlayerState, c: PlayerCmd, d: ClassDef, w: SimWorld, _tick: 
 		elif amount > 0.001:
 			wish /= amount
 		wish = wish.rotated(Vector3.UP, c.yaw())
-	_slide(s, c, pressed, d, m, driving, ev)
+	_slide(s, c, pressed, d, m, wish, driving, ev)
 	_crouch(s, c, w, wish)
 
 	# Sprinting only works forwards, standing up, and not while aiming.
@@ -40,9 +40,10 @@ static func step(s: PlayerState, c: PlayerCmd, d: ClassDef, w: SimWorld, _tick: 
 	s.sprinting = (c.buttons & PlayerCmd.SPRINT) != 0 and c.move_y > 40 and absi(c.move_x) <= c.move_y + 10 \
 		and not aiming and s.crouch == 0 and not driving and not s.charging
 
-	# Letting go of sprint slows down bit by bit, and until that's over, a slide can still begin.
+	# Letting go of sprint slows down bit by bit. A slide can still begin for a while.
 	if s.sprinting:
 		s.taper = GameConst.TAPER_TICKS
+		s.slide_left = GameConst.SLIDE_WINDOW
 	elif s.taper > 0:
 		s.taper = s.taper - 1 if c.move_y > 40 and absi(c.move_x) <= c.move_y + 10 and not aiming and s.crouch == 0 and not driving and not s.charging else 0
 
@@ -140,7 +141,7 @@ static func charge_ahead(s: PlayerState) -> Vector3:
 
 ## Crouching while sprinting, or right after it, starts a slide. So does landing from a jump with
 ## both held down.
-static func _slide(s: PlayerState, c: PlayerCmd, pressed: int, d: ClassDef, m: Mover, driving: bool, ev: SimEvents) -> void:
+static func _slide(s: PlayerState, c: PlayerCmd, pressed: int, d: ClassDef, m: Mover, wish: Vector3, driving: bool, ev: SimEvents) -> void:
 	if s.slide_wait > 0:
 		s.slide_wait -= 1
 	var flat := Vector3(m.vel.x, 0.0, m.vel.z)
@@ -151,14 +152,23 @@ static func _slide(s: PlayerState, c: PlayerCmd, pressed: int, d: ClassDef, m: M
 		if driving or let_go or speed < d.walk_speed * GameConst.CROUCH_SPEED * 0.8:
 			s.slide_t = 0
 		return
-	if not s.slides or s.slide_wait > 0 or driving or s.charging or not m.on_ground or speed < d.sprint_speed * 0.7:
+	var had := s.slide_left
+	s.slide_left = maxi(s.slide_left - 1, 0)
+	if not s.slides or s.slide_wait > 0 or driving or s.charging or not m.on_ground or (c.buttons & PlayerCmd.AIM) or c.move_y < 0:
 		return
 	var both := PlayerCmd.CROUCH | PlayerCmd.SPRINT
-	var landing := s.coyote < GameConst.COYOTE_TICKS and (c.buttons & both) == both and c.move_y > 40
-	if ((s.sprinting or s.taper > 0) and (pressed & PlayerCmd.CROUCH)) or landing:
+	var landing := s.coyote < GameConst.COYOTE_TICKS and (c.buttons & both) == both and c.move_y > 40 and speed > d.sprint_speed * 0.7
+	var still := speed < 1.2 and wish == Vector3.ZERO
+	var in_time := had > (GameConst.SLIDE_WINDOW - GameConst.SLIDE_WINDOW_STILL if still else 0)
+	if (in_time and (pressed & PlayerCmd.CROUCH)) or landing:
+		# The way they're going, or want to go, or else look.
+		if speed < 1.2:
+			flat = wish if wish != Vector3.ZERO else Vector3(-sin(c.yaw()), 0.0, -cos(c.yaw()))
+			speed = maxf(flat.length(), 0.001)
 		s.slide_t = GameConst.SLIDE_TICKS
 		s.slide_wait = GameConst.SLIDE_TICKS + GameConst.SLIDE_PAUSE
 		s.taper = 0
+		s.slide_left = 0
 		m.vel = flat / speed * d.sprint_speed * GameConst.SLIDE_BOOST + Vector3(0.0, m.vel.y, 0.0)
 		ev.slid = true
 

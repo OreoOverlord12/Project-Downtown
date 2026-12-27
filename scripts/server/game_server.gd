@@ -10,6 +10,7 @@ signal log_line(text: String)
 
 const HISTORY := 64 ## ticks of remembered positions, for rewinding shots
 const CAR_HIT_RADIUS := 0.27
+const CAR_BLAST_RADIUS := 3.0 ## how close to it an explosion destroys an RC car
 
 class Options:
 	var port := GameConst.DEFAULT_PORT
@@ -1221,8 +1222,8 @@ func _hit_car(o: Player, by: Player, amount: float, seq: int) -> void:
 		_send_hit(by, 0, 0, Protocol.HIT_CAR | (Protocol.HIT_KILL if gone else 0), RcCar.middle(o.state.car_pos), seq)
 	if gone:
 		# Shooting it sets the bomb off, right where it is.
+		RcCar.stop(o.state, def_of(o)) # first, or two cars would keep setting each other off
 		_car_blast(o, def_of(o), tick, 0)
-		RcCar.stop(o.state, def_of(o))
 
 
 ## The bat hits everybody right in front, and everything made of glass.
@@ -1443,6 +1444,22 @@ func _boom(p: Player, center: Vector3, radius: float, power: float, push: float,
 		if o.protect_until <= tick:
 			o.state.vel += shove
 		_damage(o, roundi(power * strength * (0.5 if o == p else 1.0)), p, cause, feet + Vector3(0.0, 1.0, 0.0), seq, shove, true)
+	_boom_cars(p, center, view, seq)
+
+
+## Every explosion also destroys enemy RC cars close to it, unless there is something solid in between.
+func _boom_cars(p: Player, center: Vector3, view: float, seq: int) -> void:
+	var gone: Array[Player] = []
+	for o: Player in players.values():
+		if o.team == p.team or not o.state.car_on:
+			continue
+		var at := RcCar.middle(o.state.car_pos)
+		if rewind(o, view) and _rewound_car != Vector3.INF:
+			at = RcCar.middle(_rewound_car)
+		if at.distance_to(center) < CAR_BLAST_RADIUS and (not world.ray_sight(center, at, view) or not world.ray_sight(center, at + Vector3(0.0, 0.25, 0.0), view)):
+			gone.append(o)
+	for o in gone: # each of them is a bomb too, so this can go on
+		_hit_car(o, p, 9.0, seq)
 
 
 # --- Everything that gets thrown -------------------------------------------------------

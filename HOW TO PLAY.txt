@@ -94,7 +94,8 @@ VOICE CHAT
 THE CLASSES
   Jim    Assault rifles. RC car: for 10 seconds you drive a little car with a bomb on it. The
          picture gets worse the further away it is: from about 45 meters you can hardly see
-         anything, and from 55 it's only static, but it still drives. One shot blows it up.
+         anything, and from 55 it's only static, but it still drives. One shot or an explosion
+         within 3 meters blows it up. Bushes slow it down.
   Bob    Shotguns. Most health, slow, and the only one who can't slide. Dash: for 1 second he runs
          through people, doors and windows. Whoever he hits gets knocked back, only a third of
          the damage to him gets through, and an empty gun gets one shell. No jumping or shooting
@@ -118,7 +119,7 @@ THE CLASSES
   walks over it. It's gone after 5 seconds.
   A small line below the crosshair tells you when you killed somebody, and when a teammate
   finished somebody you hurt.
-  Sliding: crouch while sprinting, or up to about half a second after letting go of sprint. A
+  Sliding: crouch while sprinting, or up to a second after letting go of sprint. A
   slide starts a bit faster than sprinting and lasts about a second. You can shoot, aim and jump
   out of it.
   Click a class to select it, then press Deploy (or Enter). Below the classes you pick your look:

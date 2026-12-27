@@ -15,6 +15,7 @@ var sprinting := false
 var slides := false ## whether this player can slide at all: some classes and all bots don't
 var slide_t := 0 ## ticks left of a slide
 var slide_wait := 0 ## ticks until the next one can begin
+var slide_left := 0 ## ticks left to begin one after sprinting
 var taper := 0 ## ticks in which the speed of sprinting still fades after letting go of it
 
 var slot := 0 ## 0 = main gun, 1 = second weapon
@@ -66,6 +67,7 @@ func reset(p_pos: Vector3, d: ClassDef, p_team: int) -> void:
 	slides = d.can_slide
 	slide_t = 0
 	slide_wait = 0
+	slide_left = 0
 	taper = 0
 	slot = 0
 	ammo = d.primary.magazine
@@ -110,6 +112,7 @@ func copy_from(o: PlayerState) -> void:
 	slides = o.slides
 	slide_t = o.slide_t
 	slide_wait = o.slide_wait
+	slide_left = o.slide_left
 	taper = o.taper
 	slot = o.slot
 	ammo = o.ammo
@@ -188,6 +191,7 @@ func write(b: StreamPeerBuffer) -> void:
 	b.put_u8(crouch)
 	b.put_u8(slide_t)
 	b.put_u8(slide_wait)
+	b.put_u8(slide_left)
 	b.put_u8(taper)
 	b.put_u8(ammo)
 	b.put_u8(pistol_ammo)
@@ -234,6 +238,7 @@ func read(b: StreamPeerBuffer) -> void:
 	crouch = b.get_u8()
 	slide_t = b.get_u8()
 	slide_wait = b.get_u8()
+	slide_left = b.get_u8()
 	taper = b.get_u8()
 	ammo = b.get_u8()
 	pistol_ammo = b.get_u8()
@@ -262,7 +267,7 @@ func read(b: StreamPeerBuffer) -> void:
 func matches(o: PlayerState) -> bool:
 	return pos.distance_squared_to(o.pos) < 0.0001 \
 		and vel.distance_squared_to(o.vel) < 0.01 \
-		and on_ground == o.on_ground and crouch == o.crouch and sprinting == o.sprinting and slide_t == o.slide_t and slide_wait == o.slide_wait and taper == o.taper \
+		and on_ground == o.on_ground and crouch == o.crouch and sprinting == o.sprinting and slide_t == o.slide_t and slide_wait == o.slide_wait and slide_left == o.slide_left and taper == o.taper \
 		and slot == o.slot and draw_t == o.draw_t \
 		and ammo == o.ammo and pistol_ammo == o.pistol_ammo \
 		and fire_cd == o.fire_cd and pistol_cd == o.pistol_cd and stow_t == o.stow_t and reload_t == o.reload_t and closing == o.closing and pump == o.pump and aim_t == o.aim_t and heat == o.heat \
