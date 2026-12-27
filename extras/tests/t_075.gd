@@ -19,7 +19,7 @@ func go() -> void:
 	sv = GameServer.new(); get_root().add_child(sv); var o := GameServer.Options.new(); o.local_only = true; o.port = 24000 + randi() % 700; o.bots = false; o.score_limit = 0; o.time_limit_minutes = 0; await sv.start(o); sv.set_physics_process(false); for i in 6: await physics_frame
 	step(30); var w := sv.world; print(w.props.size(), " things")
 	ok("every thing has a kind of its own in the list", w.props.all(func(p): return Breakable.KINDS.has(p.def.name)))
-	ok("and something to hit", w.props.all(func(p): return not p.boxes.is_empty() and p.body.is_valid()))
+	ok("and something to hit", w.props.all(func(p): return (not p.boxes.is_empty() and p.body.is_valid()) or (p.def.sheer and p.parts.is_valid() and p.clip.is_valid())))
 	# --- damage adds up
 	var a := bot(1, 0, 0, Vector3(0, 0.2, 0)); var b := bot(2, 1, 0, Vector3(0, 0.2, 3)); var f := some("fence"); var need := ceili(f.def.health / 38.0); var hits := 0
 	while not f.broken and hits < 50: sv.wreck.bullet(f.id, 38.0, Vector3.FORWARD, a if hits % 2 else b); hits += 1
@@ -53,8 +53,8 @@ func go() -> void:
 	var took := Time.get_ticks_usec() - t; ok("twelve explosions in one tick", took < 16000, "%d us, %d things broke" % [took, w.props.filter(func(p): return p.broken).size()])
 	t = Time.get_ticks_usec(); for p in w.props: sv.wreck.hit(p, 1e6, Breakable.Cause.BLAST, Vector3.FORWARD, a)
 	sv.wreck.tell(a); took = Time.get_ticks_usec() - t; ok("everything breaks at once", w.props.all(func(p): return p.broken), "%d us" % took); t = Time.get_ticks_usec(); step(1); await physics_frame; print("       next tick ", Time.get_ticks_usec() - t, " us")
-	var bits := sv.wreck.to_bits(); ok("fits into the note for the next host", bits.size() < 200, "%d bytes" % bits.size()); sv._new_match(); step(1); sv.wreck.from_bits(bits); ok("and comes out the same", w.props.all(func(p): return p.broken)); sv._new_match()
-	var bt := sv._make_baton(); w.set_prop(w.props[5], true); w.set_pane(w.panes[7], true); var raw := sv._make_baton().to_bytes(); var back := Baton.from_bytes(raw); sv._new_match(); sv.wreck.from_bits(back.wreck); ok("through the real message too", w.props[5].broken and w.panes[7].broken and not w.props[6].broken and raw.size() < Baton.LONGEST, "%d bytes" % raw.size()); sv._new_match()
+	var bits := Wear.gone(sv.world); ok("fits into the note for the next host", bits.size() < 200, "%d bytes" % bits.size()); sv._new_match(); step(1); sv.wreck.take_over(bits, PackedInt32Array()); ok("and comes out the same", w.props.all(func(p): return p.broken)); sv._new_match()
+	var bt := sv._make_baton(); w.set_prop(w.props[5], true); w.set_pane(w.panes[7], true); var raw := sv._make_baton().to_bytes(); var back := Baton.from_bytes(raw); sv._new_match(); sv.wreck.take_over(back.wreck, back.hurt); ok("through the real message too", w.props[5].broken and w.panes[7].broken and not w.props[6].broken and raw.size() < Baton.LONGEST, "%d bytes" % raw.size()); sv._new_match()
 	var nx := GameServer.new(); get_root().add_child(nx); var no := GameServer.Options.new(); no.local_only = true; no.port = o.port + 1; no.resume = true; no.bots = false; await nx.start(no); nx.set_physics_process(false); nx._take_baton(back); ok("a new host goes on with the same things broken", nx.world.props[5].broken and nx.world.panes[7].broken and nx.world.props.filter(func(p): return p.broken).size() == 1); nx.stop(); nx.queue_free()
 	# --- through a fence at somebody
 	f = some("fence"); side = f.place.basis.z; a.state.pos = Vector3(f.middle.x, f.place.origin.y + 0.05, f.middle.z) + side * 4.0; b.state.pos = Vector3(f.middle.x, f.place.origin.y + 0.05, f.middle.z) - side * 1.5; step(150); a.class_index = 0; a.kit = sv.defs[0].outfit(0, 0, 0); a.state.reset(a.state.pos, a.kit, 0); a.state.on_ground = true; step(40)

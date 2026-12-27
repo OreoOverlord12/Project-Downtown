@@ -1,6 +1,6 @@
 extends Node
 # The Stats page driven by pretend mouse, wheel, keys and controller. Needs pages in /tmp/bal (new0). Works without a window.
-var main: Node; var fails := 0; const DIR := "user://logbook"
+var main: Node; var fails := 0; var DIR := LogBook.FOLDER
 func ok(what: String, good: bool) -> void:
 	print("  ", "ok   " if good else "FAIL ", what); if not good: fails += 1
 func frames(n: int) -> void: for i in n: await get_tree().process_frame

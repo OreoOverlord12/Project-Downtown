@@ -1,6 +1,7 @@
 extends Node
 # The Weapons page and the Info panels, driven by a pretend mouse, keys and a controller; what gets saved and what others
-# see in a real match with a second player.
+# see in a real match with a second player. Everything is unlocked in here, t_shop.gd is about buying.
+const Lab := preload("res://extras/tests/progress_lab.gd")
 var main: Node; var fails := 0; var other: GameClient
 func ok(what: String, good: bool) -> void:
 	print("  ", "ok   " if good else "FAIL ", what); if not good: fails += 1
@@ -16,8 +17,13 @@ func click(c: Control) -> void:
 	var at := c.get_global_transform_with_canvas() * (c.size * 0.5); var m := InputEventMouseMotion.new(); m.position = at; m.global_position = at; get_viewport().push_input(m, true)
 	for d: bool in [true, false]: var e := InputEventMouseButton.new(); e.position = at; e.global_position = at; e.button_index = MOUSE_BUTTON_LEFT; e.pressed = d; get_viewport().push_input(e, true)
 	await frames(4)
+## What's written on a button. Some have it in a label inside.
+func words(b: Button) -> String:
+	if b.text != "": return b.text
+	for l: Label in b.find_children("*", "Label", true, false): return l.text
+	return ""
 func button(root: Node, text: String) -> Button:
-	for b: Button in root.find_children("*", "Button", true, false): if b.text.begins_with(text) and b.is_visible_in_tree(): return b
+	for b: Button in root.find_children("*", "Button", true, false): if words(b).begins_with(text) and b.is_visible_in_tree(): return b
 	return null
 func hint(root: Node, text: String) -> Button:
 	for b: Button in root.find_children("*", "Button", true, false): if b.tooltip_text == text and b.is_visible_in_tree(): return b
@@ -28,7 +34,7 @@ func saved() -> String: var c := ConfigFile.new(); c.load(Settings.FILE); return
 func outside(root: Control) -> String:
 	var room := get_viewport().get_visible_rect().size; var bad := ""
 	for b: Button in root.find_children("*", "Button", true, false):
-		if b.is_visible_in_tree() and not Rect2(Vector2.ZERO, room).grow(1).encloses(Rect2(b.get_global_transform_with_canvas().origin, b.size * b.get_global_transform_with_canvas().get_scale())): bad += b.text + "/" + b.tooltip_text + " "
+		if b.is_visible_in_tree() and not (page() != null and page()._rows.is_ancestor_of(b)) and not Rect2(Vector2.ZERO, room).grow(1).encloses(Rect2(b.get_global_transform_with_canvas().origin, b.size * b.get_global_transform_with_canvas().get_scale())): bad += b.text + "/" + b.tooltip_text + " "
 	return bad
 func person(i: int) -> void: await click(button(page(), ["Jim", "Bob", "Tucker", "James", "Carl"][i])); await place(0)
 func place(i: int) -> void: await click(page()._list.get_child(i))
@@ -38,7 +44,7 @@ func _ready() -> void:
 	for g in Sights.GUNS: ok("%s: every sight has its model" % g, range(Sights.list(g).size()).all(func(i: int) -> bool: return Sights.model(g, i) == "" or ResourceLoader.exists("res://models/%s.res" % Sights.model(g, i))))
 	main = load("res://main.tscn").instantiate(); add_child(main); await wait(0.5); var defs := ClassDef.load_all(); var DOT := Sights.Kind.DOT; var SCOPE := Sights.Kind.SCOPE
 	for d in defs: for g: WeaponDef in d.primaries + d.secondaries: ok("%s has a model and a sound" % g.display_name, WeaponModel.KINDS.has(g.model) and (g.kind == WeaponDef.Kind.SWING or ResourceLoader.exists("res://audio/shot_%s.wav" % g.model)))
-	print("the page"); await click(button(main.menu, "Weapons")); ok("opens", page() != null and page()._title.text == "Medium AR"); ok("the usual rifle sight is the red dot", MySights.of("rifle") == 0 and button(page(), "Red dot") != null)
+	Lab.everything(); print("the page"); await click(button(main.menu, "Weapons")); ok("opens", page() != null and page()._title.text == "Medium AR"); ok("the usual rifle sight is the red dot", MySights.of("rifle") == 0 and button(page(), "Red dot") != null)
 	await click(hint(page(), "Circle")); await click(hint(page(), "Green")); ok("shape and color", MySights.shape("rifle") == 1 and MySights.color_pick("rifle") == 1)
 	await click(button(page(), "Iron: ring")); ok("iron sights have no shape or color to pick", MySights.of("rifle") == 2 and hint(page(), "Circle") == null)
 	await click(button(page(), "Red dot 1.5x")); ok("1.5x: %.2f" % (tan(deg_to_rad(main_view(0, 0) * 0.5)) / tan(deg_to_rad(main_view(0, 1) * 0.5))), MySights.of("rifle") == 1 and is_equal_approx(tan(deg_to_rad(main_view(0, 0) * 0.5)) / tan(deg_to_rad(main_view(0, 1) * 0.5)), 1.5)); ok("keeps shape and color", MySights.shape("rifle") == 1 and MySights.color_pick("rifle") == 1)
@@ -71,10 +77,10 @@ func _ready() -> void:
 		for size: Vector2i in [Vector2i(1280, 720), Vector2i(1280, 800), Vector2i(1920, 1080), Vector2i(800, 600)]:
 			get_window().content_scale_factor = z; get_window().size = size; await frames(4); main.menu.show_weapons(); await frames(4); var bad := ""
 			for q in 15: page()._show_person(q / 3); page()._at = q % 3; page()._fill(); await frames(3); bad += outside(page())
-			MySights.pick_color("rifle", DOT, 5); page()._show_person(0); page()._at = 0; page()._places[0].now = 0; page()._fill(); await frames(3); bad += outside(page()); if page()._wheel == null or page()._wheel.size.x < 90: bad += " wheel %s" % [page()._wheel.size if page()._wheel else 0]
+			MySights.pick_color("rifle", DOT, 5); page()._show_person(0); page()._at = 0; page()._places[0].now = 0; page()._places[0].shown = 0; page()._fill(); await frames(3); bad += outside(page()); if page()._wheel == null or page()._wheel.size.x < 90: bad += " wheel %s" % [page()._wheel.size if page()._wheel else 0]
 			ok("fits at %s, text x%.1f %s" % [size, z, bad], bad == "" or size.x == 800); main.menu.show_home(); await frames(2)
 	Settings.load_file(); get_window().content_scale_factor = 1.0; get_window().size = Vector2i(1280, 720); await frames(4)
-	print("controller"); await click(button(main.menu, "Weapons")); InputSetup.using_pad = true; button(page(), "Red dot").grab_focus(); await pad(JOY_BUTTON_A); var f := get_viewport().gui_get_focus_owner() as Button; ok("the focus stays where it was: %s" % (f.text if f else "nowhere"), f != null and f.text == "Red dot"); await click(button(page(), "Cancel")); InputSetup.using_pad = false
+	print("controller"); await click(button(main.menu, "Weapons")); InputSetup.using_pad = true; button(page(), "Red dot").grab_focus(); await pad(JOY_BUTTON_A); var f := get_viewport().gui_get_focus_owner() as Button; ok("the focus stays where it was: %s" % (words(f) if f else "nowhere"), f != null and words(f) == "Red dot"); await click(button(page(), "Cancel")); InputSetup.using_pad = false
 	print("in a match"); await click(button(main.menu, "Practice")); while main.client == null or main.client.status != GameClient.Status.PLAYING or main.overlay == null: await wait(0.1)
 	await wait(0.5); var c: GameClient = main.client; var pk: ClassPicker = main.overlay; var sv: GameServer = main.server; if sv == null: for q in get_tree().root.find_children("*", "GameServer", true, false): sv = q
 	other = GameClient.new(); add_child(other); GameClient._secret = "somebody else"; other.join("127.0.0.1", c.host_port if c.host_port > 0 else main._practice_port, "Ben", 0); other.input_override = func(_g: GameClient, k: PlayerCmd) -> void: k.buttons = 0

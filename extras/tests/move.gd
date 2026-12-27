@@ -2,10 +2,10 @@ extends Node
 # Plays along (standing around) and reports what happens when hosts leave.
 #   --do=host|code|quick --name= --code=<file> --secs= --class= --leave=<seconds after getting in> --how=leave|quit|stopserver
 var main: Node; var t0 := 0.0; var left := false; var was := {}; var lines := 0; var in_at := -1.0; var gone_at := -1.0
-func arg(k: String, d: String) -> String:
+func arg(k: String, d: String) -> String: # the last one counts, so a test can add its own to the usual ones
 	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--" + k + "="): return a.trim_prefix("--" + k + "=")
-	return d
+		if a.begins_with("--" + k + "="): d = a.trim_prefix("--" + k + "=")
+	return arg("code", "") if k == "codeout" and d == "CODE" else d
 func now() -> float: return Time.get_ticks_msec() / 1000.0
 func wall() -> String: return "%.2f" % fmod(Time.get_unix_time_from_system(), 1000.0)
 func say(s: String) -> void: print("[%s %s] %s" % [arg("name", "?"), wall(), s])
@@ -16,10 +16,16 @@ func go() -> void:
 	main = load("res://main.tscn").instantiate(); add_child(main)
 	Settings.put("host_port", int(arg("port", "24777"))); Settings.put("player_name", arg("name", "Host")); Settings.put("class_index", int(arg("class", "0")))
 	Settings.put("host_bot_fill", int(arg("fill", "4"))); Settings.put("host_minutes", int(arg("minutes", "15"))); Settings.put("host_score", int(arg("goal", "50"))); Settings.put("host_open", arg("open", "0") == "1")
-	await wait(0.2); t0 = now()
+	Progress.earned.connect(func(r: Progress.Report) -> void: say("PAID %s fresh %d total %d facts %s purse %d first %d" % [r.key, r.fresh, r.pay.total(), str(r.facts.to_list()).replace(" ", ""), r.after, int(r.first_match)]))
+	await wait(0.2 + float(arg("wait", "0"))); t0 = now(); purse("START")
+	# --gun=rifle_heavy --second=bat --sight=2 : what they pick, as far as it's unlocked
+	var mine: ClassDef = ClassDef.load_all()[int(arg("class", "0"))]
+	for i in mine.primaries.size(): if mine.primaries[i].model == arg("gun", ""): MyGear.pick_main(mine, i); MySights.pick(arg("gun", ""), int(arg("sight", "0")))
+	for i in mine.secondaries.size(): if mine.secondaries[i].model == arg("second", ""): MyGear.pick_second(mine, i)
 	match arg("do", "host"):
 		"host": main._start_game(main.Mode.HOST)
 		"quick": main._quick_search()
+		"practice": main._start_game(main.Mode.PRACTICE)
 		"serve":
 			main._serve_only()
 			while main.server == null or not main.server.running: await wait(0.1)
@@ -32,7 +38,23 @@ func go() -> void:
 	while now() - t0 < float(arg("secs", "60")):
 		await wait(0.05); look()
 		if left and arg("stay", "0") == "0" and now() - gone_at > float(arg("linger", "1")): break
-	say("END " + state()); main._quit()
+	say("END " + state()); purse("END"); main._quit()
+## What this player owns, for pay_check.py
+func purse(when: String) -> void: say("PURSE %s balance %d matches %d characters %d notices %s" % [when, Progress.balance(), Progress.data.matches, int(Progress.data.characters), str(Progress.notices)])
+## What the others have in their hands, as this player sees it
+func gear() -> void:
+	var c: GameClient = main.client; if c == null: return
+	var out: Array[String] = []
+	if c.kit != null: out.append("me:%s,%s,%d" % [c.kit.primary.model, c.kit.secondary.model, MySights.of(c.kit.primary.model)])
+	for r: RemotePlayer in c.remotes.values():
+		var e: GameClient.Entry = c.roster.get(r.id)
+		if e != null and not e.is_bot and r.kit != null: out.append("%s:%s,%s,%d" % [e.name, r.kit.primary.model, r.kit.secondary.model, Sights.of(r.sights, r.kit.primary.model)])
+	out.sort(); say("GEAR " + " ".join(out))
+## The final numbers of all real people, as this player got them from the host
+func final(c: GameClient) -> void:
+	var rows: Array[String] = []
+	for e: GameClient.Entry in c.roster.values(): if not e.is_bot: rows.append("%s,%d,%d,%d,%d,%d" % [e.name, e.team, e.kills, e.assists, e.damage, e.played])
+	rows.sort(); say("FINAL %s-%d winner %d me %d | %s" % [c.game_id, c.match_no, c.winner, c.my_id, " ".join(rows)])
 func state() -> String:
 	var c: GameClient = main.client
 	if c == null: return "no match; menu page %s, message '%s'" % [main.menu._page if main.menu != null else "-", texts()]
@@ -70,6 +92,7 @@ func orders() -> void:
 		"quit": main._quit()
 		"join": main._join(FileAccess.get_file_as_string(arg("code", "")).strip_edges())
 		"state": say("STATE " + state())
+		"gear": gear()
 		"host": main._start_game(main.Mode.HOST)
 		"quick": main._quick_search()
 		"chat": main.client.say_chat("Hello from " + arg("name", "?"), false)
@@ -97,7 +120,7 @@ func look() -> void:
 		if not s.playing and was.get("playing", false) and main._move == null: say("OUT: " + state())
 		was = s
 	if main._cover != null and main._cover._text.text != get_meta("t", ""): set_meta("t", main._cover._text.text); say("   screen: %s / %s" % [main._cover._title.text, main._cover._text.text]); shot("text")
-	if c != null and s.playing and c.phase != get_meta("ph", -1): set_meta("ph", c.phase); set_meta("ph_at", now()); say("PHASE %s; %s" % [["playing", "over"][c.phase], state()])
+	if c != null and s.playing and c.phase != get_meta("ph", -1): set_meta("ph", c.phase); set_meta("ph_at", now()); say("PHASE %s; %s" % [["playing", "over"][c.phase], state()]); if c.phase == Protocol.Phase.ENDED: final(c)
 	if arg("leaveat", "") == "ended" and s.playing and c.phase == Protocol.Phase.ENDED and not left and now() - float(get_meta("ph_at", 0.0)) > float(arg("after", "2")):
 		left = true; gone_at = now(); say("LEAVING on the final scoreboard; " + state()); main._end_match("")
 	if arg("leave", "") != "" and in_at > 0 and not left and now() - in_at > float(arg("leave", "0")):
