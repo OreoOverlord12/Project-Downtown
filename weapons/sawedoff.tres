@@ -5,15 +5,16 @@
 [resource]
 script = ExtResource("1")
 model = "sawedoff"
+move_speed = 1.04
 display_name = "Stubby"
 type_name = "Sawed-off shotgun"
 damage = 5.0
 headshot_multiplier = 1.0
 pellets = 18
 max_range = 40.0
-falloff_from = 2.0
-falloff_full = 10.0
-falloff = 0.9
+falloff_from = 8.0
+falloff_full = 16.0
+falloff = 0.33
 automatic = false
 fire_interval = 0.25
 magazine = 2

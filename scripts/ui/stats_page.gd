@@ -677,7 +677,9 @@ func _tokenz_tab(page: Control) -> void:
 			["Time played in matches", _long_time(d.seconds)],
 			["Weapons bought", str(Progress.count_bought(Catalog.Kind.WEAPON))],
 			["Grenades bought", str(Progress.count_bought(Catalog.Kind.GRENADE))],
-			["Sights bought", str(Progress.count_bought(Catalog.Kind.SIGHT))]]:
+			["Sights bought", str(Progress.count_bought(Catalog.Kind.SIGHT))],
+			["Camos bought", str(Progress.count_bought(Catalog.Kind.CAMO))],
+			["Weapon skins bought", str(Progress.count_bought(Catalog.Kind.SKIN))]]:
 		left.add_child(Kit.line_of([Kit.label(fact[0], 21, Kit.DIM), Kit.spacer(), Kit.label(fact[1], 21, Kit.TEXT, Kit.semi)], 10))
 	both.add_child(left)
 	var right := Kit.column(5)
@@ -703,6 +705,19 @@ func _tokenz_tab(page: Control) -> void:
 			if i.kind == kind:
 				all.add_child(_unlock_tag(i))
 		right.add_child(all)
+	# There are too many camos and skins to list every one, so only the ones they have show.
+	for kind: Catalog.Kind in [Catalog.Kind.CAMO, Catalog.Kind.SKIN]:
+		var mine := Catalog.all().filter(func(i: Catalog.Item) -> bool: return i.kind == kind and Progress.owns(i.id))
+		right.add_child(Kit.label("%s  ·  %d of %d" % ["Camos" if kind == Catalog.Kind.CAMO else "Weapon skins", mine.size(), Catalog.count(kind)], 19, Kit.DIM))
+		if mine.is_empty():
+			right.add_child(Kit.note("None yet. They're on the Weapons page.", Kit.DIM, 17))
+			continue
+		var all := HFlowContainer.new()
+		all.add_theme_constant_override("h_separation", 6)
+		all.add_theme_constant_override("v_separation", 6)
+		for i: Catalog.Item in mine:
+			all.add_child(_unlock_tag(i, "%s: %s" % [_made_for(i), i.title]))
+		right.add_child(all)
 	both.add_child(right)
 	page.add_child(both)
 	page.add_child(Kit.spacer(4))
@@ -714,12 +729,23 @@ func _tokenz_tab(page: Control) -> void:
 	page.add_child(_table([["", ""], ["Earned", ""], ["Time played", ""], ["Per minute", ""]], rows, -1, [1.0, 1.0, 1.0, 1.0], true))
 
 
-func _unlock_tag(i: Catalog.Item) -> Control:
+## The character a camo is for, or the gun a skin is for.
+func _made_for(i: Catalog.Item) -> String:
+	for d in _defs:
+		if i.kind == Catalog.Kind.CAMO and d.body == i.guns[0]:
+			return d.display_name
+		for g: WeaponDef in d.primaries + d.secondaries + d.melees:
+			if i.kind == Catalog.Kind.SKIN and g.model == i.guns[0]:
+				return g.display_name
+	return i.guns[0]
+
+
+func _unlock_tag(i: Catalog.Item, title := "") -> Control:
 	var has := Progress.owns(i.id)
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", Kit.box(Color(Kit.FIELD_HOVER, 0.9) if has else Color(Kit.FIELD, 0.35), 5, 10, 4, Color(Tokenz.GOLD, 0.5) if has else Color(Kit.LINE, 0.8)))
 	p.tooltip_text = i.text if i.what == "" else "%s. %s" % [i.what, i.text]
-	var line: Array = [Kit.tick(15, Tokenz.GOLD) if has else Kit.lock(15, Color(Kit.DIM, 0.8)), Kit.label(i.title, 19, Kit.TEXT if has else Kit.DIM, Kit.semi)]
+	var line: Array = [Kit.tick(15, Tokenz.GOLD) if has else Kit.lock(15, Color(Kit.DIM, 0.8)), Kit.label(title if title != "" else i.title, 19, Kit.TEXT if has else Kit.DIM, Kit.semi)]
 	if not has:
 		line.append(Kit.label(Tokenz.number(i.price), 18, Color(Kit.DIM, 0.85)))
 	p.add_child(Kit.line_of(line, 7))

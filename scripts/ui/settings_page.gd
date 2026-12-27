@@ -17,6 +17,7 @@ var _save: Button
 var _tab_row := HBoxContainer.new()
 var _holder := MarginContainer.new()
 var _drawn: Label ## "drawn at 2560 x 1440"
+var _pad: Label ## what the game sees of the controller, so a problem with it can be told apart
 var _notice: Label
 var _graphics := Graphics.mode
 var _waiting: Button ## the control that is waiting for a new key
@@ -66,6 +67,7 @@ func _show_tab(i: int) -> void:
 func _fill() -> void:
 	var focus := Kit.focus_place(_holder)
 	_drawn = null
+	_pad = null
 	for c in _holder.get_children():
 		c.queue_free()
 		_holder.remove_child(c)
@@ -194,7 +196,9 @@ func _controller(page: Control) -> void:
 	_slider(page, "Turn speed, up and down", "stick_sensitivity_y", 1.0, 10.0, 0.1, func(v: float) -> String: return "%.1f" % v)
 	_slider(page, "Stick dead zone", "stick_deadzone", 0.02, 0.4, 0.01, _percent, "Higher: stops stick drift.")
 	_toggle(page, "Invert up and down", "stick_invert_y")
-	_toggle(page, "Aim assist", "aim_assist", "Slows the view on enemies.")
+	_toggle(page, "Aim assist", "aim_assist", "On enemies: slows the stick and follows a little. Never with a mouse.")
+	_pad = Kit.note("", Kit.DIM, 17)
+	page.add_child(_pad)
 	_toggle(page, "Vibration", "vibration", "On damage.")
 	_hold_or_press(page, "pad_")
 	_section(page, "Buttons")
@@ -426,6 +430,13 @@ func _set_bind(code: String) -> void:
 func _process(_dt: float) -> void:
 	if _waiting != null and Time.get_ticks_msec() > _wait_until:
 		_stop_waiting()
+	if _pad != null:
+		var pads := Input.get_connected_joypads()
+		if pads.is_empty():
+			_pad.text = "No controller found."
+		else:
+			var moving := GameClient._pad_stick(JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y) >= GameClient.PAD_MEANT
+			_pad.text = "Controller: %s. Right stick: %s." % [Input.get_joy_name(pads[0]), "seen" if moving else "move it to test"]
 	if _drawn != null:
 		var size_now := Settings.picture_size()
 		var screen := Settings.window_size()

@@ -16,7 +16,7 @@ func add(id: int, team: int, cls: int, at: Vector3) -> GameServer.Player:
 # One shot by James at "far" meters, "side" meters beside the middle and "high" above the feet. Returns health left.
 func shot(cls: int, side: float, high: float, how := "scope", far := 9.0, down := false, their_team := 1) -> int:
 	sv.scores.assign([0, 0]); sv.phase = Protocol.Phase.PLAYING; sv.phase_end_tick = 0; sv.players.clear()
-	var me := add(1, 0, 3, SPOT); var o := add(2, their_team, cls, SPOT + Vector3(far, 0, 0)); var b: Still = me.brain; var gun := PlayerCmd.SLOT_LOW if how == "pistol" else 0
+	sv.car_fires.reset(); var me := add(1, 0, 3, SPOT); var o := add(2, their_team, cls, SPOT + Vector3(far, 0, 0)); var b: Still = me.brain; var gun := PlayerCmd.SLOT_LOW if how == "pistol" else 0
 	if down: (o.brain as Still).btn = PlayerCmd.CROUCH
 	b.btn = gun; step(50); if how != "off": b.btn = gun | PlayerCmd.ABILITY; step(2)
 	b.btn = gun | (0 if how == "hip" else PlayerCmd.AIM); step(50); o.state.pos = Vector3(SPOT.x + far, me.state.pos.y, SPOT.z); o.state.vel = Vector3.ZERO

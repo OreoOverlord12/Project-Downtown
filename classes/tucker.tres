@@ -17,13 +17,14 @@
 [ext_resource type="Resource" path="res://weapons/claymore.tres" id="11"]
 [ext_resource type="Resource" path="res://weapons/nade_conc.tres" id="12"]
 [ext_resource type="Resource" path="res://weapons/nade_ping.tres" id="13"]
+[ext_resource type="Resource" path="res://weapons/nade_impact.tres" id="18"]
 
 [resource]
 script = ExtResource("1")
 primaries = Array[ExtResource("2")]([ExtResource("4"), ExtResource("5"), ExtResource("6")])
 secondaries = Array[ExtResource("2")]([ExtResource("7"), ExtResource("8"), ExtResource("14")])
 melees = Array[ExtResource("2")]([ExtResource("15"), ExtResource("16"), ExtResource("9"), ExtResource("17")])
-grenades = Array[ExtResource("3")]([ExtResource("10"), ExtResource("11"), ExtResource("12"), ExtResource("13")])
+grenades = Array[ExtResource("3")]([ExtResource("10"), ExtResource("11"), ExtResource("12"), ExtResource("13"), ExtResource("18")])
 display_name = "Tucker"
 description = "SMGs. Fastest."
 body = "tucker"

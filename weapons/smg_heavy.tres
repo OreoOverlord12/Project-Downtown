@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 model = "smg_heavy"
+move_speed = 1.02
 display_name = "Oomph"
 type_name = "Heavy SMG"
 damage = 36.0
@@ -25,7 +26,7 @@ aim_time = 0.18
 aim_fov = 72.0
 aim_speed = 0.65
 scope = false
-kick_up = 0.5
-kick_side = 0.2
+kick_up = 0.7
+kick_side = 0.3
 window_shots = 4
 pierce = 1.2

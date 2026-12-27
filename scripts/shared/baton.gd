@@ -4,7 +4,7 @@ extends RefCounted
 ## and who plays with how many kills. The host sends this to whoever is next in line all the
 ## time, so it's already there when it's needed.
 
-const FORMAT := 4
+const FORMAT := 5
 const LONGEST := 3600 ## bytes; a message to a server can't be longer than 4000
 const MOST_SEATS := 40
 
@@ -52,6 +52,7 @@ var match_no := 0
 var match_began := 0
 var wreck := PackedByteArray() ## what is broken, see Wear.gone
 var hurt := PackedInt32Array() ## and what is damaged, see Wear.hurt
+var cars := PackedByteArray() ## the parked cars and the like that are hurt, see CarFires.save
 var seats: Array[Seat] = []
 
 
@@ -85,6 +86,8 @@ func to_bytes() -> PackedByteArray:
 	b.put_u32(match_began)
 	b.put_u8(mini(wreck.size(), 255))
 	b.put_data(wreck.slice(0, 255))
+	b.put_u8(mini(cars.size(), 255))
+	b.put_data(cars.slice(0, 255))
 	var count_at := b.get_position()
 	b.put_u8(0)
 	var count := 0
@@ -151,6 +154,11 @@ static func from_bytes(raw: PackedByteArray) -> Baton:
 		return null
 	if bits > 0:
 		t.wreck = b.get_data(bits)[1]
+	var cars_long := b.get_u8()
+	if b.get_available_bytes() <= cars_long:
+		return null
+	if cars_long > 0:
+		t.cars = b.get_data(cars_long)[1]
 	for i in b.get_u8():
 		if b.get_available_bytes() < 20:
 			return null

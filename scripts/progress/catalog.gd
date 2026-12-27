@@ -13,9 +13,10 @@ extends RefCounted
 ## A new sight:        put it into Sights.FOR. It's for sale right away too. If it's the same sight as
 ##                     one for other guns, give both the same name in SAME_SIGHT.
 ## A new class:        everybody gets it after the first match. Its guns are described in STOCK.
-## Who had everything: whoever played before 0.8.0 got all of it for free. New things only go to them for
-##                     free as well if they are in ALSO_FREE.
-## Something else to sell (looks, rewards...): give it a new kind in Kind, and add it in _make().
+## Who had everything: whoever played before 0.8.0 got all there was back then for free, see OLD_GIFTS. Since
+##                     0.9.0 everything new is bought by everybody: never add to OLD_GIFTS or ALSO_FREE.
+## A new camo or skin: see Cosmetics.
+## Something else to sell (rewards...): give it a new kind in Kind, and add it in _make().
 ##                     Buying, owning and saving work with any id.
 ##
 ## Saved purchases are lists of ids, like "weapon/dmr". So never change an id, whatever happens to the
@@ -57,15 +58,20 @@ const STOCK := {
 }
 const STOCK_FOR_ALL: Array[String] = ["pistol", "fists"]
 const FREE_GRENADES: Array[String] = ["grenade"]
-## New since 0.8.1. Whoever played before there was anything to unlock, and never started over, gets these too.
+## New with 0.8.1. Whoever played before there was anything to unlock, and never started over, got these too.
 const ALSO_FREE: Array[String] = ["weapon/sawedoff", "weapon/knuckles", "weapon/sledge", "grenade/claymore", "grenade/nade_conc", "grenade/nade_ping"]
+## What somebody who played before there was anything to unlock gets for free, if their progress only gets made
+## now: exactly what the shop had in 0.8.2, and nothing from after that.
+const OLD_GIFTS: Array[String] = ["grenade/claymore", "grenade/nade_conc", "grenade/nade_ping", "sight/glow", "sight/notch", "sight/ring",
+	"sight/sniper_dot", "sight/tall", "sight/zoom", "weapon/autoshot", "weapon/bat", "weapon/dmr", "weapon/double", "weapon/knuckles",
+	"weapon/revolver", "weapon/rifle_heavy", "weapon/sawedoff", "weapon/sledge", "weapon/smg_heavy", "weapon/smg_light", "weapon/sniper_light"]
 
 # --- What is for sale --------------------------------------------------------------------------------
 
-enum Kind { WEAPON, SIGHT, GRENADE }
+enum Kind { WEAPON, SIGHT, GRENADE, CAMO, SKIN }
 
-const USUAL_PRICE := {Kind.WEAPON: 1000, Kind.SIGHT: 200, Kind.GRENADE: 1000}
-const FOLDER := {Kind.WEAPON: "weapon/", Kind.SIGHT: "sight/", Kind.GRENADE: "grenade/"} ## what the ids start with
+const USUAL_PRICE := {Kind.WEAPON: 1000, Kind.SIGHT: 200, Kind.GRENADE: 1000, Kind.CAMO: 1000, Kind.SKIN: 1000}
+const FOLDER := {Kind.WEAPON: "weapon/", Kind.SIGHT: "sight/", Kind.GRENADE: "grenade/", Kind.CAMO: "camo/", Kind.SKIN: "skin/"} ## what the ids start with
 
 const FOR_SALE := {
 	"weapon/rifle_heavy": 1000,
@@ -83,6 +89,7 @@ const FOR_SALE := {
 	"grenade/claymore": 1000,
 	"grenade/nade_conc": 1000,
 	"grenade/nade_ping": 1000,
+	"grenade/nade_impact": 1000,
 	"sight/ring": 200,
 	"sight/notch": 200,
 	"sight/glow": 200,
@@ -110,7 +117,7 @@ const ABOUT_GUNS := {
 	"smg_old": "A weak SMG for enemies who come too close to Carl.",
 	"pistol": "Quick to draw, 12 rounds.",
 	"revolver": "6 strong and precise shots. Slow to load.",
-	"sawedoff": "Two shots that go everywhere. Deadly up close, harmless past 10 meters.",
+	"sawedoff": "Two shots that go everywhere. Deadly up close, weak far away.",
 	"fists": "Always with you. Fast, but weak.",
 	"knuckles": "Hit a lot harder than bare fists, and nearly as fast.",
 	"bat": "Reaches farther than fists and hits everybody right in front.",
@@ -144,6 +151,10 @@ class Item:
 
 	## "Ring" alone doesn't say what it is.
 	func full_title() -> String:
+		if kind == Kind.CAMO:
+			return title + " camo"
+		if kind == Kind.SKIN:
+			return title + " skin"
 		if kind == Kind.GRENADE and what == "":
 			return title + " grenade"
 		return title + " sight" if kind == Kind.SIGHT and " " not in title else title
@@ -195,6 +206,20 @@ static func _make(defs: Array[ClassDef]) -> void:
 			for c in defs.size():
 				if i != null and (defs[c].primaries + defs[c].secondaries).any(func(g: WeaponDef) -> bool: return g.model == gun):
 					_note(i, gun, c)
+	# Camos for each character, skins for each weapon that somebody can have.
+	for c in mini(defs.size(), Cosmetics.CLASSES):
+		for k in range(1, Cosmetics.CAMOS.size() + 1):
+			var i := _add(Cosmetics.camo_id(defs[c].body, k), Cosmetics.CAMO_NAMES[k - 1], Cosmetics.CAMO_ABOUT[k - 1], Kind.CAMO)
+			i.price = int(FOR_SALE.get(i.id, Cosmetics.PRICES[k - 1]))
+			_note(i, defs[c].body, c)
+	for gun in Cosmetics.GUNS:
+		for c in defs.size():
+			if not (defs[c].primaries + defs[c].secondaries + defs[c].melees).any(func(g: WeaponDef) -> bool: return g.model == gun):
+				continue
+			for k in range(1, Cosmetics.SKINS.size() + 1):
+				var i := _add(Cosmetics.skin_id(gun, k), Cosmetics.SKIN_NAMES[k - 1], Cosmetics.SKIN_ABOUT[k - 1], Kind.SKIN)
+				i.price = int(FOR_SALE.get(i.id, Cosmetics.PRICES[k - 1]))
+				_note(i, gun, c)
 
 
 ## Null for something that is free.

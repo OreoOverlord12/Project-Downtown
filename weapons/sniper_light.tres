@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 model = "sniper_light"
+move_speed = 0.99
 display_name = "Skout"
 type_name = "Light sniper"
 damage = 50.0

@@ -37,14 +37,15 @@ TOKENZ AND UNLOCKS
   If you join late or it's over sooner, you get a part of them. If you leave early, you still get
   the TZ for damage, kills and assists.
   A weapon or a grenade costs 1,000 TZ, a sight 200 to 400 TZ. A grenade or a sight is bought once
-  and then is there for all characters. You can look at everything before you buy it.
+  and then is there for all characters. A camo or a weapon skin costs 500 to 2,000 TZ: a camo is for
+  one character, a skin for one weapon. You can look at everything before you buy it.
   Free from the start: the first gun of every character, Carl's Grease Gun, the Klock (the pistol),
   fists, the plain grenade, all specials, the usual sights, and all their shapes and colors.
   Nothing here costs real money.
   Your progress is on this PC. Settings > Progress saves it to a file and loads it again, for
   example on a new PC. If it ever gets damaged, the game goes back to its own backup.
-  Did you play before version 0.8.0 and get everything for free? Then what's new is yours as well,
-  unless you've started your progress over since.
+  Did you play before version 0.8.0 and get everything for free? You keep all of that. What has come
+  since 0.9.0, like camos, skins and the Impact grenade, is bought by everybody.
 
 UPDATES
   The game looks for a new version when it starts, gets it, and starts again by itself. That
@@ -109,6 +110,8 @@ CONTROLS                 KEYBOARD AND MOUSE        CONTROLLER
   Menu                   Esc                       Start / Menu
   Connection details     F3
   All of these can be changed in Settings, and so can hold or toggle.
+  Aim assist helps a little with a controller, never with a mouse: near an enemy the stick slows
+  down, and your aim follows them. Settings > Controller turns it off.
   Chat: type, then press Enter. Everybody sees it. Press Tab while typing to write only to your
   own team. Settings > Sound and more > "Text chat" hides it.
 
@@ -127,7 +130,7 @@ VOICE CHAT
 THINGS THAT BREAK
   Fences, streetlights, signs, crates, benches, trash cans, dumpsters, shelves, furniture and more:
   they get battered first, then they break, and stay that way until the next match. Buildings,
-  cars, trees and concrete never break.
+  trees and concrete never break. Vehicles are another matter, see below.
   Wood breaks quickly. Metal takes few hits from explosions, but a lot of bullets.
   A sledgehammer knocks down a fence or a wooden door with one swing. Fists take a while.
   Bullets go through thin things and lose damage on the way: a little in glass and chain-link,
@@ -137,6 +140,14 @@ THINGS THAT BREAK
   Bob's dash goes right through fences, crates and light furniture.
   You can see and shoot through the chain-link fences next to the basketball courts, but grenades
   bounce off.
+
+VEHICLES
+  Parked cars, the truck and the bus can be destroyed. Bullets, melee weapons, explosions, Molotov
+  fire and Bob's dash all damage them, and explosions count triple. A badly hurt one smokes. A
+  finished one catches fire, burns for 40 seconds, flares up for 5 more, and explodes. The blast
+  reaches 6.5 to 8.5 meters, the bigger the vehicle the further. Standing right against a burning
+  one hurts too. Whoever set it on fire gets the kills. It can't hurt their team, but it can
+  hurt them. Wrecks stay until the next match.
 
 THE CLASSES
   Jim    Assault rifles. RC car: for 10 seconds you drive a little car with a bomb on it. The
@@ -161,6 +172,8 @@ THE CLASSES
   The Info button on each class shows all its numbers.
   A match starts with the whole cooldown of your special (Jim: half of it). Dying doesn't reset
   it: what's left goes on in your next life, minus 5 seconds. Every class has its own cooldown.
+  Every kill takes 3 seconds off it. Its bar sits under your health, and flashes and chimes when the
+  special is ready.
   You only hear your own RC car and the ones that are after you, not your teammates' cars.
   Whoever gets killed drops a little first aid kit: 35 health for the first one who's hurt and
   walks over it. It's gone after 5 seconds.
@@ -169,8 +182,9 @@ THE CLASSES
   Sliding: crouch while sprinting, or up to a second after letting go of sprint. A
   slide starts a bit faster than sprinting and lasts about a second. You can shoot, aim and jump
   out of it.
-  Click a class to select it, then press Deploy (or Enter). Below the classes you pick your look:
-  younger or older, a skin color, and the number on your shirt.
+  Click a class to select it, then press Deploy (or Enter). Double-clicking a class (controller:
+  press A twice) does both at once. Below the classes you pick your look: younger or older, a skin
+  color, and the number on your shirt.
   Name tags can be hidden or resized in Settings > Picture.
 
 WEAPONS
@@ -189,8 +203,11 @@ WEAPONS
   Carl    Thumper (grenade launcher)
   Secondaries: Klock (pistol), Magnum (revolver: stronger, 6 rounds), Stubby (sawed-off shotgun).
   Carl can also take the Grease Gun, his old SMG, which is his usual one.
-  Stubby has two shells. Up close two shots take down anybody but Bob, past 10 meters it hardly
-  scratches. One shot never takes down somebody with full health.
+  Stubby has two shells. Up close two shots take down anybody but Bob. Its shot spreads wide, so the
+  further away, the fewer pellets hit, and past 16 meters each does a third of the damage. One shot
+  never takes down somebody with full health.
+  What's in your hands changes how fast you move. Fists are quickest (10% faster than a rifle), the
+  sledgehammer and the Thumper slowest (10% slower), and lighter guns beat heavier ones.
   Quick melee hits once with it and brings your gun straight back.
   Melee (nothing to load):
     Fists            15 damage, very fast. Free.
@@ -205,11 +222,17 @@ WEAPONS
   zoom. Shotguns and the other secondaries: iron sights. Sniper rifles: the scope, or a red dot
   without zoom; during Hellfire its glass shows body heat. A red dot can be a dot, circle, cross or
   arrow, and the middle of the scope a dot, carat or small ring. There are 5 colors, and the sixth
-  one comes from a color wheel.
+  one comes from a color wheel: the checkmark closes it.
   Sights change only the look. Damage, spread and speed stay the same.
 
+CAMOS AND SKINS
+  Every character has four camos (Woodland, Digital, Flames and Galaxy), always in red or blue, so
+  the teams stay easy to tell apart. Every gun, Louie, the brass knuckles and the sledgehammer have
+  four skins (Woodland, Walnut, Neon circuit and Gold). Buy them and put them on under Main menu >
+  Weapons. They change only the look, and others see them.
+
 GRENADES
-  You have one at a time, and get a new one 15 seconds after using it. Pick the kind on the Weapons
+  You have one at a time, and get a new one 30 seconds after using it. Pick the kind on the Weapons
   page: the plain grenade is free, the others cost 1,000 TZ each, once for all characters. Your team
   is always safe, but you aren't.
   G throws it right away. 4 takes it into your hand instead: a click lobs it a short way, holding
@@ -218,6 +241,7 @@ GRENADES
   it to pull back.
   Grenade     Goes off 1.5 seconds after it leaves your hand. It bounces, flies through windows,
               kills people right next to it, and hurts up to 5 meters away.
+  Impact      Goes off on the first thing it hits. It does a bit less damage than the plain grenade.
   Claymore    G or 4 takes it into your hands, a click puts it on the floor or a wall, G puts it away
               again. The laser shows where it looks. It goes off when an enemy walks in front of
               it, when an enemy shoots it, or after 10 seconds. It beeps meanwhile.
@@ -268,20 +292,22 @@ NEW GUNS, SIGHTS AND PRICES
     or "melees" of a class. It's for sale right away, for 1,000 TZ. A class can have 4 of each at
     most, because the game only sends that many to other players. Its text goes into ABOUT_GUNS.
   - A new grenade: the same with "grenades" of a class. One in FREE_GRENADES is free.
-  - Who had everything for free before 0.8.0 only gets something new for free if it's in ALSO_FREE.
+  - Whoever played before 0.8.0 got all there was then for free (OLD_GIFTS and ALSO_FREE). Since 0.9.0
+    everything new is bought by everybody, so never add to those lists.
+  - A new camo or skin: scripts/shared/cosmetics.gd has their names and prices.
   - A new sight: add it to Sights.FOR in scripts/shared/sights.gd. It's for sale for 200 TZ.
   - A new character: everybody gets it after the first match, like the others.
-  - Something completely new, like looks for guns: add a kind in catalog.gd. Buying, saving and the
-    percentage on the Stats page already work with it.
+  - Something completely new to sell: add a kind in catalog.gd. Buying, saving and the percentage on
+    the Stats page already work with it.
   What somebody owns is saved by name, like "weapon/dmr". So never rename those. If it has to be,
   write the old and the new name into RENAMED in the same file.
   The saved progress is in the user data folder, in "progress": progress.json, a backup of it, and
   copies from before every reset. Tests use a folder of their own and never touch it.
 
 THE RESET BUTTON
-  "Reset progress" in Settings > Progress was meant for 0.8.0 only. It stayed in 0.8.1, so that
-  whoever started over can go on testing the unlocks. Ask before a later version takes it out, so
-  that nobody presses it by accident. Taking it out means:
+  "Reset progress" in Settings > Progress was meant for 0.8.0 only. It has stayed since, so that
+  whoever started over can go on testing the unlocks, and 0.9.0 keeps it too. Ask before a later
+  version takes it out. Taking it out means:
     - the section "Start over" in _progress() in scripts/ui/settings_page.gd, together with
       _ask_to_reset() and _ask_to_undo()
     - reset(), can_undo_reset(), before_reset() and undo_reset() in scripts/progress/progress.gd

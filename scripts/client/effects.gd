@@ -257,7 +257,7 @@ func body_hit(pos: Vector3, dir: Vector3, team := -1) -> void:
 		_bit(pos, -dir * randf_range(0.5, 2.5) + _scatter(1.8) + Vector3(0, 1.2, 0), Vector3(1, 0.7, 0.25) * randf_range(0.02, 0.045), color.darkened(randf() * 0.3), randf_range(0.3, 0.6))
 
 
-func explosion(pos: Vector3, radius: float) -> void:
+func explosion(pos: Vector3, radius: float, leaves_mark := true) -> void:
 	var k := radius / 4.2
 	flash(pos + Vector3(0, 0.6, 0), Color(1.0, 0.62, 0.28), 9.0, radius * 3.2, 0.35)
 	for i in _n(9):
@@ -278,7 +278,7 @@ func explosion(pos: Vector3, radius: float) -> void:
 		var v := _scatter(1.0).normalized()
 		v.y = absf(v.y)
 		_bit(pos + v * 0.2 + Vector3(0, 0.1, 0), v * randf_range(4.0, 10.0), Vector3(1, randf_range(0.4, 1), randf_range(0.3, 0.8)) * randf_range(0.04, 0.10), [Color(0.2, 0.2, 0.22), Color(0.45, 0.4, 0.35), Color(0.62, 0.58, 0.52)][randi() % 3], randf_range(0.7, 1.4))
-	var y := _floor_y(pos + Vector3(0, 0.3, 0), 1.2)
+	var y := _floor_y(pos + Vector3(0, 0.3, 0), 1.2) if leaves_mark else -99.0
 	if y > -90.0:
 		_mark(Transform3D(Basis(Vector3.RIGHT, -PI * 0.5) * Basis(Vector3.BACK, randf() * TAU), Vector3(pos.x, y + 0.022, pos.z)), radius * 0.85, 5, 1.0, _floor_key)
 
@@ -294,6 +294,28 @@ func fire_smoke(pos: Vector3) -> void:
 	_puff(pos + Vector3(0, randf_range(0.5, 1.1), 0), Vector3(randf_range(-0.3, 0.3), randf_range(1.2, 2.2), randf_range(-0.3, 0.3)), 0.45, 0.9, Color(0.16, 0.15, 0.15, 0.34), randf_range(0.8, 1.4), 0.25, 0.8)
 	if randf() < 0.6 * amount:
 		_spark(pos + Vector3(0, 0.3, 0), Vector3(randf_range(-0.8, 0.8), randf_range(1.5, 3.6), randf_range(-0.8, 0.8)), randf_range(0.4, 0.8), 0.016)
+
+
+## Thick dark smoke off something that burns.
+func black_smoke(pos: Vector3, strength: float, thick := 0.5, rise := 1.0) -> void:
+	_puff(pos + Vector3(randf_range(-0.25, 0.25), randf_range(0.1, 0.5), randf_range(-0.25, 0.25)), Vector3(randf_range(-0.3, 0.3), randf_range(1.4, 2.6) * rise, randf_range(-0.3, 0.3)),
+		randf_range(0.55, 0.8) * strength, 1.1 * strength, Color(0.09, 0.085, 0.085, thick), randf_range(1.2, 2.3), 0.0, 0.6)
+
+
+## The parked car, the truck or the bus goes up.
+func vehicle_explosion(pos: Vector3, radius: float) -> void:
+	explosion(pos, radius * 0.95, false) # the black patch goes under the wreck, see VehicleViews
+	flash(pos + Vector3(0, 1.6, 0), Color(1.0, 0.7, 0.35), 14.0, radius * 4.0, 0.55)
+	for i in _n(10): # a ball of fire that goes up
+		var v := _scatter(1.0)
+		_puff(pos + Vector3(0, 0.6, 0) + v * 0.6, Vector3(v.x * 2.0, randf_range(4.0, 8.0), v.z * 2.0), randf_range(1.2, 2.2), 2.2, Color(0.24, 0.18, 0.14, 0.95), randf_range(0.7, 1.1), 1.0, 2.6)
+	for i in _n(10): # and a column of smoke
+		_puff(pos + Vector3(0, 1.2 + i * 0.25, 0) + _scatter(0.7), Vector3(randf_range(-0.4, 0.4), randf_range(1.6, 3.4), randf_range(-0.4, 0.4)), randf_range(1.2, 2.0), 1.6, Color(0.11, 0.1, 0.1, 0.6), randf_range(2.0, 3.6), 0.0, 0.7)
+	for i in _n(18): # bits of metal and glass
+		var v := _scatter(1.0).normalized()
+		v.y = absf(v.y) * 1.3 + 0.3
+		_bit(pos + v * 0.6, v * randf_range(6.0, 14.0), Vector3(randf_range(0.10, 0.34), randf_range(0.02, 0.05), randf_range(0.06, 0.22)),
+			[Color(0.07, 0.07, 0.08), Color(0.3, 0.31, 0.33), Color(0.16, 0.08, 0.05), Color(0.55, 0.62, 0.66)][randi() % 4], randf_range(1.2, 2.6))
 
 
 ## Carl's bottle breaks and the fire starts.
@@ -710,6 +732,13 @@ func show_everything(at: Vector3, side: Vector3) -> void:
 		f.age = 0.0
 		f.time = 0.5
 		f.energy = 0.5
+
+
+## Bullet holes and black patches, for a new match.
+func clear_all_marks() -> void:
+	_marks.visible_instance_count = 0
+	_mark_next = 0
+	_mark_count = 0
 
 
 func clear() -> void:

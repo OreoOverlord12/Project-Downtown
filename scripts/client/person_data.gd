@@ -29,7 +29,7 @@ class Hold:
 	var fingers: Array[Quaternion] = []
 
 ## Things that are held like something else.
-const LIKE := {"knuckles/l": "fists/l", "knuckles/r": "fists/r", "sledge/l": "bat/l", "sledge/r": "bat/r"}
+const LIKE := {"knuckles/l": "fists/l", "knuckles/r": "fists/r", "sledge/l": "bat/l", "sledge/r": "bat/r", "nade_impact/r": "grenade/r"}
 
 static var _loaded := {}
 var who := "jim" ## for things that were made to measure, like the brass knuckles

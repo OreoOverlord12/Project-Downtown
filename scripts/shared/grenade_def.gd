@@ -11,6 +11,7 @@ enum Kind {
 	PING, ## shows where enemies are
 	MOLOTOV, ## sets the floor on fire where it lands
 	SHELL, ## goes off when it hits something
+	IMPACT, ## a grenade that goes off the moment it touches something
 }
 
 @export var display_name := "Grenade"
@@ -79,4 +80,4 @@ func quick_pull() -> int:
 
 ## Does it go off when it touches something? The others bounce.
 func bursts() -> bool:
-	return kind == Kind.MOLOTOV or kind == Kind.SHELL
+	return kind == Kind.MOLOTOV or kind == Kind.SHELL or kind == Kind.IMPACT

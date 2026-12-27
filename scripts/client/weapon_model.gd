@@ -17,7 +17,7 @@ const BOLT_WAY := 0.080
 const KINDS := {"rifle": "rifle", "rifle_heavy": "rifle", "shotgun": "shotgun", "double": "shotgun", "autoshot": "shotgun", "launcher": "shotgun", "sawedoff": "shotgun",
 	"smg": "smg", "smg_light": "smg", "smg_heavy": "smg", "smg_old": "smg", "sniper": "sniper", "sniper_light": "sniper", "dmr": "sniper",
 	"pistol": "pistol", "revolver": "pistol", "bat": "bat", "sledge": "bat", "fists": "fists", "knuckles": "fists",
-	"grenade": "grenade", "nade_conc": "grenade", "nade_ping": "grenade", "controller": "controller", "claymore": "claymore"}
+	"grenade": "grenade", "nade_conc": "grenade", "nade_ping": "grenade", "nade_impact": "grenade", "controller": "controller", "claymore": "claymore"}
 ## Guns with a part that folds out to load them: where it hangs, around what, and how far.
 const FOLDS := {
 	"double": [Vector3(0.0, 0.014, -0.092), Vector3.RIGHT, -0.80],
@@ -92,11 +92,16 @@ var _round_mesh: Mesh
 var _case_mesh: Mesh
 
 
-## "who" is whose hands it's for, see PersonData.
-static func create(p_model: String, team: int, held := false, with_sight := 0, who := "jim") -> WeaponModel:
+## The heavy sniper's whole stock is in the team color. With a skin on it, only a band of that stays.
+const SKIN_BANDS := {"sniper": Vector2(-0.36, -0.29)}
+
+
+## "who" is whose hands it's for, see PersonData. "skin" is the look of it, see Cosmetics.
+static func create(p_model: String, team: int, held := false, with_sight := 0, who := "jim", skin := 0) -> WeaponModel:
 	var w := WeaponModel.new()
 	w.model = p_model if KINDS.has(p_model) else "rifle"
-	var mat := Things.material(GameConst.cloth_color(team), held)
+	var mat := Things.material(GameConst.cloth_color(team), held, skin, SKIN_BANDS.get(w.model, Vector2(-100.0, 100.0)))
+	var plain := Things.material(GameConst.cloth_color(team), held) # rounds and shells don't take the skin
 	if w.model == "knuckles":
 		var whose := who if held or who != "bob" else "bobbody" # his arms up close are a bit different from the ones on his body
 		for side: String in ["l", "r"]:
@@ -113,9 +118,9 @@ static func create(p_model: String, team: int, held := false, with_sight := 0, w
 		w.add_child(w.tilt)
 		var part := Things.add(w.tilt, w.model + "_tilt", mat)
 		part.position = -w.tilt.position
-		w._make_holes(mat)
+		w._make_holes(mat, plain)
 	if w.model == "shotgun":
-		w.shell = Things.add(w, "shell_red", mat)
+		w.shell = Things.add(w, "shell_red", plain)
 		w.shell.basis = Basis(Vector3.RIGHT, -PI * 0.5)
 		w.shell.visible = false
 	if w.body != null:
@@ -292,7 +297,7 @@ func left_hand(data: PersonData, k: float, busy: float) -> Grab:
 	return g
 
 
-func _make_holes(mat: Material) -> void:
+func _make_holes(mat: Material, plain: Material) -> void:
 	var where: Array = HOLES[model]
 	var on: Node3D = tilt
 	if model == "revolver":
@@ -306,12 +311,12 @@ func _make_holes(mat: Material) -> void:
 	_round_mesh = load("res://models/%s_round.res" % rounds)
 	_case_mesh = load("res://models/%s_case.res" % rounds)
 	for at: Vector3 in where:
-		var m := Things.add(on, rounds + "_round", mat)
+		var m := Things.add(on, rounds + "_round", plain)
 		m.transform = Transform3D(POINTS, at - (tilt.position if _drum == null else Vector3.ZERO))
 		m.visible = false
 		_in.append(m)
 		holes.append(FULL)
-	_fresh = Things.add(self, rounds + "_round", mat)
+	_fresh = Things.add(self, rounds + "_round", plain)
 	_fresh.visible = false
 
 

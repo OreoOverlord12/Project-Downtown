@@ -30,6 +30,9 @@ var _center := CenterContainer.new()
 var _on_top: Control ## the weapons page or a class's numbers
 var _locks: Dictionary[int, Control] = {} ## what covers the classes that aren't unlocked yet
 var _locked_note: Control
+var _double := -1 ## the card that is being double-clicked
+var _pressed := -1 ## the card the controller pressed last, and when
+var _pressed_at := 0
 
 
 static func create(defs: Array[ClassDef], team: int, current: int, look: int, first := false) -> ClassPicker:
@@ -82,7 +85,7 @@ func _ready() -> void:
 	var line := Kit.line_of([balance, _deploy, weapons], 14)
 	line.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_child(line)
-	var how := "1-%d: pick. Enter: deploy." % _defs.size() if not InputSetup.using_pad else "A: pick. X: deploy. Y: info."
+	var how := "Click: pick. Double-click or Enter: deploy." if not InputSetup.using_pad else "A: pick, twice to deploy. X: deploy. Y: info."
 	how += " %s: switch class later." % InputSetup.hint("pick_class") if _first else " Changes at once in your base, otherwise on respawn."
 	_how = how
 	_hint = Kit.label(how, 20, Kit.DIM)
@@ -140,6 +143,21 @@ func show_waiting(dead: bool, seconds: float) -> void:
 	_name_button()
 
 
+## Double-click a character, or press A on it twice, and you're in with it. It goes when the button
+## comes up again, so the click doesn't turn into a shot.
+func _quick_deploy(i: int) -> void:
+	var now := Time.get_ticks_msec()
+	var twice := _double == i
+	if InputSetup.using_pad:
+		twice = _pressed == i and now - _pressed_at < 500
+		_pressed = i
+		_pressed_at = now
+	_double = -1
+	if twice and not _locks.has(i):
+		_pressed = -1
+		_go()
+
+
 func _go() -> void:
 	deployed.emit(_current)
 
@@ -152,7 +170,12 @@ func _card(i: int) -> Control:
 	b.pressed.connect(func() -> void:
 		if not _locks.has(i):
 			Sfx.play("ui_click")
-		_select(i))
+		_select(i)
+		_quick_deploy(i))
+	b.gui_input.connect(func(event: InputEvent) -> void:
+		var click := event as InputEventMouseButton
+		if click != null and click.button_index == MOUSE_BUTTON_LEFT and click.pressed:
+			_double = i if click.double_click else -1)
 	b.mouse_entered.connect(func() -> void: Sfx.play("ui_hover"))
 	_cards.append(b)
 
@@ -331,7 +354,7 @@ func _set_look(look: int) -> void:
 	_paint_swatches()
 	for i in _models.size():
 		var old := _models[i]
-		var m := CharacterModel.create(i, MyGear.outfit(_defs, i), _team, _look, GameClient.wanted_number(), MySights.all())
+		var m := CharacterModel.create(i, MyGear.outfit(_defs, i), _team, _look, GameClient.wanted_number(), MySights.all(), MyCosmetics.all())
 		old.get_parent().add_child(m)
 		m.rotation = old.rotation
 		old.queue_free()
@@ -387,7 +410,7 @@ func _portrait(i: int, d: ClassDef) -> Control:
 	env.environment.ambient_light_color = Color(0.75, 0.80, 0.90)
 	env.environment.ambient_light_energy = 0.55
 	world.add_child(env)
-	var model := CharacterModel.create(i, MyGear.outfit(_defs, i), _team, _look, GameClient.wanted_number(), MySights.all())
+	var model := CharacterModel.create(i, MyGear.outfit(_defs, i), _team, _look, GameClient.wanted_number(), MySights.all(), MyCosmetics.all())
 	_pose.flags = Protocol.F_ALIVE | Protocol.F_GROUND
 	world.add_child(model)
 	model.rotation.y = 0.5

@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 model = "revolver"
+move_speed = 1.05
 display_name = "Magnum"
 type_name = "Revolver"
 damage = 50.0

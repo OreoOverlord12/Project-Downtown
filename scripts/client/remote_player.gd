@@ -38,6 +38,7 @@ var decoy_of_someone := false
 var look := 0 ## skin color and age; a decoy copies its owner
 var number := Protocol.NO_NUMBER ## on the shirt
 var sights := PackedByteArray() ## on their guns, see Sights
+var worn := PackedByteArray() ## camos and skins, see Cosmetics
 
 var model: CharacterModel
 var _samples: Array[Sample] = []
@@ -96,11 +97,12 @@ static func _tag_size() -> float:
 	return Settings.num("name_size") if Settings.flag("tags") else 0.0
 
 
-func set_look(p_look: int, p_number: int, p_sights: PackedByteArray) -> void:
-	if p_look != look or p_number != number or p_sights != sights:
+func set_look(p_look: int, p_number: int, p_sights: PackedByteArray, p_worn := PackedByteArray()) -> void:
+	if p_look != look or p_number != number or p_sights != sights or p_worn != worn:
 		look = p_look
 		number = p_number
 		sights = p_sights
+		worn = p_worn
 		_rebuild()
 
 
@@ -124,7 +126,7 @@ func _rebuild() -> void:
 		model = null
 	if class_index < 0:
 		return
-	model = CharacterModel.create(class_index, kit, team, look, number, sights)
+	model = CharacterModel.create(class_index, kit, team, look, number, sights, worn)
 	model.case_out.connect(func(at: Vector3, vel: Vector3, gun: String) -> void:
 		if shown:
 			case_out.emit(at, vel, gun))

@@ -14,6 +14,8 @@ const CHUNK := 24.0
 @export var solids: MapSolids
 ## What can break. Leave empty for a map where nothing does.
 @export var props: MapProps
+## Parked cars and the like. Their hit boxes are among the solids.
+@export var vehicles: MapVehicles
 ## Where bots can walk, worked out in advance (red, then blue). Leave empty to have the
 ## game work it out when the match starts.
 @export var walk_maps: Array[NavigationMesh] = []
@@ -30,6 +32,7 @@ const CHUNK := 24.0
 
 var _built := false
 var _surfaces: Dictionary[RID, PackedInt32Array] = {} ## which boxes each body is made of
+var _vehicle_of := {} ## number of a box in "solids" -> the vehicle it's part of
 
 
 func _ready() -> void:
@@ -122,6 +125,18 @@ func _build_solids(parent: Node3D) -> void:
 		shape.transform = xf
 		body.add_child(shape)
 		_surfaces[body.get_rid()].append(i)
+
+
+## The vehicle that box of that body is part of, or -1.
+func vehicle_at(body: RID, part: int) -> int:
+	if vehicles == null or not _surfaces.has(body):
+		return -1
+	if _vehicle_of.is_empty():
+		for i in vehicles.count():
+			for k in vehicles.solids[i]:
+				_vehicle_of[k] = i
+	var list: PackedInt32Array = _surfaces[body]
+	return _vehicle_of.get(list[part], -1) if part >= 0 and part < list.size() else -1
 
 
 ## What a hit box is made of, for sounds and bullet marks.

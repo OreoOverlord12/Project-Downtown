@@ -6,6 +6,7 @@
 [resource]
 script = ExtResource("1")
 model = "launcher"
+move_speed = 0.90
 display_name = "Thumper"
 type_name = "Grenade launcher"
 damage = 0.0

@@ -84,13 +84,14 @@ func _welcome() -> void:
 	if version == "":
 		return
 	data.characters = true
-	for i in Catalog.all():
-		data.owned[i.id] = {"how": "gift", "price": 0, "when": data.moved_in.when}
-	notices.append("You played before there was anything to unlock, so every character, weapon, grenade and sight is yours.")
+	for id in Catalog.OLD_GIFTS:
+		if Catalog.item(id) != null:
+			data.owned[id] = {"how": "gift", "price": 0, "when": data.moved_in.when}
+	notices.append("You played before there was anything to unlock, so every character, weapon, grenade and sight from back then is yours.")
 
 
-## What a new version brings also goes to whoever got everything for free, see Catalog.ALSO_FREE. Somebody
-## who started over has nothing from back then, and buys it like everybody else.
+## What came with 0.8.1 also goes to whoever got everything for free, see Catalog.ALSO_FREE. Somebody
+## who started over has nothing from back then, and buys it like everybody else. Nothing newer is free.
 func _catch_up() -> void:
 	if not data.owned.values().any(func(how: Dictionary) -> bool: return how.how == "gift"):
 		return
@@ -321,7 +322,7 @@ func _pay_interrupted_match() -> void:
 func reset() -> bool:
 	_look_again()
 	var before := data.duplicate(true)
-	before.picks = [Settings.values.gear.duplicate(true), Settings.values.sights.duplicate(true)]
+	before.picks = [Settings.values.gear.duplicate(true), Settings.values.sights.duplicate(true), Settings.values.cosmetics.duplicate(true)]
 	if _idle or not ProgressFile.stash(before, RESETS):
 		return false
 	var blank := ProgressFile.fresh()
@@ -348,9 +349,10 @@ func undo_reset() -> bool:
 	old.erase("picks")
 	if old.is_empty() or not ProgressFile.stash(data, RESTORES) or not _replace(old):
 		return false
-	if picks is Array and picks.size() == 2 and picks[0] is Dictionary and picks[1] is Dictionary:
+	if picks is Array and picks.size() >= 2 and picks[0] is Dictionary and picks[1] is Dictionary:
 		Settings.put("gear", picks[0])
 		Settings.put("sights", picks[1])
+		Settings.put("cosmetics", picks[2] if picks.size() > 2 and picks[2] is Dictionary else {})
 	ProgressFile._rename(list[-1], ProgressFile._unused("undone_reset"))
 	return true
 

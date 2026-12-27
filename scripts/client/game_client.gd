@@ -36,6 +36,7 @@ class Entry:
 	var look := 0
 	var number := Protocol.NO_NUMBER ## on the shirt
 	var sights := PackedByteArray() ## see Sights
+	var worn := PackedByteArray() ## camos and skins, see Cosmetics
 	var deployed := false ## false while they're still picking a class
 	var is_bot := false
 	var is_host := false
@@ -68,6 +69,11 @@ const SIGNAL_CLEAR := 8.0 ## the RC car's picture is perfect up to here (meters 
 const SIGNAL_GONE := 55.0 ## and gone from here on; the map is 116 m long
 const QUICK_FOLLOW := 10 ## ticks: a quick melee stays out this long after it lands, then the gun comes back
 const QUICK_GIVE_UP := 150 ## ticks: whatever got in the way of it, it's over by then
+const PAD_MEANT := 0.25 ## a controller's stick pushed this far is somebody using it, not drift
+const ASSIST_REACH := 80.0 ## meters
+const ASSIST_SLOW := 0.55 ## how much slower the stick turns with the crosshair on somebody
+const ASSIST_FOLLOW := 0.6 ## how much of their movement the view goes along with
+const ASSIST_MOST := 1.6 ## radians a second it follows at the most
 const TAP := 0.2 ## seconds: a controller's grenade button that is held longer than this isn't a tap
 
 var status := Status.IDLE
@@ -98,6 +104,7 @@ var props: PropViews
 var grenades: GrenadeViews
 var mines: MineViews
 var fires: FireViews
+var vehicle_views: VehicleViews
 var voice := VoiceChat.new()
 var map_path := GameConst.CITY
 
@@ -260,6 +267,10 @@ var _killer := 0
 var _loss_window := 0
 var _loss_missed := 0
 var aim_target: RemotePlayer
+var _pad_aim := false ## what aimed last was a controller's stick, so aim assist may help
+var _assist_id := -1 ## who aim assist was on in the last frame, and in which direction they were
+var _assist_at := Vector2.ZERO
+var _assist_near := 0.0 ## how close the crosshair is to them, 0 to 1
 
 
 func _ready() -> void:
@@ -416,6 +427,9 @@ func _build_view() -> void:
 	fires = FireViews.new()
 	add_child(fires)
 	fires.setup(effects)
+	vehicle_views = VehicleViews.new()
+	add_child(vehicle_views)
+	vehicle_views.setup(map, effects)
 	props.broke.connect(_let_go)
 	_make_packs()
 	if DisplayServer.get_name() != "headless":
@@ -520,6 +534,7 @@ func _greet() -> void:
 	b.put_u8(int(Settings.num("look")))
 	b.put_u8(wanted_number())
 	Sights.write(b, MySights.all())
+	Cosmetics.write(b, MyCosmetics.all())
 	MyGear.all(defs).write(b)
 	Wire.put_text(b, PlayerCode.mine())
 	Wire.put_text(b, secret())
@@ -586,7 +601,7 @@ func warm_up() -> void:
 		var hand := ViewModel.new()
 		camera.add_child(hand)
 		var mine := MyGear.outfit(defs, i)
-		hand.set_weapon(i, mine, mine.primary, my_team(), my_look(), MySights.of(mine.primary.model))
+		hand.set_weapon(i, mine, mine.primary, my_team(), my_look(), MySights.of(mine.primary.model), MyCosmetics.all())
 		hand.fire(1.0, 0.5)
 		hand.update(0.001, state, mine.primary, Vector2.ZERO)
 		hand.position.x = -0.3 + i * 0.15
@@ -710,6 +725,7 @@ func _on_message(data: PackedByteArray) -> void:
 			else:
 				mines.gone(id)
 		Protocol.S.FIRE: fires.on_fire(b)
+		Protocol.S.VEHICLES: vehicle_views.on_message(b)
 		Protocol.S.DAZE:
 			dazed = maxf(dazed, clampf(b.get_u16() * GameConst.DT, 0.0, 12.0))
 			_shake = 1.0
@@ -797,6 +813,7 @@ func _on_roster(b: StreamPeerBuffer) -> void:
 		e.look = b.get_u8() % GameConst.LOOKS
 		e.number = b.get_u8()
 		e.sights = Sights.read(b)
+		e.worn = Cosmetics.read(b)
 		e.kills = b.get_u16()
 		e.deaths = b.get_u16()
 		e.assists = b.get_u16()
@@ -819,7 +836,7 @@ func _on_roster(b: StreamPeerBuffer) -> void:
 	_take_side()
 	for e: Entry in roster.values():
 		if e.id != my_id:
-			_remote(e.id).set_look(e.look, e.number, e.sights)
+			_remote(e.id).set_look(e.look, e.number, e.sights, e.worn)
 			_remote(e.id).set_info(e.name, e.team, e.team == my_team())
 	if alive:
 		_show_gun()
@@ -830,7 +847,7 @@ func _on_roster(b: StreamPeerBuffer) -> void:
 func _show_gun(slot := state.slot) -> void:
 	if alive:
 		var g := kit.weapon(slot)
-		view_model.set_weapon(class_index, kit, g, my_team(), my_look(), MySights.of(g.model))
+		view_model.set_weapon(class_index, kit, g, my_team(), my_look(), MySights.of(g.model), MyCosmetics.all())
 		if state.holding:
 			view_model.set_thing(kit.grenade.model)
 
@@ -870,6 +887,7 @@ func _remote(id: int) -> RemotePlayer:
 			r.look = roster[id].look
 			r.number = roster[id].number
 			r.sights = roster[id].sights
+			r.worn = roster[id].worn
 			r.set_info(roster[id].name, roster[id].team, roster[id].team == my_team())
 		elif _decoys.has(id) and roster.has(_decoys[id]):
 			var owner := roster[_decoys[id]]
@@ -877,6 +895,7 @@ func _remote(id: int) -> RemotePlayer:
 			r.look = owner.look
 			r.number = owner.number
 			r.sights = owner.sights
+			r.worn = owner.worn
 			r.set_info(owner.name + "'s decoy" if owner.team == my_team() else owner.name, owner.team, owner.team == my_team(), true)
 		remotes[id] = r
 	return remotes[id]
@@ -902,6 +921,7 @@ func send_look() -> void:
 	b.put_u8(int(Settings.num("look")))
 	b.put_u8(wanted_number())
 	Sights.write(b, MySights.all())
+	Cosmetics.write(b, MyCosmetics.all())
 	MyGear.all(defs).write(b)
 	_send(GameConst.CH_CONTROL, b)
 	_show_gun() # our own gun changes right away
@@ -925,6 +945,7 @@ func _on_match(b: StreamPeerBuffer) -> void:
 		grenades.forget()
 		mines.forget()
 		fires.forget()
+		effects.clear_all_marks()
 	match_no = number
 	match_began = b.get_u32()
 	match_waiting = b.get_u8()
@@ -1421,10 +1442,10 @@ func _on_blast(b: StreamPeerBuffer) -> void:
 			return
 	elif kind == Protocol.Bang.CLAYMORE:
 		mines.gone(shot)
-	elif grenades.blew_up(shot, pos):
+	elif kind != Protocol.Bang.VEHICLE and grenades.blew_up(shot, pos): # (our own unconfirmed throws have 0 too)
 		return
 	# Bullets and rounds of others show a moment later, so what they do has to wait for them.
-	var waits := owner != my_id and kind in [Protocol.Bang.HELLFIRE, Protocol.Bang.SHELL, Protocol.Bang.BOTTLE]
+	var waits := (owner != my_id and kind in [Protocol.Bang.HELLFIRE, Protocol.Bang.SHELL, Protocol.Bang.BOTTLE]) or kind == Protocol.Bang.VEHICLE
 	if waits and not (alive and pos.distance_to(state.pos) < radius + 0.5):
 		_bangs.append([at, pos, radius, kind, owner])
 	else:
@@ -1443,13 +1464,24 @@ func _show_bang(kind: int, pos: Vector3, radius: float, owner: int) -> void:
 		Protocol.Bang.BOTTLE:
 			effects.bottle(pos)
 			Sfx.play_at("bottle", pos, 2.0, 1.0, 0.06)
+		Protocol.Bang.VEHICLE:
+			effects.vehicle_explosion(pos, radius)
+			Sfx.play_at("car_boom", pos, 9.0, 1.0, 0.04)
+			var gap := camera.global_position.distance_to(pos)
+			if gap < radius * 5.0:
+				_shake = minf(_shake + 0.9 * (1.0 - gap / (radius * 5.0)), 1.0)
 		_:
 			_show_explosion(pos, radius)
 
 
-## One of our own rounds or bottles hit something. The server says so too, a moment later.
+## One of our own rounds, bottles or impact grenades hit something. The server says so too, a moment later.
 func _on_burst_here(g: Grenade) -> void:
-	_show_bang(Protocol.Bang.SHELL if g.kind == GrenadeDef.Kind.SHELL else Protocol.Bang.BOTTLE, g.pos, g.def.radius, my_id)
+	var bang := Protocol.Bang.BOTTLE
+	if g.kind == GrenadeDef.Kind.SHELL:
+		bang = Protocol.Bang.SHELL
+	elif g.kind == GrenadeDef.Kind.IMPACT:
+		bang = Protocol.Bang.GRENADE
+	_show_bang(bang, g.pos, g.def.radius, my_id)
 
 
 func say_chat(text: String, team_only: bool) -> void:
@@ -2084,12 +2116,12 @@ func _show_my_body(dt: float, f: float) -> void:
 		_my_body.visible = there
 	if not there:
 		return
-	var key := [class_index, kit, my_team(), my_look(), my_number(), MySights.all()]
+	var key := [class_index, kit, my_team(), my_look(), my_number(), MySights.all(), MyCosmetics.all()]
 	if _my_body == null or key != _my_body_key:
 		if _my_body != null:
 			_my_body.queue_free()
 		_my_body_key = key
-		_my_body = CharacterModel.create(class_index, kit, my_team(), my_look(), my_number(), MySights.all())
+		_my_body = CharacterModel.create(class_index, kit, my_team(), my_look(), my_number(), MySights.all(), MyCosmetics.all())
 		_my_body.set_shadow_only(true)
 		add_child(_my_body)
 	_my_body.position = _prev_pos.lerp(state.pos, f) + _smooth + Vector3(0, _step_smooth, 0)
@@ -2138,7 +2170,7 @@ func _draw_shade() -> void:
 func _leave_my_body() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
-	var body := CharacterModel.create(class_index, kit, my_team(), my_look(), my_number(), MySights.all())
+	var body := CharacterModel.create(class_index, kit, my_team(), my_look(), my_number(), MySights.all(), MyCosmetics.all())
 	add_child(body)
 	body.position = state.pos
 	body.rotation.y = yaw
@@ -2330,6 +2362,7 @@ func _process(dt: float) -> void:
 	grenades.update(dt, view, f)
 	mines.update(dt, view, seq + tick_offset)
 	fires.update(dt, view)
+	vehicle_views.update(dt, view)
 	_show_outline(f)
 	_feel_dazed(dt)
 	if _late_shell > 0.0:
@@ -2461,6 +2494,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			# Same scale as Counter-Strike and Team Fortress 2: 0.022 degrees per mouse step.
 			var speed := deg_to_rad(0.022) * Settings.num("mouse_sensitivity") * _zoom_factor()
 			var move: Vector2 = (event as InputEventMouseMotion).screen_relative
+			if _pad_stick(JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y) < PAD_MEANT:
+				_pad_aim = false
+			elif _assist_near > 0.0:
+				# The stick is held out while the "mouse" moves: something on this computer turns the stick into
+				# mouse movement. It's still a controller that aims.
+				speed *= 1.0 - ASSIST_SLOW * _assist_near
 			_turn(-move.x * speed, -move.y * speed * (-1.0 if Settings.flag("invert_y") else 1.0))
 	elif event.is_action_pressed("weapon_1"):
 		_take_out(GameConst.Slot.MAIN)
@@ -2537,11 +2576,67 @@ func _stop_kick() -> void:
 	_burst = 0
 
 
+## How far any controller's stick is pushed. Raw, whatever the buttons are set to.
+static func _pad_stick(x: JoyAxis, y: JoyAxis) -> float:
+	var most := 0.0
+	for pad in Input.get_connected_joypads():
+		most = maxf(most, Vector2(Input.get_joy_axis(pad, x), Input.get_joy_axis(pad, y)).length())
+	return most
+
+
+## Aim assist, for controllers only. It looks for the enemy closest to the crosshair and gives back how close
+## that is, 0 to 1. While a stick is in use, the view goes along with a part of their movement.
+func _help_aim(dt: float, pushed: bool) -> float:
+	var best: RemotePlayer
+	var best_near := 0.0
+	var best_at := Vector2.ZERO
+	if _pad_aim and Settings.flag("aim_assist") and not state.car_on and daze_strength() <= 0.5:
+		var eye := camera.global_position
+		var aim := _aim_angles()
+		var view := view_now()
+		var zoom := clampf(_zoom_factor(), 0.25, 1.0)
+		for r: RemotePlayer in remotes.values():
+			if not r.shown or r.class_index < 0 or r.team == my_team():
+				continue
+			var tall := r.kit.height(r.shown_crouch)
+			var to := r.shown_pos + Vector3(0, tall * 0.55, 0) - eye
+			var away := to.length()
+			if away < 0.8 or away > ASSIST_REACH:
+				continue
+			var at := Vector2(atan2(-to.x, -to.z), asin(clampf(to.y / away, -1.0, 1.0)))
+			# How far the crosshair is outside their body, as an angle.
+			var out := Vector2(maxf(absf(wrapf(at.x - aim.x, -PI, PI)) - atan((r.kit.body_radius + 0.1) / away), 0.0),
+				maxf(absf(at.y - aim.y) - atan((tall * 0.5) / away), 0.0)).length()
+			var edge := clampf(atan(1.0 / away), deg_to_rad(1.8), deg_to_rad(9.0)) * lerpf(1.0, zoom, 0.5)
+			var near := 1.0 - clampf(out / edge, 0.0, 1.0)
+			if near > best_near and not world.ray(eye, eye + to, view):
+				best_near = near
+				best = r
+				best_at = at
+	if best == null:
+		_assist_id = -1
+		return 0.0
+	if best.id == _assist_id and pushed and not state.charging:
+		var moved := Vector2(wrapf(best_at.x - _assist_at.x, -PI, PI), best_at.y - _assist_at.y).limit_length(ASSIST_MOST * dt)
+		var part := ASSIST_FOLLOW * sqrt(best_near)
+		_turn(moved.x * part, moved.y * part)
+	_assist_id = best.id
+	_assist_at = best_at
+	return best_near
+
+
 func _look(dt: float) -> void:
+	_assist_near = 0.0
 	if not controls_on or not alive:
+		_assist_id = -1
 		return
 	var stick := Input.get_vector("look_left", "look_right", "look_down", "look_up", clampf(Settings.num("stick_deadzone"), 0.02, 0.6))
 	var size := stick.length()
+	var walking := _pad_stick(JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y) >= PAD_MEANT
+	if walking or size > 0.0 or _pad_stick(JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y) >= PAD_MEANT:
+		if size > 0.25 or walking:
+			_pad_aim = true
+	_assist_near = _help_aim(dt, size > 0.0 or walking)
 	if size <= 0.0:
 		_stick_hold = 0.0
 		return
@@ -2550,8 +2645,8 @@ func _look(dt: float) -> void:
 	_stick_hold = _stick_hold + dt if size > 0.96 else 0.0
 	var boost := 1.0 + clampf((_stick_hold - 0.2) * 1.5, 0.0, 0.6)
 	var speed := curve * boost * _zoom_factor() * dt
-	if Settings.flag("aim_assist") and aim_target != null and size < 0.99:
-		speed *= 0.52
+	# Slower on an enemy. Pushed all the way means turning around, so less so then.
+	speed *= 1.0 - ASSIST_SLOW * _assist_near * (1.0 - 0.6 * smoothstep(0.9, 1.0, size))
 	_turn(-stick.x * Settings.num("stick_sensitivity_x") * speed, stick.y * Settings.num("stick_sensitivity_y") * speed * (-1.0 if Settings.flag("stick_invert_y") else 1.0))
 
 

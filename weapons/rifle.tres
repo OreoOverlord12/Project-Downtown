@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 model = "rifle"
+move_speed = 1.00
 display_name = "Em-Four"
 type_name = "Medium AR"
 damage = 38.0

@@ -1,5 +1,5 @@
 extends SceneTree
-# Every number that was agreed on for 0.7.0, checked with the host's own code.
+# Every number that was agreed on for 0.7.0, checked with the host's own code. Grenades are back after 30 s since 0.9.0.
 class Still extends BotBrain:
 	var want := PlayerCmd.new(); var yaw := 0.0; var pitch := 0.0; var btn := 0; var fwd := 0; var side := 0; var used := 0
 	func on_spawn(_y: float) -> void: pass
@@ -13,7 +13,7 @@ func near(a: float, b: float, off := 0.03) -> bool: return absf(a - b) <= off
 func _initialize() -> void: run.call_deferred()
 func step(n := 1) -> void: for i in n: sv._physics_process(1.0 / 60)
 func clear() -> void:
-	sv.players.clear(); sv.grenades.clear(); sv.mines.clear(); sv.blazes.clear(); sv.drops.clear(); sv.scores.assign([0, 0]); sv.phase = Protocol.Phase.PLAYING; sv.phase_end_tick = 0
+	sv.car_fires.reset(); sv.players.clear(); sv.grenades.clear(); sv.mines.clear(); sv.blazes.clear(); sv.drops.clear(); sv.scores.assign([0, 0]); sv.phase = Protocol.Phase.PLAYING; sv.phase_end_tick = 0
 	for d in sv.world.doors: d.broken = false; d.open = false; sv.world.set_door_glass(d, false)
 	for p in sv.world.panes: sv.world.set_pane(p, false)
 func add(id: int, team: int, cls: int, at: Vector3, main := 0, second := 0, nade := 0, melee := 0) -> GameServer.Player:
@@ -72,7 +72,7 @@ func run() -> void:
 	var thrown := sv.tick; var g0 := sv.grenades[0]; while not sv.grenades.is_empty(): step()
 	ok("goes off %.2f s after it left the hand" % ((sv.tick - thrown) / 60.0), near((sv.tick - thrown) / 60.0, 1.5, 0.04)); ok("none left", a.state.grenades == 0)
 	tap(a, G); step(40); ok("a second one doesn't come", sv.grenades.is_empty()); t = 0; while a.state.grenades == 0 and t < 2000: step(); t += 1
-	ok("back %.2f s after throwing" % ((sv.tick - thrown + 12 + 2) / 60.0), near((sv.tick - thrown + 12) / 60.0, 15.0, 0.1)); step(1200); ok("never more than one: %d" % a.state.grenades, a.state.grenades == 1)
+	ok("back %.2f s after throwing" % ((sv.tick - thrown + 12 + 2) / 60.0), near((sv.tick - thrown + 12) / 60.0, 30.0, 0.1)); step(2100); ok("never more than one: %d" % a.state.grenades, a.state.grenades == 1)
 	var far: Array[float] = []
 	for speed: float in [17.0, sv.defs[0].grenades[0].throw_speed]:
 		clear(); a = add(1, 0, 0, SPOT); br(a).yaw = -PI / 2; br(a).pitch = 0.25; step(30); var nd := (sv.defs[0].grenades[0] as GrenadeDef).duplicate() as GrenadeDef; nd.throw_speed = speed; a.kit = a.kit.duplicate(); a.kit._carry(0, 0, 0); a.kit.grenade = nd; a.kit.health = 150; tap(a, G); while sv.grenades.is_empty(): step()
@@ -86,7 +86,7 @@ func run() -> void:
 	ok("18 m: marked for %.0f s; 24 m: not; own team: not" % ((b.marked_until - sv.tick) / 60.0), b.marked_until > sv.tick and out.marked_until == 0 and mate.marked_until == 0)
 	printerr("claymore"); clear(); a = add(1, 0, 0, SPOT, 0, 0, 1); br(a).yaw = -PI / 2; br(a).pitch = -0.8; step(30); tap(a, G); step(10); ok("G takes it into the hands", a.state.holding and a.state.grenades == 1); tap(a, G); step(3); ok("G again puts it away", not a.state.holding and a.state.grenades == 1); tap(a, G); step(10); var had := a.state.ammo; tap(a, F); step(5)
 	ok("a click places it, without a shot: %d mines" % sv.mines.size(), sv.mines.size() == 1 and a.state.ammo == had and a.state.grenades == 0); var m := sv.mines[0]; a.state.pos = SPOT + Vector3(-6, 0, 0); t = sv.tick; while not sv.mines.is_empty(): step()
-	ok("goes off by itself after %.2f s" % ((sv.tick - m.since) / 60.0), near((sv.tick - m.since) / 60.0, 10.0, 0.05)); step(400); tap(a, G); step(10); a.state.pos = SPOT; step(5); tap(a, F); step(60); a.state.pos = SPOT + Vector3(-8, 0, 0); m = sv.mines[0]; var front := m.at.origin - m.at.basis.z * 2.2
+	ok("goes off by itself after %.2f s" % ((sv.tick - m.since) / 60.0), near((sv.tick - m.since) / 60.0, 10.0, 0.05)); step(1300); tap(a, G); step(10); a.state.pos = SPOT; step(5); tap(a, F); step(60); a.state.pos = SPOT + Vector3(-8, 0, 0); m = sv.mines[0]; var front := m.at.origin - m.at.basis.z * 2.2
 	mate = add(3, 0, 0, front + Vector3(0, 0.05, 0)); step(60); ok("teammates don't set it off", sv.mines.size() == 1); mate.state.pos = SPOT + Vector3(-9, 0, 3); b = add(2, 1, 0, front + Vector3(0, 0.05, 0)); step(4); ok("an enemy in front does, with a click first", sv.mines.size() == 1 and m.trips_at > 0); t = sv.tick; step(20); ok("and then it goes off: %d of 150 health left" % b.health, sv.mines.is_empty() and b.health < 150)
 	clear(); a = add(1, 0, 0, SPOT, 0, 0, 1); var wall := Vector3.INF
 	for i in 40:

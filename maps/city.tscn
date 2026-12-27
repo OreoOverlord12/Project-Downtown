@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scripts/shared/game_map.gd" id="1_omvc4"]
 [ext_resource type="Resource" path="res://maps/city/solids.res" id="2_ruo5i"]
 [ext_resource type="Resource" path="res://maps/city/props.res" id="2_props"]
+[ext_resource type="Resource" path="res://maps/city/vehicles.res" id="2_vehic"]
 [ext_resource type="NavigationMesh" path="res://maps/city/walk_red.res" id="3_feb1n"]
 [ext_resource type="NavigationMesh" path="res://maps/city/walk_blue.res" id="4_wxle6"]
 [ext_resource type="Script" path="res://scripts/shared/map_door.gd" id="5_pxgdh"]
@@ -12,6 +13,7 @@ script = ExtResource("1_omvc4")
 display_name = "City"
 solids = ExtResource("2_ruo5i")
 props = ExtResource("2_props")
+vehicles = ExtResource("2_vehic")
 walk_maps = Array[NavigationMesh]([ExtResource("3_feb1n"), ExtResource("4_wxle6")])
 look_path = "res://maps/city/look.tscn"
 pieces_path = "res://maps/city/pieces.res"

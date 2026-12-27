@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 model = "dmr"
+move_speed = 0.96
 display_name = "SR-52"
 type_name = "DMR"
 damage = 60.0

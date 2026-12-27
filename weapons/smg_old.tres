@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 model = "smg_old"
+move_speed = 1.03
 display_name = "Grease Gun"
 type_name = "Old SMG"
 damage = 20.0
@@ -25,7 +26,7 @@ aim_time = 0.17
 aim_fov = 74.0
 aim_speed = 0.7
 scope = false
-kick_up = 0.8
-kick_side = 0.3
+kick_up = 1.05
+kick_side = 0.42
 window_shots = 5
 pierce = 0.7

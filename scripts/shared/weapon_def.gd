@@ -92,6 +92,10 @@ enum Kind {
 ## How much the aim drifts left and right during a long burst.
 @export_range(0.0, 10.0, 0.01) var kick_side := 0.15
 
+@export_group("Carrying")
+## How fast you move with it in your hands, times the class's own speed. Light things are faster.
+@export_range(0.9, 1.1, 0.01) var move_speed := 1.0
+
 @export_group("Looks")
 ## Which model and sound to use, like "rifle". The models are in the "models" folder.
 @export var model := "rifle"

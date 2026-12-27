@@ -47,7 +47,7 @@ static func step(s: PlayerState, c: PlayerCmd, d: ClassDef, w: SimWorld, _tick: 
 	elif s.taper > 0:
 		s.taper = s.taper - 1 if c.move_y > 40 and absi(c.move_x) <= c.move_y + 10 and not aiming and s.crouch == 0 and not driving and not s.charging else 0
 
-	var speed := lerpf(d.walk_speed, d.sprint_speed, float(s.taper) / GameConst.TAPER_TICKS)
+	var speed := lerpf(d.walk_speed, d.sprint_speed, float(s.taper) / GameConst.TAPER_TICKS) * carry_speed(s, d)
 	speed *= lerpf(1.0, GameConst.CROUCH_SPEED, GameConst.crouch_amount(s.crouch))
 	speed *= lerpf(1.0, gun.aim_speed, s.aim_amount(gun))
 	speed *= amount
@@ -91,7 +91,7 @@ static func step(s: PlayerState, c: PlayerCmd, d: ClassDef, w: SimWorld, _tick: 
 			var turn := flat.signed_angle_to(wish, Vector3.UP)
 			if absf(turn) < 2.0:
 				flat = flat.rotated(Vector3.UP, clampf(turn, -GameConst.SLIDE_STEER, GameConst.SLIDE_STEER))
-		var drop := (d.sprint_speed * GameConst.SLIDE_BOOST - d.walk_speed * GameConst.CROUCH_SPEED) / GameConst.SLIDE_TICKS
+		var drop := (d.sprint_speed * GameConst.SLIDE_BOOST - d.walk_speed * GameConst.CROUCH_SPEED) * carry_speed(s, d) / GameConst.SLIDE_TICKS
 		m.vel = flat * (maxf(now - drop, 0.0) / maxf(now, 0.001))
 	elif m.on_ground:
 		var flat := Vector3(m.vel.x, 0.0, m.vel.z)
@@ -133,6 +133,11 @@ static func step(s: PlayerState, c: PlayerCmd, d: ClassDef, w: SimWorld, _tick: 
 		RcCar.step(s, c, pressed, d, w, ev)
 
 
+## What is in the hands weighs something: light things make you a bit faster, heavy ones slower.
+static func carry_speed(s: PlayerState, d: ClassDef) -> float:
+	return 1.0 if s.holding else d.weapon(s.slot).move_speed
+
+
 ## The way Bob runs while charging.
 static func charge_ahead(s: PlayerState) -> Vector3:
 	var yaw := s.charge_yaw * TAU / 65536.0
@@ -157,7 +162,7 @@ static func _slide(s: PlayerState, c: PlayerCmd, pressed: int, d: ClassDef, m: M
 	if not s.slides or s.slide_wait > 0 or driving or s.charging or not m.on_ground or (c.buttons & PlayerCmd.AIM) or c.move_y < 0:
 		return
 	var both := PlayerCmd.CROUCH | PlayerCmd.SPRINT
-	var landing := s.coyote < GameConst.COYOTE_TICKS and (c.buttons & both) == both and c.move_y > 40 and speed > d.sprint_speed * 0.7
+	var landing := s.coyote < GameConst.COYOTE_TICKS and (c.buttons & both) == both and c.move_y > 40 and speed > d.sprint_speed * 0.7 * carry_speed(s, d)
 	var still := speed < 1.2 and wish == Vector3.ZERO
 	var in_time := had > (GameConst.SLIDE_WINDOW - GameConst.SLIDE_WINDOW_STILL if still else 0)
 	if (in_time and (pressed & PlayerCmd.CROUCH)) or landing:
@@ -169,7 +174,7 @@ static func _slide(s: PlayerState, c: PlayerCmd, pressed: int, d: ClassDef, m: M
 		s.slide_wait = GameConst.SLIDE_TICKS + GameConst.SLIDE_PAUSE
 		s.taper = 0
 		s.slide_left = 0
-		m.vel = flat / speed * d.sprint_speed * GameConst.SLIDE_BOOST + Vector3(0.0, m.vel.y, 0.0)
+		m.vel = flat / speed * d.sprint_speed * carry_speed(s, d) * GameConst.SLIDE_BOOST + Vector3(0.0, m.vel.y, 0.0)
 		ev.slid = true
 
 

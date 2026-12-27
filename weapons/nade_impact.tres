@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="GrenadeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/shared/grenade_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Impact"
+text = "Explodes the moment it hits something. A little weaker."
+kind = 6
+model = "nade_impact"
+count = 1
+again = 30.0
+fuse = 6.0
+throw_speed = 20.25
+damage = 150.0
+radius = 5.0
+push = 8.0

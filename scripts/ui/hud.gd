@@ -4,6 +4,8 @@ extends CanvasLayer
 
 const HEAD_COLOR := Color(1.0, 0.80, 0.12) ## damage numbers and marks for head shots
 
+const FLASH := 0.9 ## seconds the special bar flashes when it is full
+
 var client: GameClient
 var canvas := HudCanvas.new()
 
@@ -25,8 +27,11 @@ var _ability: PanelContainer
 var _ability_name: Label
 var _ability_state: Label
 var _ability_bar: ProgressBar
-var _charge := 0 ## what the special's charging started from: less than usual right after a spawn
-var _charge_left := 0
+var _filling := {} ## specials that are charging, by the class's body: each gets one flash and chime
+var _flash := 0.0 ## seconds left of that flash
+var _chimed_at := -10000
+var _ability_box: StyleBoxFlat
+var _ability_fill: StyleBoxFlat
 var _top: Control
 var _red: Label
 var _blue: Label
@@ -138,7 +143,7 @@ func _build_bottom() -> void:
 	_health_bar = _bar(9, _health_fill)
 	_health_bar.custom_minimum_size.x = 250
 	left.add_child(_health_bar)
-	_anchor(left, Control.PRESET_BOTTOM_LEFT, Vector2(34, -26), Vector2(250, 84))
+	_anchor(left, Control.PRESET_BOTTOM_LEFT, Vector2(34, -86), Vector2(250, 84))
 	_playing_parts.append(left)
 
 	var right := Kit.column(0)
@@ -170,18 +175,20 @@ func _build_bottom() -> void:
 	_anchor(right, Control.PRESET_BOTTOM_RIGHT, Vector2(-34, -14), Vector2(240, 186))
 	_playing_parts.append(right)
 
-	_ability = PanelContainer.new()
-	_ability.add_theme_stylebox_override("panel", Kit.box(Color(Kit.INK, 0.62), 8, 14, 8))
+	_ability = PanelContainer.new() # right below the health
+	_ability_box = Kit.box(Color(Kit.INK, 0.62), 8, 14, 8)
+	_ability.add_theme_stylebox_override("panel", _ability_box)
 	var col := Kit.column(5)
 	_ability_name = Kit.label("", 20, Kit.TEXT, Kit.semi)
 	_ability_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_ability_state = Kit.label("", 20, Kit.ACCENT, Kit.bold)
 	col.add_child(Kit.line_of([_ability_name, _ability_state], 14))
-	_ability_bar = _bar(6, Kit.box(Kit.ACCENT, 3, 0, 0))
+	_ability_fill = Kit.box(Kit.ACCENT, 3, 0, 0)
+	_ability_bar = _bar(6, _ability_fill)
 	_ability_bar.max_value = 1.0
 	col.add_child(_ability_bar)
 	_ability.add_child(col)
-	_anchor(_ability, Control.PRESET_BOTTOM_LEFT, Vector2(312, -26), Vector2(236, 56))
+	_anchor(_ability, Control.PRESET_BOTTOM_LEFT, Vector2(34, -22), Vector2(250, 56))
 	_playing_parts.append(_ability)
 
 
@@ -550,19 +557,33 @@ func _update_ability(d: ClassDef, s: PlayerState, dt: float) -> void:
 			ClassDef.Ability.DECOY: state = "Out there"
 			ClassDef.Ability.HELLFIRE: state = "Bullets explode"
 	elif s.ability_cd > 0:
-		if s.ability_cd > _charge_left or s.ability_cd < _charge_left - 90:
-			_charge = s.ability_cd # used just now, or a new life
 		state = "%d" % ceili(s.ability_cd * GameConst.DT)
-		fill = 1.0 - float(s.ability_cd) / maxi(_charge, s.ability_cd)
+		fill = 1.0 - float(s.ability_cd) / maxi(d.cooldown_ticks(), s.ability_cd)
 	else:
 		state = InputSetup.hint("ability")
-	_charge_left = s.ability_cd if not active else 0
+	_special_charged(d, s, dt)
 	_ability_state.text = state
 	_ability_bar.step = 0.001
 	_ability_bar.value = fill
 	var ready := s.ability_cd == 0 or active
 	_ability_name.add_theme_color_override("font_color", Kit.BAD if _deny > 0.0 else (Kit.TEXT if ready else Kit.DIM))
 	_ability_state.add_theme_color_override("font_color", Kit.ACCENT if ready else Kit.DIM)
+
+
+## Once for every full recharge: the bar flashes twice and a chime plays. Also right after the spawn
+## if it filled up while waiting.
+func _special_charged(d: ClassDef, s: PlayerState, dt: float) -> void:
+	if client.alive:
+		if s.ability_cd > 0 or s.ability_t > 0:
+			_filling[d.body] = true
+		elif _filling.erase(d.body) and Time.get_ticks_msec() - _chimed_at > 2000:
+			_chimed_at = Time.get_ticks_msec()
+			_flash = FLASH
+			Sfx.play("special_ready", -7.0)
+	_flash = maxf(_flash - dt, 0.0)
+	var lit := absf(sin(PI * 2.0 * (1.0 - _flash / FLASH))) if _flash > 0.0 else 0.0
+	_ability_box.bg_color = Color(Kit.INK, 0.62).lerp(Color(Kit.ACCENT, 0.92), lit)
+	_ability_fill.bg_color = Kit.ACCENT.lerp(Color.WHITE, lit)
 
 
 ## Short, for the list of who got whom. "code" is the class and the guns of whoever did it, see Gear.
@@ -576,6 +597,7 @@ func _how(cause: int, code: int) -> String:
 		Protocol.Kill.CLAYMORE: return "claymore"
 		Protocol.Kill.FIRE: return "fire"
 		Protocol.Kill.FALL: return "fall"
+		Protocol.Kill.VEHICLE: return "explosion"
 	var gun := Gear.unpack(code, client.defs).weapon(Gear.slot_of(code))
 	# Guns have names. What people get hit with are things, only the bat has a name too.
 	return gun.display_name if gun.kind != WeaponDef.Kind.SWING or gun.model == "bat" else gun.display_name.to_lower()

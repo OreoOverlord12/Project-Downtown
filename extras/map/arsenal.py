@@ -108,6 +108,14 @@ def nade_conc(s):
 def nade_ping(s):
     """ping: a dark ball with a glowing ring"""
     d=M('plain','2c343c',gloss=.45); s.ball(.0325,(0,0,0),d,20,12); s.lathe([(.0322,-.0042),(.0340,-.0034),(.0340,.0034),(.0322,.0042)],(0,0,0),CYAN,22); [s.lathe([(r*math.cos(math.radians(a)),r*math.sin(math.radians(a))) for r,a in ((.0322,a0),(.0337,a0+1),(.0338,a0+6),(.0337,a0+11),(.0322,a0+12))],(0,0,0),T_,22) for a0 in (36,-48)]; s.cyl(.0110,.010,(0,.030,0),STEELD,12); s.tube([(0,.038,0),(0,.072,0)],.0018,CHROME,6); s.ball(.0042,(0,.074,0),CYAN,9,7)
+def nade_impact(s):
+    """impact: a ball studded all around, so it goes off whichever side hits"""
+    d=M('plain','2f3236',gloss=.40); s.ball(.0295,(0,0,0),d,20,12); s.lathe([(.0292,-.0052),(.0310,-.0042),(.0310,.0042),(.0292,.0052)],(0,0,0),M('plain','e8792b',gloss=.35),22)
+    s.lathe([(r*math.cos(math.radians(a)),r*math.sin(math.radians(a))) for r,a in ((.0293,-42),(.0308,-41),(.0309,-36),(.0308,-31),(.0293,-30))],(0,0,0),T_,22)
+    for a,up in [(k*60,0) for k in range(6)]+[(k*90+45,38) for k in range(4)]+[(k*120+10,-55) for k in range(3)]:
+        y=math.sin(math.radians(up)); q=math.cos(math.radians(up)); x,z=math.cos(math.radians(a))*q,math.sin(math.radians(a))*q
+        s.tube([(x*.0285,y*.0285,z*.0285),(x*.0368,y*.0368,z*.0368)],.0034,STEELD,8); s.ball(.0040,(x*.0368,y*.0368,z*.0368),CHROME,8,6)
+    s.cyl(.0112,.009,(0,.028,0),GUNM,14); s.cyl(.0070,.008,(0,.0355,0),STEELD,10); s.tube([(-.009,.0425,0),(-.0065,.051,0),(0,.0538,0),(.0065,.051,0),(.009,.0425,0),(.0,.040,0),(-.009,.0425,0)],.0014,CHROME,6)
 def molotov(s):
     """a bottle with a rag, held around the middle"""
     b=M('plain','6b4a1f',gloss=1.0); s.lathe([(0,-.092),(.030,-.092),(.0335,-.086),(.0335,.010),(.0310,.030),(.0190,.056),(.0135,.070),(.0130,.112),(.0152,.114),(.0152,.122),(.0125,.124),(0,.124)],(0,0,0),b,20); s.lathe([(.0338,-.062),(.0342,-.061),(.0342,-.012),(.0338,-.011)],(0,0,0),M('plain','d9cfb4'),20); s.lathe([(.0343,-.046),(.0346,-.045),(.0346,-.026),(.0343,-.025)],(0,0,0),T_,20)
@@ -141,7 +149,7 @@ def sledge(s):
     s.box((.0572,.030,.0612),(0,0,-.604),T_,.004); s.box((.004,.022,.002),(0,0,-.6375),STEELD,0); s.lathe([(.0160,0),(.0205,.002),(.0215,.012),(.0215,.018)],(0,0,-.556),IRONH,16,pitch=-90)
     return dict(sight=(0,.05,0),muzzle=(0,0,-.60))
 def fist_rod(s): s.cyl(.0085,.13,(0,-.065,0),STEELD,16)   # never seen: what a closed fist closes around, see grips.py
-LIST='rifle_heavy rifle_heavy_mag double double_tilt double_round double_case autoshot autoshot_mag smg_light smg_light_mag smg_heavy smg_heavy_mag smg_old smg_old_mag launcher launcher_tilt launcher_round launcher_case sniper_light sniper_light_mag dmr dmr_mag revolver revolver_tilt revolver_drum revolver_round revolver_case bat nade_conc nade_ping molotov claymore claymore_light sawedoff sawedoff_tilt sledge'.split()
+LIST='rifle_heavy rifle_heavy_mag double double_tilt double_round double_case autoshot autoshot_mag smg_light smg_light_mag smg_heavy smg_heavy_mag smg_old smg_old_mag launcher launcher_tilt launcher_round launcher_case sniper_light sniper_light_mag dmr dmr_mag revolver revolver_tilt revolver_drum revolver_round revolver_case bat nade_conc nade_ping nade_impact molotov claymore claymore_light sawedoff sawedoff_tilt sledge'.split()
 if __name__=='__main__':
     for n in (sys.argv[1:] or LIST): export(n,globals()[n])
     json.dump(things.ALL,open(OUT+'arsenal.json','w'),default=float); print()

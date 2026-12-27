@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 model = "smg_light"
+move_speed = 1.07
 display_name = "Skorpio"
 type_name = "Light SMG"
 damage = 22.0
@@ -25,7 +26,7 @@ aim_time = 0.13
 aim_fov = 74.0
 aim_speed = 0.8
 scope = false
-kick_up = 0.25
-kick_side = 0.14
+kick_up = 0.36
+kick_side = 0.21
 window_shots = 6
 pierce = 0.7

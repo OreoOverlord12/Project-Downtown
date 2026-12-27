@@ -55,6 +55,7 @@ var _mesh: MeshInstance3D
 var _mat: ShaderMaterial
 var _guns := {}
 var _sights := PackedByteArray() ## what is on the guns, see Sights
+var _worn := PackedByteArray() ## camos and skins, see Cosmetics
 var _heat := false
 var _lens := Vector4.ZERO ## where on the screen the heat shows, zero for everywhere
 var _glow := 0.0
@@ -98,9 +99,10 @@ static func is_older(look: int) -> bool:
 	return look >= SKINS.size()
 
 
-static func create(p_class: int, d: ClassDef, team: int, look := 2, number := Protocol.NO_NUMBER, sights := PackedByteArray()) -> CharacterModel:
+static func create(p_class: int, d: ClassDef, team: int, look := 2, number := Protocol.NO_NUMBER, sights := PackedByteArray(), worn := PackedByteArray()) -> CharacterModel:
 	var m := CharacterModel.new()
 	m._sights = sights
+	m._worn = worn
 	m.class_index = p_class
 	m._build(d, team, look, number)
 	return m
@@ -121,6 +123,7 @@ func _build(d: ClassDef, team: int, look: int, number: int) -> void:
 	_mat.set_shader_parameter("sheet", _data.sheet)
 	_mat.set_shader_parameter("team_color", GameConst.cloth_color(team))
 	_mat.set_shader_parameter("skin", SKINS[posmod(look, SKINS.size())])
+	_mat.set_shader_parameter("camo", Cosmetics.camo(_worn, class_index))
 	_mat.set_shader_parameter("number", number if number >= 0 and number < 100 else -1)
 	_mat.set_shader_parameter("number_front", _data.number_front)
 	_mat.set_shader_parameter("number_back", _data.number_back)
@@ -136,7 +139,7 @@ func _hold(model: String) -> void:
 		weapon.visible = false
 		weapon.reload_over()
 	if not _guns.has(model):
-		var w := WeaponModel.create(model, _team, false, Sights.of(_sights, model), _data.who)
+		var w := WeaponModel.create(model, _team, false, Sights.of(_sights, model), _data.who, Cosmetics.skin(_worn, model))
 		add_child(w)
 		_guns[model] = w
 		w.case_out.connect(func(at: Vector3, out: Vector3) -> void:

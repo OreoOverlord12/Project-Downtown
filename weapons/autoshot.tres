@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 model = "autoshot"
+move_speed = 0.93
 display_name = "Double-A"
 type_name = "Automatic shotgun"
 damage = 6.0

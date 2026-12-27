@@ -60,6 +60,7 @@ enum S { ## sent by the server
 	DAZE, ## a concussion grenade got you
 	PROP, ## fences, lamps, crates and so on got hit, or broke
 	PROPS, ## all of those that aren't like new, for someone who just joined or a new match
+	VEHICLES, ## parked cars, the truck and the bus: what state each is in, see CarState
 }
 
 ## A host says this to somebody who wants in at the wrong moment. The game looks again by itself then.
@@ -74,7 +75,10 @@ enum Move {
 }
 
 ## What went off, in a BLAST message
-enum Bang { CAR_BROKE, CAR, HELLFIRE, GRENADE, SHELL, CLAYMORE, CONCUSSION, PING, BOTTLE }
+enum Bang { CAR_BROKE, CAR, HELLFIRE, GRENADE, SHELL, CLAYMORE, CONCUSSION, PING, BOTTLE, VEHICLE }
+
+## A parked car, the truck or the bus
+enum CarState { WHOLE, SMOKING, BURNING, FLARING, WRECK }
 
 enum Phase { PLAYING, ENDED }
 
@@ -102,7 +106,7 @@ const F_PULL_BITS := 15
 const F_MORE_SHIFT := 16 ## these last ones travel in a byte of their own
 
 # How somebody died
-enum Kill { GUN, PISTOL, HEADSHOT, CAR, CHARGE, FALL, SWITCHED, HELLFIRE, GRENADE, LAUNCHER, FIRE, CLAYMORE, MELEE }
+enum Kill { GUN, PISTOL, HEADSHOT, CAR, CHARGE, FALL, SWITCHED, HELLFIRE, GRENADE, LAUNCHER, FIRE, CLAYMORE, MELEE, VEHICLE }
 
 # More about a death, for the logbook
 const HOW_HEAD := 1

@@ -46,6 +46,7 @@ var weapon: WeaponModel
 var _class := -1
 var _team := -1
 var _skin := 2
+var _camo := 0
 var _model := ""
 var _guns := {}
 var _mesh: MeshInstance3D
@@ -96,9 +97,12 @@ func _init() -> void:
 	add_child(_flash)
 
 
-## Puts a gun in our hands. Does nothing if it's already there.
-func set_weapon(class_index: int, d: ClassDef, g: WeaponDef, team: int, skin := 2, sight := 0) -> void:
-	if class_index != _class or team != _team or skin != _skin:
+## Puts a gun in our hands. Does nothing if it's already there. "worn" is the camo and weapon skins, see Cosmetics.
+func set_weapon(class_index: int, d: ClassDef, g: WeaponDef, team: int, skin := 2, sight := 0, worn := PackedByteArray()) -> void:
+	var camo := Cosmetics.camo(worn, class_index)
+	var gun_skin := Cosmetics.skin(worn, g.model)
+	if class_index != _class or team != _team or skin != _skin or camo != _camo:
+		_camo = camo
 		_class = class_index
 		_team = team
 		_skin = skin
@@ -121,18 +125,19 @@ func set_weapon(class_index: int, d: ClassDef, g: WeaponDef, team: int, skin := 
 		m.set_shader_parameter("sheet", _data.sheet)
 		m.set_shader_parameter("team_color", GameConst.cloth_color(team))
 		m.set_shader_parameter("skin", CharacterModel.SKINS[posmod(skin, CharacterModel.SKINS.size())])
+		m.set_shader_parameter("camo", camo)
 		_mesh.material_override = m
-	_take(g.model, sight)
+	_take(g.model, sight, gun_skin)
 
 
 ## A grenade or the claymore in the hands. The gun comes back with set_weapon().
 func set_thing(model: String) -> void:
 	if _bones != null:
-		_take(model, 0)
+		_take(model, 0, 0)
 
 
-func _take(model: String, sight: int) -> void:
-	var key := "%s/%d" % [model, sight]
+func _take(model: String, sight: int, gun_skin: int) -> void:
+	var key := "%s/%d/%d" % [model, sight, gun_skin]
 	if model == _model and weapon == _guns.get(key):
 		return
 	_model = model
@@ -140,7 +145,7 @@ func _take(model: String, sight: int) -> void:
 		weapon.reload_over()
 		weapon.visible = false
 	if not _guns.has(key):
-		var w := WeaponModel.create(model, _team, true, sight, _data.who)
+		var w := WeaponModel.create(model, _team, true, sight, _data.who, gun_skin)
 		w.shell_turn = 1.10
 		add_child(w)
 		_guns[key] = w

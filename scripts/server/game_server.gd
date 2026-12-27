@@ -49,6 +49,7 @@ class Player:
 	var look := 0 ## see CharacterModel: skin color and age, chosen by the player
 	var number := Protocol.NO_NUMBER ## on the shirt
 	var sights := PackedByteArray() ## on their guns, only for others to see
+	var worn := PackedByteArray() ## camos and weapon skins, only for others to see
 	var stat_code := "" ## see PlayerCode; only for logbooks
 	var proof := "" ## so we recognize them when they come back, see Baton
 	var deployed := false ## has picked a class; until then they only watch
@@ -161,6 +162,7 @@ var players: Dictionary[int, Player] = {}
 var world := SimWorld.new()
 var map: GameMap
 var wreck := Wreckage.new() ## everything that breaks, except for doors and windows
+var car_fires := CarFires.new() ## the parked cars, the truck and the bus: how hurt they are, which burn
 var nav: BotNav
 var bot_map := BotMap.new()
 var homes := HomePicker.new()
@@ -273,6 +275,7 @@ func start(options: Options) -> void:
 	nav = BotNav.new()
 	nav.build(map, world)
 	wreck.setup(self)
+	car_fires.setup(self, map.vehicles)
 	bot_map.setup(map, nav, world)
 	homes.setup(self)
 
@@ -453,6 +456,7 @@ func _physics_process(_delta: float) -> void:
 	_update_grenades()
 	_update_mines()
 	_update_blazes()
+	car_fires.update()
 	for p: Player in players.values():
 		var slot := tick % HISTORY
 		p.hist_pos[slot] = p.state.pos
@@ -645,6 +649,7 @@ func _on_message(peer: ENetPacketPeer, data: PackedByteArray) -> void:
 			p.look = b.get_u8() % GameConst.LOOKS
 			p.number = clean_number(b.get_u8())
 			p.sights = Sights.read(b)
+			p.worn = Cosmetics.read(b)
 			p.gear = Gear.read(b)
 			_roster_dirty = true
 		Protocol.C.CHOOSING:
@@ -746,6 +751,7 @@ func _on_hello(peer: ENetPacketPeer, b: StreamPeerBuffer) -> void:
 	var look := b.get_u8()
 	var number := b.get_u8()
 	var sights := Sights.read(b)
+	var worn := Cosmetics.read(b)
 	var gear := Gear.read(b)
 	var stat_code := PlayerCode.clean(Wire.get_text(b))
 	var proof := Baton.proof_of(Wire.get_text(b).left(64))
@@ -778,6 +784,7 @@ func _on_hello(peer: ENetPacketPeer, b: StreamPeerBuffer) -> void:
 	p.look = look % GameConst.LOOKS
 	p.number = clean_number(number)
 	p.sights = sights
+	p.worn = worn
 	p.gear = gear
 	p.stat_code = stat_code if stat_code != "" else PlayerCode.fresh()
 	p.team = _smaller_team()
@@ -934,7 +941,7 @@ func _bot_gear(class_index: int) -> Gear:
 	if defs[class_index].secondaries.size() > 3 and dice >= 0.9:
 		second = 3
 	dice = _rng.randf()
-	var nade := 0 if dice < 0.52 else (3 if dice < 0.70 else (2 if dice < 0.85 else 1))
+	var nade := 0 if dice < 0.40 else (4 if dice < 0.55 else (3 if dice < 0.72 else (2 if dice < 0.86 else 1)))
 	g.put(class_index, _rng.randi() % maxi(1, defs[class_index].primaries.size()), second, nade, _rng.randi() % maxi(1, defs[class_index].melees.size()))
 	return g
 
@@ -1157,6 +1164,7 @@ func _fire_bullets(p: Player, c: PlayerCmd, d: ClassDef, view: float, spread: fl
 	var glass: Dictionary[int, int] = {} ## how many hit each window; doors count as negative numbers
 	var glass_at: Dictionary[int, Vector3] = {}
 	var wood: Dictionary[int, float] = {} ## damage to other things that break; doors count as negative numbers
+	var metal: Dictionary[int, float] = {} ## and to the parked cars, the truck and the bus
 	var tripped: Array[Mine] = []
 	# Doors the shooter is walking through don't stop their own bullets.
 	var solid := func(a: Vector3, b: Vector3) -> bool:
@@ -1184,7 +1192,9 @@ func _fire_bullets(p: Player, c: PlayerCmd, d: ClassDef, view: float, spread: fl
 		var pane := 0
 		var prop := 0
 		var door := 0
+		var vehicle := -1
 		if Piercing.stopped:
+			vehicle = map.vehicle_at(world.ray_body, world.ray_part)
 			pane = world.ray_pane
 			prop = world.ray_prop
 			door = world.ray_door
@@ -1240,6 +1250,8 @@ func _fire_bullets(p: Player, c: PlayerCmd, d: ClassDef, view: float, spread: fl
 				wood[k] = wood.get(k, 0.0) + g.damage * g.strength_at(h.at) * h.before * (world.get_prop(k).softness(eye, dir) if k > 0 else 1.0)
 		if victim >= 0 or car >= 0:
 			continue
+		if vehicle >= 0 and best == limit:
+			metal[vehicle] = metal.get(vehicle, 0.0) + g.damage * g.strength_at(best) * Piercing.strength(best)
 		if pane != 0:
 			glass[pane] = glass.get(pane, 0) + 1
 			glass_at[pane] = eye + dir * best
@@ -1265,6 +1277,8 @@ func _fire_bullets(p: Player, c: PlayerCmd, d: ClassDef, view: float, spread: fl
 		else:
 			_wear_door(world.get_door(-id), wood[id], Breakable.Cause.BULLET, p.state.pos)
 	wreck.tell(p)
+	for id: int in metal:
+		car_fires.hurt(id, metal[id], p)
 	for m in tripped:
 		m.trips_at = tick
 	if bang != Vector3.INF:
@@ -1316,11 +1330,16 @@ func _swing(p: Player, c: PlayerCmd, d: ClassDef, view: float) -> void:
 		if m.team != p.team and eye.distance_to(Claymore.middle(m.at)) < g.max_range and (Claymore.middle(m.at) - eye).normalized().dot(aim) > 0.75:
 			m.trips_at = tick
 	var swung: Array[int] = []
+	var dented := -1
 	for turn: float in [0.0, 0.25, -0.25, 9.0]:
 		if absf(turn) > g.swing_width and turn < 9.0:
 			continue
 		var way := look * (Basis(Vector3.UP, turn) * Vector3.FORWARD) if turn < 9.0 else (aim + Vector3(0.0, -0.7, 0.0)).normalized() # low things too
 		if world.ray_through(eye, eye + way * g.max_range, view, [], true):
+			var vehicle := map.vehicle_at(world.ray_body, world.ray_part)
+			if vehicle >= 0 and dented < 0: # fists hardly leave a mark on metal
+				dented = vehicle
+				car_fires.hurt(vehicle, g.damage * (1.5 if g.damage >= 90.0 else (1.0 if g.damage >= 40.0 else 0.25)), p)
 			var what := world.ray_prop if world.ray_prop != 0 else -world.ray_door
 			if world.ray_prop != 0 and what not in swung:
 				wreck.hit(world.get_prop(what), g.damage * g.against_things, Breakable.Cause.BAT, aim, p)
@@ -1463,6 +1482,14 @@ func _note_wait(p: Player, died: bool) -> void:
 	p.ready_at[p.class_index] = tick + (GameConst.RESPAWN_TICKS + maxi(left - GameConst.DEATH_DISCOUNT, 0) if died else left)
 
 
+## Every kill brings the special closer. A dead one, from a grenade that was still on its way, counts too.
+func _hasten(p: Player) -> void:
+	if p.alive:
+		p.state.ability_cd = maxi(p.state.ability_cd - GameConst.KILL_HASTE, 0)
+	elif p.class_index < p.ready_at.size():
+		p.ready_at[p.class_index] = maxi(p.ready_at[p.class_index] - GameConst.KILL_HASTE, mini(p.ready_at[p.class_index], tick))
+
+
 ## Seconds until the special of the class somebody plays next is ready, for the next host.
 func _wait_of(p: Player) -> int:
 	if p.alive and p.next_class == p.class_index:
@@ -1499,6 +1526,7 @@ func _boom(p: Player, center: Vector3, radius: float, power: float, push: float,
 	if not gentle:
 		wreck.blast(center, radius, power, p)
 		wreck.tell(p)
+		car_fires.blast(center, radius, power, p)
 	for m in mines:
 		if m.team != p.team and m.trips_at == 0 and not gentle and m.at.origin.distance_to(center) < radius * 0.8 and not world.ray_fixed(center, Claymore.middle(m.at)):
 			m.trips_at = tick + 3
@@ -1521,6 +1549,56 @@ func _boom(p: Player, center: Vector3, radius: float, power: float, push: float,
 			o.state.vel += shove
 		_damage(o, roundi(power * strength * (0.5 if o == p else 1.0)), p, cause, feet + Vector3(0.0, 1.0, 0.0), seq, shove, true)
 	_boom_cars(p, center, view, seq)
+
+
+## A parked car, the truck or the bus blows up. "by" set it on fire and "team" is theirs: their side is spared,
+## they get half. Without them it still spares their side, but counts for nobody.
+func vehicle_blows_up(center: Vector3, radius: float, power: float, push: float, by: Player, team: int) -> void:
+	var b := Wire.message(Protocol.S.BLAST)
+	b.put_u8(by.id if by != null else 0)
+	b.put_u32(0)
+	b.put_u8(Protocol.Bang.VEHICLE)
+	b.put_u32(tick)
+	Wire.put_vec3(b, center)
+	b.put_float(radius)
+	_broadcast(GameConst.CH_EVENTS, b)
+	var from := center + Vector3.UP * 0.5
+	for door in world.doors:
+		var far := door.pos.distance_to(from)
+		if door.broken or far >= radius or wreck.hides(from, door.to_local, door.width, door.height, 0.0):
+			continue
+		if far < radius * 0.6:
+			_smash_door(door, from)
+		elif door.glass and not door.glass_gone:
+			_break_door_glass(door, from, by)
+	for pane in world.panes:
+		if not pane.broken and pane.distance_to(from) < radius * 0.9 and not wreck.hides(from, pane.to_local, pane.width, pane.height, -pane.height * 0.5):
+			_break_pane(pane, from, by)
+	wreck.blast(from, radius, power, by)
+	wreck.tell(by)
+	for m in mines:
+		if m.trips_at == 0 and m.at.origin.distance_to(from) < radius * 0.8 and not world.ray_fixed(from, Claymore.middle(m.at)):
+			m.trips_at = tick + 3
+	for o: Player in players.values():
+		if not o.alive or (o.team == team and o != by):
+			continue
+		var strength := Ballistics.blast_strength(from, o.state.pos, GameConst.crouch_amount(o.state.crouch), radius)
+		if strength <= 0.0 or not Ballistics.blast_reaches(from, o.state.pos, world, tick):
+			continue
+		var shove := Ballistics.blast_push(from, o.state.pos, strength, push)
+		if o.protect_until <= tick:
+			o.state.vel += shove
+		_damage(o, roundi(power * strength * (0.5 if o == by else 1.0)), by, Protocol.Kill.VEHICLE, o.state.pos + Vector3(0.0, 1.0, 0.0), 0, shove, true)
+	if by != null:
+		_boom_cars(by, from, tick, 0)
+	for g in grenades:
+		if g.resting and g.pos.distance_to(from) < radius * 0.5:
+			g.resting = false
+
+
+## Right against a burning car: "from" is where the heat comes from.
+func scorch(o: Player, amount: int, by: Player, from: Vector3) -> void:
+	_damage(o, amount, by, Protocol.Kill.VEHICLE, o.state.pos + Vector3(0.0, 0.9, 0.0), 0, (o.state.pos - from) * Vector3(0.6, 0.0, 0.6), true)
 
 
 ## Every explosion also destroys enemy RC cars close to it, unless there is something solid in between.
@@ -1640,7 +1718,8 @@ func _go_off(g: Grenade, p: Player) -> void:
 			_start_blaze(p, g.pos, d)
 		_:
 			_blast_message(p, g.pos, d.radius, g.id, Protocol.Bang.GRENADE)
-			_boom(p, g.pos, d.radius, d.damage, d.push, tick, 0, Protocol.Kill.GRENADE, [])
+			# One that goes off on somebody counts where its thrower saw them, like a round.
+			_boom(p, g.pos, d.radius, d.damage, d.push, tick - g.late if d.kind == GrenadeDef.Kind.IMPACT else float(tick), 0, Protocol.Kill.GRENADE, [])
 
 
 ## Blurry eyes and ringing ears.
@@ -1814,6 +1893,7 @@ func _update_blazes() -> void:
 		return
 	for z in blazes:
 		wreck.burn(z, BURN_EVERY * GameConst.DT, players.get(z.owner))
+		car_fires.burn(z, BURN_EVERY * GameConst.DT, players.get(z.owner))
 	wreck.tell(null)
 	for o: Player in players.values():
 		if not o.alive or tick < o.protect_until:
@@ -1877,6 +1957,11 @@ func _charge_hits(p: Player, d: ClassDef, view: float, c: PlayerCmd) -> void:
 	wreck.charge(s, ahead, p)
 	if _ev.charge_crashed:
 		wreck.crash(s, ahead, d.ability_power, p)
+		if car_fires.cars.size() > 0:
+			for i in map.vehicles.count():
+				if map.vehicles.distance(i, s.pos + ahead * 0.6 + Vector3.UP * 0.6) < 0.35:
+					car_fires.hurt(i, CarFires.RAM, p)
+					break
 	wreck.tell(p)
 	for o: Player in players.values():
 		if o.team == p.team or not o.alive or o.id in p.slammed or not rewind(o, view):
@@ -2197,9 +2282,12 @@ func _damage(o: Player, amount: int, by: Player, cause: Protocol.Kill, spot: Vec
 		b.put_u8(by.id if by != null else 0)
 		b.put_u16(amount)
 		b.put_u8(cause)
-		Wire.put_vec3(b, by.state.pos if by != null and cause != Protocol.Kill.FIRE else o.state.pos)
+		var source := by.state.pos if by != null and cause != Protocol.Kill.FIRE else o.state.pos
+		if cause == Protocol.Kill.VEHICLE: # it comes from the vehicle, not from whoever set it on fire
+			source = o.state.pos - Vector3(push.x, 0.0, push.z).normalized() * 3.0
+		Wire.put_vec3(b, source)
 		_send(o, GameConst.CH_EVENTS, b)
-	elif by != null and by != o and cause != Protocol.Kill.FIRE:
+	elif by != null and by != o and cause != Protocol.Kill.FIRE and cause != Protocol.Kill.VEHICLE:
 		o.brain.on_hurt(by)
 	if killed:
 		_kill(o, by, cause, push)
@@ -2257,6 +2345,7 @@ func _kill(o: Player, by: Player, cause: Protocol.Kill, push: Vector3) -> void:
 		homes.note_loss(o.team, o.state.pos)
 	if by != null and by != o and by.team != o.team:
 		by.kills += 1
+		_hasten(by)
 		scores[by.team] += 1
 		_match_dirty = true
 		_baton_due = true
@@ -2479,6 +2568,8 @@ func _new_match() -> void:
 		d.wear = 0.0
 	wreck.reset()
 	_broadcast(GameConst.CH_EVENTS, wreck.everything())
+	car_fires.reset()
+	_broadcast(GameConst.CH_EVENTS, car_fires.everything())
 	for i in packs.size():
 		packs[i].ready_at = 0
 		_broadcast(GameConst.CH_EVENTS, _pack_message(i))
@@ -2571,6 +2662,7 @@ func _send_welcome(p: Player) -> void:
 			_send(p, GameConst.CH_EVENTS, _door_message(d))
 	_send(p, GameConst.CH_EVENTS, _panes_message())
 	_send(p, GameConst.CH_EVENTS, wreck.everything())
+	_send(p, GameConst.CH_EVENTS, car_fires.everything())
 	for o: Player in players.values():
 		if o.decoy_of != 0:
 			_send(p, GameConst.CH_EVENTS, _decoy_message(o))
@@ -2599,6 +2691,7 @@ func _send_roster() -> void:
 		b.put_u8(p.look)
 		b.put_u8(p.number)
 		Sights.write(b, p.sights)
+		Cosmetics.write(b, p.worn)
 		b.put_u16(mini(p.kills, 65535))
 		b.put_u16(mini(p.deaths, 65535))
 		b.put_u16(mini(p.assists, 65535))
@@ -3108,6 +3201,7 @@ func _make_baton() -> Baton:
 	t.match_began = match_began
 	t.wreck = Wear.gone(world)
 	t.hurt = Wear.hurt(world, tick)
+	t.cars = car_fires.save()
 	# Real people first, in case there isn't enough room for everybody.
 	for humans: bool in [true, false]:
 		for p: Player in players.values():
@@ -3181,6 +3275,7 @@ func _take_baton(t: Baton) -> void:
 	winner = t.winner
 	phase_end_tick = t.phase_end_tick
 	wreck.take_over(t.wreck, t.hurt)
+	car_fires.take_over(t.cars)
 	_seats.clear()
 	var highest := 0
 	for s in t.seats:

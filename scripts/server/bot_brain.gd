@@ -259,6 +259,15 @@ func think() -> PlayerCmd:
 		if out != Vector3.INF:
 			move = out
 
+	if not decoy and server.car_fires.burning > 0:
+		var off := _away_from_cars(tick)
+		if off != Vector3.ZERO:
+			move = off
+			sprint = enemy == null
+			if enemy == null:
+				_turn_to(_look_ahead(off), 0.0)
+			c.buttons &= ~PlayerCmd.CROUCH
+
 	# Give teammates some room.
 	for o: GameServer.Player in server.players.values():
 		if o != me and o.alive and o.team == me.team:
@@ -444,6 +453,33 @@ func _out_of_fire(move: Vector3) -> Vector3:
 		if move.length_squared() > 0.01 and server.in_blaze(z, pos + move.normalized() * 1.0):
 			return Vector3.ZERO
 	return Vector3.INF
+
+
+## Which way to get away from a burning car that's about to blow up, or one we're too close to.
+func _away_from_cars(tick: int) -> Vector3:
+	var fires := server.car_fires
+	for i in fires.cars.size():
+		var car := fires.cars[i]
+		if car.state != Protocol.CarState.BURNING and car.state != Protocol.CarState.FLARING:
+			continue
+		if car.team == me.team and car.by != me.id: # it can't hurt us
+			continue
+		var gap := me.state.pos - server.map.vehicles.middle(i)
+		if absf(gap.y) > 3.0:
+			continue
+		gap.y = 0.0
+		var reach: float = CarFires.RADIUS[server.map.vehicles.kinds[i]] if car.state == Protocol.CarState.FLARING else 0.0
+		if gap.length() >= reach and server.map.vehicles.distance(i, me.state.pos + Vector3.UP * 0.6) >= CarFires.TOUCH + 0.5:
+			continue
+		var key := -1 - i
+		if car.state == Protocol.CarState.FLARING:
+			if not _noticed.has(key) or int(_noticed[key]) < car.since:
+				var slow: int = [80, 45, 24][skill]
+				_noticed[key] = car.since + _rng.randi_range(slow / 2, slow * 2) if _rng.randf() < [0.6, 0.85, 0.97][skill] else car.since + 9999
+			if tick < int(_noticed[key]):
+				continue
+		return gap.normalized() if gap.length() > 0.2 else Vector3(sin(_yaw), 0.0, cos(_yaw))
+	return Vector3.ZERO
 
 
 ## Which way to run from a grenade nearby, once we noticed it.

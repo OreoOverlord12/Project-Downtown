@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 model = "sledge"
+move_speed = 0.90
 display_name = "Sledgehammer"
 type_name = "Melee weapon"
 kind = 1

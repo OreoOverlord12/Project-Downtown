@@ -3,6 +3,7 @@ shader_type spatial;
 render_mode ambient_light_disabled, specular_disabled, cull_disabled;
 #include "people.gdshaderinc"
 #include "shirt.gdshaderinc"
+#include "camo.gdshaderinc"
 
 uniform sampler2D sheet : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec4 skin : source_color = vec4(0.80, 0.62, 0.50, 1.0);
@@ -21,6 +22,11 @@ void fragment() {
 	}
 	vec4 s = texture(sheet, UV);
 	vec3 c = real(s.rgb) * paint * (kind > 0.75 ? mix(vec3(1.0), real(team_color.rgb), s.a) : (kind > 0.25 ? real(skin.rgb) : vec3(1.0)));
+	float glows = 0.0;
+	if (camo_cover(kind, UV) > 0.5) {
+		float detail = kind > 0.75 ? clamp(dot(paint, vec3(0.333)) * 1.25, 0.30, 1.0) : 0.72;
+		c = real(s.rgb) * camo_color(camo_meters(UV), real(team_color.rgb), glows) * detail;
+	}
 	if (kind > 0.75 && number >= 0) {
 		c = mix(c, vec3(0.90, 0.88, 0.83) * dot(paint, vec3(0.333)), number_at(UV));
 	}
@@ -30,7 +36,7 @@ void fragment() {
 	float sun;
 	vec3 light = air_at(NORMAL, INV_VIEW_MATRIX, sun);
 	ALBEDO = shown(c);
-	EMISSION = shown(c * light);
+	EMISSION = shown(c * light + c * glows * 0.55);
 	sun_and_shine = vec2(sun, 0.0);
 }
 

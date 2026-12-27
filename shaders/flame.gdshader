@@ -9,6 +9,7 @@ render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
 uniform bool held = false; // in your own hands
 uniform bool many = true; // the numbers come with every single flame
 uniform float power = 1.0;
+uniform float grow = 1.0; // all of them taller and wider
 uniform float start = 0.3; // makes single flames differ
 uniform float age = 9.0; // seconds since the fire started: it spreads from the middle...
 uniform float left = 9.0; // ...and until it's out
@@ -29,7 +30,7 @@ void vertex() {
 	extra = many ? INSTANCE_CUSTOM : vec4(start, 1.0, 1.0, 0.0);
 	extra.w = smoothstep(0.0, 0.35, age - extra.w * 0.07) * smoothstep(0.0, 0.5, left);
 	extra.y *= 0.25 + 0.75 * extra.w;
-	vec3 size = vec3(length(MODEL_MATRIX[0].xyz) * extra.z, length(MODEL_MATRIX[1].xyz) * extra.y, 1.0);
+	vec3 size = vec3(length(MODEL_MATRIX[0].xyz) * extra.z, length(MODEL_MATRIX[1].xyz) * extra.y, 1.0) * grow;
 	// The square stands on its lower edge and turns around the upright axis only.
 	vec3 toward = normalize(vec3(INV_VIEW_MATRIX[3].x - MODEL_MATRIX[3].x, 0.0001, INV_VIEW_MATRIX[3].z - MODEL_MATRIX[3].z));
 	vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), toward));

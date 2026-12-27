@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 model = "knuckles"
+move_speed = 1.08
 display_name = "Brass knuckles"
 type_name = "Melee weapon"
 kind = 1

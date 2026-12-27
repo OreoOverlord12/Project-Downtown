@@ -4,7 +4,7 @@ extends RefCounted
 ## Anything in here must be the same on both sides, so change it and re-export for everyone.
 
 ## Bump this whenever the network messages change, so old and new versions refuse to mix.
-const PROTOCOL_VERSION := 19
+const PROTOCOL_VERSION := 20
 const LOOKS := 12 ## six skin colors, younger and older
 
 ## What somebody can have in their hands, with the keys 1 to 4.
@@ -100,6 +100,7 @@ const LAYER_SOLID := LAYER_WORLD | LAYER_LIGHT
 const RESPAWN_TICKS := 240
 ## Dying doesn't reset a special: what's left of its cooldown goes on in the next life, minus this.
 const DEATH_DISCOUNT := 300
+const KILL_HASTE := 3 * TICK_RATE ## every kill takes this many ticks off what is left until your special
 const SPAWN_PROTECT_TICKS := 120
 const MATCH_END_TICKS := 720
 const HEALTH_PACK_TICKS := 900

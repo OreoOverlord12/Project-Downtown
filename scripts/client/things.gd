@@ -7,13 +7,16 @@ static var _materials := {}
 
 ## "color" goes wherever the model has its colorable parts. "held" is for things in your
 ## own hands, which are drawn with their own lens and never poke into walls.
-static func material(color: Color, held := false) -> ShaderMaterial:
-	var key := color.to_html() + ("h" if held else "")
+## "keep" is the stretch of a gun where team-colored parts keep their color under a skin.
+static func material(color: Color, held := false, skin := 0, keep := Vector2(-100.0, 100.0)) -> ShaderMaterial:
+	var key := color.to_html() + ("h" if held else "") + str(skin) + str(keep)
 	if not _materials.has(key):
 		var m := ShaderMaterial.new()
 		m.shader = load("res://shaders/held.gdshader" if held else "res://shaders/things.gdshader")
 		m.set_shader_parameter("surfaces", load("res://textures/surfaces.res"))
 		m.set_shader_parameter("team_color", color)
+		m.set_shader_parameter("skin", skin)
+		m.set_shader_parameter("team_keep", keep)
 		_materials[key] = m
 	return _materials[key]
 

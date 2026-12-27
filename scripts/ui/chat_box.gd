@@ -26,7 +26,7 @@ func _ready() -> void:
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.alignment = BoxContainer.ALIGNMENT_END
 	col.add_theme_constant_override("separation", 6)
-	col.position = Vector2(34, -540)
+	col.position = Vector2(34, -600)
 	col.size = Vector2(WIDE, 400)
 	add_child(col)
 	_list.mouse_filter = Control.MOUSE_FILTER_IGNORE
