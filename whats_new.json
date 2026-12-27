@@ -155,5 +155,8 @@
   "Claymore, concussion and ping grenades now cost 1,000 TZ each, once for all characters. The plain grenade and the Molotov are free.",
   "The mouse wheel and Y step through your main gun, second weapon and melee weapon.",
   "Got everything for free when 0.8.0 came out? Then the new things are yours too, unless you've started over.",
-  "Small fixes to how some guns look, like the rail on the Em-Four."]}
+  "Small fixes to how some guns look, like the rail on the Em-Four."]},
+ {"version": "0.8.2", "title": "Quick melee", "news": [
+  "Press F to hit with your melee weapon and go straight back to your gun.",
+  "On a controller: click the right stick. To keep the melee weapon out, use Y."]}
 ]

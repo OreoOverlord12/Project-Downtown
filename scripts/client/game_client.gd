@@ -66,6 +66,8 @@ const RING := 256
 const MASK := RING - 1
 const SIGNAL_CLEAR := 8.0 ## the RC car's picture is perfect up to here (meters from us)
 const SIGNAL_GONE := 55.0 ## and gone from here on; the map is 116 m long
+const QUICK_FOLLOW := 10 ## ticks: a quick melee stays out this long after it lands, then the gun comes back
+const QUICK_GIVE_UP := 150 ## ticks: whatever got in the way of it, it's over by then
 const TAP := 0.2 ## seconds: a controller's grenade button that is held longer than this isn't a tap
 
 var status := Status.IDLE
@@ -242,6 +244,12 @@ var _sprint_on := false
 var _crouch_on := false
 var _want := GameConst.Slot.MAIN as int ## what we want in our hands
 var _held := false ## a grenade was in our hands
+# Quick melee: take it out, hit once, and go back to what was in the hands. It only presses the same
+# buttons a player would, so the host sees nothing new.
+var _quick_back := -1 ## the slot to go back to, or -1 while there's no quick melee going on
+var _quick_hit := false ## the click for it has been made
+var _quick_ticks := 0 ## since it began
+var _quick_after := 0 ## since it landed
 var _put_away := false ## pressed the key of the gun that comes back after a claymore
 var _nade_key := -1.0 ## controller: for how long the grenade button is down, in seconds, or -1
 var _stick_hold := 0.0
@@ -1214,6 +1222,7 @@ func _fill_cmd(c: PlayerCmd) -> void:
 				c.buttons |= pair[1]
 		_held_buttons(c, move)
 		_grenade_button(c)
+		_quick_step(c)
 		if _put_away and state.holding and not state.picked:
 			c.buttons |= PlayerCmd.GRENADE
 	_put_away = false
@@ -1222,6 +1231,37 @@ func _fill_cmd(c: PlayerCmd) -> void:
 	c.buttons |= PlayerCmd.slot(_want)
 	var aim := _aim_angles()
 	c.set_look(aim.x, aim.y)
+
+
+func _quick_melee() -> void:
+	if _quick_back >= 0 or state.car_on or state.charging:
+		return
+	if state.melee_cd > kit.melee.draw_ticks(): # the last swing isn't over yet
+		return
+	_quick_back = state.slot
+	_quick_hit = false
+	_quick_ticks = 0
+	_quick_after = 0
+	_want = GameConst.Slot.MELEE
+
+
+func _quick_step(c: PlayerCmd) -> void:
+	if _quick_back < 0:
+		return
+	_quick_ticks += 1
+	var out := state.slot == GameConst.Slot.MELEE and not state.holding and state.throw_t == 0
+	if _quick_hit and out and state.melee_cd == 0 and _quick_after == 0:
+		_quick_hit = false # it didn't take, so click again
+	if not _quick_hit:
+		if out and state.draw_t <= 1 and state.melee_cd <= 1:
+			c.buttons |= PlayerCmd.FIRE
+			_quick_hit = true
+	elif state.swing_t == 0:
+		_quick_after += 1
+	if _quick_after >= QUICK_FOLLOW or _quick_ticks >= QUICK_GIVE_UP:
+		# Somebody who had the melee weapon out already keeps it.
+		_want = _quick_back
+		_quick_back = -1
 
 
 ## On the keyboard that key is the quick throw, and there's another one that takes the grenade out. A controller has
@@ -2001,6 +2041,7 @@ func _on_spawn(spawn_yaw: float) -> void:
 	_want = GameConst.Slot.MAIN
 	_put_away = false
 	_held = false
+	_quick_back = -1
 	_nade_key = -1.0
 	_driving = false
 	dazed = 0.0
@@ -2429,7 +2470,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		_take_out(GameConst.Slot.MELEE)
 	elif event.is_action_pressed("weapon_4"):
 		_take_out(GameConst.Slot.GRENADE)
+	elif event.is_action_pressed("quick_melee"):
+		_quick_melee()
 	elif event.is_action_pressed("swap_gun"):
+		if _quick_back >= 0: # count on from the gun, not from the melee weapon that's only out for a moment
+			_want = _quick_back
 		var back := event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_WHEEL_UP
 		if state.holding or _want == GameConst.Slot.GRENADE: # first back to what was in the hands before
 			_take_out(state.slot)
@@ -2440,6 +2485,7 @@ func _unhandled_input(event: InputEvent) -> void:
 ## What the player wants in their hands from now on. If a claymore came out with the other key, the gun behind it is
 ## wanted all along, and only asking for it puts the claymore away.
 func _take_out(slot: int) -> void:
+	_quick_back = -1 # asking for something else ends a quick melee
 	_put_away = slot == _want
 	_want = slot
 

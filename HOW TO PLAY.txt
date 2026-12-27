@@ -95,7 +95,8 @@ CONTROLS                 KEYBOARD AND MOUSE        CONTROLLER
   Grenade in the hand    4                         Right bumper (hold)
   Main gun               1
   Second weapon          2
-  Melee weapon           3                         Right stick click
+  Melee weapon           3
+  Quick melee            F                         Right stick click
   Next weapon            Mouse wheel               Y
   Change class           C                         D-pad up
   Scores                 Tab                       Back / View
@@ -186,6 +187,7 @@ WEAPONS
   Carl can also take the Grease Gun, his old SMG, which is his usual one.
   Stubby has two shells. Up close two shots take down anybody but Bob, past 10 meters it hardly
   scratches. One shot never takes down somebody with full health.
+  Quick melee hits once with it and brings your gun straight back.
   Melee (nothing to load):
     Fists            15 damage, very fast. Free.
     Brass knuckles   25 damage, almost as fast.
