@@ -191,14 +191,14 @@ func test_new() -> void:
 			Sim.step(s, cmd(i, 0, 0, 0, PlayerCmd.FIRE), d, w, i, ev)
 			if ev.fired: n += 1; if first < 0: first = i
 		var left := s.ammo; var slot := s.slot
-		Sim.step(s, cmd(0, 0, 0, 0, PlayerCmd.PISTOL), d, w, 0, ev); var pd := s.draw_t
+		Sim.step(s, cmd(0, 0, 0, 0, PlayerCmd.SLOT_LOW), d, w, 0, ev); var pd := s.draw_t
 		var pn := 0
 		for i in 120:
-			Sim.step(s, cmd(i, 0, 0, 0, PlayerCmd.PISTOL | (PlayerCmd.FIRE if i % 4 < 2 else 0)), d, w, i, ev)
+			Sim.step(s, cmd(i, 0, 0, 0, PlayerCmd.SLOT_LOW | (PlayerCmd.FIRE if i % 4 < 2 else 0)), d, w, i, ev)
 			if ev.fired: pn += 1
 		var held_n := 0
 		for i in 60:
-			Sim.step(s, cmd(i, 0, 0, 0, PlayerCmd.PISTOL | PlayerCmd.FIRE), d, w, i, ev)
+			Sim.step(s, cmd(i, 0, 0, 0, PlayerCmd.SLOT_LOW | PlayerCmd.FIRE), d, w, i, ev)
 			if ev.fired: held_n += 1
 		print("%s: %d shots in 3 s (ammo %d), pistol ready in %d ticks, %d pistol shots in 2 s clicking, %d when holding" % [d.display_name, n, left, pd, pn, held_n])
 	# spread

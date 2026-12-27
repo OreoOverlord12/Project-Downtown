@@ -9,6 +9,10 @@
 [ext_resource type="Resource" path="res://weapons/pistol.tres" id="7"]
 [ext_resource type="Resource" path="res://weapons/revolver.tres" id="8"]
 [ext_resource type="Resource" path="res://weapons/bat.tres" id="9"]
+[ext_resource type="Resource" path="res://weapons/sawedoff.tres" id="14"]
+[ext_resource type="Resource" path="res://weapons/fists.tres" id="15"]
+[ext_resource type="Resource" path="res://weapons/knuckles.tres" id="16"]
+[ext_resource type="Resource" path="res://weapons/sledge.tres" id="17"]
 [ext_resource type="Resource" path="res://weapons/grenade.tres" id="10"]
 [ext_resource type="Resource" path="res://weapons/claymore.tres" id="11"]
 [ext_resource type="Resource" path="res://weapons/nade_conc.tres" id="12"]
@@ -17,7 +21,8 @@
 [resource]
 script = ExtResource("1")
 primaries = Array[ExtResource("2")]([ExtResource("4"), ExtResource("5"), ExtResource("6")])
-secondaries = Array[ExtResource("2")]([ExtResource("7"), ExtResource("8"), ExtResource("9")])
+secondaries = Array[ExtResource("2")]([ExtResource("7"), ExtResource("8"), ExtResource("14")])
+melees = Array[ExtResource("2")]([ExtResource("15"), ExtResource("16"), ExtResource("9"), ExtResource("17")])
 grenades = Array[ExtResource("3")]([ExtResource("10"), ExtResource("11"), ExtResource("12"), ExtResource("13")])
 display_name = "Bob"
 description = "Shotguns. Slow, most health."

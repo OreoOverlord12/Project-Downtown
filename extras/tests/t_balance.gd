@@ -3,7 +3,7 @@ extends SceneTree
 #   --secs=1500 --skill=1 --size=6 --out=/tmp/bal/a --port=24811 --people=0 (this many bots pretend to be real players) --set=james.ability_cooldown=18,tucker.primary.kick_up=0.3
 class Watch extends GameServer:
 	var log: MatchLog; var out := ""; var pages := 0; var people := 0; var codes := {}; var fixed: Array[String] = []
-	var tally := {} ## "time/1/2" = ticks alive as class 1 with main gun 2, "kill/1/2/cause", "shot/..."
+	var tally := {} ## "time/1/2" = ticks alive as class 1 with main gun 2, "hand/1/2/3" = with its third melee weapon in the hands, "kill/class/main/second/cause/how/melee", 9 = not with that
 	func _count(key: String, n := 1.0) -> void: tally[key] = tally.get(key, 0.0) + n
 	func _fresh() -> void:
 		log = MatchLog.new(); log.key = "%s-%d" % [game_id, match_no]; log.match_no = match_no; log.map_path = opts.map_path; log.plan = MapPlan.of(opts.map_path); log.began = match_began; log.goal = opts.score_limit; log.mode = "test"; log.bot_skill = opts.bot_skill; log.numbers = ClassDef.numbers_code(defs)
@@ -22,7 +22,7 @@ class Watch extends GameServer:
 			Protocol.S.SPECIAL:
 				if log != null: var who := r.get_u8(); log.special(who, r.get_u8())
 			Protocol.S.DEATH:
-				if log != null: var v := r.get_u8(); var k := r.get_u8(); var c := r.get_u8(); var kc := r.get_u8(); var at := Wire.get_vec3(r); Wire.get_vel(r); var how := r.get_u8(); var vc := r.get_u8(); var where := Wire.get_place(r); log.death(v, vc, k, Gear.class_of(kc), c, how, where, at); if c != Protocol.Kill.SWITCHED: _count("death/%d" % vc); if k != 0 and k != v: _count("kill/%d/%d/%d/%d/%d" % [kc & 7, (kc >> 3) & 3, (kc >> 5) & 3 if how & Protocol.HOW_PISTOL else 9, c, how & 24])
+				if log != null: var v := r.get_u8(); var k := r.get_u8(); var c := r.get_u8(); var kc := r.get_u16(); var at := Wire.get_vec3(r); Wire.get_vel(r); var how := r.get_u8(); var vc := r.get_u8(); var where := Wire.get_place(r); log.death(v, vc, k, Gear.class_of(kc), c, how, where, at); if c != Protocol.Kill.SWITCHED: _count("death/%d" % vc); if k != 0 and k != v: _count("kill/%d/%d/%d/%d/%d/%d" % [kc & 7, (kc >> 3) & 3, (kc >> 5) & 3 if how & Protocol.HOW_PISTOL else 9, c, how & 24, (kc >> 7) & 3 if how & Protocol.HOW_MELEE else 9])
 			Protocol.S.MINE: _count("mine")
 			Protocol.S.FIRE: _count("fire")
 			Protocol.S.GRENADE: r.get_u16(); r.get_u8(); _count("thrown/%d" % r.get_u8())
@@ -40,7 +40,7 @@ class Watch extends GameServer:
 		if log != null:
 			for p: Player in players.values():
 				if p.decoy_of != 0: continue
-				if p.alive: log.saw(tick, p.id, p.spawn_count, p.class_index, p.state.pos, p.state.on_ground, Gear.guns_of(Gear.pack_def(p.class_index, def_of(p)))); _count("time/%d/%d" % [p.class_index, def_of(p).main_pick], 2.0)
+				if p.alive: log.saw(tick, p.id, p.spawn_count, p.class_index, p.state.pos, p.state.on_ground, Gear.guns_of(Gear.pack_def(p.class_index, def_of(p)))); _count("time/%d/%d" % [p.class_index, def_of(p).main_pick], 2.0); var kd := def_of(p); _count("hand/%d/%d/%d" % [p.class_index, p.state.slot if not p.state.holding else 3, [kd.main_pick, kd.second_pick, kd.melee_pick, kd.nade_pick][p.state.slot if not p.state.holding else 3]], 2.0); _count("dazed", 2.0 if tick < p.dazed_until else 0.0)
 				else: log.saw_dead(tick, p.id)
 		super()
 var args := {}

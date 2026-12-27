@@ -5,7 +5,8 @@
 [resource]
 script = ExtResource("1")
 model = "bat"
-display_name = "Baseball bat"
+display_name = "Louie"
+type_name = "Baseball bat"
 kind = 1
 damage = 50.0
 headshot_multiplier = 1.5

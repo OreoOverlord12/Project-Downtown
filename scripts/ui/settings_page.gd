@@ -226,16 +226,16 @@ func _sound(page: Control) -> void:
 
 ## What these buttons do happens right away. Save and Cancel at the top have nothing to do with it.
 func _progress(page: Control) -> void:
-	page.add_child(Kit.setting_row("Unlocked", Kit.label(Progress.describe(Progress.data), 21, Kit.TEXT, Kit.semi)))
+	page.add_child(Kit.setting_row("Your progress", Kit.label(Progress.describe(Progress.data), 21, Kit.TEXT, Kit.semi)))
 	if in_match:
 		page.add_child(Kit.note("Backups and resets are only possible from the start page.", Kit.DIM, 19))
 		return
 	_section(page, "Backup")
 	page.add_child(Kit.setting_row("Save progress to a file", Kit.button("Save to file", _save_progress), "Everything unlocked and earned."))
 	page.add_child(Kit.setting_row("Load progress from a file", Kit.button("Load file", _pick_progress_file), "Replaces the progress on this PC."))
-	# THE RESET IS ONLY IN 0.8.0. It has to go in the version after that, see READ ME FIRST.txt.
+	# The reset was meant for 0.8.0 only and stayed in 0.8.1 for testing. See READ ME FIRST.txt before taking it out.
 	_section(page, "Start over")
-	page.add_child(Kit.setting_row("Reset progress", Kit.button("Reset progress", _ask_to_reset), "Only Jim, the usual guns and 0 %s. Stats and settings stay." % Tokenz.SHORT))
+	page.add_child(Kit.setting_row("Reset progress", Kit.button("Reset progress", _ask_to_reset), "Only Jim, the usual weapons and 0 %s. Stats and settings stay." % Tokenz.SHORT))
 	if Progress.can_undo_reset():
 		var before := Progress.before_reset()
 		page.add_child(Kit.setting_row("Undo reset", Kit.button("Undo reset", _ask_to_undo), "Brings back: %s." % Progress.describe(before) if not before.is_empty() else ""))
@@ -274,7 +274,7 @@ func _ask_to_load(path: String) -> void:
 
 
 func _ask_to_reset() -> void:
-	_ask("Reset progress?", "You start over with Jim, the usual guns and 0 %s.\n\"Undo reset\" brings back what you have now: %s." % [Tokenz.SHORT, Progress.describe(Progress.data)], "Reset", func() -> void:
+	_ask("Reset progress?", "You start over with Jim, the usual weapons and 0 %s.\n\"Undo reset\" brings back what you have now: %s." % [Tokenz.SHORT, Progress.describe(Progress.data)], "Reset", func() -> void:
 		var good := Progress.reset()
 		_fill()
 		_say("Progress reset." if good else "The reset failed. Nothing was changed."))

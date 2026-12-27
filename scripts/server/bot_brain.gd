@@ -12,8 +12,11 @@ const TURN_SPEED: Array[float] = [2.4, 3.6, 5.6] ## radians per second, by skill
 const AIM_ERROR: Array[float] = [0.175, 0.118, 0.050] ## radians
 const REACTION: Array[int] = [40, 27, 16] ## ticks before it starts shooting
 ## How far away they like to be with every kind of gun, and the distance beyond which they use its sights.
-const PREFERRED_RANGE := {"rifle": 13.0, "shotgun": 4.0, "smg": 8.0, "sniper": 26.0, "pistol": 9.0, "bat": 1.0}
-const AIM_FROM := {"rifle": 9.0, "shotgun": 9.0, "smg": 10.0, "sniper": 7.0, "pistol": 9.0, "bat": 999.0}
+const PREFERRED_RANGE := {"rifle": 13.0, "shotgun": 4.0, "smg": 8.0, "sniper": 26.0, "pistol": 9.0}
+const AIM_FROM := {"rifle": 9.0, "shotgun": 9.0, "smg": 10.0, "sniper": 7.0, "pistol": 9.0}
+const MELEE_RANGE := 1.0
+const BRAWLERS := 0.10 ## so many of them go for it when somebody is close
+const BLIND_FOR := 0.55 ## the part of a concussion in which they see nothing but what's right in front of them
 const DODGE_TIME: Array[Vector2i] = [Vector2i(90, 200), Vector2i(75, 170), Vector2i(55, 130)] ## ticks they keep going one way in a fight
 const DODGE_WEIGHT: Array[float] = [0.026, 0.032, 0.045] ## how fast they can change their mind: bots have some weight to them
 const WALK_WEIGHT := 0.15 ## the same while just walking around
@@ -61,7 +64,8 @@ var _error_to := Vector2.ZERO
 var _error_until := 0
 var _climb := 0.0 ## recoil it hasn't pulled down yet
 var _go_for_head := false
-var _pistol := false
+var _slot := GameConst.Slot.MAIN as int ## what we want in our hands
+var _brawler := false ## likes to hit people
 var _crouch_until := 0
 var _burst_until := 0
 var _pause_until := 0
@@ -118,7 +122,8 @@ func on_spawn(yaw: float) -> void:
 	_car_target = 0
 	_car_decided.clear()
 	_seen_for = 0
-	_pistol = false
+	_slot = GameConst.Slot.MAIN
+	_brawler = not decoy and _rng.randf() < BRAWLERS
 	_wait_until = 0
 	_hide_until = 0
 	_hid_this_life = 0
@@ -187,8 +192,7 @@ func think() -> PlayerCmd:
 		_pitch = _throw_look.y
 		if tick < _throw_until - 8:
 			c.buttons |= _throw_button
-		if _pistol:
-			c.buttons |= PlayerCmd.PISTOL
+		c.buttons |= PlayerCmd.slot(_slot)
 		_steer(c, Vector3.ZERO)
 		return c
 	if tick < _mine_until or s.holding:
@@ -229,9 +233,10 @@ func think() -> PlayerCmd:
 			sprint = true
 			if move.length_squared() > 0.01:
 				_turn_to(_look_ahead(move), 0.0, 0.8)
-		if tick % 20 == 0:
+		if tick % 20 == 0 and tick >= _smash_until:
 			# Carl needs a gun in the hands to load it: the launcher first, then the other one.
-			_pistol = not decoy and d.primary.kind == WeaponDef.Kind.LAUNCH and s.ammo > 0 and s.pistol_ammo < d.secondary.magazine * 0.5
+			var load_second := not decoy and d.primary.kind == WeaponDef.Kind.LAUNCH and s.ammo > 0 and s.pistol_ammo < d.secondary.magazine * 0.5
+			_slot = GameConst.Slot.SECOND if load_second else GameConst.Slot.MAIN
 		var loaded_with := d.weapon(s.slot)
 		if s.loaded() < loaded_with.magazine * (0.99 if loaded_with.one_at_a_time or loaded_with.magazine < 4 else 0.5) and s.reload_t == 0:
 			c.buttons |= PlayerCmd.RELOAD
@@ -299,8 +304,7 @@ func think() -> PlayerCmd:
 		move = move.normalized()
 	if sprint and not (c.buttons & (PlayerCmd.AIM | PlayerCmd.CROUCH)):
 		c.buttons |= PlayerCmd.SPRINT
-	if _pistol:
-		c.buttons |= PlayerCmd.PISTOL
+	c.buttons |= PlayerCmd.slot(_slot)
 	if _press_ability:
 		c.buttons |= PlayerCmd.ABILITY
 		_press_ability = false
@@ -420,8 +424,7 @@ func _put_down_mine(c: PlayerCmd, tick: int) -> PlayerCmd:
 		c.buttons |= (PlayerCmd.FIRE if left > 0 else PlayerCmd.GRENADE) if tick % 2 == 0 else 0
 		if left < -20:
 			_mine_until = 0
-	if _pistol:
-		c.buttons |= PlayerCmd.PISTOL
+	c.buttons |= PlayerCmd.slot(_slot)
 	_steer(c, Vector3.ZERO)
 	return c
 
@@ -752,10 +755,12 @@ func _fight(c: PlayerCmd, d: ClassDef, enemy: GameServer.Player) -> Vector3:
 			_turn_around(tick) # a wall there
 	# Right in front of somebody a full-speed dodge is nearly impossible to follow.
 	side *= _strafe * lerpf(0.48 + 0.12 * skill, 1.0, clampf((dist - 3.0) / 9.0, 0.0, 1.0))
-	var kind: String = WeaponModel.KINDS.get(d.primary.model, "rifle") if not (_pistol and d.secondary.kind == WeaponDef.Kind.SWING) else "bat"
-	if d.primary.kind == WeaponDef.Kind.LAUNCH and kind != "bat":
-		kind = "smg" # not as close as a shotgun
+	var kind: String = WeaponModel.KINDS.get(d.primary.model, "rifle") if d.primary.kind != WeaponDef.Kind.LAUNCH else "smg" # not as close as a shotgun
 	var ideal: float = PREFERRED_RANGE.get(kind, 10.0)
+	if _slot == GameConst.Slot.MELEE:
+		ideal = MELEE_RANGE
+	elif _slot == GameConst.Slot.SECOND and d.secondary.pellets > 1:
+		ideal = 2.5
 	var push := clampf((dist - ideal) / 5.0, -1.0, 1.0)
 	var move := side + toward * push
 	_dodging = true
@@ -770,21 +775,29 @@ func _fight(c: PlayerCmd, d: ClassDef, enemy: GameServer.Player) -> Vector3:
 		c.buttons |= PlayerCmd.JUMP
 
 	# Pull out the second weapon when the main gun runs dry, or when a sniper gets jumped. Carl uses
-	# his launcher whenever it's loaded and nobody is too close for it.
-	if not decoy and d.primary.kind == WeaponDef.Kind.LAUNCH:
-		var near := 5.0 if d.secondary.kind == WeaponDef.Kind.SWING else (75.0 if d.secondary.automatic else 25.0)
-		if not _pistol and ((s.ammo == 0 and dist < near) or dist < 4.5 or (dist > 32.0 and dist < near)):
-			_pistol = true
-		elif _pistol and dist > near + 2.0:
-			_pistol = false
-		elif _pistol and s.ammo > 0 and dist > 6.0 and dist < 32.0 and tick % 10 == 0 and _rng.randf() < 0.35:
-			_pistol = false
+	# his launcher whenever it's loaded and nobody is too close for it. Fists and bats are for when both
+	# are empty and somebody stands right there. Some just like them.
+	var second := _slot == GameConst.Slot.SECOND
+	var scatter := d.secondary.pellets > 1
+	if not decoy and _slot == GameConst.Slot.MELEE:
+		if dist > (7.0 if _brawler else 4.0) or (not _brawler and (s.ammo > 0 or s.pistol_ammo > 0) and _rng.randf() < 0.02):
+			_slot = GameConst.Slot.MAIN
+	elif not decoy and dist < (4.5 if _brawler else 2.6) and (_brawler or s.loaded() == 0 and (s.ammo == 0 and s.pistol_ammo == 0 or s.reload_t > 30)):
+		_slot = GameConst.Slot.MELEE
+	elif not decoy and d.primary.kind == WeaponDef.Kind.LAUNCH:
+		var near := 7.0 if scatter else (75.0 if d.secondary.automatic else 25.0)
+		if not second and ((s.ammo == 0 and dist < near) or dist < 4.5 or (dist > 32.0 and dist < near)):
+			_slot = GameConst.Slot.SECOND
+		elif second and dist > near + 2.0:
+			_slot = GameConst.Slot.MAIN
+		elif second and s.ammo > 0 and dist > 6.0 and dist < 32.0 and tick % 10 == 0 and _rng.randf() < 0.35:
+			_slot = GameConst.Slot.MAIN
 	elif not decoy and skill > 0:
-		var reach := 16.0 if d.secondary.kind != WeaponDef.Kind.SWING else 5.0
-		if not _pistol and ((s.ammo == 0 and dist < reach) or (d.primary.scope and dist < minf(6.0, reach))):
-			_pistol = true
-		elif _pistol and (s.pistol_ammo == 0 or dist > (12.0 if d.primary.scope else 22.0) * reach / 16.0):
-			_pistol = false
+		var reach := 7.0 if scatter else 16.0
+		if not second and ((s.ammo == 0 and dist < reach) or (d.primary.scope and dist < minf(6.0, reach))):
+			_slot = GameConst.Slot.SECOND
+		elif second and (s.pistol_ammo == 0 or dist > (12.0 if d.primary.scope else 22.0) * reach / 16.0):
+			_slot = GameConst.Slot.MAIN
 
 	var far: float = AIM_FROM.get(WeaponModel.KINDS.get(g.model, "rifle"), 10.0)
 	var sights := dist > far and not decoy
@@ -793,7 +806,7 @@ func _fight(c: PlayerCmd, d: ClassDef, enemy: GameServer.Player) -> Vector3:
 	var tolerance := 0.05 + 0.5 / maxf(dist, 1.0)
 	if decoy:
 		tolerance *= 2.5
-	var in_range := dist < (24.0 if g.pellets > 1 else 75.0)
+	var in_range := dist < (minf(24.0, g.falloff_full * 0.8) if g.pellets > 1 else 75.0)
 	if g.kind == WeaponDef.Kind.SWING:
 		in_range = dist < g.max_range + 0.2
 		tolerance = 0.5
@@ -808,7 +821,7 @@ func _fight(c: PlayerCmd, d: ClassDef, enemy: GameServer.Player) -> Vector3:
 		if not sights or not g.scope or s.aim_amount(g) > 0.95:
 			if g.automatic or tick % 11 == 0:
 				c.buttons |= PlayerCmd.FIRE
-				if (s.fire_cd if s.slot == 0 else s.pistol_cd) <= 1 and g.automatic:
+				if s.cooling() <= 1 and g.automatic:
 					_climb += deg_to_rad(g.kick_up) * [0.8, 0.5, 0.3][skill]
 	if not decoy:
 		_use_ability(d, enemy, dist, off)
@@ -856,9 +869,13 @@ func _look_what_blocks(tick: int) -> void:
 func _smash_it(c: PlayerCmd, d: ClassDef) -> bool:
 	var p := server.world.get_prop(_smash)
 	var g := d.weapon(me.state.slot)
-	if p == null or p.broken or p.distance_to(me.state.pos) > 3.0 or g.kind == WeaponDef.Kind.LAUNCH:
+	if p == null or p.broken or p.distance_to(me.state.pos) > 3.0:
 		_smash_until = 0
 		return false
+	if not decoy and p.distance_to(me.state.pos) < 1.4 and p.distance_to(me.state.eye()) < d.melee.max_range:
+		_slot = GameConst.Slot.MELEE # that's what they're for
+	if g.kind == WeaponDef.Kind.LAUNCH:
+		return true
 	var to := p.middle - me.state.eye()
 	var off := _turn_to(atan2(-to.x, -to.z), atan2(to.y, Vector2(to.x, to.z).length()))
 	if off < 0.15 and (g.automatic or server.tick % 11 == 0):
@@ -914,6 +931,7 @@ func _take_cover(c: PlayerCmd, d: ClassDef, enemy: GameServer.Player) -> Vector3
 func _look_for_enemies() -> void:
 	var eye := me.state.eye()
 	var facing := PlayerCmd.dir_from_angles(_yaw, 0.0)
+	var blind := _is_blind()
 	var best := 0
 	var best_score := INF
 	for o: GameServer.Player in server.players.values():
@@ -921,7 +939,7 @@ func _look_for_enemies() -> void:
 			continue
 		var to := o.state.pos + Vector3(0.0, 1.0, 0.0) - eye
 		var dist := to.length()
-		if dist > 75.0:
+		if dist > (75.0 if not blind else 2.5):
 			continue
 		var ahead := facing.dot(to / maxf(dist, 0.01))
 		if ahead < 0.25 and dist > 4.0 and o.id != _target:
@@ -991,17 +1009,22 @@ func _shoot_at_car(c: PlayerCmd, d: ClassDef, at: Vector3) -> void:
 		c.buttons |= PlayerCmd.FIRE
 
 
+## A concussion grenade got us, and it's still all white.
+func _is_blind() -> bool:
+	return server.tick < me.dazed_until - roundi(me.dazed_for * (1.0 - BLIND_FOR))
+
+
 func _wander_aim(tick: int, scale: float) -> void:
 	if tick >= _error_until:
 		_error_until = tick + _rng.randi_range(12, 34)
-		var size := AIM_ERROR[skill] * scale * (3.0 if server.tick < me.dazed_until else 1.0)
+		var size := AIM_ERROR[skill] * scale * (4.0 if server.tick < me.dazed_until else 1.0)
 		_error_to = Vector2(_rng.randfn(0.0, size), _rng.randfn(0.0, size * 0.6))
 	_error = _error.lerp(_error_to, 0.12)
 
 
 ## Turns the view toward an angle and returns how far off it still is.
 func _turn_to(yaw: float, pitch: float, rate := 1.0) -> float:
-	var most := TURN_SPEED[skill] * GameConst.DT * rate * (0.5 if server.tick < me.dazed_until else 1.0)
+	var most := TURN_SPEED[skill] * GameConst.DT * rate * (0.4 if server.tick < me.dazed_until else 1.0)
 	var dy := wrapf(yaw - _yaw, -PI, PI)
 	var dp := pitch - _pitch
 	# Fast when far away, gentle at the end, like a hand on a mouse.

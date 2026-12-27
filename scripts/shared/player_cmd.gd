@@ -10,9 +10,11 @@ const ABILITY := 8
 const RELOAD := 16
 const SPRINT := 32
 const CROUCH := 64
-const PISTOL := 128 ## which gun the player wants in their hands
-const GRENADE := 256
-const ALL := 511
+const SLOT_LOW := 128 ## these two together: what the player wants in their hands, see want()
+const GRENADE := 256 ## the quick throw
+const SLOT_HIGH := 512
+const SLOTS := SLOT_LOW | SLOT_HIGH
+const ALL := 1023
 
 const BYTES := 12
 
@@ -36,6 +38,20 @@ func yaw() -> float:
 
 func pitch() -> float:
 	return pitch_q * (PI * 0.5) / 32767.0
+
+
+## One of GameConst.Slot.
+func want() -> int:
+	return wanted(buttons)
+
+
+static func wanted(p_buttons: int) -> int:
+	return (1 if p_buttons & SLOT_LOW else 0) | (2 if p_buttons & SLOT_HIGH else 0)
+
+
+## The buttons that ask for this slot.
+static func slot(which: int) -> int:
+	return (SLOT_LOW if which & 1 else 0) | (SLOT_HIGH if which & 2 else 0)
 
 
 func set_view_tick(t: float) -> void:

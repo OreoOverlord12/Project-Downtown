@@ -23,7 +23,9 @@ const ACTIONS: Array[Array] = [
 	["grenade", "Throw grenade", ["k:G"], ["b:10"]],
 	["weapon_1", "Main gun", ["k:1"], []],
 	["weapon_2", "Second weapon", ["k:2"], []],
-	["swap_gun", "Swap guns", ["m:4", "m:5"], ["b:3"]],
+	["weapon_3", "Melee weapon", ["k:3"], ["b:8"]],
+	["weapon_4", "Grenade in the hand", ["k:4"], []],
+	["swap_gun", "Next weapon", ["m:4", "m:5"], ["b:3"]],
 	["pick_class", "Change class", ["k:C"], ["b:11"]],
 	["scoreboard", "Scores", ["k:Tab"], ["b:4"]],
 	["chat", "Text chat", ["k:T"], []],
@@ -61,10 +63,20 @@ static func default_binds(action: String, device: int) -> Array:
 	return []
 
 
-## What an action is set to now: the player's own choice, or the default.
+## What an action is set to now: the player's own choice, or the default. A button that was given to
+## something else stays there, also when an update brings a new action that would want it.
 static func binds(action: String, device: int) -> Array:
 	var custom: Variant = Settings.binds.get("%s/%d" % [action, device])
-	return custom if custom is Array else default_binds(action, device)
+	if custom is Array:
+		return custom
+	return default_binds(action, device).filter(func(code: String) -> bool: return not _given_away(code, device))
+
+
+static func _given_away(code: String, device: int) -> bool:
+	for key: String in Settings.binds:
+		if key.ends_with("/%d" % device) and Settings.binds[key] is Array and code in Settings.binds[key]:
+			return true
+	return false
 
 
 ## Name of the button for on-screen hints.

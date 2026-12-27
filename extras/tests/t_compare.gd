@@ -8,7 +8,7 @@ class Watch extends GameServer:
 	func _broadcast(ch: int, b: StreamPeerBuffer) -> void:
 		var r := Wire.reader(b.data_array)
 		if r.get_u8() == Protocol.S.DEATH:
-			var v := r.get_u8(); var k := r.get_u8(); var c := r.get_u8(); r.get_u8(); var p: Player = players.get(k); var q: Player = players.get(v)
+			var v := r.get_u8(); var k := r.get_u8(); var c := r.get_u8(); r.get_u16(); var p: Player = players.get(k); var q: Player = players.get(v)
 			if c != Protocol.Kill.SWITCHED and q != null: deaths[q.class_index] = deaths.get(q.class_index, 0) + 1
 			if p != null and k != v:
 				if p.decoy_of != 0: p = players.get(p.decoy_of)

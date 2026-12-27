@@ -5,11 +5,13 @@ extends Resource
 
 enum Kind {
 	BULLETS,
-	SWING, ## the baseball bat: hits what's right in front, needs no bullets
+	SWING, ## fists and what you hit people with: hits what's right in front, needs no bullets
 	LAUNCH, ## Carl's launcher: shoots a round that flies in an arc, see "shell"
 }
 
 @export var display_name := "Gun"
+## What it is, in a few words: "Medium SMG". Shows below the name.
+@export var type_name := ""
 @export var kind := Kind.BULLETS
 
 @export_group("Damage")
@@ -18,8 +20,8 @@ enum Kind {
 ## Damage is multiplied by this on a head shot. 1 means heads take normal damage.
 @export_range(1.0, 5.0, 0.05) var headshot_multiplier := 2.0
 @export_range(1, 40, 1) var pellets := 1
-## Bullets stop here (meters). Longer than anything you can see on the map. For the bat: how far
-## it reaches.
+## Bullets stop here (meters). Longer than anything you can see on the map. For something that
+## swings: how far it reaches.
 @export_range(1.0, 300.0, 0.1) var max_range := 140.0
 ## Damage drops with distance: nothing is lost up to the first number of meters...
 @export_range(0.0, 300.0, 1.0) var falloff_from := 55.0
@@ -43,6 +45,12 @@ enum Kind {
 @export var automatic := true
 ## Seconds between shots.
 @export_range(0.03, 5.0, 0.01) var fire_interval := 0.1
+## Swinging only: seconds from the click until it lands. 0 means at once.
+@export_range(0.0, 2.0, 0.01) var swing_time := 0.0
+## Swinging only: how much harder it is on doors, fences and furniture than on people.
+@export_range(0.1, 10.0, 0.1) var against_things := 1.0
+## Swinging only: how far to both sides it hits, in radians. 0.5 is about 30 degrees.
+@export_range(0.0, 1.2, 0.05) var swing_width := 0.5
 @export_range(1, 200, 1) var magazine := 30
 ## Seconds to change the magazine. For guns that load one shell at a time: seconds per shell.
 @export_range(0.1, 10.0, 0.05) var reload_time := 1.8
@@ -99,6 +107,10 @@ func strength_at(meters: float) -> float:
 func fire_ticks(before := 0) -> int:
 	var each := fire_interval * GameConst.TICK_RATE
 	return maxi(1, roundi((before + 1) * each) - roundi(before * each))
+
+
+func swing_ticks() -> int:
+	return roundi(swing_time * GameConst.TICK_RATE)
 
 
 func reload_ticks() -> int:

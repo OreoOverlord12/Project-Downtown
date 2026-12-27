@@ -8,6 +8,11 @@ const HEAT_FADE := 4 ## how fast extra spread fades, in 1/100 degree per tick
 const THROW_TICKS := 32 ## how long throwing a grenade keeps your hands busy
 const THROW_LEAVES := 20 ## with this much of it left, the grenade leaves the hand
 const PLACE_TICKS := 18 ## how long the hands are busy after putting down a claymore
+# A grenade that's held in the hand, with the key for it: a click only lobs it, holding the button pulls it back.
+const PULL_TICKS := 72 ## until it's all the way back
+const TAKE_TICKS := 15 ## until it can leave the hand after taking it out
+const HAND_TICKS := 20 ## how long the throw takes
+const HAND_LEAVES := 14 ## with this much of it left, it leaves the hand
 
 
 static func step(s: PlayerState, c: PlayerCmd, d: ClassDef, w: SimWorld, tick: int, ev: SimEvents) -> void:
@@ -16,6 +21,8 @@ static func step(s: PlayerState, c: PlayerCmd, d: ClassDef, w: SimWorld, tick: i
 		s.fire_cd -= 1
 	if s.pistol_cd > 0:
 		s.pistol_cd -= 1
+	if s.melee_cd > 0:
+		s.melee_cd -= 1
 	if s.draw_t > 0:
 		s.draw_t -= 1
 	if s.stow_t > 0:
@@ -35,14 +42,15 @@ static func step(s: PlayerState, c: PlayerCmd, d: ClassDef, w: SimWorld, tick: i
 			s.grenade_t = d.grenade.again_ticks() if s.grenades < d.grenade.count else 0
 			ev.grenade_back = true
 
-	# Switching between the main gun and the second one. That also puts a claymore away.
-	var want := 1 if (c.buttons & PlayerCmd.PISTOL) else 0
-	if want != s.slot:
-		s.holding = false
+	# Switching between the weapons. That also puts a grenade away.
+	var want := c.want()
+	var to_grenade := want == GameConst.Slot.GRENADE
+	if s.holding and s.throw_t == 0 and not to_grenade and (want != s.slot or s.picked):
+		_put_away(s, d)
 	_ability(s, c, pressed, d, w, ev)
 	_grenade(s, c, pressed, d, w, tick, ev)
 	var hands_full := s.car_on or s.stow_t > 0 or s.throw_t > 0 or s.holding
-	if want != s.slot and not hands_full:
+	if want != s.slot and not to_grenade and not hands_full:
 		s.slot = want
 		s.draw_t = d.weapon(want).draw_ticks()
 		s.reload_t = 0
@@ -50,6 +58,7 @@ static func step(s: PlayerState, c: PlayerCmd, d: ClassDef, w: SimWorld, tick: i
 		s.pump = false
 		s.aim_t = 0
 		s.heat = 0
+		s.swing_t = 0
 		ev.switched = true
 	var g := d.weapon(s.slot)
 
@@ -60,7 +69,7 @@ static func step(s: PlayerState, c: PlayerCmd, d: ClassDef, w: SimWorld, tick: i
 
 	if s.reload_t > 0:
 		_reload(s, pressed, g, ev)
-	var cooling := s.pistol_cd if s.slot == 1 else s.fire_cd
+	var cooling := s.cooling()
 	if s.reload_t == 0 and s.loaded() < g.magazine and s.draw_t == 0 and not hands_full:
 		if (pressed & PlayerCmd.RELOAD) or (s.loaded() == 0 and cooling == 0):
 			s.reload_t = g.reload_ticks() + g.tip_ticks() if g.one_at_a_time else g.whole_ticks(s.loaded())
@@ -75,16 +84,20 @@ static func step(s: PlayerState, c: PlayerCmd, d: ClassDef, w: SimWorld, tick: i
 
 	if hands_full or s.charging:
 		s.fire_buffer = 0
+		s.swing_t = 0
 		return
+	if s.swing_t > 0:
+		s.swing_t -= 1
+		ev.struck = s.swing_t == 0
 	var trigger := s.fire_buffer > 0 or (g.automatic and (c.buttons & PlayerCmd.FIRE) != 0)
 	if trigger and s.reload_t == 0 and s.draw_t == 0 and cooling == 0 and s.loaded() > 0:
 		var wait := g.fire_ticks(g.magazine - s.loaded())
-		if g.kind != WeaponDef.Kind.SWING:
-			s.set_loaded(s.loaded() - 1)
-		if s.slot == 1:
-			s.pistol_cd = wait
+		if g.kind == WeaponDef.Kind.SWING: # nothing to load, but a heavy one takes a moment to land
+			s.swing_t = g.swing_ticks()
+			ev.struck = s.swing_t == 0
 		else:
-			s.fire_cd = wait
+			s.set_loaded(s.loaded() - 1)
+		s.set_cooling(wait)
 		s.fire_buffer = 0
 		ev.fired = true
 		ev.spread = spread_degrees(s, g)
@@ -125,43 +138,107 @@ static func _close(s: PlayerState, g: WeaponDef, ev: SimEvents) -> void:
 	ev.pumped = s.pump
 
 
-## The gun stays in one hand while the other one throws, so nothing else works meanwhile. A
-## claymore needs both hands: the first press takes it out, a click puts it down.
+## The quick throw: the gun stays in one hand while the other one throws, so nothing else works meanwhile.
+##
+## With the key for the slot it's the other way around: the gun goes away and the grenade is in the hand
+## until it's thrown, see _pull(). Then the last weapon comes back by itself.
+##
+## A claymore needs both hands. Either of the two takes it out, and a click puts it down.
 static func _grenade(s: PlayerState, c: PlayerCmd, pressed: int, d: ClassDef, w: SimWorld, tick: int, ev: SimEvents) -> void:
+	var asked := c.want() == GameConst.Slot.GRENADE
+	if not asked:
+		s.used_up = false
+	var is_mine := d.grenade.kind == GrenadeDef.Kind.CLAYMORE
 	if s.throw_t > 0:
 		s.throw_t -= 1
-		ev.thrown = s.throw_t == THROW_LEAVES
+		if not s.holding:
+			ev.thrown = s.throw_t == THROW_LEAVES
+			return
+		ev.thrown = s.throw_t == HAND_LEAVES
+		if s.throw_t == 0:
+			s.used_up = asked
+			_put_away(s, d)
 		return
 	if s.holding:
-		if (pressed & PlayerCmd.GRENADE) or s.charging or s.car_on or s.grenades <= 0:
-			s.holding = false
-			s.draw_t = d.weapon(s.slot).draw_ticks()
-			ev.mine_away = true
+		if (is_mine and (pressed & PlayerCmd.GRENADE)) or s.charging or s.car_on or s.grenades <= 0:
+			s.used_up = asked and not s.charging and not s.car_on
+			_put_away(s, d)
+		elif not is_mine:
+			_pull(s, c, pressed, d, ev)
 		elif pressed & PlayerCmd.FIRE:
 			if not Claymore.find(s, c, w, tick):
 				ev.no_spot = true
 				return
 			s.holding = false
+			s.picked = false
+			s.used_up = asked
 			_use_grenade(s, d)
 			s.throw_t = PLACE_TICKS
 			ev.mine_placed = true
 			ev.mine_at = Claymore.at
 		return
-	if not (pressed & PlayerCmd.GRENADE) or s.car_on:
+	if s.car_on:
 		return
-	if s.grenades <= 0 or s.charging or s.stow_t > 0:
+	var quick := (pressed & PlayerCmd.GRENADE) != 0
+	var take := asked and not s.used_up
+	if not quick and not take:
+		return
+	if s.grenades <= 0:
 		ev.no_grenade = true
+		s.used_up = asked
+		return
+	if s.charging or s.stow_t > 0: # with the key it comes out as soon as the hands are free
+		ev.no_grenade = quick
 		return
 	_stop_reload(s)
-	if d.grenade.kind == GrenadeDef.Kind.CLAYMORE:
+	if is_mine or take:
 		s.holding = true
+		s.picked = take
+		s.pull_t = 0
 		s.aim_t = 0
-		ev.mine_out = true
+		if not is_mine:
+			s.draw_t = TAKE_TICKS
 		return
 	_use_grenade(s, d)
 	s.throws_special = false
 	s.throw_t = THROW_TICKS
 	ev.throw_started = true
+
+
+## With a grenade in the hand: holding the button pulls it back, letting go throws it. Aiming calls it off.
+static func _pull(s: PlayerState, c: PlayerCmd, pressed: int, d: ClassDef, ev: SimEvents) -> void:
+	if pressed & PlayerCmd.GRENADE: # the quick throw works from here too, as strong as always
+		s.pull_t = maxi(s.pull_t, d.grenade.quick_pull())
+	elif pressed & PlayerCmd.AIM:
+		ev.pull_ended = s.pull_t > 0
+		s.pull_t = 0
+		return
+	elif s.pull_t == 0:
+		if pressed & PlayerCmd.FIRE:
+			s.pull_t = 1
+			ev.pull_started = true
+		return
+	elif c.buttons & PlayerCmd.FIRE:
+		s.pull_t = mini(s.pull_t + 1, PULL_TICKS)
+		return
+	if s.draw_t > 0:
+		return
+	_use_grenade(s, d)
+	s.throws_special = false
+	s.throw_t = HAND_TICKS
+	ev.throw_started = true
+
+
+## Is this throw out of the hand that held the grenade? Otherwise it's the quick one.
+static func from_hand(s: PlayerState) -> bool:
+	return s.holding and s.throw_t > 0
+
+
+static func _put_away(s: PlayerState, d: ClassDef) -> void:
+	s.holding = false
+	s.picked = false
+	s.pull_t = 0
+	s.draw_t = d.weapon(s.slot).draw_ticks()
 
 
 static func _use_grenade(s: PlayerState, d: ClassDef) -> void:
@@ -199,9 +276,10 @@ static func _ability(s: PlayerState, c: PlayerCmd, pressed: int, d: ClassDef, w:
 		return
 	s.ability_t = d.duration_ticks()
 	s.ability_cd = d.cooldown_ticks()
-	if s.holding:
-		s.holding = false
-		s.draw_t = d.weapon(s.slot).draw_ticks()
+	if s.holding and d.ability_type != ClassDef.Ability.DECOY:
+		# Hellfire is for the gun. After the others a grenade comes back when the hands are free.
+		s.used_up = c.want() == GameConst.Slot.GRENADE and d.ability_type == ClassDef.Ability.HELLFIRE
+		_put_away(s, d)
 	match d.ability_type:
 		ClassDef.Ability.RC_CAR:
 			RcCar.start(s, c.yaw(), w)

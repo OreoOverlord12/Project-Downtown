@@ -43,6 +43,8 @@ func _ready() -> void:
 	guns.add_child(_compare("Primary", d.primaries))
 	guns.add_child(Kit.spacer(8))
 	guns.add_child(_compare("Secondary", d.secondaries))
+	guns.add_child(Kit.spacer(8))
+	guns.add_child(_compare("Melee", d.melees))
 	sides.add_child(guns)
 	Kit.keep_inside(center, panel)
 	close.grab_focus.call_deferred(not InputSetup.using_pad)
@@ -71,7 +73,13 @@ func _compare(title: String, guns: Array[WeaponDef]) -> Control:
 	var names: Array[String] = [] # every kind of fact that any of them has
 	var facts: Array[Dictionary] = []
 	for g in guns:
-		grid.add_child(_cell(g.display_name, Kit.ACCENT))
+		var head := Kit.column(-5)
+		head.add_child(_cell(g.display_name, Kit.ACCENT))
+		if g.type_name != "" and g.type_name.to_lower() != "melee weapon":
+			var what := _cell(g.type_name, Kit.DIM)
+			what.add_theme_font_size_override("font_size", 16)
+			head.add_child(what)
+		grid.add_child(head)
 		var one := {}
 		for fact: Array in gun(g):
 			one[fact[0]] = fact[1]
@@ -137,6 +145,8 @@ static func gun(g: WeaponDef) -> Array:
 				["Per minute", str(roundi(60.0 / g.fire_interval))]]
 	if g.kind == WeaponDef.Kind.SWING:
 		f.append(["Reach", _n(g.max_range) + " m"])
+		f.append(["Lands after", _n(g.swing_time) + " s" if g.swing_time > 0.0 else "At once"])
+		f.append(["Doors, fences", "× " + String.num(g.against_things, 1).trim_suffix(".0")])
 		return f
 	f.append(["Magazine", str(g.magazine)])
 	var each := g.one_at_a_time and g.pumped
@@ -153,7 +163,7 @@ static func nade(g: GrenadeDef) -> Array:
 		GrenadeDef.Kind.CLAYMORE:
 			return [["Damage", "Up to " + _n(g.damage)], ["Blast radius", _n(g.radius) + " m"], ["Sees enemies", "Up to %s m" % _n(g.reach)], ["Explodes after", _n(g.fuse) + " s"]]
 		GrenadeDef.Kind.CONCUSSION:
-			return [["Damage", "Up to " + _n(g.damage)], ["Radius", _n(g.radius) + " m"], ["Lasts", _n(g.lasts) + " s"], ["Explodes after", _n(g.fuse) + " s"]]
+			return [["Damage", "Up to " + _n(g.damage)], ["Radius", _n(g.radius) + " m"], ["Blinds for", _n(g.lasts) + " s"], ["Explodes after", _n(g.fuse) + " s"]]
 		GrenadeDef.Kind.PING:
 			return [["Damage", "None"], ["Radius", _n(g.radius) + " m"], ["Lasts", _n(g.lasts) + " s"], ["Goes off after", _n(g.fuse) + " s"]]
 	return [["Damage", "Up to " + _n(g.damage)], ["Blast radius", _n(g.radius) + " m"], ["Explodes after", _n(g.fuse) + " s"]]

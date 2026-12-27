@@ -36,14 +36,17 @@ static func throw(s: PlayerState, c: PlayerCmd, g: GrenadeDef, w: SimWorld, tick
 	var eye := s.eye()
 	var side := Vector3(-cos(c.yaw()), 0.0, sin(c.yaw())) * 0.12 # out of the left hand
 	var shot := g.kind == GrenadeDef.Kind.SHELL
+	var held := not shot and Loadout.from_hand(s)
 	if shot:
 		side = side * -0.6 - Vector3(0.0, 0.05, 0.0)
+	elif held: # that's the right one
+		side = -side
 	var start := eye + dir * 0.45 + side
 	if w.ray_throw(eye, start + (start - eye).normalized() * 0.12, tick):
 		start = eye + (w.ray_pos - eye) * 0.5
 	n.pos = start
 	n.before = start
-	n.vel = dir * g.throw_speed
+	n.vel = dir * (g.speed_at(s.pulled()) if held else g.throw_speed)
 	if not shot:
 		n.vel += Vector3(0.0, LOB, 0.0) + Vector3(s.vel.x, 0.0, s.vel.z) * CARRY
 	n.set_def(g)

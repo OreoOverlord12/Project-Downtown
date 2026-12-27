@@ -5,7 +5,8 @@
 [resource]
 script = ExtResource("1")
 model = "dmr"
-display_name = "DMR"
+display_name = "SR-52"
+type_name = "DMR"
 damage = 60.0
 headshot_multiplier = 3.0
 pellets = 1

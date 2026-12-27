@@ -5,7 +5,8 @@
 [resource]
 script = ExtResource("1")
 model = "rifle_heavy"
-display_name = "Heavy AR"
+display_name = "Skar"
+type_name = "Heavy AR"
 damage = 45.0
 headshot_multiplier = 1.5
 pellets = 1

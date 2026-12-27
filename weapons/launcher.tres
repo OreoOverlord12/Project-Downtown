@@ -6,7 +6,8 @@
 [resource]
 script = ExtResource("1")
 model = "launcher"
-display_name = "Grenade launcher"
+display_name = "Thumper"
+type_name = "Grenade launcher"
 damage = 0.0
 headshot_multiplier = 1.0
 pellets = 1

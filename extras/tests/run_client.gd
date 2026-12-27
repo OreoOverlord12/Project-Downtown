@@ -111,7 +111,7 @@ func drive(c: GameClient, cmd: PlayerCmd) -> void:
 		if best > 6.0 or g.scope: cmd.buttons |= PlayerCmd.AIM
 		if c.seq > next_strafe:
 			next_strafe = c.seq + rng.randi_range(20, 70); strafe = [-1.0, 1.0][rng.randi() % 2]; low = rng.randf() < 0.3
-			c._want_pistol = rng.randf() < 0.2
+			c._want = [0, 0, 0, 0, 0, 0, 1, 1, 2, 3][rng.randi() % 10]
 		move = Vector3(gap.x, 0, gap.z).normalized().cross(Vector3.UP) * strafe
 		if low: cmd.buttons |= PlayerCmd.CROUCH
 	else:

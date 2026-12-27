@@ -5,7 +5,8 @@
 [resource]
 script = ExtResource("1")
 model = "shotgun"
-display_name = "Shotgun"
+display_name = "Remmy"
+type_name = "Pump shotgun"
 damage = 9.0
 headshot_multiplier = 1.25
 pellets = 24

@@ -111,7 +111,7 @@ class Chip:
 static func show_info(page: Control) -> void:
 	var d := Dialog.open(page, "", 400)
 	d.box.add_child(Kit.line_of([icon(54), Kit.label(NAME, 34, Kit.TEXT, Kit.bold)], 14))
-	d.box.add_child(Kit.note("Pay for weapons and sights. Every match earns some, also offline against bots.", Kit.TEXT, 21))
+	d.box.add_child(Kit.note("Pay for weapons, grenades and sights. Every match earns some, also offline against bots.", Kit.TEXT, 21))
 	for line in how_to_earn():
 		d.fact(line[0], Kit.label(line[1], 21, GOLD, Kit.semi))
 	d.box.add_child(Kit.note("Deaths and lost matches cost nothing. Joining late pays a share for the finish. A weapon or sight is bought once and stays.", Kit.DIM, 19))
@@ -121,7 +121,7 @@ static func show_info(page: Control) -> void:
 
 
 static func explain() -> String:
-	var lines: Array[String] = ["%s (%s) pay for weapons and sights. Every match earns some:" % [NAME, SHORT]]
+	var lines: Array[String] = ["%s (%s) pay for weapons, grenades and sights. Every match earns some:" % [NAME, SHORT]]
 	for line in how_to_earn():
 		lines.append("%s  %s" % [line[1], line[0].to_lower()])
 	return "\n".join(lines)

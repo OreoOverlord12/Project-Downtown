@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="WeaponDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/shared/weapon_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+model = "knuckles"
+display_name = "Brass knuckles"
+type_name = "Melee weapon"
+kind = 1
+damage = 25.0
+headshot_multiplier = 1.5
+pellets = 1
+max_range = 1.9
+automatic = true
+fire_interval = 0.4
+against_things = 0.8
+magazine = 1
+reload_time = 1.0
+draw_time = 0.2
+hip_spread = 0.0
+aim_spread = 0.0
+bloom = 0.0
+bloom_limit = 0.0
+aim_time = 0.2
+aim_fov = 100.0
+aim_speed = 1.0
+kick_up = 0.0
+kick_side = 0.0
+window_shots = 1
+swing_width = 0.25

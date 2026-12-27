@@ -32,14 +32,15 @@ TOKENZ AND UNLOCKS
   Getting killed never costs anything. The 150 and the 20 are for 4 minutes or more in the match.
   If you join late or it's over sooner, you get a part of them. If you leave early, you still get
   the TZ for damage, kills and assists.
-  A weapon costs 1,000 TZ, a sight 200 to 400 TZ. A sight is bought once and then fits every gun
-  that can have it, for all characters. You can look at everything before you buy it.
-  Free from the start: the first gun of every character, Carl's Old SMG, the pistol, all grenades
-  and specials, the usual sights, and all their shapes and colors.
+  A weapon or a grenade costs 1,000 TZ, a sight 200 to 400 TZ. A grenade or a sight is bought once
+  and then is there for all characters. You can look at everything before you buy it.
+  Free from the start: the first gun of every character, Carl's Grease Gun, the Klock (the pistol),
+  fists, the plain grenade, all specials, the usual sights, and all their shapes and colors.
   Nothing here costs real money.
   Your progress is on this PC. Settings > Progress saves it to a file and loads it again, for
   example on a new PC. If it ever gets damaged, the game goes back to its own backup.
-  You played an older version on this PC? Then everything is unlocked already.
+  Did you play before version 0.8.0 and get everything for free? Then what's new is yours as well,
+  unless you've started your progress over since.
 
 UPDATES
   The game looks for a new version when it starts, gets it, and starts again by itself. That
@@ -90,8 +91,12 @@ CONTROLS                 KEYBOARD AND MOUSE        CONTROLLER
   Aim                    Right mouse               Left trigger
   Reload                 R                         X
   Special ability        E                         Left bumper
-  Grenade                G                         Right bumper
-  Swap weapons           1, 2 or mouse wheel       Y
+  Throw grenade          G                         Right bumper (tap)
+  Grenade in the hand    4                         Right bumper (hold)
+  Main gun               1
+  Second weapon          2
+  Melee weapon           3                         Right stick click
+  Next weapon            Mouse wheel               Y
   Change class           C                         D-pad up
   Scores                 Tab                       Back / View
   Chat                   T
@@ -119,6 +124,7 @@ THINGS THAT BREAK
   they get battered first, then they break, and stay that way until the next match. Buildings,
   cars, trees and concrete never break.
   Wood breaks quickly. Metal takes few hits from explosions, but a lot of bullets.
+  A sledgehammer knocks down a fence or a wooden door with one swing. Fists take a while.
   Bullets go through thin things and lose damage on the way: a little in glass and chain-link,
   about a third in a wooden fence, more in crates and wooden doors. Sniper rifles get through the
   most, shotguns the least.
@@ -164,37 +170,53 @@ THE CLASSES
 
 WEAPONS
   Main menu > Weapons, or the Weapons button on the class screen. Every character has a primary, a
-  secondary and a grenade of their own, and every gun has a sight. The names at the top switch to
-  another character. A new choice counts from your next life on, or at once while you're in your
-  base. A padlock means that you have to buy it first: click it to see what it's like, then "Buy".
-  The first gun of every character is free, and so are the pistol and the Old SMG.
-  Jim     Medium AR, Heavy AR (stronger, slower)
-  Bob     Shotgun, Double barrel (2 strong shots), Automatic shotgun (weaker shots, 8 in it)
-  Tucker  Uzi, Light SMG (fastest, 40 rounds), Heavy SMG (strongest, 25 rounds)
-  James   Heavy sniper (a headshot kills anybody), Light sniper (7 rounds), DMR (in between)
-  Carl    Grenade launcher
-  Secondaries: Pistol, Revolver (stronger, 6 rounds), Baseball bat. Carl can also take the Old
-  SMG, which is his usual one.
-  Headshots do extra damage with every gun. From 55 meters on, some guns get weaker; at 100
-  meters it's 15% less for assault rifles and shotguns, 25% for the Old SMG, and 40% for
-  Tucker's SMGs. Sniper rifles and the other secondaries stay the same.
+  secondary, a melee weapon and a grenade of their own (keys 1 to 4), and every gun has a sight. The
+  names at the top switch to another character. A new choice counts from your next life on, or at once
+  while you're in your base. A padlock means that you have to buy it first: click it to see what it's
+  like, then "Buy".
+  Jim     Em-Four (medium AR), Skar (heavy AR: stronger, slower)
+  Bob     Remmy (pump shotgun), Coach Gun (double barrel, 2 strong shots), Double-A (automatic
+          shotgun: weaker shots, 8 in it)
+  Tucker  Oozi (medium SMG), Skorpio (light SMG: fastest, 40 rounds), Oomph (heavy SMG: strongest,
+          25 rounds)
+  James   Arktik (heavy sniper: a headshot kills anybody), Skout (light sniper, 7 rounds), SR-52
+          (DMR, in between)
+  Carl    Thumper (grenade launcher)
+  Secondaries: Klock (pistol), Magnum (revolver: stronger, 6 rounds), Stubby (sawed-off shotgun).
+  Carl can also take the Grease Gun, his old SMG, which is his usual one.
+  Stubby has two shells. Up close two shots take down anybody but Bob, past 10 meters it hardly
+  scratches. One shot never takes down somebody with full health.
+  Melee (nothing to load):
+    Fists            15 damage, very fast. Free.
+    Brass knuckles   25 damage, almost as fast.
+    Louie            The baseball bat: 50 damage, reaches farther.
+    Sledgehammer     100 damage, slow, reaches farthest. Doors, fences and furniture give in fast.
+  Headshots do extra damage. From 55 meters on, some guns get weaker; at 100 meters it's 15% less
+  for assault rifles and the big shotguns, 25% for the Grease Gun, and 40% for Tucker's SMGs.
+  Sniper rifles, the Klock and the Magnum stay the same.
   The picture on the right shows what aiming looks like. Others see your sight on your gun.
   Assault rifles and SMGs: red dot or iron sights. The assault rifles also have a red dot with 1.5x
-  zoom. Shotguns and the other secondaries: iron sights. Sniper rifles: the scope, or a red dot without
-  zoom; during Hellfire its glass shows body heat. A red dot can be a dot, circle, cross or
-  arrow, and the middle of the scope a dot, carat or small ring. There are 5 colors, and the
-  sixth one comes from a color wheel.
+  zoom. Shotguns and the other secondaries: iron sights. Sniper rifles: the scope, or a red dot
+  without zoom; during Hellfire its glass shows body heat. A red dot can be a dot, circle, cross or
+  arrow, and the middle of the scope a dot, carat or small ring. There are 5 colors, and the sixth
+  one comes from a color wheel.
   Sights change only the look. Damage, spread and speed stay the same.
 
 GRENADES
-  You have one at a time, and get a new one 15 seconds after using it. Pick the kind on the
-  Weapons page. Your team is always safe, but you aren't.
-  Grenade     Goes off 1.5 seconds after you throw it. It bounces, flies through windows, kills
-              people right next to it, and hurts up to 5 meters away.
-  Claymore    G takes it into your hands, a click puts it on the floor or a wall, G puts it away
+  You have one at a time, and get a new one 15 seconds after using it. Pick the kind on the Weapons
+  page: the plain grenade is free, the others cost 1,000 TZ each, once for all characters. Your team
+  is always safe, but you aren't.
+  G throws it right away. 4 takes it into your hand instead: a click lobs it a short way, holding
+  the button pulls it back, and after a good second it's all the way back and flies harder than with
+  G. Right click or another weapon calls it off. On a controller: tap the right bumper to throw, hold
+  it to pull back.
+  Grenade     Goes off 1.5 seconds after it leaves your hand. It bounces, flies through windows,
+              kills people right next to it, and hurts up to 5 meters away.
+  Claymore    G or 4 takes it into your hands, a click puts it on the floor or a wall, G puts it away
               again. The laser shows where it looks. It goes off when an enemy walks in front of
               it, when an enemy shoots it, or after 10 seconds. It beeps meanwhile.
-  Concussion  Blurry sight and ringing ears for 3 seconds, up to 7 meters away.
+  Concussion  Almost everything goes white and your ears ring, for about 4 seconds, up to 7 meters
+              away. Walls stop it. Looking away doesn't help.
   Ping        Your whole team sees markers above enemies within 20 meters for 5 seconds, also
               through walls: red for players, yellow for decoys.
   A red sign on your screen points to an enemy grenade that's close to you.

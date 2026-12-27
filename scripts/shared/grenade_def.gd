@@ -31,6 +31,10 @@ enum Kind {
 @export_range(0.5, 60.0, 0.1) var fuse := 1.5
 ## How hard it's thrown, in meters per second.
 @export_range(5.0, 90.0, 0.25) var throw_speed := 20.25
+## Held in the hand, with the key for it: how hard a click throws it, and how hard it flies when it was
+## pulled back all the way. In between, the longer the harder.
+@export_range(1.0, 90.0, 0.05) var lob_speed := 8.0
+@export_range(1.0, 90.0, 0.05) var full_speed := 25.3
 ## How fast it drops. 17 for things thrown by hand.
 @export_range(0.0, 60.0, 0.5) var gravity := 17.0
 
@@ -61,6 +65,16 @@ func again_ticks() -> int:
 
 func lasts_ticks() -> int:
 	return roundi(lasts * GameConst.TICK_RATE)
+
+
+## "pulled" is how far it was pulled back, from 0 to 1.
+func speed_at(pulled: float) -> float:
+	return lerpf(lob_speed, full_speed, clampf(pulled, 0.0, 1.0))
+
+
+## Pulled back this many ticks, it flies as hard as the quick throw.
+func quick_pull() -> int:
+	return clampi(roundi((throw_speed - lob_speed) / maxf(full_speed - lob_speed, 0.01) * Loadout.PULL_TICKS), 1, Loadout.PULL_TICKS)
 
 
 ## Does it go off when it touches something? The others bounce.

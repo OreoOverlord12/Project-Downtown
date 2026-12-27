@@ -17,19 +17,19 @@ Nothing has to be installed. You only download it once: after that the game **up
 
 | | Guns | Special |
 |---|---|---|
-| **Jim** | Medium AR, heavy AR | An RC car with a bomb on it |
-| **Bob** | Shotgun, double barrel, automatic shotgun | A dash through people, doors and windows |
-| **Tucker** | Uzi, light SMG, heavy SMG | Three decoys that run around and shoot |
-| **James** | Heavy sniper, light sniper, DMR | Hellfire: body heat in the scope and exploding bullets |
-| **Carl** | Grenade launcher, and an old SMG as his secondary | A Molotov that sets the floor on fire |
+| **Jim** | Em-Four (medium AR), Skar (heavy AR) | An RC car with a bomb on it |
+| **Bob** | Remmy (pump shotgun), Coach Gun (double barrel), Double-A (automatic) | A dash through people, doors and windows |
+| **Tucker** | Oozi, Skorpio, Oomph (medium, light and heavy SMG) | Three decoys that run around and shoot |
+| **James** | Arktik (heavy sniper), Skout (light sniper), SR-52 (DMR) | Hellfire: body heat in the scope and exploding bullets |
+| **Carl** | Thumper (grenade launcher), and the Grease Gun as his secondary | A Molotov that sets the floor on fire |
 
-Everybody also takes a pistol, a revolver or a baseball bat, and one kind of grenade: normal, claymore, concussion or ping. The **Weapons** page has all of them, and iron sights, red dots and scopes to go with them.
+Everybody also takes a second weapon (the Klock pistol, the Magnum revolver or the Stubby sawed-off shotgun), a melee weapon (fists, brass knuckles, the baseball bat Louie or a sledgehammer) and one kind of grenade: normal, claymore, concussion or ping. The **Weapons** page has all of them, and iron sights, red dots and scopes to go with them.
 
 ## Unlocking things
 
-You start with Jim. Your first finished match unlocks the other four, and it can be one against bots. Every match pays **Tokenz (TZ)**: 150 for finishing it, and more for damage, kills, assists and a victory. On the **Weapons** page they buy new guns for 1,000 TZ and sights for 200 to 400 TZ. The first gun of every character, the pistol, all grenades and specials are free. Nothing costs real money, and getting killed never costs any Tokenz.
+You start with Jim. Your first finished match unlocks the other four, and it can be one against bots. Every match pays **Tokenz (TZ)**: 150 for finishing it, and more for damage, kills, assists and a victory. On the **Weapons** page they buy weapons and grenades for 1,000 TZ each and sights for 200 to 400 TZ. The first gun of every character, the pistol, fists, the normal grenade and all specials are free. Nothing costs real money, and getting killed never costs any Tokenz.
 
-If you played a version before 0.8.0 on your PC, everything is unlocked already.
+If you played a version before 0.8.0 on your PC and never started your progress over, everything is unlocked already, new things included.
 
 ## Playing with friends
 

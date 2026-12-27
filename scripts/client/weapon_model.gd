@@ -1,8 +1,8 @@
 class_name WeaponModel
 extends Node3D
-## A gun (or the RC controller, or the claymore) made of a few parts that can move: magazine,
-## pump, slide, bolt, and barrels or a cylinder that fold out. The grip is at the origin and the
-## barrel points forward (-Z).
+## A gun (or the RC controller, a claymore, a grenade, or just fists) made of a few parts that can move:
+## magazine, pump, slide, bolt, and barrels or a cylinder that fold out. The grip is at the origin and
+## the barrel points forward (-Z).
 
 ## Where one hand goes: from one hold (see PersonData.holds) part of the way to another.
 class Grab:
@@ -14,28 +14,32 @@ class Grab:
 const PUMP_WAY := 0.085 ## how far the pump and the bolt slide
 const BOLT_WAY := 0.080
 ## Everything there is a model for, and what kind of thing it is: how it's held and carried.
-const KINDS := {"rifle": "rifle", "rifle_heavy": "rifle", "shotgun": "shotgun", "double": "shotgun", "autoshot": "shotgun", "launcher": "shotgun",
+const KINDS := {"rifle": "rifle", "rifle_heavy": "rifle", "shotgun": "shotgun", "double": "shotgun", "autoshot": "shotgun", "launcher": "shotgun", "sawedoff": "shotgun",
 	"smg": "smg", "smg_light": "smg", "smg_heavy": "smg", "smg_old": "smg", "sniper": "sniper", "sniper_light": "sniper", "dmr": "sniper",
-	"pistol": "pistol", "revolver": "pistol", "bat": "bat", "controller": "controller", "claymore": "claymore"}
+	"pistol": "pistol", "revolver": "pistol", "bat": "bat", "sledge": "bat", "fists": "fists", "knuckles": "fists",
+	"grenade": "grenade", "nade_conc": "grenade", "nade_ping": "grenade", "controller": "controller", "claymore": "claymore"}
 ## Guns with a part that folds out to load them: where it hangs, around what, and how far.
 const FOLDS := {
 	"double": [Vector3(0.0, 0.014, -0.092), Vector3.RIGHT, -0.80],
+	"sawedoff": [Vector3(0.0, 0.014, -0.092), Vector3.RIGHT, -0.80],
 	"launcher": [Vector3(0.0, 0.010, -0.094), Vector3.RIGHT, -0.82],
 	"revolver": [Vector3(-0.010, 0.020, 0.0), Vector3.BACK, 1.45],
 }
 ## The backs of the holes that rounds go into, while the gun is closed. The revolver's are in a
 ## drum: this is its middle, and the holes sit around it.
-const HOLES := {"double": [Vector3(0.0150, 0.052, -0.0716), Vector3(-0.0150, 0.052, -0.0716)], "launcher": [Vector3(0.0, 0.050, -0.0576)], "revolver": []}
+const HOLES := {"double": [Vector3(0.0150, 0.052, -0.0716), Vector3(-0.0150, 0.052, -0.0716)], "sawedoff": [Vector3(0.0150, 0.052, -0.0716), Vector3(-0.0150, 0.052, -0.0716)],
+	"launcher": [Vector3(0.0, 0.050, -0.0576)], "revolver": []}
+const ROUNDS := {"sawedoff": "double"} ## takes the same rounds as another one
 const DRUM := Vector3(0.0, 0.0385, -0.0140)
 const DRUM_HOLES := 6
 const DRUM_WIDE := 0.0128
-const RIM := {"double": 0.0022, "launcher": 0.0042, "revolver": 0.0016} ## this much of a round stays outside
-const LONG := {"double": 0.075, "launcher": 0.112, "revolver": 0.050} ## this far behind the hole a round is lined up
-const SHY := {"double": 0.024, "launcher": 0.030, "revolver": 0.018} ## the hand stops this far from the hole
+const RIM := {"double": 0.0022, "sawedoff": 0.0022, "launcher": 0.0042, "revolver": 0.0016} ## this much of a round stays outside
+const LONG := {"double": 0.075, "sawedoff": 0.075, "launcher": 0.112, "revolver": 0.050} ## this far behind the hole a round is lined up
+const SHY := {"double": 0.024, "sawedoff": 0.024, "launcher": 0.030, "revolver": 0.018} ## the hand stops this far from the hole
 static var DRUM_ROLL := 0.3 ## how far that hand is turned around the round
 const LOAD_AT := 2.1 ## where on the drum the next round goes in (an angle, 0 = right, up from there)
 enum {EMPTY, FULL, CASE}
-const NO_SHELLS: Array[String] = ["double", "launcher", "revolver", "bat"] ## nothing flies out when they shoot
+const NO_SHELLS: Array[String] = ["double", "sawedoff", "launcher", "revolver"] ## nothing flies out when they shoot
 
 var model := ""
 var muzzle := Vector3.ZERO ## where bullets leave, from the grip
@@ -48,6 +52,12 @@ var aimer: MeshInstance3D ## the sight that is on it
 ## An empty casing leaves the gun. Where, and which way is out, both as seen from the gun.
 signal case_out(at: Vector3, out: Vector3)
 
+## Fists: where they are as seen from here, the middle of the closed fingers with the knuckles to -Z and the
+## thumb up. With a grenade the left one isn't on it either.
+var fists: Array[Transform3D] = [Transform3D.IDENTITY, Transform3D.IDENTITY] ## left, right
+var gone := false ## the grenade has left the hand
+var body: MeshInstance3D ## the thing itself. Fists have none
+var rings: Array[MeshInstance3D] = [] ## the brass knuckles, left and right
 var mag: MeshInstance3D
 var pump: MeshInstance3D
 var slide: MeshInstance3D
@@ -82,11 +92,17 @@ var _round_mesh: Mesh
 var _case_mesh: Mesh
 
 
-static func create(p_model: String, team: int, held := false, with_sight := 0) -> WeaponModel:
+## "who" is whose hands it's for, see PersonData.
+static func create(p_model: String, team: int, held := false, with_sight := 0, who := "jim") -> WeaponModel:
 	var w := WeaponModel.new()
 	w.model = p_model if KINDS.has(p_model) else "rifle"
 	var mat := Things.material(GameConst.cloth_color(team), held)
-	var body := Things.add(w, w.model, mat)
+	if w.model == "knuckles":
+		var whose := who if held or who != "bob" else "bobbody" # his arms up close are a bit different from the ones on his body
+		for side: String in ["l", "r"]:
+			var m := Things.add(w, "knuckles_%s_%s" % [whose, side], mat)
+			w.rings.append(m if m != null else Things.add(w, "knuckles_jim_" + side, mat))
+	w.body = Things.add(w, w.model, mat)
 	w.mag = Things.add(w, w.model + "_mag", mat)
 	w.pump = Things.add(w, w.model + "_pump", mat)
 	w.slide = Things.add(w, w.model + "_slide", mat)
@@ -102,8 +118,10 @@ static func create(p_model: String, team: int, held := false, with_sight := 0) -
 		w.shell = Things.add(w, "shell_red", mat)
 		w.shell.basis = Basis(Vector3.RIGHT, -PI * 0.5)
 		w.shell.visible = false
-	w.muzzle = body.mesh.get_meta("muzzle", Vector3(0, 0, -0.5))
-	w.sight = body.mesh.get_meta("sight", Vector3(0, 0.09, 0))
+	if w.body != null:
+		w.muzzle = w.body.mesh.get_meta("muzzle", Vector3(0, 0, -0.5))
+		w.sight = w.body.mesh.get_meta("sight", Vector3(0, 0.09, 0))
+		w.far = (w.body.mesh.get_meta("far", Vector3(w.far, 0, 0)) as Vector3).x
 	w.shoulder = w.sight.z
 	# On the pistol it rides on the slide, on the double barrel on the barrels.
 	var on := w as Node3D
@@ -195,6 +213,8 @@ func throwing_hand(data: PersonData, k: float, gun: Transform3D, path: Array[Arr
 	g.to = "smg/l"
 	g.part = away * lerpf(1.0, 0.55, smoothstep(0.34, 0.42, k)) # opens as the grenade leaves
 	g.at = gun.affine_inverse() * between(gun * g.at, hand, away, Vector3(-0.03, -0.05, 0.0))
+	if not rings.is_empty(): # that hand is open for a moment, and down there nobody sees them come and go
+		rings[0].visible = away < 0.5
 	return held
 
 
@@ -204,6 +224,14 @@ func right_hand(data: PersonData) -> Grab:
 	g.from = model + "/r"
 	g.to = g.from
 	g.at = data.hold(g.from).wrist
+	if kind() == "fists":
+		g.at = fists[1] * g.at
+	elif kind() == "grenade":
+		if body.visible == gone:
+			body.visible = not gone
+		if gone: # the fingers stay open after letting go
+			g.to = ""
+			g.part = 0.55
 	if bolt != null and work() > 0.0:
 		g.to = "bolt/r"
 		g.part = smoothstep(0.0, 0.2, work()) * (1.0 - smoothstep(0.85, 1.0, work()))
@@ -218,9 +246,13 @@ func right_hand(data: PersonData) -> Grab:
 ## not reloading and 1 in the middle of it.
 func left_hand(data: PersonData, k: float, busy: float) -> Grab:
 	var g := Grab.new()
-	g.from = model + "/l"
+	var free := kind() == "fists" or kind() == "grenade"
+	g.from = model + "/l" if not free else "fists/l"
 	g.to = g.from
 	g.at = data.hold(g.from).wrist
+	if free:
+		g.at = fists[0] * g.at
+		return g
 	if pump != null:
 		g.at.origin.z += pulled() * PUMP_WAY
 	if shell != null:
@@ -270,15 +302,16 @@ func _make_holes(mat: Material) -> void:
 		Things.add(_drum, "revolver_drum", mat)
 		on = _drum
 		where = range(DRUM_HOLES).map(func(i: int) -> Vector3: return _on_drum(i, 0.0))
-	_round_mesh = load("res://models/%s_round.res" % model)
-	_case_mesh = load("res://models/%s_case.res" % model)
+	var rounds: String = ROUNDS.get(model, model)
+	_round_mesh = load("res://models/%s_round.res" % rounds)
+	_case_mesh = load("res://models/%s_case.res" % rounds)
 	for at: Vector3 in where:
-		var m := Things.add(on, model + "_round", mat)
+		var m := Things.add(on, rounds + "_round", mat)
 		m.transform = Transform3D(POINTS, at - (tilt.position if _drum == null else Vector3.ZERO))
 		m.visible = false
 		_in.append(m)
 		holes.append(FULL)
-	_fresh = Things.add(self, model + "_round", mat)
+	_fresh = Things.add(self, rounds + "_round", mat)
 	_fresh.visible = false
 
 
@@ -318,7 +351,7 @@ func _first_free() -> int:
 	return i if i >= 0 else holes.find(CASE)
 
 
-## The double barrel and the launcher, "t" seconds into a reload that takes "total" seconds: they
+## The double barrels and the launcher, "t" seconds into a reload that takes "total" seconds: they
 ## break open, the empty casings fly out, new rounds go in one by one, and they snap shut.
 func load_fold(t: float, total: float) -> void:
 	var free: Array[int] = []

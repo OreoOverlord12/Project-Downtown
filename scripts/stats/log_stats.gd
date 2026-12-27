@@ -5,12 +5,13 @@ extends RefCounted
 
 enum Who { PEOPLE, BOTS }
 enum Against { EVERYONE, PEOPLE, BOTS }
-enum What { GUN, HEAD, SECOND, SPECIAL, GRENADE, OTHER }
+enum What { GUN, HEAD, SECOND, MELEE, SPECIAL, GRENADE, OTHER }
 
 const CLOSE := 8.0 ## meters; below this a kill was up close
 const FAR := 20.0 ## and above this it was far away
 const NONE := NAN ## nothing to show
-const GUNS := 4 ## a class has at most this many guns to choose from
+const GUNS := 4 ## a class has at most this many weapons to choose from, for every slot
+const SLOTS := 3 ## the main guns, the second weapons, the melee ones
 
 ## Everything one player did with one class. In pairs, the first number is against real people
 ## and the second against bots.
@@ -21,12 +22,12 @@ class Tally:
 	var gun_kills := PackedInt32Array([0, 0])
 	var heads := PackedInt32Array([0, 0])
 	var special_kills := PackedInt32Array([0, 0])
-	var what: Array[PackedInt32Array] = [PackedInt32Array([0, 0, 0, 0, 0, 0]), PackedInt32Array([0, 0, 0, 0, 0, 0])]
+	var what: Array[PackedInt32Array] = [PackedInt32Array(), PackedInt32Array()]
 	var meters := PackedFloat64Array([0.0, 0.0])
 	var reach: Array[PackedInt32Array] = [PackedInt32Array([0, 0, 0]), PackedInt32Array([0, 0, 0])] ## close, medium, far
 	var beat: Array[PackedInt32Array] = [PackedInt32Array(), PackedInt32Array()] ## kills, by the other one's class
 	var lost: Array[PackedInt32Array] = [PackedInt32Array(), PackedInt32Array()] ## deaths, by the other one's class
-	var guns: Array[Gun] = [] ## first the main guns, then the second weapons
+	var guns: Array[Gun] = [] ## first the main guns, then the second weapons, then the melee ones
 	var ticks := 0
 	var spawns := 0
 	var uses := 0
@@ -37,7 +38,8 @@ class Tally:
 		for i in 2:
 			beat[i].resize(classes)
 			lost[i].resize(classes)
-		for i in GUNS * 2:
+			what[i].resize(What.size())
+		for i in GUNS * SLOTS:
 			guns.append(Gun.new())
 
 	func add(o: Tally) -> void:
@@ -95,7 +97,7 @@ class Row:
 	var picked := NONE
 	var heads := NONE
 	var wins := NONE
-	var what: Array[float] = [NONE, NONE, NONE, NONE, NONE, NONE]
+	var what: Array[float] = [NONE, NONE, NONE, NONE, NONE, NONE, NONE]
 	var distance := NONE
 	var reach: Array[float] = [NONE, NONE, NONE]
 	var use_every := NONE ## seconds alive between two uses of the special
@@ -150,7 +152,12 @@ func add(page: LogPage) -> void:
 		var t := who[l[i]].by_class[ours[l[i + 1]]]
 		t.ticks += l[i + 3]
 		t.spawns += l[i + 5]
-		for g: int in [l[i + 6] & 3, GUNS + ((l[i + 6] >> 2) & 3)]:
+		var had := [l[i + 6] & 3]
+		if not (l[i + 6] & LogPage.NO_SECOND):
+			had.append(GUNS + ((l[i + 6] >> 2) & 3))
+		if not (l[i + 6] & LogPage.NO_MELEE):
+			had.append(GUNS * 2 + ((l[i + 6] >> 4) & 3))
+		for g: int in had:
 			t.guns[g].ticks += l[i + 3]
 			t.guns[g].spawns += l[i + 5]
 		var k := l[i] * 16 + ours[l[i + 1]]
@@ -204,7 +211,7 @@ func _add_deaths(page: LogPage, who: Array[Player], ours: PackedInt32Array) -> v
 			kt.special_kills[on] += 1
 		var gap := Vector3(d[i + 7] - d[i + 10], d[i + 8] - d[i + 11], d[i + 9] - d[i + 12]).length() * 0.1
 		if in_hand(d[i + 5], d[i + 6]):
-			var gun := kt.guns[((d[i + 6] >> Protocol.HOW_GUN_SHIFT) & 3) + (GUNS if d[i + 6] & Protocol.HOW_PISTOL else 0)]
+			var gun := kt.guns[((d[i + 6] >> Protocol.HOW_GUN_SHIFT) & 3) + (GUNS * 2 if d[i + 6] & Protocol.HOW_MELEE else (GUNS if d[i + 6] & Protocol.HOW_PISTOL else 0))]
 			gun.kills[on] += 1
 			gun.meters[on] += gap
 			if d[i + 6] & Protocol.HOW_HEAD:
@@ -225,6 +232,8 @@ static func what_did_it(cause: int, how: int) -> int:
 		return What.SPECIAL
 	if cause == Protocol.Kill.GRENADE or cause == Protocol.Kill.CLAYMORE:
 		return What.GRENADE
+	if cause == Protocol.Kill.MELEE or how & Protocol.HOW_MELEE:
+		return What.MELEE
 	if how & Protocol.HOW_HEAD:
 		return What.HEAD
 	if how & Protocol.HOW_PISTOL:
@@ -240,12 +249,12 @@ static func is_special(cause: int, how: int) -> bool:
 
 ## Did the player pull a trigger for this one? Those kills have a place and a distance.
 static func by_gun(cause: int, how: int) -> bool:
-	return not (how & (Protocol.HOW_LATE | Protocol.HOW_DECOY)) and cause in [Protocol.Kill.GUN, Protocol.Kill.PISTOL, Protocol.Kill.HEADSHOT, Protocol.Kill.HELLFIRE, Protocol.Kill.LAUNCHER]
+	return not (how & (Protocol.HOW_LATE | Protocol.HOW_DECOY | Protocol.HOW_MELEE)) and cause in [Protocol.Kill.GUN, Protocol.Kill.PISTOL, Protocol.Kill.HEADSHOT, Protocol.Kill.HELLFIRE, Protocol.Kill.LAUNCHER]
 
 
-## The same with the bat: done with what they were holding.
+## The same with fists and what you hit people with: done with what they were holding.
 static func in_hand(cause: int, how: int) -> bool:
-	return by_gun(cause, how) or (cause == Protocol.Kill.BAT and not (how & Protocol.HOW_LATE))
+	return by_gun(cause, how) or ((cause == Protocol.Kill.MELEE or how & Protocol.HOW_MELEE != 0) and not (how & (Protocol.HOW_LATE | Protocol.HOW_DECOY)))
 
 
 # --- Results ------------------------------------------------------------------------------
@@ -331,8 +340,8 @@ func duel(players: Array[Player], against: Against, mine: int, theirs: int) -> V
 	return out
 
 
-## What these players did with one gun of a class, all of them added up. The second weapons come
-## after the main ones, see GUNS.
+## What these players did with one weapon of a class, all of them added up. The second weapons come
+## after the main ones, and then the melee ones, see GUNS.
 func gun(players: Array[Player], cls: int, which: int) -> Gun:
 	var out := Gun.new()
 	for p in players:

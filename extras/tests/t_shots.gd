@@ -4,7 +4,7 @@ class Still extends BotBrain:
 	var want := PlayerCmd.new(); var yaw := 0.0; var pitch := 0.0; var fire := false; var slot1 := false
 	func on_spawn(_y: float) -> void: pass
 	func on_hurt(_b: GameServer.Player) -> void: pass
-	func think() -> PlayerCmd: want.buttons = PlayerCmd.AIM | (PlayerCmd.FIRE if fire else 0) | (PlayerCmd.PISTOL if slot1 else 0); want.move_x = 0; want.move_y = 0; want.set_look(yaw, pitch); return want
+	func think() -> PlayerCmd: want.buttons = PlayerCmd.AIM | (PlayerCmd.FIRE if fire else 0) | (PlayerCmd.SLOT_LOW if slot1 else 0); want.move_x = 0; want.move_y = 0; want.set_look(yaw, pitch); return want
 func _initialize() -> void: run.call_deferred()
 func run() -> void:
 	var sv := GameServer.new(); get_root().add_child(sv); var o := GameServer.Options.new(); o.local_only = true; o.bots = false; o.port = 24700 + randi() % 90; o.score_limit = 0; o.time_limit_minutes = 0

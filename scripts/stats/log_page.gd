@@ -2,9 +2,13 @@ class_name LogPage
 extends RefCounted
 ## One match out of the logbook, packed small so that hundreds of them fit in memory.
 
-const LIFE := 7 ## numbers per life: who, class, start, ticks, how it ended, seen from the start, guns
+const LIFE := 7 ## numbers per life: who, class, start, ticks, how it ended, seen from the start, weapons (see MatchLog.Life)
 const DEATH := 13 ## tick, killer, their class, victim, their class, cause, how, from x y z, at x y z
 const SPECIAL := 3 ## who, class, times
+## With the weapons of a life, for pages from before the bat became a melee weapon in 0.8.1:
+const NO_SECOND := 64 ## they had the bat instead of a second weapon
+const NO_MELEE := 128 ## there was no such thing yet
+const BAT := 2 ## its place among the melee weapons
 
 var key := "" ## the same for everybody who was in that match
 var when := 0
@@ -49,6 +53,8 @@ static func from(d: Dictionary) -> LogPage:
 	p.specials = _flat(d.specials, SPECIAL)
 	if Updater.is_newer("0.7.2", String(d.game)):
 		p._swap_carl()
+	if Updater.is_newer("0.8.1", String(d.game)):
+		p._move_bat()
 	p._places_size = int(d.get("places_size", 0))
 	if p._places_size > 0 and p._places_size < 64000000:
 		p._places = Marshalls.base64_to_raw(String(d.get("places", "")))
@@ -61,6 +67,21 @@ func _swap_carl() -> void:
 	for i in range(0, deaths.size(), DEATH):
 		if carl >= 0 and deaths[i + 2] == carl and LogStats.by_gun(deaths[i + 5], deaths[i + 6]):
 			deaths[i + 6] ^= Protocol.HOW_PISTOL
+
+
+## Up to 0.8.0 the bat was the last of the second weapons.
+func _move_bat() -> void:
+	var carl := classes.find("Carl")
+	for i in range(0, lives.size(), LIFE):
+		if (lives[i + 6] >> 2) & 3 == (3 if lives[i + 1] == carl else 2):
+			lives[i + 6] = (lives[i + 6] & 3) | (BAT << 4) | NO_SECOND
+		else:
+			lives[i + 6] |= NO_MELEE
+	for i in range(0, deaths.size(), DEATH):
+		var how := deaths[i + 6]
+		var with := (how >> Protocol.HOW_GUN_SHIFT) & 3
+		if deaths[i + 5] == Protocol.Kill.MELEE or (deaths[i + 5] == Protocol.Kill.HEADSHOT and how & Protocol.HOW_PISTOL and with == (3 if deaths[i + 2] == carl else 2)):
+			deaths[i + 6] = (how & ~(Protocol.HOW_PISTOL | (3 << Protocol.HOW_GUN_SHIFT))) | (BAT << Protocol.HOW_GUN_SHIFT) | Protocol.HOW_MELEE
 
 
 static func _flat(rows: Array, width: int) -> PackedInt32Array:

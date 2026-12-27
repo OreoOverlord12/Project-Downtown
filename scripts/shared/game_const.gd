@@ -4,8 +4,11 @@ extends RefCounted
 ## Anything in here must be the same on both sides, so change it and re-export for everyone.
 
 ## Bump this whenever the network messages change, so old and new versions refuse to mix.
-const PROTOCOL_VERSION := 18
+const PROTOCOL_VERSION := 19
 const LOOKS := 12 ## six skin colors, younger and older
+
+## What somebody can have in their hands, with the keys 1 to 4.
+enum Slot { MAIN, SECOND, MELEE, GRENADE }
 
 const TICK_RATE := 60
 const DT := 1.0 / 60.0

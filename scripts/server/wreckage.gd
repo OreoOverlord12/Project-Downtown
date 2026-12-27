@@ -20,7 +20,7 @@ func setup(server: GameServer) -> void:
 	_world = server.world
 
 
-## Somebody hit a thing. "amount" is the damage of the gun, blast or bat. True if that broke it.
+## Somebody hit a thing. "amount" is the damage of the gun, blast or swing. True if that broke it.
 func hit(p: SimWorld.Prop, amount: float, cause: Breakable.Cause, dir: Vector3, by: GameServer.Player) -> bool:
 	if p == null or p.broken or amount <= 0.0 or _server.phase != Protocol.Phase.PLAYING:
 		return false

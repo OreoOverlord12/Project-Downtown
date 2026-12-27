@@ -26,6 +26,22 @@ const THROW: Array[Array] = [[0.0, Vector3(-0.08, -0.38, -0.10), 0.2], [0.10, Ve
 const SWING: Array[Array] = [[0.0, Vector3(0.17, 0.02, -0.24), Vector3(0.16, 0.92, 0.36), -0.35], [0.07, Vector3(0.19, 0.06, -0.26), Vector3(0.62, 0.62, 0.30), -0.60], [0.13, Vector3(0.10, -0.02, -0.40), Vector3(0.50, 0.12, -0.86), -0.05],
 	[0.19, Vector3(-0.06, -0.06, -0.40), Vector3(-0.72, -0.05, -0.69), 0.45], [0.29, Vector3(-0.19, -0.04, -0.27), Vector3(-0.92, 0.05, 0.38), 0.75], [0.42, Vector3(-0.10, -0.02, -0.28), Vector3(-0.55, 0.70, 0.45), 0.40], [0.66, Vector3(0.17, 0.02, -0.24), Vector3(0.16, 0.92, 0.36), -0.35]]
 
+## The same for the sledgehammer, which comes down over the head after 0.4 seconds. The last number is how far
+## they bend forward.
+const CHOP: Array[Array] = [[0.0, Vector3(0.17, 0.00, -0.25), Vector3(0.16, 0.92, 0.36), -0.35, 0.0], [0.14, Vector3(0.17, 0.16, -0.24), Vector3(0.12, 0.88, 0.46), -0.35, -0.06], [0.27, Vector3(0.09, 0.38, -0.18), Vector3(0.08, 0.55, 0.83), -0.20, -0.14],
+	[0.34, Vector3(0.04, 0.34, -0.36), Vector3(0.02, 0.86, -0.50), 0.00, 0.02], [0.40, Vector3(0.00, 0.02, -0.50), Vector3(0.0, -0.10, -1.0), 0.08, 0.26], [0.47, Vector3(0.00, -0.10, -0.46), Vector3(0.0, -0.42, -0.90), 0.10, 0.34],
+	[0.66, Vector3(0.00, -0.10, -0.44), Vector3(0.0, -0.38, -0.92), 0.08, 0.28], [0.95, Vector3(0.10, -0.06, -0.32), Vector3(0.08, 0.45, -0.88), -0.15, 0.08], [1.25, Vector3(0.17, 0.00, -0.25), Vector3(0.16, 0.92, 0.36), -0.35, 0.0]]
+## Fists, measured from the chest: where they are (left, right) and how they're turned (up, to the left, and
+## over), at rest and all the way out.
+const GUARD: Array[Array] = [[Vector3(-0.095, 0.150, -0.330), Vector3(0.75, -0.25, 0.25)], [Vector3(0.115, 0.130, -0.255), Vector3(0.80, 0.25, -0.25)]]
+const PUNCH: Array[Array] = [[Vector3(-0.020, 0.160, -0.780), Vector3(0.10, -0.10, -1.25)], [Vector3(0.020, 0.160, -0.735), Vector3(0.10, 0.14, 1.25)]]
+## A grenade in the right hand, measured from that shoulder: in front of them, and pulled back all the way.
+const NADE_AT := Vector3(-0.03, -0.09, -0.39)
+const NADE_BACK := Vector3(0.20, 0.15, 0.16)
+## Throwing it: when the hand is where, and how far it's tipped. It leaves the hand at the second place.
+const TOSS: Array[Array] = [[0.0, Vector3.ZERO, 0.0], [0.100, Vector3(-0.03, 0.28, -0.42), -0.2], [0.190, Vector3(-0.12, -0.02, -0.52), -1.0], [0.333, Vector3(-0.08, -0.30, -0.34), -1.1]]
+const TOSS_LEAVES := 0.100
+
 signal case_out(at: Vector3, vel: Vector3, model: String)
 
 var class_index := 0
@@ -69,7 +85,10 @@ var _pistol := 0.0
 var _wait := 0.0
 var _throw := 1.0 ## how far along a throw is, 1 = not throwing
 var _thrown: Node3D ## what is in the throwing hand until it leaves
-var _swing := 9.0 ## seconds since the bat was swung
+var _swing := 9.0 ## seconds since the last swing or punch
+var _other := false ## the next punch is with the left one
+var _pull := 0.0 ## how far a grenade in the hand is pulled back
+var _toss := 9.0 ## seconds since it was thrown; below 0 it's about to be
 var _slot := 0
 var _breath := randf() * TAU
 
@@ -117,7 +136,7 @@ func _hold(model: String) -> void:
 		weapon.visible = false
 		weapon.reload_over()
 	if not _guns.has(model):
-		var w := WeaponModel.create(model, _team, false, Sights.of(_sights, model))
+		var w := WeaponModel.create(model, _team, false, Sights.of(_sights, model), _data.who)
 		add_child(w)
 		_guns[model] = w
 		w.case_out.connect(func(at: Vector3, out: Vector3) -> void:
@@ -128,6 +147,8 @@ func _hold(model: String) -> void:
 			_shade_only(w, true)
 	weapon = _guns[model]
 	weapon.visible = true
+	weapon.gone = false
+	_toss = 9.0
 
 
 ## Called every frame. Far away and out of sight characters move in bigger steps.
@@ -184,16 +205,19 @@ func _advance(dt: float, pose: Pose) -> void:
 	_kick = move_toward(_kick, 0.0, dt * 7.0)
 	_throw = minf(_throw + dt / THROW_TIME, 1.0)
 	_since_shot += dt
-	var busy := _since_shot < 0.45 or (flags & Protocol.F_RELOAD) != 0 or _throw < 1.0
+	var busy := _since_shot < 0.45 or (flags & Protocol.F_RELOAD) != 0 or _throw < 1.0 or _toss < 0.5 or _pull > 0.1
 	_aim = move_toward(_aim, 1.0 if flags & Protocol.F_AIM else 0.0, dt * 6.0)
 	_sprint = move_toward(_sprint, 1.0 if (flags & Protocol.F_SPRINT) != 0 and not busy else 0.0, dt * 5.5)
 	_charge = move_toward(_charge, 1.0 if flags & Protocol.F_CHARGE else 0.0, dt * 9.0)
 	_slide = move_toward(_slide, 1.0 if flags & Protocol.F_SLIDE else 0.0, dt * 6.5)
 	_car = move_toward(_car, 1.0 if flags & Protocol.F_CAR else 0.0, dt * 5.0)
-	_slot = 1 if flags & Protocol.F_PISTOL else 0
+	_slot = GameConst.Slot.MELEE if flags & Protocol.F_MELEE else (GameConst.Slot.SECOND if flags & Protocol.F_PISTOL else GameConst.Slot.MAIN)
 	var gun := _def.weapon(_slot)
-	_pistol = move_toward(_pistol, 1.0 if WeaponModel.KINDS.get(gun.model, "") in ["pistol", "bat"] else 0.0, dt * 6.0)
+	var holds: String = gun.model if not (flags & Protocol.F_HOLDING) else _def.grenade.model
+	_pistol = move_toward(_pistol, {"pistol": 1.0, "bat": 1.0, "grenade": 1.0, "fists": 0.6}.get(WeaponModel.KINDS.get(holds, ""), 0.0), dt * 6.0)
 	_swing += dt
+	_toss += dt
+	_pull = lerpf(_pull, float((flags >> Protocol.F_PULL_SHIFT) & Protocol.F_PULL_BITS) / Protocol.F_PULL_BITS if flags & Protocol.F_HOLDING else 0.0, 1.0 - exp(-14.0 * dt))
 	if flags & Protocol.F_RELOAD:
 		_reload_k = fposmod(_reload_k + dt / gun.reload_time, 1.0) if gun.one_at_a_time else minf(_reload_k + dt / maxf(gun.reload_time, 0.2), 1.0)
 		_reload_t += dt
@@ -205,7 +229,8 @@ func _advance(dt: float, pose: Pose) -> void:
 		_reload_t = 0.0
 		_reload_k = 0.0
 		_reload = move_toward(_reload, 0.0, dt * 7.0)
-	_hold("controller" if _car > 0.5 else ("claymore" if flags & Protocol.F_HOLDING else gun.model))
+	_hold("controller" if _car > 0.5 else holds)
+	weapon.gone = weapon.kind() == "grenade" and _toss >= TOSS_LEAVES and _toss < 1.0
 	if weapon.model == gun.model and weapon.tilt != null:
 		_show_loading(gun)
 	weapon.animate(dt)
@@ -239,8 +264,15 @@ func _set_pose(pose: Pose) -> void:
 	side += step * 0.10 * charge
 	if _throw < 1.0: # wind up, and put the shoulder into it
 		chest_yaw += 0.55 * smoothstep(0.0, 0.22, _throw) * (1.0 - smoothstep(0.24, 0.40, _throw)) - 0.45 * smoothstep(0.26, 0.42, _throw) * (1.0 - smoothstep(0.55, 1.0, _throw))
-	if weapon.model == "bat":
-		chest_yaw += _swung()[2] * (1.0 - _sprint * 0.5) * (1.0 - charge)
+	var held := weapon.kind()
+	if held == "bat":
+		var now := _swung()
+		chest_yaw += float(now[2]) * (1.0 - _sprint * 0.5) * (1.0 - charge)
+		lean += float(now[3])
+	elif held == "fists": # the shoulder goes along
+		chest_yaw += (_out(0) * -0.45 + _out(1) * 0.55) * (1.0 - charge)
+	elif held == "grenade":
+		chest_yaw += -0.60 * _pull * (1.0 - _tossed()) + 0.45 * _tossed()
 	var up_down := pitch * (0.42 if pitch > 0.0 else 0.50) * (1.0 - _car)
 	_g[B.HIPS] = Basis(Vector3.UP, hips_yaw) * Basis(Vector3.RIGHT, -lean * 0.45) * Basis(Vector3.BACK, side - step * 0.04 * run)
 	_g[B.SPINE] = Basis(Vector3.UP, lerpf(hips_yaw, chest_yaw, 0.5)) * Basis(Vector3.RIGHT, -lean * 0.8 + up_down * 0.45) * Basis(Vector3.BACK, side)
@@ -349,7 +381,12 @@ func _hands(pitch: float, step: float, run: float, crouch: float) -> void:
 		gun = Transform3D(Basis(Vector3.RIGHT, 0.12), chest + Vector3(0.0, -0.20, -0.36))
 	elif car:
 		gun = Transform3D(Basis(Vector3.RIGHT, 0.10), chest + Vector3(0.0, -0.13, -0.34))
-	elif weapon.model == "bat":
+	elif weapon.kind() == "fists":
+		gun = Transform3D(aim, chest)
+		_put_up_fists(gun, shoulder, step, run)
+	elif weapon.kind() == "grenade":
+		gun = _hold_grenade(aim, shoulder, chest, step, run)
+	elif weapon.kind() == "bat":
 		# Up at the right shoulder. Running, it goes along with the arms; charging, it's in one hand.
 		var now := _swung()
 		var way := Basis(Vector3.RIGHT, pitch * 0.6) * (now[1] as Vector3)
@@ -358,7 +395,7 @@ func _hands(pitch: float, step: float, run: float, crouch: float) -> void:
 			var tuck := smoothstep(0.0, 1.0, _charge)
 			at = at.lerp(shoulder + Vector3(0.18, -0.42 + step * 0.02, -0.08), tuck)
 			way = way.slerp(Vector3(0.05, 0.55, -0.83).normalized(), tuck)
-		gun = Transform3D(ViewModel.bat_basis(way, Vector3(0.05, -0.25, 1.0)), at)
+		gun = Transform3D(ViewModel.bat_basis(way, Vector3(0.05, -0.25, 1.0) if weapon.model != "sledge" else ViewModel.CHOP_BACK), at)
 	else:
 		# From the hip, up to the eye while aiming.
 		var hip: Vector3
@@ -416,32 +453,84 @@ func _hands(pitch: float, step: float, run: float, crouch: float) -> void:
 		var from := _p[B.CLAV_L] + _g[B.CHEST] * (_j[B.ARM_L] - _j[B.CLAV_L])
 		hold = WeaponModel.between(hold, fist_at(fist, fist - from - Vector3(0.0, 0.0, -0.35)), brace, Vector3(-0.05, 0.0, -0.05))
 		elbow = elbow.lerp(Vector3(-0.45, -0.25, -1.0), brace)
-		left.from = weapon.model + "/l"
+		left.from = weapon.model + "/l" if weapon.kind() not in ["fists", "grenade"] else "fists/l"
 		left.to = FIST
 		left.part = brace
 	_reach(0, hold, elbow, _g[B.CHEST])
 	_reach(1, gun * right.at, Vector3(0.75, -1.0, 0.30) if not car else Vector3(0.6, -1.0, 0.2), _g[B.CHEST])
+	_put_on_rings(weapon)
 	_bend_fingers(0, left)
 	_bend_fingers(1, right)
 
 
-## Where the hands with the bat are right now, the way it points, and how far the chest is turned.
+## Where the hands with the bat or the hammer are right now, the way it points, how far the chest is turned, and
+## how far they bend forward.
 func _swung() -> Array:
+	var plan := CHOP if weapon.model == "sledge" else SWING
 	var i := 0
-	while i < SWING.size() - 2 and _swing > float(SWING[i + 1][0]):
+	while i < plan.size() - 2 and _swing > float(plan[i + 1][0]):
 		i += 1
-	var t := clampf((_swing - float(SWING[i][0])) / (float(SWING[i + 1][0]) - float(SWING[i][0])), 0.0, 1.0)
-	return [(SWING[i][1] as Vector3).lerp(SWING[i + 1][1], t), (SWING[i][2] as Vector3).normalized().slerp((SWING[i + 1][2] as Vector3).normalized(), t), lerpf(SWING[i][3], SWING[i + 1][3], t)]
+	var t := clampf((_swing - float(plan[i][0])) / (float(plan[i + 1][0]) - float(plan[i][0])), 0.0, 1.0)
+	return [(plan[i][1] as Vector3).lerp(plan[i + 1][1], t), (plan[i][2] as Vector3).normalized().slerp((plan[i + 1][2] as Vector3).normalized(), t), lerpf(plan[i][3], plan[i + 1][3], t),
+		lerpf(plan[i][4], plan[i + 1][4], t) if (plan[i] as Array).size() > 4 else 0.0]
+
+
+## How far out a fist is right now, 0..1. 0 is the left one.
+func _out(side: int) -> float:
+	if side != (0 if _other else 1):
+		return 0.0
+	return smoothstep(0.0, 0.07, _swing) * (1.0 - smoothstep(0.11, 0.28, _swing))
+
+
+## Both fists in front of the face, and one of them may be on its way out or back.
+func _put_up_fists(gun: Transform3D, shoulder: Vector3, step: float, run: float) -> void:
+	var low := maxf(run * 0.5, _sprint)
+	for i in 2:
+		var far := _out(i)
+		var swing := step * (1.0 if i == 0 else -1.0)
+		var at := (GUARD[i][0] as Vector3) + Vector3(0.0, -0.17 + swing * 0.03, 0.05 + swing * 0.11) * low
+		var turned := (GUARD[i][1] as Vector3).lerp(PUNCH[i][1], far)
+		at = at.lerp(PUNCH[i][0], far)
+		var f := Transform3D(Basis(Vector3.UP, turned.y) * Basis(Vector3.RIGHT, turned.x) * Basis(Vector3.BACK, turned.z), at)
+		if _charge > 0.0 and i == 1: # low at the side
+			f = f.interpolate_with(gun.affine_inverse() * Transform3D(Basis(Vector3.RIGHT, -0.5), shoulder + Vector3(0.14, -0.40 + step * 0.04, -0.10)), smoothstep(0.0, 1.0, _charge))
+		weapon.fists[i] = f
+
+
+## How far along a throw out of the hand is: 0 before it, 1 when the grenade is gone.
+func _tossed() -> float:
+	return smoothstep(0.0, TOSS_LEAVES + 0.05, _toss) * (1.0 - smoothstep(0.28, 0.5, _toss))
+
+
+## The right hand with a grenade: in front of them, next to the head, or throwing. The other hand points the way.
+func _hold_grenade(aim: Basis, shoulder: Vector3, chest: Vector3, step: float, run: float) -> Transform3D:
+	var held := NADE_AT.lerp(NADE_BACK, _pull) + Vector3(0.05 * sin(_pull * PI), 0.0, 0.0)
+	held += Vector3(0.0, step * 0.02 - 0.05 * _sprint, step * 0.05) * run * (1.0 - _pull)
+	var tip := _pull * 0.9
+	if _toss >= 0.0 and _toss < 0.6:
+		var i := 0
+		while i < TOSS.size() - 2 and _toss > float(TOSS[i + 1][0]):
+			i += 1
+		var t := clampf((_toss - float(TOSS[i][0])) / (float(TOSS[i + 1][0]) - float(TOSS[i][0])), 0.0, 1.0)
+		held = (held if i == 0 else TOSS[i][1] as Vector3).lerp(TOSS[i + 1][1], t)
+		tip = lerpf(tip if i == 0 else float(TOSS[i][2]), TOSS[i + 1][2], t)
+	var gun := Transform3D(aim * Basis(Vector3.RIGHT, tip) * Basis(Vector3.BACK, -0.15), shoulder + aim * held)
+	var up := _pull * (1.0 - _tossed())
+	var other := chest + aim * Vector3(-0.15, -0.19 - step * 0.02 * run, -0.24 - step * 0.05 * run).lerp(Vector3(-0.17, 0.10, -0.50), up)
+	weapon.fists[0] = gun.affine_inverse() * Transform3D(aim * Basis(Vector3.RIGHT, 0.25) * Basis(Vector3.BACK, -0.6), other)
+	return gun
 
 
 func fire() -> void:
 	_since_shot = 0.0
-	if weapon.model == "bat":
+	if weapon.kind() in ["bat", "fists"]:
 		_swing = 0.0
+		_other = not _other
 		return
 	_kick = 1.0
 	_left[_def.weapon(_slot).model] = maxi(_rounds(_def.weapon(_slot)) - 1, 0)
-	weapon.fire(_def.weapon(_slot).fire_interval)
+	if weapon.kind() != "grenade": # then the shot is from before they took it out
+		weapon.fire(_def.weapon(_slot).fire_interval)
 
 
 ## Nobody tells us how many rounds others have in their guns, so we count their shots.
@@ -474,8 +563,12 @@ func _loaded_up(gun: WeaponDef) -> void:
 		_left[gun.model] = gun.magazine
 
 
-## "leaves" is how many seconds until "model" leaves the hand.
+## "leaves" is how many seconds until "model" leaves the hand: the right one if it's in there, otherwise it's the
+## quick throw with the left one.
 func throw(leaves: float, model := "grenade") -> void:
+	if weapon.model == model:
+		_toss = TOSS_LEAVES - leaves
+		return
 	_throw = clampf(0.375 - leaves / THROW_TIME, 0.0, 0.375)
 	if _thrown != null:
 		_thrown.queue_free()

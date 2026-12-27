@@ -56,6 +56,7 @@ func load_file() -> void:
 			data = found.data
 	if found.state != ProgressFile.State.GOOD:
 		_unsaved = not ProgressFile.save(data)
+	_catch_up()
 	match found.state:
 		ProgressFile.State.BACKUP:
 			notices.append("The file with your progress was damaged. The backup from %s was restored." % _date(found.when))
@@ -85,7 +86,22 @@ func _welcome() -> void:
 	data.characters = true
 	for i in Catalog.all():
 		data.owned[i.id] = {"how": "gift", "price": 0, "when": data.moved_in.when}
-	notices.append("You played before this update, so every character, weapon and sight is unlocked.")
+	notices.append("You played before there was anything to unlock, so every character, weapon, grenade and sight is yours.")
+
+
+## What a new version brings also goes to whoever got everything for free, see Catalog.ALSO_FREE. Somebody
+## who started over has nothing from back then, and buys it like everybody else.
+func _catch_up() -> void:
+	if not data.owned.values().any(func(how: Dictionary) -> bool: return how.how == "gift"):
+		return
+	var missing := Catalog.ALSO_FREE.filter(func(id: String) -> bool: return not owns(id) and Catalog.item(id) != null)
+	if missing.is_empty():
+		return
+	var when := int(Time.get_unix_time_from_system())
+	if _keep(func(d: Dictionary) -> void:
+			for id: String in missing:
+				d.owned[id] = {"how": "gift", "price": 0, "when": when}):
+		notices.append("You played before there was anything to unlock, so what's new is yours too: %s." % ", ".join(missing.map(func(id: String) -> String: return Catalog.item(id).title)))
 
 
 static func _date(when: int) -> String:
@@ -108,6 +124,10 @@ func owns(id: String) -> bool:
 
 func owns_gun(gun: String) -> bool:
 	return Catalog.is_stock(gun) or owns(Catalog.gun_id(gun))
+
+
+func owns_grenade(model: String) -> bool:
+	return model in Catalog.FREE_GRENADES or owns(Catalog.grenade_id(model))
 
 
 ## The sight a gun comes with is always there.
@@ -335,10 +355,10 @@ func undo_reset() -> bool:
 	return true
 
 
-## "6 of 15 weapons and sights, 1,250 TZ": what a copy has in it.
+## "6 of 21 unlocked, 1,250 TZ": what a copy has in it.
 static func describe(d: Dictionary) -> String:
 	var n := Catalog.all().filter(func(i: Catalog.Item) -> bool: return d.owned.has(i.id)).size()
-	return "%d of %d weapons and sights, %s" % [n, Catalog.all().size(), Tokenz.text(d.earned - d.spent)]
+	return "%d of %d unlocked, %s" % [n, Catalog.all().size(), Tokenz.text(d.earned - d.spent)]
 
 
 func _replace(with: Dictionary) -> bool:
@@ -348,6 +368,7 @@ func _replace(with: Dictionary) -> bool:
 		return false
 	data = fresh
 	last = null
+	_catch_up() # an older copy doesn't know what's new
 	changed.emit()
 	return true
 

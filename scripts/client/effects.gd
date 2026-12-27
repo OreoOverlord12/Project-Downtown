@@ -443,7 +443,7 @@ func shell(pos: Vector3, side: Vector3, big: bool) -> void:
 	_shells.append(b)
 
 
-const CASES := {"double": [Vector3(0.0104, 0.064, 0.0104), Color(0.80, 0.26, 0.20)], "launcher": [Vector3(0.0200, 0.050, 0.0200), Color(0.80, 0.64, 0.34)], "revolver": [Vector3(0.0052, 0.026, 0.0052), Color(0.80, 0.66, 0.36)]}
+const CASES := {"double": [Vector3(0.0104, 0.064, 0.0104), Color(0.80, 0.26, 0.20)], "sawedoff": [Vector3(0.0104, 0.064, 0.0104), Color(0.80, 0.26, 0.20)], "launcher": [Vector3(0.0200, 0.050, 0.0200), Color(0.80, 0.64, 0.34)], "revolver": [Vector3(0.0052, 0.026, 0.0052), Color(0.80, 0.66, 0.36)]}
 
 
 ## An empty casing of a gun that gets opened to load it: half its width, its length, and its color.

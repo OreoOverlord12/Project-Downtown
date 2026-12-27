@@ -36,7 +36,7 @@ class Life:
 	var ticks := 0
 	var end := End.RUNNING
 	var whole := true ## we saw it begin
-	var guns := 0 ## which main gun of the class (0..3), and four times which second weapon
+	var guns := 0 ## which main gun of the class (0..3), four times which second weapon, and 16 times which melee one
 
 class Death:
 	var tick := 0

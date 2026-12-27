@@ -32,6 +32,7 @@ const MOST_NUMBERS := 400000 ## bytes; more than this from a host can't be right
 ## What players can choose from on the Weapons page. The first one is what everybody starts with.
 @export var primaries: Array[WeaponDef] = []
 @export var secondaries: Array[WeaponDef] = []
+@export var melees: Array[WeaponDef] = []
 @export var grenades: Array[GrenadeDef] = []
 
 @export_group("Ability")
@@ -70,39 +71,53 @@ const MOST_NUMBERS := 400000 ## bytes; more than this from a host can't be right
 # What one player picked from the lists above, see outfit()
 var primary: WeaponDef
 var secondary: WeaponDef
+var melee: WeaponDef
 var grenade: GrenadeDef
 var main_pick := 0
 var second_pick := 0
+var melee_pick := 0
 var nade_pick := 0
 
 var _outfits: Dictionary[int, ClassDef] = {}
 
 
-## This class with these guns and this grenade in its hands. A pick that doesn't exist counts as the first one.
-func outfit(main: int, second: int, nade: int) -> ClassDef:
+## This class with these weapons and this grenade. A pick that doesn't exist counts as the first one.
+func outfit(main: int, second: int, nade: int, close := 0) -> ClassDef:
 	main = main if main >= 0 and main < primaries.size() else 0
 	second = second if second >= 0 and second < secondaries.size() else 0
 	nade = nade if nade >= 0 and nade < grenades.size() else 0
-	var key := main | (second << 4) | (nade << 8)
+	close = close if close >= 0 and close < melees.size() else 0
+	var key := main | (second << 4) | (nade << 8) | (close << 12)
 	var o: ClassDef = _outfits.get(key)
 	if o == null:
 		o = duplicate() as ClassDef
-		o._carry(main, second, nade)
+		o._carry(main, second, nade, close)
 		_outfits[key] = o
 	return o
 
 
-func _carry(main: int, second: int, nade: int) -> void:
+func _carry(main: int, second: int, nade: int, close := 0) -> void:
 	primary = primaries[main]
 	secondary = secondaries[second]
+	melee = melees[close]
 	grenade = grenades[nade]
 	main_pick = main
 	second_pick = second
+	melee_pick = close
 	nade_pick = nade
 
 
+## See GameConst.Slot. A grenade isn't a weapon in this sense.
 func weapon(slot: int) -> WeaponDef:
-	return secondary if slot == 1 else primary
+	match slot:
+		GameConst.Slot.MELEE: return melee
+		GameConst.Slot.SECOND: return secondary
+	return primary
+
+
+## Every weapon this class can have, in the order of the slots.
+func all_weapons() -> Array[WeaponDef]:
+	return primaries + secondaries + melees
 
 
 func cooldown_ticks() -> int:
@@ -241,15 +256,19 @@ static func load_all() -> Array[ClassDef]:
 		var d := (load(path) as ClassDef).duplicate() as ClassDef
 		var mains: Array[WeaponDef] = []
 		var seconds: Array[WeaponDef] = []
+		var close: Array[WeaponDef] = []
 		var nades: Array[GrenadeDef] = []
 		for w in d.primaries:
 			mains.append(_copy(w, copies) as WeaponDef)
 		for w in d.secondaries:
 			seconds.append(_copy(w, copies) as WeaponDef)
+		for w in d.melees:
+			close.append(_copy(w, copies) as WeaponDef)
 		for g in d.grenades:
 			nades.append(_copy(g, copies) as GrenadeDef)
 		d.primaries = mains
 		d.secondaries = seconds
+		d.melees = close
 		d.grenades = nades
 		if d.ability_throws != null:
 			d.ability_throws = _copy(d.ability_throws, copies) as GrenadeDef

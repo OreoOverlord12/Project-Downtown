@@ -168,6 +168,35 @@ MORE={
  'claymore/r':('',('claymore',),(.07,.08,0),dict(at=(.108,.070,.006),face=(-1,.10,-.05),point=(-.12,.22,-.95),targets={1:((.066,.112,.036),70)},free=(14,.02),start=(30,60,40))),
  'claymore/l':('',('claymore',),(-.07,.08,0),dict(at=(-.108,.070,.006),face=(1,.10,-.05),point=(.12,.22,-.95),targets={1:((-.066,.112,.036),70)},free=(14,.02),start=(30,60,40))),
 }
+# 0.8.1: a closed fist (the bar of the brass knuckles goes through its middle), a hand that is about to throw
+# something, and the short shotgun
+def nade(w,**k): return dict(at=(w*.94,-.006,.010),face=(-1,.02,-.22),point=(-.10,.22,-.95),targets={1:((-w*.62,.012,w*.98),60)},start=(48,48,26),free=(12,.014),**k)
+STUB=dict(feed(.0104,OPEN,(-.056,-.074),back=.060,start=(70,30,20)),free=(20,.012),most=38,want=[60,30,20,0]*2+[62,38,28,0]*2+[0,0,0,10,20])
+MORE|={
+ 'fists/r':('',(),(0,0,0),'fist'),
+ 'fists/l':('',(),(0,0,0),'fist'),
+ 'grenade/r':('',('grenade',),(0,0,0),nade(.0330)),
+ 'nade_conc/r':('',('nade_conc',),(0,0,0),nade(.0285)),
+ 'nade_ping/r':('',('nade_ping',),(0,0,0),nade(.0335)),
+ 'sawedoff/r':('',('sawedoff',),(0,-.04,0),dict(rgrip((.018,-.042,.035),(0,-.010,-.044),(-.028,-.010,-.004)),targets={2:((-.002,-.014,-.0520),240),1:((-.028,-.010,-.004),60)},index0=((-12,70,10,-9),(10,60,30,-9),(-5,40,60,-9),(20,40,20,-9)))),
+ 'sawedoff/l':('',('sawedoff','sawedoff_tilt'),(0,.03,-.150),dict(at=(-.004,.001,-.152),face=UP,point=(.74,0,-.67),targets={1:((-.037,.036,-.206),60)},free=(10,.012))),
+ 'sawedoff_round/l':('',('@double_round',),(0,-.03,-.06),STUB),
+}
+def fist(hand,bend=(78,94,40),thumb=(35,50),low=.75,across=(0,-.6,-.75)):
+    """no gun to hold on to: the fingers close all the way, and the thumb lies across them. The origin is where the bar
+    of the brass knuckles goes"""
+    q=-1 if hand.side=='l' else 1; face,point=np.array([-q,0,0.]),unit([0,.04,-1]); point=unit(point-face*(point@face)); A=np.stack([hand.N,hand.D,np.cross(hand.N,hand.D)],1); B=np.stack([face,point,np.cross(face,point)],1); R=B@A.T
+    x=np.zeros(27); x[6:22]=np.array([[bend[0]+a,bend[1],bend[2],0] for a in (-3,0,1,2)]).reshape(-1); x[25:27]=thumb
+    G,P=hand.matrices(R,np.zeros(3),hand.joints(x[6:])); X=hand.skin(G,P); mine=np.isin((hand.dom-1)//3+1,(2,3,4,5))&(hand.dom>0)
+    mid=np.mean([P[hand.k(f,j)] for f in (2,3,4,5) for j in (1,2,3)]+[P[hand.k(f,3)]+G[hand.k(f,3)]@(hand.tail[f]-hand.J[hand.k(f,3)]) for f in (2,3,4,5)],0); t=-mid   # the middle of the curled fingers
+    F=hand.T[mine[hand.T].all(1)]; field=Field(X+t,F,(0,0,0),half=(.09,.09,.10)); idx=np.flatnonzero(np.isin(hand.dom,(2,3)))
+    q2=lambda f,w: P[hand.k(f,2)]*(1-w)+P[hand.k(f,3)]*w+t; goal=q2(2,.5)*(1-low)+q2(3,.5)*low   # over the middle bones of the index and the middle finger
+    def tip(y): xx=x.copy(); xx[22:27]=y; G,P=hand.matrices(R,t,hand.joints(xx[6:])); return hand.skin(G,P,idx),P[3]+G[3]@(hand.tail[1]-hand.J[3]),unit(G[3]@(hand.tail[1]-hand.J[3]))
+    end=np.isin(idx,np.flatnonzero(hand.dom==3)); out=np.array([-q,0,0.]); size=np.linalg.norm(hand.J[7]-hand.J[0])/.095   # on the side of the palm, not over the back of the fingers
+    def res(y): p,e,along=tip(y); d=field(p); near=np.sort(d[end])[:14]; return np.concatenate([np.maximum(.0002-d,0)*500,[near.mean()*240,np.sort(d[~end])[:20].mean()*150,max(0,.013*size-(e-goal)@out)*200],(e-goal)[1:]*75,(along-unit(across))*2.2,(y-np.array([0,0,0,*thumb]))/np.array([60,60,60,70,70])])
+    best=min((least_squares(res,np.array([*s,*thumb],float),bounds=([-65,-65,-65,-10,-10],[65,65,65,68,80]),x_scale=25,diff_step=1e-3,max_nfev=90) for s in (np.array([-41,-27*q,-49*q]),np.array([-46,-20*q,-40*q]))),key=lambda r:r.cost)
+    x[22:27]=best.x; p,e,_=tip(best.x); d=field(p); print(f'   {hand.name} {hand.side}: fist, thumb sinks in {max(0,-d.min())*1000:.1f} mm, is {np.sort(d[end])[:14].mean()*1000:.1f} mm away, {np.abs(e-goal)[1:].max()*1000:.0f} mm from its place',best.x.round().astype(int).tolist()); return dict(R=R,t=t,q=hand.joints(x[6:]),x=x)
+FISTS={'bob':((62,55,35),(20,30))}
 def forward_(n):   # something small on its way into a gun, pointing forward
     P,T=gun(n); return P@Rn.from_euler('x',-90,degrees=True).as_matrix().T+np.array([0,-.0125,-.045]),T
 def shell_at():   # a shell on its way into the bottom of the shotgun: pointing forward
@@ -187,6 +216,7 @@ def everything(name,more=True,old=True,only=None):
     if more: todo.update({k:v[1:] for k,v in MORE.items() if v[0] in ('',name)})
     if only: todo={k:v for k,v in todo.items() if k in only}
     for key,(parts,mid,spec) in todo.items():
+        if spec=='fist': print('  ',key,end=' '); out[key]=fist(H[key[-1]],*FISTS.get(name,())); continue
         if name=='bob' and '_round/' in key: spec={'most':40,**spec}
         print('  ',key,end=' '); out[key]=solve(H[key[-1]],field_for(name,key,parts,mid,out),**spec); sys.stdout.flush()
     return H,out

@@ -23,7 +23,7 @@ func hell(cls: int, off: float, high: float, charging := false, pistol := false,
 	var at := o.state.pos + Vector3(0, tall * 0.55, 0); if high == 9.0: at.y = o.state.pos.y + tall - sv.defs[cls].head_radius
 	if high == -1.0: at = o.state.pos + Vector3(-0.2, 0.0, off)
 	if high == -2.0: at = spot + Vector3(0.35, -0.1, 0)
-	var gun := PlayerCmd.PISTOL if pistol else 0; b.btn = gun; step(50); b.btn = gun | PlayerCmd.ABILITY; step(2); b.btn = gun | PlayerCmd.AIM; aim(me, at); step(40); aim(me, at)
+	var gun := PlayerCmd.SLOT_LOW if pistol else 0; b.btn = gun; step(50); b.btn = gun | PlayerCmd.ABILITY; step(2); b.btn = gun | PlayerCmd.AIM; aim(me, at); step(40); aim(me, at)
 	if charging: o.state.charging = true; o.state.ability_t = 60; o.state.pos = spot + Vector3(9, 0, 0)
 	var had := me.state.loaded(); b.btn |= PlayerCmd.FIRE; var n := 0; while me.state.loaded() == had and n < 60: step(); n += 1
 	return [o.health if o.alive else 0, o.state.vel.length(), me.health, me.state.vel.length()]
@@ -34,7 +34,7 @@ func run() -> void:
 	printerr("RC car")
 	for g in 5:
 		sv.players.clear(); var gun: WeaponDef = [sv.defs[0].primary, sv.defs[1].primary, sv.defs[2].primary, sv.defs[3].primary, sv.defs[0].secondary][g]
-		var me := add(1, 0, g if g < 4 else 0, spot); var jim := add(2, 1, 0, Vector3(20, 0.05, 0.5)); var b: Still = me.brain; b.btn = A | (PlayerCmd.PISTOL if g == 4 else 0)
+		var me := add(1, 0, g if g < 4 else 0, spot); var jim := add(2, 1, 0, Vector3(20, 0.05, 0.5)); var b: Still = me.brain; b.btn = A | (PlayerCmd.SLOT_LOW if g == 4 else 0)
 		step(2); (jim.brain as Still).btn = PlayerCmd.ABILITY; step(3); (jim.brain as Still).btn = 0; step(20); jim.state.car_pos = spot + Vector3(9, 0, 0); jim.state.car_vel = Vector3.ZERO; step(30); aim(me, RcCar.middle(jim.state.car_pos)); step(20)
 		var n := 0; var had := jim.state.car_on
 		while jim.state.car_on and n < 9: b.btn |= F; var a := me.state.loaded(); while me.state.loaded() == a: step(); step(1); n += 1; b.btn &= ~F; step(2); if jim.state.car_on: aim(me, RcCar.middle(jim.state.car_pos)); while me.state.fire_cd > 0 or me.state.pistol_cd > 0: step()
@@ -43,7 +43,7 @@ func run() -> void:
 	ok("shooting it at 1.6 m hurts: health %d of 150, alive %s" % [me.health, me.alive], not jim.state.car_on and (me.health < 90 or not me.alive))
 	printerr("windows"); var pane: SimWorld.Pane = null; for p in sv.world.panes: if p.kind == 1 and p.pos.z < -7 and absf(p.pos.x) < 4: pane = p
 	for g in 5:
-		sv.players.clear(); sv.world.set_pane(pane, false); var gun: WeaponDef = [sv.defs[0].primary, sv.defs[1].primary, sv.defs[2].primary, sv.defs[3].primary, sv.defs[0].secondary][g]; var p := add(1, 0, g if g < 4 else 0, Vector3(pane.pos.x, 0.15, pane.pos.z + 4.0)); var b: Still = p.brain; b.btn = A | (PlayerCmd.PISTOL if g == 4 else 0); step(30); aim(p, pane.pos + Vector3(0.1, 0.1, 0)); step(5); var n := 0
+		sv.players.clear(); sv.world.set_pane(pane, false); var gun: WeaponDef = [sv.defs[0].primary, sv.defs[1].primary, sv.defs[2].primary, sv.defs[3].primary, sv.defs[0].secondary][g]; var p := add(1, 0, g if g < 4 else 0, Vector3(pane.pos.x, 0.15, pane.pos.z + 4.0)); var b: Still = p.brain; b.btn = A | (PlayerCmd.SLOT_LOW if g == 4 else 0); step(30); aim(p, pane.pos + Vector3(0.1, 0.1, 0)); step(5); var n := 0
 		while not pane.broken and n < 9: b.btn |= F; var a := p.state.loaded(); while p.state.loaded() == a: step(); n += 1; b.btn &= ~F; step(2); while p.state.fire_cd > 0 or p.state.pistol_cd > 0: step()
 		ok("%-16s breaks glass with %d" % [gun.display_name, n], n == [3, 1, 5, 1, 3][g])
 	sv.world.set_pane(pane, false); sv.players.clear(); var c := add(1, 0, 0, Vector3(pane.pos.x, 0.15, pane.pos.z + 6)); c.state.car_on = true; c.state.car_pos = Vector3(pane.pos.x, 0.12, pane.pos.z + 1.5); sv._car_blast(c, sv.defs[0], sv.tick, 0); ok("the car bomb breaks glass", pane.broken)

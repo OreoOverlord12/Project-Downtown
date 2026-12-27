@@ -5,7 +5,8 @@
 [resource]
 script = ExtResource("1")
 model = "smg_old"
-display_name = "Old SMG"
+display_name = "Grease Gun"
+type_name = "Old SMG"
 damage = 20.0
 headshot_multiplier = 1.6
 pellets = 1

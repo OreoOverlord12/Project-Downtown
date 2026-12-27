@@ -143,5 +143,17 @@
   "Signs, streetlights, tables and chairs take hits wherever you see them.",
   "Damaged things and doors stay damaged when another player takes over as host.",
   "Bots use the ways that open up when tables, shelves or crates break.",
-  "Lamps go dark when they break, shadows go away with the thing, and pieces don't stick through walls."]}
+  "Lamps go dark when they break, shadows go away with the thing, and pieces don't stick through walls."]},
+ {"version": "0.8.1", "title": "Names, melee and grenades", "news": [
+  "Every weapon has a name now, with a line under it that says what it is: Em-Four, Skar, Remmy, Coach Gun, Double-A, Oozi, Skorpio, Oomph, Arktik, Skout, SR-52, Thumper, Grease Gun, Klock and Magnum.",
+  "New second weapon: Stubby, a sawed-off shotgun. Deadly up close, harmless past 10 meters.",
+  "Melee weapons on 3 (controller: click the right stick): fists for free, brass knuckles, Louie the baseball bat and a sledgehammer.",
+  "The bat is no longer a second weapon. Whoever owns it keeps it.",
+  "4 takes your grenade into your hand. Click to lob it, hold to pull it back and throw harder. G still throws right away.",
+  "On a controller: tap the right bumper to throw, hold it to pull back.",
+  "Concussion grenades are much stronger: almost everything goes white.",
+  "Claymore, concussion and ping grenades now cost 1,000 TZ each, once for all characters. The plain grenade and the Molotov are free.",
+  "The mouse wheel and Y step through your main gun, second weapon and melee weapon.",
+  "Got everything for free when 0.8.0 came out? Then the new things are yours too, unless you've started over.",
+  "Small fixes to how some guns look, like the rail on the Em-Four."]}
 ]

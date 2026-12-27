@@ -40,7 +40,7 @@ func carl() -> void:
 	hold = Vector3(-18.5, 0.1, -25.6); hp = 150; await press(PlayerCmd.ABILITY, 0.12); await wait(0.13); await shot("bottle_hand"); await wait(0.25); await shot("bottle_fly"); await wait(0.55); print("shot fires ", main.client.fires._views.size(), " ", main.client.fires._views.map(func(v): return [v.node.visible, v.middle, v.since, v.until, main.client.clock.view_tick(), v.spots.size()]), " server ", main.server.blazes.size()); await shot("fire_1"); await wait(0.5); await shot("fire_2"); held = true; await wait(1.0); hold = Vector3(-21.0, 0.1, -29.0); await wait(0.5); await shot("burning_enemy")
 	if "--short" in OS.get_cmdline_user_args(): return
 	me().state.pos = Vector3(-19.5, 0.1, -26); me().health = 150; await wait(0.5); await shot("me_burning"); me().state.pos = Vector3(-29.4, 0.1, -26); await wait(0.5)
-	hold = Vector3(-10, 0.1, -25.6); main.client._want_pistol = false; await wait(1.0); main.client.pitch = 0.0; await shot("launcher_hip"); keys = [PlayerCmd.AIM, 0]; await wait(0.7); await shot("launcher_aim"); main.client.pitch = 0.035; await press(PlayerCmd.FIRE, 0.12); await shot("launcher_fired"); await wait(0.30); await shot("launcher_hit"); await wait(0.2); keys = [0, 0]; await wait(2.2); await shot("launcher_reload"); main.client._want_pistol = true; await wait(1.0); await shot("carl_second"); main.client._want_pistol = false
+	hold = Vector3(-10, 0.1, -25.6); main.client._want = 0; await wait(1.0); main.client.pitch = 0.0; await shot("launcher_hip"); keys = [PlayerCmd.AIM, 0]; await wait(0.7); await shot("launcher_aim"); main.client.pitch = 0.035; await press(PlayerCmd.FIRE, 0.12); await shot("launcher_fired"); await wait(0.30); await shot("launcher_hit"); await wait(0.2); keys = [0, 0]; await wait(2.2); await shot("launcher_reload"); main.client._want = 1; await wait(1.0); await shot("carl_second"); main.client._want = 0
 func mine() -> void:
 	gear([0, 0, 0, 0, 0], 0, 1); hold = Vector3(-10, 0.1, -20); await spawn(0); main.client.pitch = -0.65; await press(PlayerCmd.GRENADE, 0.1); await wait(0.4); await shot("mine_floor"); main.client.pitch = 0.6; await wait(0.2); await shot("mine_bad"); main.client.pitch = -0.65; await wait(0.1); await press(PlayerCmd.FIRE); await wait(0.5); await shot("mine_placed"); main.client.yaw = -PI / 2 + 0.6; me().state.pos = Vector3(-29.4, 0.1, -24.4); await wait(0.9); await shot("mine_side")
 	var b := bot(); var m := GameServer.Mine.new(); Claymore.find_from(Vector3(-25, 1.6, -23), 0.6, Vector3(-0.35, -0.75, -0.55).normalized(), main.server.world, main.server.tick); main.server._place_mine(b, main.server.defs[0].grenades[1], Claymore.at); await wait(0.6); await shot("mine_enemy")
@@ -61,7 +61,7 @@ func pingdecoy() -> void:
 func reloads() -> void:
 	# Casings flying out: your own, and the way others see it (a bot next to us reloads).
 	for row: Array in [["double", 1, [0, 1, 0, 0, 0], 0, 0, [0.30, 0.42, 0.55, 0.9]], ["launcher", 4, [0, 0, 0, 0, 0], 0, 0, [0.30, 0.42, 0.55, 2.2]], ["revolver", 0, [0, 0, 0, 0, 0], 1, 1, [0.22, 0.32, 0.45, 1.0]]]:
-		gear(row[2], row[3], 0); hold = Vector3(-14, 0.1, -25.6); await spawn(row[1]); main.client._want_pistol = row[4] == 1; await wait(1.0); main.client.pitch = -0.1
+		gear(row[2], row[3], 0); hold = Vector3(-14, 0.1, -25.6); await spawn(row[1]); main.client._want = 1 if row[4] == 1 else 0; await wait(1.0); main.client.pitch = -0.1
 		var p := me(); p.state.set_loaded(0 if row[4] == 0 else 2); main.client.state.set_loaded(p.state.loaded()); await wait(0.05); await press(PlayerCmd.RELOAD, 0.05); var gone := 0.05
 		for at: float in row[5]: await wait(at - gone); gone = at; await shot("%s_%.2f" % [row[0], at])
 		var b := bot(); print("shot casings ", main.client.effects._shells.size(), " ", b != null)
@@ -71,7 +71,7 @@ func door() -> void:
 	var out := Vector3(sin(d.yaw), 0, cos(d.yaw)); if main.server.world.ray_world(d.pos + Vector3(0, 1, 0) + out * 0.3, d.pos + Vector3(0, 1, 0) + out * 4.5): out = -out
 	me().state.pos = d.pos + out * 4.2 + Vector3(0, 0.1, 0); main.client.yaw = atan2(out.x, out.z); main.client.pitch = -0.08; hold = d.pos - out * 4.0; await wait(0.6); await shot("door_whole"); keys = [PlayerCmd.FIRE, 0]; await wait(0.36); keys = [0, 0]; await shot("door_breaks"); await wait(0.8); await shot("door_broken"); print("door glass gone ", d.glass_gone, " kills ", bot().health)
 func bat() -> void:
-	gear([0, 0, 0, 0, 0], 2, 0); hold = Vector3(-27.9, 0.1, -26); await spawn(1); main.client._want_pistol = true; await wait(0.8); await shot("bat"); keys = [PlayerCmd.FIRE, 0]; await wait(0.10); await shot("bat_hit"); keys = [0, 0]; await wait(0.1); await shot("bat_after"); main.client._want_pistol = false
+	gear([0, 0, 0, 0, 0], 2, 0); hold = Vector3(-27.9, 0.1, -26); await spawn(1); main.client._want = 1; await wait(0.8); await shot("bat"); keys = [PlayerCmd.FIRE, 0]; await wait(0.10); await shot("bat_hit"); keys = [0, 0]; await wait(0.1); await shot("bat_after"); main.client._want = 0
 func guns() -> void:
 	gear([1, 2, 1, 2, 0], 1, 0); hold = Vector3(-16, 0.1, -25.6)
 	await spawn(1); keys = [PlayerCmd.FIRE, 0]; await wait(0.12); await shot("auto_shotgun"); keys = [0, 0]; await spawn(3); keys = [PlayerCmd.AIM, 0]; Settings.values["sights"] = {"dmr": {"mark_shape": 1, "mark_color": 1}}; await wait(1.0); await shot("dmr_scope"); keys = [0, 0]

@@ -28,7 +28,11 @@ class Hold:
 	var wrist := Transform3D.IDENTITY
 	var fingers: Array[Quaternion] = []
 
+## Things that are held like something else.
+const LIKE := {"knuckles/l": "fists/l", "knuckles/r": "fists/r", "sledge/l": "bat/l", "sledge/r": "bat/r"}
+
 static var _loaded := {}
+var who := "jim" ## for things that were made to measure, like the brass knuckles
 var _holds := {}
 
 
@@ -44,6 +48,7 @@ static func bone_name(i: int) -> String:
 
 
 func hold(key: String) -> Hold:
+	key = LIKE.get(key, key)
 	if not _holds.has(key):
 		var h := Hold.new()
 		var v: PackedFloat32Array = holds.get(key, PackedFloat32Array())
@@ -72,6 +77,8 @@ static func of(d: ClassDef, older := false) -> PersonData:
 	if not _loaded.has(who):
 		var path := "res://models/%s.res" % who
 		_loaded[who] = (load(path) as PersonData) if ResourceLoader.exists(path) else null
+		if _loaded[who] != null:
+			(_loaded[who] as PersonData).who = who.trim_suffix("_old")
 	if _loaded[who] == null:
 		return of(d) if older else load("res://models/jim.res") as PersonData
 	return _loaded[who]

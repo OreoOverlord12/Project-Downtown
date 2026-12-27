@@ -11,8 +11,8 @@ const TABS: Array[String] = ["Classes", "Kills", "Weapons", "Heat map", "Players
 const HEAT := 3 ## the heat map among them
 const MONEY := 5 ## this one isn't about the logbook, but about what this player has earned: see Progress
 const SPANS := [["All time", 0], ["Today", 1], ["Last 7 days", 7], ["Last 30 days", 30]]
-const WHAT: Array[String] = ["Gun", "Headshot", "Second weapon", "Special", "Grenade", "Other"]
-const WHAT_COLORS: Array[Color] = [Color("338ced"), Color("e76624"), Color("00a888"), Color("d28e05"), Color("8f78f2"), Color("6b7580")]
+const WHAT: Array[String] = ["Gun", "Headshot", "Second weapon", "Melee", "Special", "Grenade", "Other"]
+const WHAT_COLORS: Array[Color] = [Color("338ced"), Color("e76624"), Color("00a888"), Color("b4457a"), Color("d28e05"), Color("8f78f2"), Color("6b7580")]
 const WIN := Color("338ced")
 const LOSE := Color("dc4a4b")
 const BUSY := 10 ## milliseconds of work per frame, so that the page never freezes
@@ -404,7 +404,7 @@ func _kills_tab(page: Control) -> void:
 	for k in WHAT.size():
 		heads.append([WHAT[k], "", WHAT_COLORS[k]])
 	heads.append(["", ""])
-	page.add_child(_table(heads, rows, -1, [0.9, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 3.2]))
+	page.add_child(_table(heads, rows, -1, [0.9, 1.0, 1.0, 1.25, 1.0, 1.0, 1.0, 1.0, 3.0]))
 
 
 ## One field of "who beats who": blue when they win more, red when they lose more, gray when even.
@@ -440,28 +440,45 @@ func _weapons_tab(page: Control) -> void:
 	var shares: Array[float] = [0.8, 1.6, 1.0, 1.0, 1.0, 1.0, 1.0]
 	page.add_child(_title("Main weapons", "All players together. Up to version 0.6.1, every class had only its first gun."))
 	var rows: Array[Array] = []
-	var second := {} ## name -> tally
-	var spawns := {} ## name -> spawns of everybody who could pick it
+	var others: Array[Dictionary] = [{}, {}, {}] ## for the second and the melee slot: weapon -> tally
+	var spawns := {} ## weapon -> spawns of everybody who could pick it
 	for c in _defs.size():
 		var d := _defs[c]
 		var all := 0
 		for p in players:
 			all += p.by_class[c].spawns
 		for k in d.primaries.size():
-			rows.append([d.display_name if k == 0 else "", _left(d.primaries[k].display_name)] + _gun_cells(_stats.gun(players, c, k), all))
-		for k in d.secondaries.size():
-			var title := d.secondaries[k].display_name
-			if not second.has(title):
-				second[title] = LogStats.Gun.new()
-			(second[title] as LogStats.Gun).add(_stats.gun(players, c, LogStats.GUNS + k))
-			spawns[title] = int(spawns.get(title, 0)) + all
+			rows.append([d.display_name if k == 0 else "", _gun_name(d.primaries[k])] + _gun_cells(_stats.gun(players, c, k), all))
+		for slot: int in [1, 2]:
+			var list := d.secondaries if slot == 1 else d.melees
+			for k in list.size():
+				if not others[slot].has(list[k]):
+					others[slot][list[k]] = LogStats.Gun.new()
+				(others[slot][list[k]] as LogStats.Gun).add(_stats.gun(players, c, LogStats.GUNS * slot + k))
+				spawns[list[k]] = int(spawns.get(list[k], 0)) + all
 	page.add_child(_table(heads, rows, -1, shares))
-	page.add_child(Kit.spacer(6))
-	page.add_child(_title("Second weapons", "The same for every class. The old SMG is only Carl's."))
-	rows = []
-	for title: String in second:
-		rows.append(["", _left(title)] + _gun_cells(second[title], spawns[title]))
-	page.add_child(_table(heads, rows, -1, shares))
+	for slot: int in [1, 2]:
+		page.add_child(Kit.spacer(6))
+		page.add_child(_title("Second weapons", "The same for every class. Only Carl can take the %s." % _only_carls()) if slot == 1 else _title("Melee weapons", "The same for every class. Up to version 0.8.0 there was only the bat, as a second weapon."))
+		rows = []
+		for g: WeaponDef in others[slot]:
+			rows.append(["", _gun_name(g)] + _gun_cells(others[slot][g], spawns[g]))
+		page.add_child(_table(heads, rows, -1, shares))
+
+
+## "Oozi", and smaller next to it what that is.
+func _gun_name(g: WeaponDef) -> Control:
+	var line := Kit.line_of([Kit.label(g.display_name, 21, Kit.TEXT, Kit.semi), Kit.label(g.type_name if g.type_name != "Melee weapon" else "", 17, Kit.DIM)], 8)
+	line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return line
+
+
+## The second weapon that nobody else has.
+func _only_carls() -> String:
+	for g in _defs[-1].secondaries:
+		if g not in _defs[0].secondaries:
+			return g.display_name
+	return ""
 
 
 func _gun_cells(g: LogStats.Gun, all: int) -> Array:
@@ -659,6 +676,7 @@ func _tokenz_tab(page: Control) -> void:
 			["Best match", Tokenz.text(d.best) if d.best > 0 else "-"],
 			["Time played in matches", _long_time(d.seconds)],
 			["Weapons bought", str(Progress.count_bought(Catalog.Kind.WEAPON))],
+			["Grenades bought", str(Progress.count_bought(Catalog.Kind.GRENADE))],
 			["Sights bought", str(Progress.count_bought(Catalog.Kind.SIGHT))]]:
 		left.add_child(Kit.line_of([Kit.label(fact[0], 21, Kit.DIM), Kit.spacer(), Kit.label(fact[1], 21, Kit.TEXT, Kit.semi)], 10))
 	both.add_child(left)
@@ -676,8 +694,8 @@ func _tokenz_tab(page: Control) -> void:
 	bar.add_theme_stylebox_override("background", Kit.box(Color(0.20, 0.24, 0.30), 5, 0, 0))
 	bar.add_theme_stylebox_override("fill", Kit.box(Tokenz.GOLD, 5, 0, 0))
 	right.add_child(bar)
-	for kind: Catalog.Kind in Catalog.Kind.values():
-		right.add_child(Kit.label("Weapons" if kind == Catalog.Kind.WEAPON else "Sights", 19, Kit.DIM))
+	for kind: Catalog.Kind in [Catalog.Kind.WEAPON, Catalog.Kind.GRENADE, Catalog.Kind.SIGHT]:
+		right.add_child(Kit.label({Catalog.Kind.WEAPON: "Weapons", Catalog.Kind.GRENADE: "Grenades", Catalog.Kind.SIGHT: "Sights"}[kind], 19, Kit.DIM))
 		var all := HFlowContainer.new()
 		all.add_theme_constant_override("h_separation", 6)
 		all.add_theme_constant_override("v_separation", 6)
@@ -700,7 +718,7 @@ func _unlock_tag(i: Catalog.Item) -> Control:
 	var has := Progress.owns(i.id)
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", Kit.box(Color(Kit.FIELD_HOVER, 0.9) if has else Color(Kit.FIELD, 0.35), 5, 10, 4, Color(Tokenz.GOLD, 0.5) if has else Color(Kit.LINE, 0.8)))
-	p.tooltip_text = i.text
+	p.tooltip_text = i.text if i.what == "" else "%s. %s" % [i.what, i.text]
 	var line: Array = [Kit.tick(15, Tokenz.GOLD) if has else Kit.lock(15, Color(Kit.DIM, 0.8)), Kit.label(i.title, 19, Kit.TEXT if has else Kit.DIM, Kit.semi)]
 	if not has:
 		line.append(Kit.label(Tokenz.number(i.price), 18, Color(Kit.DIM, 0.85)))

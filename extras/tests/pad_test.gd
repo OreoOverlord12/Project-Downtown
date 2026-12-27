@@ -39,7 +39,7 @@ func _ready() -> void:
 	axis(JOY_AXIS_RIGHT_Y, -0.6); await wait(0.5); axis(JOY_AXIS_RIGHT_Y, 0.0); await wait(0.1); st("right stick up")
 	axis(JOY_AXIS_TRIGGER_RIGHT, 1.0); await wait(0.6); axis(JOY_AXIS_TRIGGER_RIGHT, 0.0); await wait(0.2); st("right trigger")
 	await btn(JOY_BUTTON_X); await wait(2.5); st("X = reload")
-	await btn(JOY_BUTTON_Y); await wait(0.8); st("Y = pistol"); await btn(JOY_BUTTON_Y); await wait(0.8); st("Y = rifle")
+	await btn(JOY_BUTTON_Y); await wait(0.8); st("Y = pistol"); await btn(JOY_BUTTON_Y); await wait(0.8); st("Y = fists"); await btn(JOY_BUTTON_Y); await wait(0.8); st("Y = rifle")
 	axis(JOY_AXIS_LEFT_Y, -1.0); await wait(0.2); await btn(JOY_BUTTON_LEFT_STICK); await wait(0.5); st("stick click = sprint"); axis(JOY_AXIS_TRIGGER_LEFT, 1.0); await wait(0.5); st("left trigger while running"); axis(JOY_AXIS_TRIGGER_LEFT, 0.0); axis(JOY_AXIS_LEFT_Y, 0.0); await wait(0.3)
 	await btn(JOY_BUTTON_B); await wait(0.5); st("B = crouch"); await btn(JOY_BUTTON_B); await wait(0.5); st("B = stand")
 	await btn(JOY_BUTTON_LEFT_SHOULDER); await wait(0.6); st("LB = RC car"); await btn(JOY_BUTTON_LEFT_SHOULDER); await wait(0.6); st("LB = boom")

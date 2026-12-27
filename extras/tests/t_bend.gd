@@ -16,7 +16,7 @@ func add(id: int, team: int, cls: int, at: Vector3) -> GameServer.Player:
 # One shot by James at "far" meters, "side" meters beside the middle and "high" above the feet. Returns health left.
 func shot(cls: int, side: float, high: float, how := "scope", far := 9.0, down := false, their_team := 1) -> int:
 	sv.scores.assign([0, 0]); sv.phase = Protocol.Phase.PLAYING; sv.phase_end_tick = 0; sv.players.clear()
-	var me := add(1, 0, 3, SPOT); var o := add(2, their_team, cls, SPOT + Vector3(far, 0, 0)); var b: Still = me.brain; var gun := PlayerCmd.PISTOL if how == "pistol" else 0
+	var me := add(1, 0, 3, SPOT); var o := add(2, their_team, cls, SPOT + Vector3(far, 0, 0)); var b: Still = me.brain; var gun := PlayerCmd.SLOT_LOW if how == "pistol" else 0
 	if down: (o.brain as Still).btn = PlayerCmd.CROUCH
 	b.btn = gun; step(50); if how != "off": b.btn = gun | PlayerCmd.ABILITY; step(2)
 	b.btn = gun | (0 if how == "hip" else PlayerCmd.AIM); step(50); o.state.pos = Vector3(SPOT.x + far, me.state.pos.y, SPOT.z); o.state.vel = Vector3.ZERO
@@ -51,7 +51,7 @@ func run() -> void:
 	ok("teammates don't attract bullets", shot(0, 0.35, 1.0, "scope", 9.0, false, 0) == 150)
 	# Not scoped in: aim a hair past him from the hip many times; every hit must be one the straight line made.
 	sv.players.clear(); var me := add(1, 0, 3, SPOT); step(50); (me.brain as Still).btn = PlayerCmd.ABILITY; step(2); (me.brain as Still).btn = 0; step(5); ok("from the hip: not bending, exploding %s" % Loadout.bullets_explode(me.state, d[3]), not Loadout.bullets_bend(me.state, d[3]) and Loadout.bullets_explode(me.state, d[3]))
-	(me.brain as Still).btn = PlayerCmd.AIM; step(40); ok("at the scope: bending", Loadout.bullets_bend(me.state, d[3])); (me.brain as Still).btn = PlayerCmd.AIM | PlayerCmd.PISTOL; step(60); ok("pistol out: not", not Loadout.bullets_bend(me.state, d[3]))
+	(me.brain as Still).btn = PlayerCmd.AIM; step(40); ok("at the scope: bending", Loadout.bullets_bend(me.state, d[3])); (me.brain as Still).btn = PlayerCmd.AIM | PlayerCmd.SLOT_LOW; step(60); ok("pistol out: not", not Loadout.bullets_bend(me.state, d[3]))
 	# Cover: a board one meter in front of him hides the side the bullet passes.
 	var wall := StaticBody3D.new(); wall.collision_layer = GameConst.LAYER_WORLD; var cs := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = Vector3(0.05, 3.0, 0.28); cs.shape = bx; wall.add_child(cs); sv.map.add_child(wall); wall.global_position = SPOT + Vector3(8.0, 1.5, 0.19)
 	for i in 4: await physics_frame

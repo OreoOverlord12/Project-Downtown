@@ -94,6 +94,14 @@ func _reach(s: int, at: Transform3D, pole: Vector3, chest: Basis, help := 0.10) 
 		_g[fore] = Basis(Quaternion.IDENTITY.slerp(twist.normalized(), 0.55)) * _g[fore]
 
 
+## Brass knuckles are wherever the hands ended up.
+func _put_on_rings(w: WeaponModel) -> void:
+	for s in w.rings.size():
+		var hand := B.HAND_L if s == 0 else B.HAND_R
+		var size := _j[PersonData.BODY + PersonData.FINGERS * s + 6].distance_to(_j[hand]) / _data.hold_size[s] # some have smaller hands when they're older
+		w.rings[s].transform = w.transform.affine_inverse() * Transform3D(_g[hand], _p[hand]) * _data.hold("fists/l" if s == 0 else "fists/r").wrist.affine_inverse() * Transform3D(Basis.from_scale(Vector3.ONE * size), Vector3.ZERO)
+
+
 ## The left hand as a fist at some place, with the forearm along "along".
 func fist_at(place: Vector3, along: Vector3) -> Transform3D:
 	var rest := (_j[B.HAND_L] - _j[B.FORE_L]).normalized()

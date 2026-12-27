@@ -5,12 +5,16 @@ extends RefCounted
 ##
 ## Another price:      change it in FOR_SALE.
 ## What a match pays:  the numbers right below.
-## A new gun:          put it into "primaries" or "secondaries" of a class (classes/*.tres), four at
-##                     most. It's for sale at the usual price right away. A line in FOR_SALE gives it
-##                     another price, one in ABOUT_GUNS a text, and one in STOCK makes it free.
+## A new weapon:       put it into "primaries", "secondaries" or "melees" of a class (classes/*.tres), four
+##                     at most in each. It's for sale at the usual price right away. A line in FOR_SALE
+##                     gives it another price, one in ABOUT_GUNS a text, and one in STOCK makes it free.
+## A new grenade:      the same with "grenades" of a class. It has its text in its own file, and one in
+##                     FREE_GRENADES is free.
 ## A new sight:        put it into Sights.FOR. It's for sale right away too. If it's the same sight as
 ##                     one for other guns, give both the same name in SAME_SIGHT.
 ## A new class:        everybody gets it after the first match. Its guns are described in STOCK.
+## Who had everything: whoever played before 0.8.0 got all of it for free. New things only go to them for
+##                     free as well if they are in ALSO_FREE.
 ## Something else to sell (looks, rewards...): give it a new kind in Kind, and add it in _make().
 ##                     Buying, owning and saving work with any id.
 ##
@@ -43,7 +47,7 @@ const ASLEEP := 30.0
 # --- What everybody has from the start ------------------------------------------------------------
 
 const FIRST_CHARACTER := "jim" ## the others come with the first finished match
-## The guns every class can always use, by the name of its body. Grenades and specials are free too.
+## The guns every class can always use, by the name of its body. The specials are free too.
 const STOCK := {
 	"jim": ["rifle"],
 	"bob": ["shotgun"],
@@ -51,14 +55,17 @@ const STOCK := {
 	"james": ["sniper"],
 	"carl": ["launcher", "smg_old"],
 }
-const STOCK_FOR_ALL: Array[String] = ["pistol"]
+const STOCK_FOR_ALL: Array[String] = ["pistol", "fists"]
+const FREE_GRENADES: Array[String] = ["grenade"]
+## New since 0.8.1. Whoever played before there was anything to unlock, and never started over, gets these too.
+const ALSO_FREE: Array[String] = ["weapon/sawedoff", "weapon/knuckles", "weapon/sledge", "grenade/claymore", "grenade/nade_conc", "grenade/nade_ping"]
 
 # --- What is for sale --------------------------------------------------------------------------------
 
-enum Kind { WEAPON, SIGHT }
+enum Kind { WEAPON, SIGHT, GRENADE }
 
-const USUAL_PRICE := {Kind.WEAPON: 1000, Kind.SIGHT: 200}
-const FOLDER := {Kind.WEAPON: "weapon/", Kind.SIGHT: "sight/"} ## what the ids start with
+const USUAL_PRICE := {Kind.WEAPON: 1000, Kind.SIGHT: 200, Kind.GRENADE: 1000}
+const FOLDER := {Kind.WEAPON: "weapon/", Kind.SIGHT: "sight/", Kind.GRENADE: "grenade/"} ## what the ids start with
 
 const FOR_SALE := {
 	"weapon/rifle_heavy": 1000,
@@ -69,7 +76,13 @@ const FOR_SALE := {
 	"weapon/sniper_light": 1000,
 	"weapon/dmr": 1000,
 	"weapon/revolver": 1000,
+	"weapon/sawedoff": 1000,
+	"weapon/knuckles": 1000,
 	"weapon/bat": 1000,
+	"weapon/sledge": 1000,
+	"grenade/claymore": 1000,
+	"grenade/nade_conc": 1000,
+	"grenade/nade_ping": 1000,
 	"sight/ring": 200,
 	"sight/notch": 200,
 	"sight/glow": 200,
@@ -83,7 +96,7 @@ const RENAMED := {}
 
 const ABOUT_GUNS := {
 	"rifle": "Good at every distance.",
-	"rifle_heavy": "Hits harder than the Medium AR, but shoots slower.",
+	"rifle_heavy": "Hits harder than the Em-Four, but shoots slower.",
 	"shotgun": "One good shot up close is enough. Loads one shell at a time.",
 	"double": "Two very strong shots, then it has to be loaded.",
 	"autoshot": "Hold to keep shooting. Weaker shots, 8 in it.",
@@ -97,7 +110,11 @@ const ABOUT_GUNS := {
 	"smg_old": "A weak SMG for enemies who come too close to Carl.",
 	"pistol": "Quick to draw, 12 rounds.",
 	"revolver": "6 strong and precise shots. Slow to load.",
-	"bat": "Hits everybody right in front. Never has to be loaded.",
+	"sawedoff": "Two shots that go everywhere. Deadly up close, harmless past 10 meters.",
+	"fists": "Always with you. Fast, but weak.",
+	"knuckles": "Hit a lot harder than bare fists, and nearly as fast.",
+	"bat": "Reaches farther than fists and hits everybody right in front.",
+	"sledge": "Takes a moment to land. Breaks doors, fences and furniture fast.",
 }
 const ABOUT_SIGHTS := {
 	"ring": "A round ring to look through.",
@@ -119,13 +136,16 @@ class Item:
 	var id := ""
 	var kind := Kind.WEAPON
 	var title := ""
+	var what := "" ## "Heavy AR": see WeaponDef.type_name
 	var text := ""
 	var price := 0
-	var guns: Array[String] = [] ## a gun: itself. A sight: every gun that can have it
+	var guns: Array[String] = [] ## a weapon or grenade: itself. A sight: every gun that can have it
 	var classes: Array[int] = [] ## who can use it
 
 	## "Ring" alone doesn't say what it is.
 	func full_title() -> String:
+		if kind == Kind.GRENADE and what == "":
+			return title + " grenade"
 		return title + " sight" if kind == Kind.SIGHT and " " not in title else title
 
 static var _all: Array[Item] = []
@@ -154,12 +174,19 @@ static func _make(defs: Array[ClassDef]) -> void:
 	for d in defs: # a class that nobody described yet keeps the first of each
 		for gun: String in STOCK.get(d.body, [d.primaries[0].model, d.secondaries[0].model]):
 			_free[gun] = true
-	for second: bool in [false, true]: # what only one class has comes first
+	for slot in 3: # what only one class has comes first
 		for c in defs.size():
-			for g: WeaponDef in (defs[c].secondaries if second else defs[c].primaries):
+			for g: WeaponDef in [defs[c].primaries, defs[c].secondaries, defs[c].melees][slot]:
 				var i := _add(gun_id(g.model), g.display_name, ABOUT_GUNS.get(g.model, ""), Kind.WEAPON)
 				if i != null:
+					i.what = g.type_name
 					_note(i, g.model, c)
+	for c in defs.size():
+		for g in defs[c].grenades:
+			var i := _add(grenade_id(g.model), g.display_name, g.text, Kind.GRENADE)
+			if i != null:
+				i.what = "Mine" if g.kind == GrenadeDef.Kind.CLAYMORE else ""
+				_note(i, g.model, c)
 	for gun in Sights.GUNS:
 		for k in range(1, Sights.list(gun).size()):
 			var id := sight_id(gun, k)
@@ -172,7 +199,7 @@ static func _make(defs: Array[ClassDef]) -> void:
 
 ## Null for something that is free.
 static func _add(id: String, title: String, text: String, kind: Kind) -> Item:
-	if id == "" or (kind == Kind.WEAPON and _free.has(id.trim_prefix(FOLDER[kind]))):
+	if id == "" or (kind == Kind.WEAPON and _free.has(id.trim_prefix(FOLDER[kind]))) or (kind == Kind.GRENADE and id.trim_prefix(FOLDER[kind]) in FREE_GRENADES):
 		return null
 	if not _by_id.has(id):
 		var i := Item.new()
@@ -198,6 +225,10 @@ static func _note(i: Item, gun: String, c: int) -> void:
 
 static func gun_id(gun: String) -> String:
 	return FOLDER[Kind.WEAPON] + gun
+
+
+static func grenade_id(model: String) -> String:
+	return FOLDER[Kind.GRENADE] + model
 
 
 ## What a sight on a gun is sold as. Empty for the one it comes with.

@@ -5,7 +5,8 @@
 [resource]
 script = ExtResource("1")
 model = "rifle"
-display_name = "Medium AR"
+display_name = "Em-Four"
+type_name = "Medium AR"
 damage = 38.0
 headshot_multiplier = 1.4
 pellets = 1

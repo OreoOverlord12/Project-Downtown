@@ -5,7 +5,8 @@
 [resource]
 script = ExtResource("1")
 model = "sniper_light"
-display_name = "Light sniper"
+display_name = "Skout"
+type_name = "Light sniper"
 damage = 50.0
 headshot_multiplier = 2.5
 pellets = 1

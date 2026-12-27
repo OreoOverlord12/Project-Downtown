@@ -67,6 +67,7 @@ func _process(dt: float) -> void:
 	_again.visible = dazed > 0.0 and (_heat.visible or _snow.visible)
 	if dazed > 0.0:
 		(_daze.material as ShaderMaterial).set_shader_parameter("amount", dazed)
+		(_daze.material as ShaderMaterial).set_shader_parameter("white", client.daze_white())
 	spot_denied = maxf(0.0, spot_denied - dt)
 	heal_flash = maxf(0.0, heal_flash - dt * 2.0)
 	for i in range(arcs.size() - 1, -1, -1):
@@ -86,7 +87,9 @@ func _draw() -> void:
 	if client == null:
 		return
 	var c := (size * 0.5).floor()
-	_marks()
+	var blind := client.daze_strength() > 0.5 # then these don't help either
+	if not blind:
+		_marks()
 	if not client.alive:
 		return
 	var d := client.kit
@@ -105,8 +108,9 @@ func _draw() -> void:
 
 	for a in arcs:
 		_damage_arc(c, a)
-	for one in client.grenades.dangers(s.pos, client.my_team()):
-		_grenade_mark(c, one[0], one[1])
+	if not blind:
+		for one in client.grenades.dangers(s.pos, client.my_team()):
+			_grenade_mark(c, one[0], one[1])
 
 	var g := d.weapon(s.slot)
 	var hot := client.infrared
@@ -119,8 +123,10 @@ func _draw() -> void:
 		m.set_shader_parameter("lens_turn", CharacterModel.glass_turn(glass))
 	if s.car_on:
 		_car_sight(c, d, s)
-	elif s.holding:
+	elif s.holding and d.grenade.kind == GrenadeDef.Kind.CLAYMORE:
 		_mine_help(c)
+	elif s.holding:
+		_nade_help(c, d.grenade, s)
 	elif client.scoped():
 		SightArt.scope(self, c, size, hot, client.aim_target != null, MySights.shape(g.model, Sights.Kind.SCOPE), MySights.color(g.model, Sights.Kind.SCOPE))
 	else:
@@ -203,10 +209,33 @@ func _ranges(c: Vector2, g: WeaponDef, up: float) -> void:
 func _mine_help(c: Vector2) -> void:
 	draw_circle(c, 2.0, Color(0.96, 0.98, 1.0, 0.8))
 	var first := InputSetup.hint("fire") + ": place" if client.mine_fits else "Aim at the ground or a wall"
-	var text := "%s    %s: put away" % [first, InputSetup.hint("grenade")]
+	_help("%s    %s: put away" % [first, InputSetup.hint("grenade")], Kit.TEXT if spot_denied <= 0.0 else Kit.BAD.lightened(0.2))
+
+
+## With a grenade in the hand: a ring that fills up while it's pulled back. The little mark on it is as hard as the
+## quick throw.
+func _nade_help(c: Vector2, n: GrenadeDef, s: PlayerState) -> void:
+	draw_circle(c, 2.0, Color(0.96, 0.98, 1.0, 0.9))
+	if s.throw_t > 0:
+		return
+	var pulled := s.pulled()
+	var top := -PI * 0.5
+	draw_arc(c, 24.0, 0, TAU, 40, Color(0, 0, 0, 0.35), 5.0, true)
+	draw_arc(c, 24.0, 0, TAU, 40, Color(1, 1, 1, 0.22), 2.0, true)
+	if pulled > 0.0:
+		draw_arc(c, 24.0, top, top + TAU * pulled, 40, Kit.ACCENT if pulled >= 1.0 else Color(1, 1, 1, 0.95), 3.4, true)
+	var way := Vector2.from_angle(top + TAU * float(n.quick_pull()) / Loadout.PULL_TICKS)
+	draw_line(c + way * 20.0, c + way * 29.0, Color(1, 1, 1, 0.85), 2.0, true)
+	if pulled <= 0.0:
+		_help("%s: lob it    Hold %s: pull back and throw" % [InputSetup.hint("fire"), InputSetup.hint("grenade" if InputSetup.using_pad else "fire").to_lower() if not InputSetup.using_pad else InputSetup.hint("grenade")], Kit.TEXT)
+	else:
+		_help("%s: don't throw" % InputSetup.hint("aim"), Color(Kit.TEXT, 0.8))
+
+
+func _help(text: String, color: Color) -> void:
 	var at := Vector2(0.0, size.y * 0.60)
-	draw_string_outline(Kit.semi, at, text, HORIZONTAL_ALIGNMENT_CENTER, size.x, 22, 6, Color(0, 0, 0, 0.6))
-	draw_string(Kit.semi, at, text, HORIZONTAL_ALIGNMENT_CENTER, size.x, 22, Kit.TEXT if spot_denied <= 0.0 else Kit.BAD.lightened(0.2))
+	draw_string_outline(Kit.semi, at, text, HORIZONTAL_ALIGNMENT_CENTER, size.x, 22, 6, Color(0, 0, 0, 0.6 * color.a))
+	draw_string(Kit.semi, at, text, HORIZONTAL_ALIGNMENT_CENTER, size.x, 22, color)
 
 
 ## Enemies that a ping grenade found, also through walls. Tucker's copies show up in another color.

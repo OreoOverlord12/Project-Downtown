@@ -51,11 +51,11 @@ func _ready() -> void:
 
 func mouse() -> void:
 	print("with the mouse"); await start(0); var p := page(); await click(find(p, "Heavy AR"))
-	ok("a locked gun can be looked at", p._title.text == "Heavy AR" and p._tag.text == "Locked" and price(p._gun_side) != null); ok("it says how much is missing, and there's nothing to press", "1,000 TZ missing" in words(price(p._gun_side)) and find(p, "Buy") == null, words(price(p._gun_side)))
+	ok("a locked gun can be looked at", p._title.text == "Skar" and p._tag.text == "Locked" and price(p._gun_side) != null); ok("it says how much is missing, and there's nothing to press", "1,000 TZ missing" in words(price(p._gun_side)) and find(p, "Buy") == null, words(price(p._gun_side)))
 	ok("it isn't in Jim's hands", gun(0) == "rifle" and MyGear.outfit(ClassDef.load_all(), 0).primary.model == "rifle"); await click(find(p, "Save")); ok("saving doesn't change that", page() == null and gun(0) == "rifle" and Progress.balance() == 0)
 	await start(2300); p = page(); await click(find(p, "Heavy AR")); var buy := find(p, "Buy"); ok("with enough of them there's a button", buy != null); var at := buy.get_global_transform_with_canvas() * (buy.size * 0.5)
 	for k in 6: tap(at)
-	await frames(); ok("six quick clicks only bring up the question", dialog() != null and not Progress.owns("weapon/rifle_heavy") and Progress.balance() == 2300); var d := dialog(); ok("it says what is left then", "1,300 TZ" in words(d.box) and "Buy Heavy AR?" in words(d.box), words(d.box))
+	await frames(); ok("six quick clicks only bring up the question", dialog() != null and not Progress.owns("weapon/rifle_heavy") and Progress.balance() == 2300); var d := dialog(); ok("it says what is left then", "1,300 TZ" in words(d.box) and "Buy Skar?" in words(d.box), words(d.box))
 	await guard(); var yes := find(d, "Buy"); at = yes.get_global_transform_with_canvas() * (yes.size * 0.5); for k in 8: tap(at); if k % 3 == 0: await frames(1)
 	await frames(); ok("eight quick clicks on Buy pay once", Progress.balance() == 1300 and Progress.data.spent == 1000 and Progress.owns("weapon/rifle_heavy")); ok("and it isn't equipped by accident", gun(0) == "rifle" and dialog() != null, words(d.box))
 	await guard(); await click(find(d, "Equip")); ok("one click puts it into Jim's hands", gun(0) == "rifle_heavy" and dialog() == null and p._tag.text == "Equipped"); ok("the price is gone", price(p._gun_side) == null); await click(find(p, "Cancel")); ok("leaving with Cancel keeps it", gun(0) == "rifle_heavy")
@@ -67,7 +67,7 @@ func mouse() -> void:
 
 func keyboard() -> void:
 	print("with the keyboard"); await start(1000); var p := page(); await key(KEY_TAB); ok("something has the focus", focus() != null and p.is_ancestor_of(focus())); ok("the arrow keys get to everything", reach(p).is_empty(), reach(p))
-	find(p, "Heavy AR").grab_focus(); await key(KEY_ENTER); ok("Enter looks at it, and the focus stays there", p._title.text == "Heavy AR" and focus() != null and "Heavy AR" in words(focus())); ok("the button to buy can be reached", reach(p).is_empty(), reach(p)); find(p, "Buy").grab_focus(); await key(KEY_ENTER); var d := dialog(); ok("Enter asks", d != null and focus() != null and d.is_ancestor_of(focus()))
+	find(p, "Heavy AR").grab_focus(); await key(KEY_ENTER); ok("Enter looks at it, and the focus stays there", p._title.text == "Skar" and focus() != null and "Heavy AR" in words(focus())); ok("the button to buy can be reached", reach(p).is_empty(), reach(p)); find(p, "Buy").grab_focus(); await key(KEY_ENTER); var d := dialog(); ok("Enter asks", d != null and focus() != null and d.is_ancestor_of(focus()))
 	await key(KEY_ENTER); ok("Enter twice right away doesn't buy", not Progress.owns("weapon/rifle_heavy")); await guard(); for k in 6: await key(KEY_TAB)
 	ok("Tab stays in the question", d.is_ancestor_of(focus())); await key(KEY_ESCAPE); ok("Esc closes only the question", dialog() == null and page() == p and Progress.balance() == 1000 and focus() != null and "Buy" in words(focus()))
 	await key(KEY_ENTER); await guard(); d = dialog(); find(d, "Buy").grab_focus(); await key(KEY_ENTER); await key(KEY_ENTER); await key(KEY_SPACE); ok("bought once, nothing else", Progress.balance() == 0 and Progress.owns("weapon/rifle_heavy") and gun(0) == "rifle"); await guard(); await key(KEY_ESCAPE); ok("the focus is on what was bought", focus() != null and "Heavy AR" in words(focus()), words(focus()) if focus() else "none")
@@ -75,11 +75,11 @@ func keyboard() -> void:
 
 func controller() -> void:
 	print("with a controller"); await start(1200); var p := page(); await pad(JOY_BUTTON_DPAD_DOWN); ok("the pad finds something to stand on", focus() != null and p.is_ancestor_of(focus())); var left := []; var defs := ClassDef.load_all()
-	for who in 5: for place in 3:
+	for who in 5: for place in 4:
 		p._show_person(who); p._look_at(place); await frames(); if focus() == null: await pad(JOY_BUTTON_DPAD_DOWN)
 		left += reach(p)
-		for i in p._places[place].things.size(): p._on_thing(i); await frames(); left += reach(p) if focus() != null else ["no focus"]
-	ok("everything on every page can be reached, for every character", left.is_empty(), left.slice(0, 4)); p._show_person(3); p._look_at(0); await frames(); var b := find(p, "DMR"); b.grab_focus(); await pad(JOY_BUTTON_A); ok("A looks at it", p._title.text == "DMR" and "DMR" in words(focus())); find(p, "Buy").grab_focus(); await pad(JOY_BUTTON_A); var d := dialog(); ok("A asks", d != null)
+		for i in p._places[place].things.size(): p._on_thing(i); await frames(); var gone: Array = reach(p) if focus() != null else ["no focus"]; left += gone.map(func(x: Variant) -> String: return "%s, place %d, thing %d: %s" % [defs[who].display_name, place, i, x])
+	ok("everything on every page can be reached, for every character", left.is_empty(), left.slice(0, 4)); p._show_person(3); p._look_at(0); await frames(); var b := find(p, "DMR"); b.grab_focus(); await pad(JOY_BUTTON_A); ok("A looks at it", p._title.text == "SR-52" and "DMR" in words(focus())); find(p, "Buy").grab_focus(); await pad(JOY_BUTTON_A); var d := dialog(); ok("A asks", d != null)
 	await guard(); await pad(JOY_BUTTON_B); ok("B goes back to the page", dialog() == null and page() == p and Progress.balance() == 1200); await pad(JOY_BUTTON_A); await guard(); d = dialog(); await pad(JOY_BUTTON_A); ok("A buys", Progress.owns("weapon/dmr") and Progress.balance() == 200); await guard(); ok("the focus is on Equip", focus() != null and "Equip" in words(focus())); await pad(JOY_BUTTON_A); ok("A equips", gun(3) == "dmr" and dialog() == null); ok("and the focus is on it", focus() != null and "DMR" in words(focus()), words(focus()) if focus() else "none"); p._on_sight(1); await frames(); find(p, "Red dot").grab_focus(); await pad(JOY_BUTTON_A); ok("a sight that costs too much: the focus stays on it", find(p, "Buy") == null and "Red dot" in words(focus()))
 	ok("James has it, nobody else changed", gun(0) == "rifle" and defs[3].primaries[MyGear.main_of(defs[3])].model == "dmr"); await pad(JOY_BUTTON_B); ok("B leaves the page, it stays equipped", page() == null and gun(3) == "dmr")
 

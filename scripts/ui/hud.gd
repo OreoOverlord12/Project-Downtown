@@ -15,7 +15,8 @@ var _health_fill: StyleBoxFlat
 var _ammo: Label
 var _ammo_max: Label
 var _weapon: Label
-var _other: Label
+var _type: Label ## what it is, small below its name
+var _others: Array[Label] = [] ## one for every slot, and the one in the hands doesn't show
 var _grenade: Label
 var _notes: VBoxContainer
 var chat := ChatBox.new()
@@ -141,6 +142,7 @@ func _build_bottom() -> void:
 	_playing_parts.append(left)
 
 	var right := Kit.column(0)
+	right.alignment = BoxContainer.ALIGNMENT_END
 	_ammo = shadow_label("30", 62, Color.WHITE, Kit.bold)
 	_ammo.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_ammo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -150,15 +152,22 @@ func _build_bottom() -> void:
 	right.add_child(Kit.line_of([_ammo, _ammo_max], 6))
 	_weapon = shadow_label("", 20, Kit.TEXT, Kit.semi)
 	_weapon.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	right.add_child(_weapon)
-	_other = shadow_label("", 18, Kit.DIM, Kit.semi)
-	_other.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	right.add_child(_other)
+	_type = shadow_label("", 16, Kit.DIM, Kit.semi)
+	_type.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	var names := Kit.column(-4)
+	names.add_child(_weapon)
+	names.add_child(_type)
+	right.add_child(names)
+	for i in 3:
+		var l := shadow_label("", 18, Kit.DIM, Kit.semi)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		right.add_child(l)
+		_others.append(l)
 	_grenade = shadow_label("", 18, Kit.DIM, Kit.semi)
 	_grenade.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	right.add_child(_grenade)
-	_gun_parts = [_ammo.get_parent(), _weapon, _other]
-	_anchor(right, Control.PRESET_BOTTOM_RIGHT, Vector2(-34, -14), Vector2(240, 142))
+	_gun_parts = [_ammo.get_parent(), names]
+	_anchor(right, Control.PRESET_BOTTOM_RIGHT, Vector2(-34, -14), Vector2(240, 186))
 	_playing_parts.append(right)
 
 	_ability = PanelContainer.new()
@@ -430,22 +439,12 @@ func _process(dt: float) -> void:
 		_health_bar.step = 0.001
 		_health_bar.value = lerpf(_health_bar.value, part, 1.0 - exp(-14.0 * dt))
 		_health_fill.bg_color = Kit.BAD if part < 0.35 else (Kit.ACCENT if part < 0.6 else Kit.GOOD)
-		var g := d.weapon(s.slot)
-		var bat := g.kind == WeaponDef.Kind.SWING
-		_ammo.text = "" if bat else ("..." if s.reload_t > 0 and not g.one_at_a_time else str(s.loaded()))
-		_ammo.add_theme_color_override("font_color", Kit.BAD if s.loaded() <= floori(g.magazine * 0.2) and s.reload_t == 0 else Color.WHITE)
-		_ammo_max.text = "/ %d" % g.magazine if not bat else ""
-		_weapon.text = g.display_name
-		var other := d.weapon(1 - s.slot)
-		_other.text = "%s  %s" % [InputSetup.hint("swap_gun" if InputSetup.using_pad else ("weapon_1" if s.slot == 1 else "weapon_2")), other.display_name]
-		if other.kind != WeaponDef.Kind.SWING:
-			_other.text += "  %d" % (s.ammo if s.slot == 1 else s.pistol_ammo)
-		for part_of in _gun_parts:
-			part_of.visible = not s.car_on
+		_show_weapons(d, s)
 		_deny_grenade = maxf(_deny_grenade - dt, 0.0)
 		_grenade.text = "%s  %s  %s" % [InputSetup.hint("grenade"), d.grenade.display_name, str(s.grenades) if s.grenades > 0 or s.grenade_t == 0 else "%d s" % ceili(s.grenade_t * GameConst.DT)]
 		_grenade.add_theme_color_override("font_color", Kit.BAD if _deny_grenade > 0.0 else Kit.DIM)
 		_grenade.modulate.a = 1.0 if s.grenades > 0 or _deny_grenade > 0.0 else 0.45
+		_grenade.visible = not s.holding
 		_update_ability(d, s, dt)
 
 	_top.visible = client.controls_on # menus have their own title there
@@ -504,6 +503,39 @@ func _process(dt: float) -> void:
 		_board.show_result(client.winner, client.seconds_left())
 
 
+## What is in the hands, big, and below it the rest with the keys for it.
+func _show_weapons(d: ClassDef, s: PlayerState) -> void:
+	var g := d.weapon(s.slot)
+	if s.holding:
+		_ammo.text = str(s.grenades) if s.throw_t == 0 else ""
+		_ammo_max.text = ""
+		_weapon.text = d.grenade.display_name
+		_type.text = "Mine" if d.grenade.kind == GrenadeDef.Kind.CLAYMORE else "Grenade"
+	else:
+		var bat := g.kind == WeaponDef.Kind.SWING
+		_ammo.text = "" if bat else ("..." if s.reload_t > 0 and not g.one_at_a_time else str(s.loaded()))
+		_ammo_max.text = "/ %d" % g.magazine if not bat else ""
+		_weapon.text = g.display_name
+		_type.text = g.type_name
+	_type.visible = _type.text != "" and _type.text != _weapon.text
+	_ammo_max.visible = _ammo_max.text != ""
+	_ammo.add_theme_color_override("font_color", Kit.BAD if not s.holding and s.loaded() <= floori(g.magazine * 0.2) and s.reload_t == 0 else Color.WHITE)
+	for i in 3:
+		var l := _others[i]
+		l.visible = not s.car_on and (s.holding or i != s.slot)
+		if not l.visible:
+			continue
+		var other := d.weapon(i)
+		var key := InputSetup.hint("weapon_%d" % (i + 1)) if not InputSetup.using_pad else ""
+		if InputSetup.using_pad and i == (s.slot if s.holding else (s.slot + 1) % 3):
+			key = InputSetup.hint("swap_gun")
+		l.text = other.display_name if key == "" else "%s  %s" % [key, other.display_name]
+		if other.kind != WeaponDef.Kind.SWING:
+			l.text += "  %d" % (s.ammo if i == GameConst.Slot.MAIN else s.pistol_ammo)
+	for part: Control in _gun_parts:
+		part.visible = not s.car_on
+
+
 func _update_ability(d: ClassDef, s: PlayerState, dt: float) -> void:
 	_deny = maxf(0.0, _deny - dt)
 	_ability_name.text = d.ability_name
@@ -543,19 +575,17 @@ func _how(cause: int, code: int) -> String:
 		Protocol.Kill.GRENADE: return "grenade"
 		Protocol.Kill.CLAYMORE: return "claymore"
 		Protocol.Kill.FIRE: return "fire"
-		Protocol.Kill.LAUNCHER: return "grenade launcher"
-		Protocol.Kill.BAT: return "baseball bat"
 		Protocol.Kill.FALL: return "fall"
-	var gun := Gear.unpack(code, client.defs).weapon(Gear.slot_of(code)).display_name
-	# "Heavy AR" becomes "heavy AR", but "DMR" and "Uzi" stay as they are.
-	return gun if gun == gun.to_upper() or gun in NAMES else gun.left(1).to_lower() + gun.substr(1)
+	var gun := Gear.unpack(code, client.defs).weapon(Gear.slot_of(code))
+	# Guns have names. What people get hit with are things, only the bat has a name too.
+	return gun.display_name if gun.kind != WeaponDef.Kind.SWING or gun.model == "bat" else gun.display_name.to_lower()
 
 
-const NAMES: Array[String] = ["Uzi"]
-
-
+## "an Em-Four", "a sledgehammer", but "fists" and "Louie".
 func _with(cause: int, code: int) -> String:
 	var how := _how(cause, code)
 	if cause in [Protocol.Kill.HELLFIRE, Protocol.Kill.FIRE]:
 		return how
-	return ("an " if how.left(1).to_lower() in ["a", "e", "i", "o", "u"] or cause == Protocol.Kill.CAR else "a ") + how
+	if cause == Protocol.Kill.MELEE and Gear.unpack(code, client.defs).melee.model in ["fists", "knuckles", "bat"]:
+		return how
+	return ("an " if how.left(1).to_lower() in ["a", "e", "i", "o", "u"] or how.left(3) == "SR-" or cause == Protocol.Kill.CAR else "a ") + how

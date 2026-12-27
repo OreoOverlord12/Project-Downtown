@@ -25,7 +25,7 @@ func old_page(version: String, over: bool, seconds: float, with_life := true, co
 	var page := {"format": MatchLog.FORMAT, "match": "old%d" % randi(), "when": 1766700000 + randi() % 9999, "game": version, "map": "m", "classes": ["Jim", "Bob", "Tucker", "James", "Carl"], "seconds": seconds, "over": over, "winner": 0, "players": [[me, 0, 0], ["", 1, 0]], "lives": ([[0, 0, 0, 6000, 1, 1, 0]] if with_life else []) + [[1, 1, 0, 6000, 1, 1, 0]], "deaths": [], "specials": []}
 	write("%s/2026-01-01_00-00-%02d_%s.json" % [LogBook.FOLDER, randi() % 60, page.match], JSON.stringify(page))
 func _ready() -> void:
-	for f: Callable in [t_fresh, t_pay, t_first_match, t_old_players, t_buying, t_whole_catalog, t_restart, t_damage, t_power_cut, t_disk, t_same_match, t_tally, t_endless, t_crash, t_two_games, t_future, t_reset, t_copies, t_numbers, t_gear]:
+	for f: Callable in [t_fresh, t_pay, t_first_match, t_old_players, t_buying, t_whole_catalog, t_restart, t_damage, t_power_cut, t_disk, t_same_match, t_tally, t_endless, t_crash, t_two_games, t_future, t_reset, t_copies, t_numbers, t_gear, t_catch_up, t_bat]:
 		part = f.get_method().trim_prefix("t_"); new_pc(); Lab.somebody_new(); var before := failed; await f.call(); print("%-14s %s" % [part, "ok" if failed == before else "FAILED"])
 	print("%d checks, %d failed" % [checks, failed]); get_tree().quit(failed)
 
@@ -35,8 +35,9 @@ func t_fresh() -> void:
 	var defs := ClassDef.load_all(); same("who can be picked", defs.map(func(d: ClassDef) -> bool: return p.has_character(d)), [true, false, false, false, false])
 	for d in defs: # the usual guns of everybody
 		check("%s has a first gun" % d.display_name, d.primaries.any(func(g: WeaponDef) -> bool: return p.owns_gun(g.model))); check("%s has the pistol" % d.display_name, p.owns_gun("pistol"))
-	for g: String in ["rifle", "shotgun", "smg", "sniper", "launcher", "smg_old", "pistol"]: check(g + " is free", p.owns_gun(g))
-	for g: String in ["rifle_heavy", "double", "autoshot", "smg_light", "smg_heavy", "sniper_light", "dmr", "revolver", "bat"]: check(g + " is locked", not p.owns_gun(g))
+	for g: String in ["rifle", "shotgun", "smg", "sniper", "launcher", "smg_old", "pistol", "fists"]: check(g + " is free", p.owns_gun(g))
+	for g: String in ["rifle_heavy", "double", "autoshot", "smg_light", "smg_heavy", "sniper_light", "dmr", "revolver", "bat", "sawedoff", "knuckles", "sledge"]: check(g + " is locked", not p.owns_gun(g))
+	for d in defs: same("%s: the grenades that are there" % d.display_name, d.grenades.map(func(g: GrenadeDef) -> bool: return p.owns_grenade(g.model)), [true, false, false, false])
 	for gun in Sights.GUNS:
 		check(gun + " has its usual sight", p.owns_sight(gun, 0))
 		for k in range(1, Sights.list(gun).size()): check("%s sight %d is locked" % [gun, k], not p.owns_sight(gun, k))
@@ -62,9 +63,9 @@ func t_first_match() -> void:
 
 func t_old_players() -> void:
 	# version, over, seconds, with a life of ours -> everything free?
-	for row: Array in [["0.7.5", true, 400.0, true, true], ["0.5.0", true, 300.0, true, true], ["0.7.5", false, 400.0, true, true], ["0.7.5", false, 90.0, true, false], ["0.7.5", true, 400.0, false, false], ["0.8.0", true, 400.0, true, false], ["0.9.0", true, 400.0, true, false]]:
+	for row: Array in [["0.7.5", true, 400.0, true, true], ["0.5.0", true, 300.0, true, true], ["0.7.5", false, 400.0, true, true], ["0.7.5", false, 90.0, true, false], ["0.7.5", true, 400.0, false, false], ["0.8.0", true, 400.0, true, false], ["0.8.1", true, 400.0, true, false], ["0.9.0", true, 400.0, true, false]]:
 		new_pc(); old_page(row[0], row[1], row[2], row[3]); var p := restart(); same("%s" % [row], p.data.characters and p.completion() == 1.0, row[4]); same("always starts at 0", p.balance(), 0); same("a word about it", p.notices.size(), int(row[4]))
-		same("nothing counts as bought", p.count_bought(Catalog.Kind.WEAPON) + p.count_bought(Catalog.Kind.SIGHT), 0); p.free()
+		same("nothing counts as bought", p.count_bought(Catalog.Kind.WEAPON) + p.count_bought(Catalog.Kind.SIGHT) + p.count_bought(Catalog.Kind.GRENADE), 0); p.free()
 	new_pc(); old_page("0.7.5", true, 400.0); var one := restart(); one.free(); var two := restart(); same("no message the second time", two.notices.size(), 0); same("still everything", two.completion(), 1.0)
 	check("reset", two.reset()); same("reset: nothing owned", two.completion(), 0.0); check("reset: only Jim", not two.data.characters); two.free(); var three := restart(); check("a reset stays, although the old logbook is still there", not three.data.characters and three.completion() == 0.0 and three.notices.is_empty()); three.free()
 	new_pc(); write(LogBook.FOLDER + "/2026-01-01_00-00-01_bad.json", "{rubbish"); var four := restart(); check("a damaged page is no proof, and no crash", not four.data.characters); four.free()
@@ -80,7 +81,7 @@ func t_buying() -> void:
 	for i in 50: done += int(Progress.buy("weapon/revolver") == Progress.Buy.DONE)
 	same("50 presses in a row buy one", [done, Progress.balance()], [1, 4000])
 	var defs := ClassDef.load_all()
-	for d in defs: check("%s can use the revolver" % d.display_name, (MyGear._open(d.secondaries) & (1 << d.secondaries.find_custom(func(g: WeaponDef) -> bool: return g.model == "revolver"))) != 0)
+	for d in defs: check("%s can use the revolver" % d.display_name, (MyGear._open(d.secondaries, Progress.owns_gun) & (1 << d.secondaries.find_custom(func(g: WeaponDef) -> bool: return g.model == "revolver"))) != 0)
 	Progress.buy("sight/ring"); var fits: Array[String] = []
 	for gun in Sights.GUNS:
 		for k in Sights.list(gun).size():
@@ -91,12 +92,12 @@ func t_buying() -> void:
 func t_whole_catalog() -> void:
 	var sum := 0; var m := 0
 	for i in Catalog.all(): sum += i.price
-	same("prices of everything", sum, 10500); same("what there is", [Catalog.count(Catalog.Kind.WEAPON), Catalog.count(Catalog.Kind.SIGHT)], [9, 6])
+	same("prices of everything", sum, 16500); same("what there is", [Catalog.count(Catalog.Kind.WEAPON), Catalog.count(Catalog.Kind.SIGHT), Catalog.count(Catalog.Kind.GRENADE)], [12, 6, 3])
 	while Progress.completion() < 1.0 and m < 500:
 		m += 1; Progress.settle("m%d" % m, Lab.facts(7, 3, 1200, 372.0, true))
 		for i in Catalog.all(): if not Progress.owns(i.id) and Progress.balance() >= i.price: Progress.buy(i.id)
-	same("matches like the example until everything is there", m, 28); same("money adds up", Progress.balance(), 28 * 375 - 10500); var had := Progress.balance(); Progress.settle("after", Lab.facts(7, 3, 1200, 372.0, true)); same("and it goes on after that", Progress.balance(), had + 375)
-	for d in ClassDef.load_all(): check("at most 4 guns in a list, the network can't count further", d.primaries.size() <= 4 and d.secondaries.size() <= 4)
+	same("matches like the example until everything is there", m, 44); same("money adds up", Progress.balance(), 44 * 375 - 16500); var had := Progress.balance(); Progress.settle("after", Lab.facts(7, 3, 1200, 372.0, true)); same("and it goes on after that", Progress.balance(), had + 375)
+	for d in ClassDef.load_all(): check("at most 4 in a list, the network can't count further", [d.primaries, d.secondaries, d.melees, d.grenades].all(func(list: Array) -> bool: return list.size() <= 4))
 	for id: String in Catalog.FOR_SALE: check(id + " exists in the game", Catalog.item(id) != null)
 
 func t_restart() -> void:
@@ -167,11 +168,11 @@ func t_future() -> void:
 	Lab.give(20000); for i in Catalog.all(): Progress.buy(i.id)
 	same("all of it", Progress.completion(), 1.0); var defs := ClassDef.load_all(); var had := {}
 	for i in Catalog.all(): had[i.id] = i.price
-	for d in defs: d.primaries.reverse(); d.secondaries.reverse() # another order
+	for d in defs: d.primaries.reverse(); d.secondaries.reverse(); d.melees.reverse(); d.grenades.reverse() # another order
 	Catalog._make(defs); var now := {}
 	for i in Catalog.all(): now[i.id] = i.price
 	same("another order changes nothing", now, had); same("still all of it", Progress.completion(), 1.0); defs = ClassDef.load_all(); var laser: WeaponDef = defs[0].primaries[0].duplicate(); laser.model = "laser"; laser.display_name = "Laser"; defs[0].primaries.insert(0, laser); Catalog._make(defs)
-	var i := Catalog.item("weapon/laser"); check("a new gun is for sale right away", i != null and i.price == 1000 and i.title == "Laser" and i.kind == Catalog.Kind.WEAPON); check("not a present", not Progress.owns_gun("laser")); same("counts in the percent", [Progress.count_owned(), snappedf(Progress.completion(), 0.0001)], [15, snappedf(15 / 16.0, 0.0001)]); same("can be bought", Progress.buy("weapon/laser"), Progress.Buy.DONE); same("complete again", Progress.completion(), 1.0)
+	var i := Catalog.item("weapon/laser"); check("a new gun is for sale right away", i != null and i.price == 1000 and i.title == "Laser" and i.kind == Catalog.Kind.WEAPON); check("not a present", not Progress.owns_gun("laser")); same("counts in the percent", [Progress.count_owned(), snappedf(Progress.completion(), 0.0001)], [21, snappedf(21 / 22.0, 0.0001)]); same("can be bought", Progress.buy("weapon/laser"), Progress.Buy.DONE); same("complete again", Progress.completion(), 1.0)
 	Catalog._make(ClassDef.load_all()); var p := restart(); check("an older version keeps what it doesn't know", p.owns("weapon/laser") and p.completion() == 1.0); p.free()
 	var d: Dictionary = Progress.data.duplicate(true); d.format = 7; d["pets"] = {"dog": [1, 2]}; d.owned["skin/gold"] = {"how": "bought", "price": 5, "when": 1, "tint": 3}; ProgressFile.save(d); p = restart(); p.settle("f", Lab.facts(0, 0, 0, 300.0)); same("things from a newer version stay", [p.data.format, p.data.pets, p.data.owned["skin/gold"].tint], [7, {"dog": [1, 2]}, 3]); p.free()
 
@@ -191,3 +192,23 @@ func t_numbers() -> void:
 func t_gear() -> void:
 	var defs := ClassDef.load_all(); Settings.values.gear = {"main_jim": "rifle_heavy", "main_james": "dmr", "second": "bat", "grenade": "smoke"}; Settings.values.sights = {"rifle": {"sight": "ring", "color": 3, "shape": 1}, "sniper": {"mark_color": 2}}; var g := MyGear.all(defs)
 	same("locked guns become the usual ones", [defs[0].primaries[g.mains[0]].model, defs[3].primaries[g.mains[3]].model, defs[0].secondaries[g.seconds[0]].model, defs[4].secondaries[g.seconds[4]].model], ["rifle", "sniper", "pistol", "smg_old"]); same("a locked sight too", MySights.of("rifle"), 0); same("but color and shape stay", [MySights.color_pick("rifle"), MySights.shape("rifle"), MySights.color_pick("sniper", Sights.Kind.SCOPE)], [3, 1, 2]); same("only Jim may deploy", g.classes_open, 1)
+
+## 0.8.1 brought six new things. Who had everything as a present gets those too, and nobody else.
+func t_catch_up() -> void:
+	const NEW: Array[String] = ["weapon/sawedoff", "weapon/knuckles", "weapon/sledge", "grenade/claymore", "grenade/nade_conc", "grenade/nade_ping"]; const OLD: Array[String] = ["weapon/rifle_heavy", "weapon/double", "weapon/autoshot", "weapon/smg_light", "weapon/smg_heavy", "weapon/sniper_light", "weapon/dmr", "weapon/revolver", "weapon/bat", "sight/ring", "sight/notch", "sight/glow", "sight/zoom", "sight/sniper_dot", "sight/tall"]
+	var ids := Catalog.all().map(func(i: Catalog.Item) -> String: return i.id); ids.sort(); var both: Array = OLD + NEW; both.sort(); same("these are all there are", ids, both)
+	var had := ProgressFile.fresh(); had.characters = true; had.moved_in = {"from": "0.7.5", "when": 5}; had.earned = 700; for id in OLD: had.owned[id] = {"how": "gift", "price": 0, "when": 5}
+	Lab.put(had.duplicate(true)); var p := restart(); check("a present for who had everything", NEW.all(func(id: String) -> bool: return p.owns(id) and p.data.owned[id].how == "gift")); same("all there is, for nothing", [p.completion(), p.balance(), p.notices.size()], [1.0, 700, 1]); check("it says what", NEW.all(func(id: String) -> bool: return Catalog.item(id).title in p.notices[0]), p.notices); same("nothing of it counts as bought", p.count_bought(Catalog.Kind.WEAPON) + p.count_bought(Catalog.Kind.GRENADE), 0); p.free()
+	p = restart(); same("said once", p.notices.size(), 0); same("still everything", p.completion(), 1.0); check("reset", p.reset()); same("nothing after a reset", [p.completion(), p.data.owned.size()], [0.0, 0]); p.free(); p = restart(); same("nor at the next start", [p.completion(), p.notices.size(), p.data.characters], [0.0, 0, false]); check("undo", p.undo_reset()); same("everything again", p.completion(), 1.0); p.free()
+	# Somebody who started over in 0.8.0, and only then got the update: that's how Mason did it.
+	Lab.somebody_new(); Lab.put(had.duplicate(true)); var d: Dictionary = Progress.data.duplicate(true); d.owned = {}; d.characters = true; d.earned = 1300; d.spent = 1000; d.matches = 4; d.owned["weapon/smg_light"] = {"how": "bought", "price": 1000, "when": 9}; Lab.put(d); p = restart(); same("started over: nothing for free", [p.data.owned.keys(), p.balance(), p.notices.size()], [["weapon/smg_light"], 300, 0]); p.free()
+	var file_ := "user://testing/old copy.json"; Lab.put(had.duplicate(true)); Progress.data.owned.erase("weapon/sledge"); ProgressFile.save(Progress.data); check("a copy from 0.8.0", Progress.save_copy(file_)); Lab.somebody_new(); check("loaded", Progress.restore_copy(file_)); same("the copy gets what's new too", Progress.completion(), 1.0); DirAccess.remove_absolute(file_)
+	Lab.somebody_new(); Lab.average(9); var before: Array = Progress.data.owned.keys(); p = restart(); same("who bought things buys these too", [p.data.owned.keys(), p.notices.size()], [before, 0]); p.free()
+
+## The bat was a second weapon until 0.8.0. Whoever took it along still does, as a melee weapon.
+func t_bat() -> void:
+	var defs := ClassDef.load_all(); var what := func(g: Gear, i: int) -> Array: return [defs[i].secondaries[g.seconds[i]].model, defs[i].melees[g.melees[i]].model]
+	Lab.give(3000); Settings.values.gear = {"second_jim": "bat", "second": "revolver", "grenade_bob": "nade_conc"}; same("not theirs: fists", what.call(MyGear.all(defs), 0), ["pistol", "fists"]); Progress.buy("weapon/bat"); var g := MyGear.all(defs); same("Jim: the pistol, and the bat", what.call(g, 0), ["pistol", "bat"]); same("Bob never took it", what.call(g, 1), ["pistol", "fists"]); same("a locked grenade is the usual one", defs[1].grenades[g.nades[1]].model, "grenade")
+	MyGear.settle(defs); same("written down once", [Settings.values.gear.second_jim, Settings.values.gear.melee_jim, Settings.values.gear.grenade_bob], ["pistol", "bat", "grenade"]); same("and nothing changes by that", what.call(MyGear.all(defs), 0), ["pistol", "bat"])
+	Settings.values.gear = {"second": "bat"}; g = MyGear.all(defs); same("the pick for everybody from before 0.7.2", [what.call(g, 0), what.call(g, 3), what.call(g, 4)], [["pistol", "bat"], ["pistol", "bat"], ["smg_old", "fists"]]); MyGear.pick_second(defs[0], 0); g = MyGear.all(defs); same("picking a second weapon keeps the bat", what.call(g, 0), ["pistol", "bat"]); MyGear.pick_melee(defs[0], 0); same("until something else gets picked", what.call(MyGear.all(defs), 0), ["pistol", "fists"])
+	Progress.buy("grenade/nade_ping"); check("bought once for everybody", defs.all(func(d: ClassDef) -> bool: return Progress.owns_grenade(d.grenades[3].model))); MyGear.pick_nade(defs[2], 3); same("and Tucker takes it", MyGear.all(defs).nades[2], 3); same("the host knows what is unlocked", [MyGear.all(defs).melees_open[0], MyGear.all(defs).nades_open[0]], [0b0101, 0b1001])

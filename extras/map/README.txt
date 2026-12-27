@@ -17,3 +17,14 @@ Without new buildings:
    - A thing takes shots in the wrong place: import_shapes.gd, then import_links.gd.
 
 Then these have to say 0 failed: extras/tests/t_075.gd, t_080.gd, t_ways.gd, t_leftover.gd.
+
+Guns, sights and everything else that's held (things.py, arsenal.py, sights.py): after a change, run the script, then
+extras/tests/import_things.gd with the names of what changed.
+
+Hands and how they hold things:
+   1. extras/tests/dump_hands.gd     the hands out of the models, into /home/claude/art/out
+   2. hands_from_game.py             closes them into surfaces that can be measured
+   3. grip/sdf.c                     build it once, see the top of the file
+   4. grips.py [names]               where every wrist goes and how far every finger bends
+   5. knuckles.py                    the brass knuckles, made to measure from the fists. After grips.py.
+   viewhold.py shows a hold from all sides, without starting the game.

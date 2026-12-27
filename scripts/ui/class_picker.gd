@@ -23,6 +23,7 @@ var _models: Array[CharacterModel] = []
 var _cards: Array[Button] = []
 var _swatches: Array[Button] = []
 var _gun_names: Array[Label] = []
+var _gun_types: Array[Label] = []
 var _views: Array[SubViewport] = []
 var _pose := CharacterModel.Pose.new()
 var _center := CenterContainer.new()
@@ -171,9 +172,12 @@ func _card(i: int) -> Control:
 	v.add_child(_meter("Health", d.health / 220.0, str(d.health)))
 	v.add_child(_meter("Speed", (d.sprint_speed - 4.4) / 5.1, "%.1f" % d.sprint_speed))
 	v.add_child(Kit.spacer(2))
-	var gun := Kit.label(MyGear.outfit(_defs, i).primary.display_name, 20, Kit.DIM, Kit.semi)
+	var gun := Kit.label("", 20, Color(Kit.TEXT, 0.85), Kit.semi)
 	_gun_names.append(gun)
-	v.add_child(gun)
+	var kind := Kit.label("", 17, Kit.DIM)
+	_gun_types.append(kind)
+	v.add_child(Kit.line_of([gun, kind], 8))
+	_name_gun(i)
 	var info := Kit.button("Info", func() -> void: _open_info(i))
 	info.custom_minimum_size = Vector2(62, 28)
 	info.add_theme_font_size_override("font_size", 18)
@@ -193,6 +197,12 @@ func _card(i: int) -> Control:
 		_locks[i] = _cover()
 		b.add_child(_locks[i])
 	return b
+
+
+func _name_gun(i: int) -> void:
+	var g := MyGear.outfit(_defs, i).primary
+	_gun_names[i].text = g.display_name
+	_gun_types[i].text = g.type_name
 
 
 ## Lies over a class that isn't unlocked yet.
@@ -237,7 +247,7 @@ func _open_weapons() -> void:
 	var page := WeaponsPage.create(_defs, _team, _current)
 	page.saved.connect(func() -> void:
 		for i in _defs.size():
-			_gun_names[i].text = MyGear.outfit(_defs, i).primary.display_name
+			_name_gun(i)
 		_set_look(_look))
 	page.finished.connect(_close_top)
 	room.add_child(page)

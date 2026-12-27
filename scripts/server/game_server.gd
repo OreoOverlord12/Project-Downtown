@@ -90,6 +90,7 @@ class Player:
 	var burns: GrenadeDef ## what set them on fire
 	var marked_until := 0 ## a ping grenade found them
 	var dazed_until := 0
+	var dazed_for := 0 ## ticks: how long the whole thing takes
 
 	var cmds: Array[PlayerCmd] = []
 	var last_seq := 0
@@ -929,12 +930,12 @@ func _least_used_class(team: int) -> int:
 func _bot_gear(class_index: int) -> Gear:
 	var g := Gear.new()
 	var dice := _rng.randf()
-	var second := 0 if dice < 0.6 else (1 if dice < 0.88 else 2)
-	if defs[class_index].secondaries.size() > 3 and dice >= 0.94:
+	var second := 0 if dice < 0.6 else (1 if dice < 0.8 else 2)
+	if defs[class_index].secondaries.size() > 3 and dice >= 0.9:
 		second = 3
 	dice = _rng.randf()
 	var nade := 0 if dice < 0.52 else (3 if dice < 0.70 else (2 if dice < 0.85 else 1))
-	g.put(class_index, _rng.randi() % maxi(1, defs[class_index].primaries.size()), second, nade)
+	g.put(class_index, _rng.randi() % maxi(1, defs[class_index].primaries.size()), second, nade, _rng.randi() % maxi(1, defs[class_index].melees.size()))
 	return g
 
 
@@ -1047,13 +1048,15 @@ func _execute(p: Player, c: PlayerCmd, view: float) -> void:
 			_make_noise(p)
 		match d.weapon(s.slot).kind:
 			WeaponDef.Kind.SWING:
-				_swing(p, c, d, view)
+				_note_shot(p, c, 0.0)
 			WeaponDef.Kind.LAUNCH:
 				_note_shot(p, c, 0.0)
 				var way := Ballistics.directions(c.yaw(), c.pitch(), Ballistics.shot_seed(p.id, c.seq), ev.spread, 1)[0]
 				_throw(p, c, d.weapon(s.slot).shell, view, way)
 			_:
 				_fire_bullets(p, c, d, view, ev.spread)
+	if ev.struck:
+		_swing(p, c, d, view)
 	if ev.thrown:
 		p.protect_until = 0
 		_throw(p, c, d.ability_throws if s.throws_special else d.grenade, view, c.aim_dir())
@@ -1282,12 +1285,11 @@ func _hit_car(o: Player, by: Player, amount: float, seq: int) -> void:
 		_car_blast(o, def_of(o), tick, 0)
 
 
-## The bat hits everybody right in front, and everything made of glass.
+## The bat and everything else that swings hits everybody right in front, and everything made of glass.
 func _swing(p: Player, c: PlayerCmd, d: ClassDef, view: float) -> void:
 	var g := d.weapon(p.state.slot)
 	var eye := p.state.eye()
 	var aim := c.aim_dir()
-	_note_shot(p, c, 0.0)
 	var look := Basis(Vector3.UP, c.yaw()) * Basis(Vector3.RIGHT, c.pitch())
 	for o: Player in players.values():
 		if o.team == p.team or not o.alive or not rewind(o, view):
@@ -1299,13 +1301,15 @@ func _swing(p: Player, c: PlayerCmd, d: ClassDef, view: float) -> void:
 			var head := false
 			for up: float in [0.0, -0.16, 0.13, -0.34]:
 				for turn: float in [0.0, 0.07, -0.07, 0.2, -0.2, 0.35, -0.35, 0.5, -0.5]:
+					if absf(turn) > g.swing_width:
+						continue
 					var way := look * (Basis(Vector3.UP, turn) * Vector3(0.0, sin(up), -cos(up)))
 					var t := Ballistics.ray_player(eye, way, feet, def_of(o), down)
 					if t < g.max_range and not world.ray(eye, eye + way * maxf(t - 0.02, 0.01), view):
 						at = eye + way * t if at == Vector3.INF else at
 						head = head or (Ballistics.hit_head and absf(turn) < 0.1 and absf(up) < 0.1)
 			if at != Vector3.INF:
-				_damage(o, roundi(g.damage * (g.headshot_multiplier if head else 1.0)), p, Protocol.Kill.HEADSHOT if head else Protocol.Kill.BAT, at, c.seq, aim * 6.0)
+				_damage(o, roundi(g.damage * (g.headshot_multiplier if head else 1.0)), p, Protocol.Kill.HEADSHOT if head else Protocol.Kill.MELEE, at, c.seq, aim * (6.0 if g.damage >= 40.0 else 2.5))
 		if o.alive and _rewound_car != Vector3.INF and eye.distance_to(_rewound_car) < g.max_range + 0.4 and (_rewound_car - eye).normalized().dot(aim) > 0.6:
 			_hit_car(o, p, 1.0, c.seq)
 	for m in mines:
@@ -1313,18 +1317,20 @@ func _swing(p: Player, c: PlayerCmd, d: ClassDef, view: float) -> void:
 			m.trips_at = tick
 	var swung: Array[int] = []
 	for turn: float in [0.0, 0.25, -0.25, 9.0]:
+		if absf(turn) > g.swing_width and turn < 9.0:
+			continue
 		var way := look * (Basis(Vector3.UP, turn) * Vector3.FORWARD) if turn < 9.0 else (aim + Vector3(0.0, -0.7, 0.0)).normalized() # low things too
 		if world.ray_through(eye, eye + way * g.max_range, view, [], true):
 			var what := world.ray_prop if world.ray_prop != 0 else -world.ray_door
 			if world.ray_prop != 0 and what not in swung:
-				wreck.hit(world.get_prop(what), g.damage, Breakable.Cause.BAT, aim, p)
+				wreck.hit(world.get_prop(what), g.damage * g.against_things, Breakable.Cause.BAT, aim, p)
 			elif world.ray_door != 0 and what not in swung:
-				_wear_door(world.get_door(-what), g.damage, Breakable.Cause.BAT, p.state.pos)
+				_wear_door(world.get_door(-what), g.damage * g.against_things, Breakable.Cause.BAT, p.state.pos)
 			swung.append(what)
 			if world.ray_pane != 0:
-				_hit_glass(world.ray_pane, 1.0, world.ray_pos, aim, p)
+				_hit_glass(world.ray_pane, 1.0 / g.window_shots, world.ray_pos, aim, p)
 			elif world.ray_door != 0 and world.get_door(world.ray_door).glass:
-				_hit_glass(-world.ray_door, 1.0, world.ray_pos, aim, p)
+				_hit_glass(-world.ray_door, 1.0 / g.window_shots, world.ray_pos, aim, p)
 	wreck.tell(p)
 
 
@@ -1349,7 +1355,7 @@ func _note_shot(p: Player, c: PlayerCmd, spread: float, straight := Vector3.ZERO
 		spread = 0.0
 	var b := StreamPeerBuffer.new()
 	b.put_u8(p.id)
-	b.put_u8(Gear.pack_def(p.class_index, def_of(p), p.state.slot))
+	b.put_u16(Gear.pack_def(p.class_index, def_of(p), p.state.slot))
 	Wire.put_place(b, p.state.eye())
 	b.put_u16(yaw_q)
 	b.put_16(pitch_q)
@@ -1361,7 +1367,7 @@ func _note_shot(p: Player, c: PlayerCmd, spread: float, straight := Vector3.ZERO
 
 func _shots_expire() -> void:
 	# Never let one update grow past a safe packet size, with a crowd of decoys around either.
-	var most := clampi((1200 - players.size() * 24) / 18, 8, 24)
+	var most := clampi((1200 - players.size() * 25) / 19, 8, 24)
 	if _shots.size() > most:
 		_shots = _shots.slice(_shots.size() - most)
 		_shot_owners = _shot_owners.slice(_shot_owners.size() - most)
@@ -1640,6 +1646,7 @@ func _go_off(g: Grenade, p: Player) -> void:
 ## Blurry eyes and ringing ears.
 func _daze(o: Player, ticks: int) -> void:
 	o.dazed_until = maxi(o.dazed_until, tick + ticks)
+	o.dazed_for = ticks
 	if not o.is_bot:
 		var b := Wire.message(Protocol.S.DAZE)
 		b.put_u16(ticks)
@@ -1925,9 +1932,10 @@ func _make_decoy(p: Player, d: ClassDef, way: float) -> void:
 	q.next_class = p.class_index
 	q.weak_def = d.duplicate() as ClassDef
 	q.weak_def.health = roundi(d.ability_power)
-	q.weak_def._carry(d.main_pick, d.second_pick, d.nade_pick)
+	q.weak_def._carry(d.main_pick, d.second_pick, d.nade_pick, d.melee_pick)
 	q.weak_def.primary = _weak_gun(d.primary, d.ability_speed)
 	q.weak_def.secondary = _weak_gun(d.secondary, d.ability_speed)
+	q.weak_def.melee = _weak_gun(d.melee, d.ability_speed)
 	q.brain = BotBrain.new(self, q, 0)
 	q.state.reset(p.state.pos, d, p.team)
 	q.state.slides = false
@@ -2224,14 +2232,17 @@ func _kill(o: Player, by: Player, cause: Protocol.Kill, push: Vector3) -> void:
 		kill_log.pop_front()
 	var how := 0
 	var from := by.state.pos if by != null else o.state.pos
-	if by != null and cause in [Protocol.Kill.GUN, Protocol.Kill.PISTOL, Protocol.Kill.HEADSHOT, Protocol.Kill.HELLFIRE, Protocol.Kill.LAUNCHER, Protocol.Kill.BAT]:
-		var second := by.state.slot == 1 or cause == Protocol.Kill.BAT
-		if cause == Protocol.Kill.LAUNCHER: # they may hold the other gun by the time it lands
-			second = def_of(by).primary.kind != WeaponDef.Kind.LAUNCH
+	var with := GameConst.Slot.MAIN as int
+	if by != null and cause in [Protocol.Kill.GUN, Protocol.Kill.PISTOL, Protocol.Kill.HEADSHOT, Protocol.Kill.HELLFIRE, Protocol.Kill.LAUNCHER, Protocol.Kill.MELEE]:
+		var bd := def_of(by)
+		with = by.state.slot
+		if cause == Protocol.Kill.LAUNCHER: # they may hold something else by the time it lands
+			with = GameConst.Slot.MAIN if bd.primary.kind == WeaponDef.Kind.LAUNCH else GameConst.Slot.SECOND
 		if cause == Protocol.Kill.HEADSHOT: how |= Protocol.HOW_HEAD
-		if second: how |= Protocol.HOW_PISTOL
-		if Loadout.bullets_explode(by.state, def_of(by)): how |= Protocol.HOW_HELLFIRE
-		how |= (def_of(by).second_pick if second else def_of(by).main_pick) << Protocol.HOW_GUN_SHIFT
+		if with == GameConst.Slot.SECOND: how |= Protocol.HOW_PISTOL
+		if with == GameConst.Slot.MELEE: how |= Protocol.HOW_MELEE
+		if Loadout.bullets_explode(by.state, bd): how |= Protocol.HOW_HELLFIRE
+		how |= ([bd.main_pick, bd.second_pick, bd.melee_pick][with] as int) << Protocol.HOW_GUN_SHIFT
 	if by != null and by.decoy_of != 0:
 		by = players.get(by.decoy_of) # a decoy's kills count for its owner
 		how |= Protocol.HOW_DECOY
@@ -2257,7 +2268,7 @@ func _kill(o: Player, by: Player, cause: Protocol.Kill, push: Vector3) -> void:
 	b.put_u8(o.id)
 	b.put_u8(by.id if by != null else 0)
 	b.put_u8(cause)
-	b.put_u8(Gear.pack_def(by.class_index, def_of(by), 1 if how & Protocol.HOW_PISTOL else 0) if by != null else 0)
+	b.put_u16(Gear.pack_def(by.class_index, def_of(by), with) if by != null else 0)
 	Wire.put_vec3(b, o.state.pos)
 	Wire.put_vel(b, o.state.vel + push)
 	b.put_u8(how)
@@ -2621,7 +2632,7 @@ func _send_snapshots() -> void:
 			b.put_u16(flags & 0xFFFF)
 			b.put_u8(flags >> Protocol.F_MORE_SHIFT)
 			b.put_u8(p.spawn_count)
-			b.put_u8(Gear.pack_def(p.class_index, d))
+			b.put_u16(Gear.pack_def(p.class_index, d))
 			Wire.put_place(b, s.pos)
 			Wire.put_vel(b, s.vel)
 			b.put_u16(p.yaw_q if not s.charging else s.charge_yaw)
@@ -2643,8 +2654,8 @@ func _send_snapshots() -> void:
 		b.put_u8(mini(p.cmds.size(), 255))
 		b.put_u8((1 if p.alive else 0) | (2 if tick < p.protect_until else 0) | (4 if tick < p.burn_until else 0) | (8 if tick < p.marked_until else 0))
 		b.put_u8(p.spawn_count)
-		b.put_u8(Gear.pack_def(p.class_index, def_of(p)))
-		b.put_u8(p.next_class | (def_of(p).nade_pick << 4))
+		b.put_u16(Gear.pack_def(p.class_index, def_of(p)))
+		b.put_u8(p.next_class)
 		b.put_u16(maxi(p.health, 0))
 		b.put_u16(Wire.turn_q(p.spawn_yaw))
 		b.put_u32(p.respawn_tick)
