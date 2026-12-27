@@ -2,7 +2,7 @@ class_name LogBook
 extends RefCounted
 ## All matches this copy of the game was in, one small file each, on this PC only.
 
-const FOLDER := "user://logbook"
+static var FOLDER := "user://testing/logbook" if About.testing() else "user://logbook"
 const SHORTEST := 20.0 ## matches we only looked into for a moment don't count
 
 
@@ -58,17 +58,18 @@ static func read(path: String) -> LogPage:
 	return LogPage.from(json.data)
 
 
-## Puts everything into one file where it's easy to find. Returns where, or "" if it didn't work.
-static func export() -> String:
-	var folder := ""
+## Where files for the player go: the desktop, if there is one.
+static func handy_folder() -> String:
 	for there: String in [OS.get_system_dir(OS.SYSTEM_DIR_DESKTOP), OS.get_environment("HOME") + "/Desktop",
 			OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS), OS.get_system_dir(OS.SYSTEM_DIR_DOWNLOADS)]:
 		if there != "" and DirAccess.dir_exists_absolute(there):
-			folder = there
-			break
-	if folder == "":
-		folder = ProjectSettings.globalize_path("user://")
-	var path := folder.path_join(About.short() + "-logbook.json")
+			return there
+	return ProjectSettings.globalize_path("user://")
+
+
+## Puts everything into one file where it's easy to find. Returns where, or "" if it didn't work.
+static func export() -> String:
+	var path := handy_folder().path_join(About.short() + "-logbook.json")
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f == null:
 		return ""

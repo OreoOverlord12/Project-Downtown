@@ -25,6 +25,12 @@ Nothing has to be installed. You only download it once: after that the game **up
 
 Everybody also takes a pistol, a revolver or a baseball bat, and one kind of grenade: normal, claymore, concussion or ping. The **Weapons** page has all of them, and iron sights, red dots and scopes to go with them.
 
+## Unlocking things
+
+You start with Jim. Your first finished match unlocks the other four, and it can be one against bots. Every match pays **Tokenz (TZ)**: 150 for finishing it, and more for damage, kills, assists and a victory. On the **Weapons** page they buy new guns for 1,000 TZ and sights for 200 to 400 TZ. The first gun of every character, the pistol, all grenades and specials are free. Nothing costs real money, and getting killed never costs any Tokenz.
+
+If you played a version before 0.8.0 on your PC, everything is unlocked already.
+
 ## Playing with friends
 
 One of you clicks **Host a game**, presses Esc in the match, and reads out the game code. The others click **Join a friend** and type it in. **Quick Match** finds an open game, or starts one with bots. If the host leaves, somebody else takes over and the match goes on. All the controls are in `HOW TO PLAY.txt`, which comes with the game.

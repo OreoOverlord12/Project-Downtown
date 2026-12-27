@@ -72,7 +72,8 @@ var _streak_mesh: MultiMesh
 var _marks: MultiMesh
 var _mark_next := 0
 var _mark_count := 0
-var _mark_pane := PackedInt32Array() ## which window a mark is on, 0 = none
+var _mark_pane := PackedInt32Array() ## which window or breakable thing a mark is on, 0 = none
+var _floor_key := 0 ## the same for the floor that was found last
 var _flashes: Array[Flash] = []
 var _flash_next := 0
 var _muzzles: Array[Muzzle] = []
@@ -279,12 +280,13 @@ func explosion(pos: Vector3, radius: float) -> void:
 		_bit(pos + v * 0.2 + Vector3(0, 0.1, 0), v * randf_range(4.0, 10.0), Vector3(1, randf_range(0.4, 1), randf_range(0.3, 0.8)) * randf_range(0.04, 0.10), [Color(0.2, 0.2, 0.22), Color(0.45, 0.4, 0.35), Color(0.62, 0.58, 0.52)][randi() % 3], randf_range(0.7, 1.4))
 	var y := _floor_y(pos + Vector3(0, 0.3, 0), 1.2)
 	if y > -90.0:
-		_mark(Transform3D(Basis(Vector3.RIGHT, -PI * 0.5) * Basis(Vector3.BACK, randf() * TAU), Vector3(pos.x, y + 0.022, pos.z)), radius * 0.85, 5, 1.0)
+		_mark(Transform3D(Basis(Vector3.RIGHT, -PI * 0.5) * Basis(Vector3.BACK, randf() * TAU), Vector3(pos.x, y + 0.022, pos.z)), radius * 0.85, 5, 1.0, _floor_key)
 
 
 ## A black spot on the floor.
 func scorch(pos: Vector3, size: float) -> void:
-	_mark(Transform3D(Basis(Vector3.RIGHT, -PI * 0.5) * Basis(Vector3.BACK, randf() * TAU), pos + Vector3(0, 0.021, 0)), size, 5, 0.9)
+	_floor_y(pos + Vector3(0, 0.1, 0), 0.4)
+	_mark(Transform3D(Basis(Vector3.RIGHT, -PI * 0.5) * Basis(Vector3.BACK, randf() * TAU), pos + Vector3(0, 0.021, 0)), size, 5, 0.9, _floor_key)
 
 
 ## Smoke and sparks above a burning floor.
@@ -500,19 +502,35 @@ func flash(pos: Vector3, color: Color, energy: float, reach: float, time: float)
 
 # --- Inner workings ------------------------------------------------------------------------
 
+## Something broke: casings and splinters on top of it fall down, and so does whoever lay there.
+func let_go(p: SimWorld.Prop) -> void:
+	for list: Array[Bit] in [_bits, _shells]:
+		for b in list:
+			if b.floor_y > -90.0:
+				b.floor_y = world.sunk(p, Vector3(b.pos.x, b.floor_y, b.pos.z)).y
+	for body in _bodies:
+		if is_instance_valid(body) and p.distance_to(body.middle()) < 1.2:
+			body.wake()
+
+
 ## Height of the floor below a point. Leaves the results of the last bullet ray alone.
 func _floor_y(pos: Vector3, reach: float) -> float:
+	_floor_key = 0
 	if world == null:
 		return -99.0
 	var old_pos := world.ray_pos
 	var old_normal := world.ray_normal
 	var old_door := world.ray_door
 	var old_pane := world.ray_pane
+	var old_prop := world.ray_prop
 	var y := world.ray_pos.y if world.ray_floor(pos, pos - Vector3(0, reach, 0)) else -99.0
+	if world.ray_prop != 0:
+		_floor_key = PropViews.mark_key(world.ray_prop)
 	world.ray_pos = old_pos
 	world.ray_normal = old_normal
 	world.ray_door = old_door
 	world.ray_pane = old_pane
+	world.ray_prop = old_prop
 	return y
 
 

@@ -68,7 +68,7 @@ func build() -> void:
 		var xf := global_transform.affine_inverse() * b.global_transform
 		var clip := b.style == MapBlock.Style.INVISIBLE
 		var body := StaticBody3D.new()
-		body.collision_layer = GameConst.LAYER_CLIP if clip else GameConst.LAYER_WORLD
+		body.collision_layer = GameConst.LAYER_CLIP if clip else GameConst.LAYER_WORLD | GameConst.LAYER_FIXED
 		body.collision_mask = 0
 		body.transform = xf
 		var shape := CollisionShape3D.new()
@@ -110,7 +110,7 @@ func _build_solids(parent: Node3D) -> void:
 		var body: StaticBody3D = bodies.get(key)
 		if body == null:
 			body = StaticBody3D.new()
-			body.collision_layer = layer
+			body.collision_layer = layer | (GameConst.LAYER_FIXED if layer == GameConst.LAYER_WORLD else 0)
 			body.collision_mask = 0
 			bodies[key] = body
 			parent.add_child(body)
@@ -199,8 +199,9 @@ func add_props(world: SimWorld) -> void:
 	for i in props.count():
 		world.add_prop(i + 1, props, i)
 	for p in world.props:
-		if p.stands_on > 0:
-			world.get_prop(p.stands_on).carries.append(p.id)
+		for below: int in [p.stands_on, p.also_on]:
+			if below > 0:
+				world.get_prop(below).carries.append(p.id)
 
 
 func _markers(group: String) -> Array[Transform3D]:

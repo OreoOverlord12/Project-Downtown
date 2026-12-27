@@ -8,6 +8,10 @@ const CLASSES := 5
 var mains := PackedByteArray([0, 0, 0, 0, 0])
 var seconds := PackedByteArray([0, 0, 0, 0, 0])
 var nades := PackedByteArray([0, 0, 0, 0, 0])
+# What they have unlocked, one bit for every place in those lists. Bots have everything.
+var classes_open := 255
+var mains_open := PackedByteArray([15, 15, 15, 15, 15])
+var seconds_open := PackedByteArray([15, 15, 15, 15, 15])
 
 
 ## Every pick is 0 to 3.
@@ -21,7 +25,26 @@ func put(class_index: int, main: int, second: int, nade: int) -> void:
 func outfit(d: ClassDef, class_index: int) -> ClassDef:
 	if class_index < 0 or class_index >= CLASSES:
 		return d.outfit(0, 0, 0)
-	return d.outfit(mains[class_index], seconds[class_index], nades[class_index])
+	return d.outfit(_unlocked(mains[class_index], mains_open[class_index]), _unlocked(seconds[class_index], seconds_open[class_index]), nades[class_index])
+
+
+## This one, or the first one they have.
+static func _unlocked(pick: int, open: int) -> int:
+	if open & (1 << pick):
+		return pick
+	for i in 4:
+		if open & (1 << i):
+			return i
+	return 0
+
+
+func class_or_first(i: int) -> int:
+	if classes_open & (1 << i):
+		return i
+	for k in CLASSES:
+		if classes_open & (1 << k):
+			return k
+	return 0
 
 
 func same(o: Gear) -> bool:
@@ -29,16 +52,22 @@ func same(o: Gear) -> bool:
 
 
 func write(b: StreamPeerBuffer) -> void:
+	b.put_u8(classes_open)
 	for i in CLASSES:
 		b.put_u8(mains[i] | (seconds[i] << 2) | (nades[i] << 4))
+		b.put_u8(mains_open[i] | (seconds_open[i] << 4))
 
 
 static func read(b: StreamPeerBuffer) -> Gear:
 	var g := Gear.new()
-	if b.get_available_bytes() >= CLASSES:
+	if b.get_available_bytes() >= CLASSES * 2 + 1:
+		g.classes_open = b.get_u8()
 		for i in CLASSES:
 			var v := b.get_u8()
 			g.put(i, v & 3, (v >> 2) & 3, (v >> 4) & 3)
+			v = b.get_u8()
+			g.mains_open[i] = v & 15
+			g.seconds_open[i] = v >> 4
 	return g
 
 

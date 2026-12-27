@@ -7,7 +7,7 @@ signal finished
 
 var in_match := false
 
-const TABS: Array[String] = ["Picture", "Mouse and keys", "Controller", "Sound and more"]
+const TABS: Array[String] = ["Picture", "Mouse and keys", "Controller", "Sound and more", "Progress"]
 
 static var _tab := 0 ## opens where you left it
 
@@ -64,6 +64,7 @@ func _show_tab(i: int) -> void:
 
 
 func _fill() -> void:
+	var focus := Kit.focus_place(_holder)
 	_drawn = null
 	for c in _holder.get_children():
 		c.queue_free()
@@ -74,7 +75,9 @@ func _fill() -> void:
 		1: _keyboard(page)
 		2: _controller(page)
 		3: _sound(page)
+		4: _progress(page)
 	_holder.add_child(Kit.scroller(page))
+	Kit.focus_again(_holder, focus)
 
 
 func _say(text: String) -> void:
@@ -216,6 +219,81 @@ func _sound(page: Control) -> void:
 	var test := MicTest.new()
 	page.add_child(Kit.setting_row("Microphone", _microphone_list(test)))
 	page.add_child(test)
+
+
+# --- Progress ----------------------------------------------------------------------------------------
+
+
+## What these buttons do happens right away. Save and Cancel at the top have nothing to do with it.
+func _progress(page: Control) -> void:
+	page.add_child(Kit.setting_row("Unlocked", Kit.label(Progress.describe(Progress.data), 21, Kit.TEXT, Kit.semi)))
+	if in_match:
+		page.add_child(Kit.note("Backups and resets are only possible from the start page.", Kit.DIM, 19))
+		return
+	_section(page, "Backup")
+	page.add_child(Kit.setting_row("Save progress to a file", Kit.button("Save to file", _save_progress), "Everything unlocked and earned."))
+	page.add_child(Kit.setting_row("Load progress from a file", Kit.button("Load file", _pick_progress_file), "Replaces the progress on this PC."))
+	# THE RESET IS ONLY IN 0.8.0. It has to go in the version after that, see READ ME FIRST.txt.
+	_section(page, "Start over")
+	page.add_child(Kit.setting_row("Reset progress", Kit.button("Reset progress", _ask_to_reset), "Only Jim, the usual guns and 0 %s. Stats and settings stay." % Tokenz.SHORT))
+	if Progress.can_undo_reset():
+		var before := Progress.before_reset()
+		page.add_child(Kit.setting_row("Undo reset", Kit.button("Undo reset", _ask_to_undo), "Brings back: %s." % Progress.describe(before) if not before.is_empty() else ""))
+
+
+func _save_progress() -> void:
+	var path := LogBook.handy_folder().path_join(Progress.copy_name())
+	_say("Saved as %s in this folder: %s" % [path.get_file(), path.get_base_dir()] if Progress.save_copy(path) else "Saving failed. Check the free disk space.")
+
+
+func _pick_progress_file() -> void:
+	var pick := FileDialog.new()
+	pick.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+	pick.access = FileDialog.ACCESS_FILESYSTEM
+	pick.use_native_dialog = true
+	pick.title = "Load progress"
+	pick.filters = PackedStringArray(["*.json ; Progress"])
+	pick.current_dir = LogBook.handy_folder()
+	add_child(pick)
+	pick.file_selected.connect(func(path: String) -> void:
+		pick.queue_free()
+		_ask_to_load(path))
+	pick.canceled.connect(pick.queue_free)
+	pick.popup_centered_ratio(0.7)
+
+
+func _ask_to_load(path: String) -> void:
+	var there := ProgressFile.read_copy(path)
+	if there.is_empty():
+		_say("That file has no progress in it.")
+		return
+	_ask("Load this progress?", "%s.\nIt replaces what is on this PC: %s." % [Progress.describe(there), Progress.describe(Progress.data)], "Load", func() -> void:
+		var good := Progress.restore_copy(path)
+		_fill()
+		_say("Progress loaded." if good else "Loading failed. Nothing was changed."))
+
+
+func _ask_to_reset() -> void:
+	_ask("Reset progress?", "You start over with Jim, the usual guns and 0 %s.\n\"Undo reset\" brings back what you have now: %s." % [Tokenz.SHORT, Progress.describe(Progress.data)], "Reset", func() -> void:
+		var good := Progress.reset()
+		_fill()
+		_say("Progress reset." if good else "The reset failed. Nothing was changed."))
+
+
+func _ask_to_undo() -> void:
+	_ask("Undo the reset?", "Brings back: %s.\nWhat you have now goes away: %s." % [Progress.describe(Progress.before_reset()), Progress.describe(Progress.data)], "Undo reset", func() -> void:
+		var good := Progress.undo_reset()
+		_fill()
+		_say("Your progress is back." if good else "That failed. Nothing was changed."))
+
+
+## The careful answer has the focus.
+func _ask(title: String, text: String, answer: String, action: Callable) -> void:
+	var d := Dialog.open(self, title, 520)
+	d.box.add_child(Kit.note(text, Kit.TEXT, 21))
+	d.answers([["Cancel", d.close, false], [answer, func() -> void:
+		d.close()
+		action.call(), true]])
 
 
 # --- Changing keys and buttons ------------------------------------------------------------------

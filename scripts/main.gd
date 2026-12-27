@@ -448,7 +448,7 @@ func _try_next_game() -> void:
 	elif _quick_strict:
 		client.caller.past = Caller.Past.OPEN
 	client.hurry = _mode == Mode.CODE_JOIN and not _again
-	client.join_found(ways, _quick_port, _quick_six, Settings.text("player_name"), int(Settings.num("class_index")))
+	client.join_found(ways, _quick_port, _quick_six, Settings.text("player_name"), _my_class())
 	_keep_stage()
 
 
@@ -476,8 +476,13 @@ func _join(address: String) -> void:
 
 func _connect_to(address: String, port: int, token: String) -> void:
 	_new_client(token)
-	client.join(address, port, Settings.text("player_name"), int(Settings.num("class_index")), token)
+	client.join(address, port, Settings.text("player_name"), _my_class(), token)
 	_keep_stage()
+
+
+## The class they played last, if they still have it.
+func _my_class() -> int:
+	return Progress.class_or_first(ClassDef.load_all(), int(Settings.num("class_index")))
 
 
 func _new_client(token: String) -> void:
@@ -912,7 +917,9 @@ func _change_over() -> void:
 		var was_host := old.is_host
 		m.log = old.log
 		old.log = null
-		m.wanted_class = old.next_class if old.deployed else int(Settings.num("class_index"))
+		m.tally = old.tally
+		old.tally = null
+		m.wanted_class = old.next_class if old.deployed else _my_class()
 		client = null
 		if was_host:
 			old.close_server()
@@ -939,6 +946,8 @@ func _change_over() -> void:
 	_new_client(_token)
 	client.log = m.log
 	m.log = null
+	client.tally = m.tally
+	m.tally = null
 	client.baton = m.baton # until the new host sends us a fresh one
 	client.adopt(m.caller, Settings.text("player_name"), m.wanted_class, _token, m.baton)
 
@@ -973,11 +982,14 @@ func _not_there() -> void:
 	if client != null:
 		var log := client.log
 		client.log = null
+		var tally := client.tally
+		client.tally = null
 		client.leave()
 		client.queue_free()
 		client = null
 		if _move != null:
 			_move.log = log
+			_move.tally = tally
 	if _move != null:
 		_move.again()
 
@@ -993,6 +1005,7 @@ func _on_move_failed(why: HostMove.Why) -> void:
 		if _move.log.seconds() >= LogBook.SHORTEST:
 			LogBook.save(_move.log)
 		_move.log = null
+	_pay_for_move()
 	_end_match.call_deferred("" if quick else ("Connection to the match lost." if why == HostMove.Why.RETURN else "The host left and no other player could be reached."))
 	if quick and not _quitting:
 		_quick_search.call_deferred("The host is gone. Searching for another match...")
@@ -1006,7 +1019,16 @@ func _on_never_mind() -> void:
 		hud.say("You're back", "", 2.0)
 
 
+## Nobody could go on with the match, or we left while it was moving. What we did in it still counts.
+func _pay_for_move() -> void:
+	if _move != null and _move.tally != null:
+		if _move.tally.report == null and _move.tally.total().played > 0.0:
+			_move.tally.settle(MatchTally.End.CUT_OFF)
+		_move.tally = null
+
+
 func _end_move() -> void:
+	_pay_for_move()
 	if _move != null:
 		_move.close()
 		_move.queue_free()

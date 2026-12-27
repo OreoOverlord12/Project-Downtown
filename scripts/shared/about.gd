@@ -23,3 +23,9 @@ static func version() -> String:
 ## For file names: "Project Downtown" -> "ProjectDowntown".
 static func short() -> String:
 	return title().replace(" ", "")
+
+
+## Is this one of the project's tests and not a real game? Those start with --script, which finished
+## copies of the game don't have. They get save files of their own, so that nobody loses anything.
+static func testing() -> bool:
+	return "--script" in OS.get_cmdline_args() or "-s" in OS.get_cmdline_args()

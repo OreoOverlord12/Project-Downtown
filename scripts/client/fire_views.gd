@@ -81,6 +81,20 @@ func _build(v: View) -> void:
 	v.node.add_child(v.sound)
 
 
+## Something broke: what burned on top of it goes on burning on the floor.
+func let_go(p: SimWorld.Prop, world: SimWorld) -> void:
+	for v in _views:
+		var each := v.node.multimesh.instance_count / v.spots.size()
+		for i in v.spots.size():
+			var at := world.sunk(p, v.spots[i])
+			if at.is_equal_approx(v.spots[i]):
+				continue
+			for k in range(i * each, i * each + each):
+				var t := v.node.multimesh.get_instance_transform(k)
+				v.node.multimesh.set_instance_transform(k, t.translated(at - v.spots[i]))
+			v.spots[i] = at
+
+
 func forget() -> void:
 	for v in _views:
 		v.node.queue_free()

@@ -2,6 +2,8 @@ class_name MySights
 extends RefCounted
 ## What this player has put on their guns. Saved by name, so that new sights can be added
 ## anywhere in the lists later. A red dot and a scope each have their own shape and color.
+##
+## A sight only counts while it's unlocked, see Progress. Otherwise it's the one the gun comes with.
 
 
 static func _saved(gun: String) -> Dictionary:
@@ -13,7 +15,7 @@ static func of(gun: String) -> int:
 	var id := str(_saved(gun).get("sight", ""))
 	for i in Sights.list(gun).size():
 		if Sights.list(gun)[i][0] == id:
-			return i
+			return i if Progress.owns_sight(gun, i) else 0
 	return 0
 
 
@@ -48,6 +50,13 @@ static func all() -> PackedByteArray:
 	for gun in Sights.GUNS:
 		picked.append(of(gun))
 	return picked
+
+
+## See MyGear.settle().
+static func settle() -> void:
+	for gun in Sights.GUNS:
+		if str(_saved(gun).get("sight", "")) not in ["", Sights.entry(gun, of(gun))[0]]:
+			pick(gun, of(gun))
 
 
 static func pick(gun: String, sight: int) -> void:

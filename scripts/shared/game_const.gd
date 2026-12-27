@@ -4,7 +4,7 @@ extends RefCounted
 ## Anything in here must be the same on both sides, so change it and re-export for everyone.
 
 ## Bump this whenever the network messages change, so old and new versions refuse to mix.
-const PROTOCOL_VERSION := 17
+const PROTOCOL_VERSION := 18
 const LOOKS := 12 ## six skin colors, younger and older
 
 const TICK_RATE := 60
@@ -82,6 +82,15 @@ const LAYER_BUSH := 128
 const LAYER_LIGHT := 256
 ## Things that broke a moment ago. For somebody with a slow connection they're still standing.
 const LAYER_GONE := 512
+## Walls, floors, houses: whatever never breaks is in here as well, on top of LAYER_WORLD.
+const LAYER_FIXED := 1024
+## Parts of breakable things that only bullets and bats can hit: the head of a streetlight, the face of a
+## sign, the back of a chair. Nobody bumps into them, and they don't hide anybody.
+const LAYER_PART := 2048
+## Like LAYER_CLIP, but it belongs to something that Bob runs right through, like the room below a table.
+const LAYER_CLIP_LIGHT := 4096
+## Chain-link: sight goes through and most of a bullet too, but nothing that is thrown.
+const LAYER_MESH := 8192
 const LAYER_SOLID := LAYER_WORLD | LAYER_LIGHT
 
 # --- Match ---

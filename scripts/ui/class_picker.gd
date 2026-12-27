@@ -2,6 +2,8 @@ class_name ClassPicker
 extends Control
 ## The "choose your class" screen. Works with the mouse, the number keys, or a controller.
 ## Picking a class only selects it; the Deploy button puts you in the match.
+##
+## Before the first finished match there's only Jim. The others are there to look at, see Progress.
 
 signal deployed(index: int)
 signal cancelled
@@ -25,6 +27,8 @@ var _views: Array[SubViewport] = []
 var _pose := CharacterModel.Pose.new()
 var _center := CenterContainer.new()
 var _on_top: Control ## the weapons page or a class's numbers
+var _locks: Dictionary[int, Control] = {} ## what covers the classes that aren't unlocked yet
+var _locked_note: Control
 
 
 static func create(defs: Array[ClassDef], team: int, current: int, look: int, first := false) -> ClassPicker:
@@ -57,6 +61,13 @@ func _ready() -> void:
 	col.add_child(row)
 	for i in _defs.size():
 		row.add_child(_card(i))
+	if not _locks.is_empty():
+		title.text = "Your first match"
+		_locked_note = Kit.line_of([Kit.lock(22, Kit.ACCENT), Kit.label("Complete your first match to unlock all characters.", 23, Kit.ACCENT, Kit.semi)], 10)
+		(_locked_note as HBoxContainer).alignment = BoxContainer.ALIGNMENT_CENTER
+		col.add_child(_locked_note)
+		col.move_child(_locked_note, 1)
+		Progress.characters_unlocked.connect(_unlock_all.bind(title))
 	col.add_child(_look_row())
 	_deploy = Kit.button("Deploy", _go, true)
 	_deploy.custom_minimum_size = Vector2(320, 62)
@@ -77,13 +88,29 @@ func _ready() -> void:
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(_hint)
 	Kit.keep_inside(center, col)
-	_current = clampi(_current, 0, _cards.size() - 1)
+	_current = Progress.class_or_first(_defs, clampi(_current, 0, _cards.size() - 1))
 	_select(_current)
 	_cards[_current].grab_focus.call_deferred(not InputSetup.using_pad)
 
 
+## The match that unlocks them can end while this is open.
+func _unlock_all(title: Label) -> void:
+	title.text = "Choose your class"
+	_locked_note.visible = false
+	for i in _locks:
+		_locks[i].queue_free()
+		_cards[i].get_child(0).modulate = Color.WHITE
+	_locks.clear()
+
+
 ## Marks a class as the chosen one. Nothing happens in the match yet.
 func _select(i: int) -> void:
+	if _locks.has(i):
+		Sfx.play("denied", -10.0)
+		var blink := _locked_note.create_tween()
+		blink.tween_property(_locked_note, "modulate", Color(1.6, 1.6, 1.6), 0.08)
+		blink.tween_property(_locked_note, "modulate", Color.WHITE, 0.35)
+		return
 	_current = i
 	for k in _cards.size():
 		var here := k == i
@@ -122,7 +149,8 @@ func _card(i: int) -> Control:
 	b.custom_minimum_size = Vector2(234, 420)
 	b.add_theme_stylebox_override("focus", Kit.outline(Color(Kit.TEXT, 0.75), 10) if InputSetup.using_pad else StyleBoxEmpty.new())
 	b.pressed.connect(func() -> void:
-		Sfx.play("ui_click")
+		if not _locks.has(i):
+			Sfx.play("ui_click")
 		_select(i))
 	b.mouse_entered.connect(func() -> void: Sfx.play("ui_hover"))
 	_cards.append(b)
@@ -159,7 +187,30 @@ func _card(i: int) -> Control:
 	for c in v.find_children("*", "Control", true, false):
 		(c as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
 	info.mouse_filter = Control.MOUSE_FILTER_STOP
+	if not Progress.has_character(d):
+		m.modulate = Color(0.62, 0.66, 0.74, 0.42)
+		info.modulate.a = 2.0 # still there to be read
+		_locks[i] = _cover()
+		b.add_child(_locks[i])
 	return b
+
+
+## Lies over a class that isn't unlocked yet.
+func _cover() -> Control:
+	var sign := Kit.column(4)
+	sign.alignment = BoxContainer.ALIGNMENT_CENTER
+	var lock := Kit.lock(58, Kit.TEXT)
+	lock.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	sign.add_child(lock)
+	var word := Kit.label("Locked", 22, Kit.TEXT, Kit.semi)
+	word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sign.add_child(word)
+	sign.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	sign.offset_top = 58
+	sign.offset_bottom = -190
+	sign.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	word.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return sign
 
 
 # --- Pages on top of this one ------------------------------------------------------------------
@@ -370,7 +421,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		var n: int = (event as InputEventKey).physical_keycode - KEY_1
 		if n >= 0 and n < _defs.size():
 			get_viewport().set_input_as_handled()
-			Sfx.play("ui_click")
+			if not _locks.has(n):
+				Sfx.play("ui_click")
 			_select(n)
 			return
 	if event.is_action_pressed("ui_cancel") or event.is_action_pressed("pick_class") or event.is_action_pressed("menu"):

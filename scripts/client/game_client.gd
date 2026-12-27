@@ -24,6 +24,7 @@ signal denied
 signal kill_confirmed(victim: String)
 signal moving(step: Protocol.Move, heir: int, gen: int) ## the match goes to another host
 signal host_lost(only_us: bool) ## no goodbye, just silence
+signal paid(report: Progress.Report) ## Tokenz for a match, see MatchTally
 
 enum Status { IDLE, CONNECTING, GREETING, PLAYING, CLOSED }
 
@@ -41,7 +42,9 @@ class Entry:
 	var alive := false
 	var kills := 0
 	var deaths := 0
+	var assists := 0
 	var damage := 0
+	var played := 0 ## seconds; only for real people
 	var ping := 0
 	var stat_code := "" ## see PlayerCode; only for the logbook
 
@@ -125,6 +128,7 @@ var _map_check := 0
 var _numbers := ""
 var _own_numbers := false ## the host changed something about the classes or guns
 var _log_due := 0 ## when to save a match that just ended
+var tally: MatchTally ## what we did in this match, for the pay
 
 var host_state := 0
 var host_varies := false
@@ -360,6 +364,12 @@ func adopt(line: Caller, player_name: String, wanted_class: int, token := "", p_
 	_greet()
 
 
+## What broke on our screen after the host wrote its last note for whoever goes on.
+func add_what_we_saw(t: Baton) -> void:
+	if props != null and t.match_no == match_no & 0xFFFF and phase == Protocol.Phase.PLAYING:
+		Wear.add_seen(t, world, props.stage_of)
+
+
 ## The map and everything in it.
 func _build_view() -> void:
 	map = (load(map_path) as PackedScene).instantiate() as GameMap
@@ -392,6 +402,7 @@ func _build_view() -> void:
 	fires = FireViews.new()
 	add_child(fires)
 	fires.setup(effects)
+	props.broke.connect(_let_go)
 	_make_packs()
 	if DisplayServer.get_name() != "headless":
 		_shade = GroundShade.new()
@@ -462,6 +473,7 @@ func _close(reason: String) -> void:
 		return
 	status = Status.CLOSED
 	_close_log()
+	_close_tally(MatchTally.End.CUT_OFF)
 	_disconnect()
 	closed.emit(reason)
 
@@ -469,6 +481,7 @@ func _close(reason: String) -> void:
 func leave() -> void:
 	status = Status.CLOSED
 	_close_log()
+	_close_tally(MatchTally.End.LEFT)
 	_disconnect()
 
 
@@ -601,6 +614,7 @@ func warm_up() -> void:
 
 ## Picks a class and goes in. During a match it takes effect at home, or with the next respawn.
 func deploy(index: int) -> void:
+	index = Progress.class_or_first(defs, index)
 	send_look() # with the guns that go with it
 	next_class = index
 	deployed = true
@@ -771,11 +785,13 @@ func _on_roster(b: StreamPeerBuffer) -> void:
 		e.sights = Sights.read(b)
 		e.kills = b.get_u16()
 		e.deaths = b.get_u16()
-		e.damage = b.get_u16()
+		e.assists = b.get_u16()
+		e.damage = b.get_u32()
 		e.ping = b.get_u16()
 		e.name = Wire.get_text(b)
 		if not e.is_bot:
 			e.stat_code = PlayerCode.clean(Wire.get_text(b))
+			e.played = b.get_u32()
 		roster[e.id] = e
 		seen[e.id] = true
 	for id: int in roster.keys():
@@ -785,6 +801,7 @@ func _on_roster(b: StreamPeerBuffer) -> void:
 				remotes[id].queue_free()
 				remotes.erase(id)
 	_log_people()
+	_count_mine()
 	_take_side()
 	for e: Entry in roster.values():
 		if e.id != my_id:
@@ -898,9 +915,42 @@ func _on_match(b: StreamPeerBuffer) -> void:
 	match_began = b.get_u32()
 	match_waiting = b.get_u8()
 	_log_match()
+	_tally_match()
 	if phase == Protocol.Phase.ENDED and before == Protocol.Phase.PLAYING:
 		Sfx.play("win" if winner == my_team() else "lose")
 	match_changed.emit()
+
+
+# --- What the match pays -------------------------------------------------------------------
+
+
+## Every match gets a tally of its own. The host sends the final numbers right before it says that the
+## match is over, so that's the moment to be paid.
+func _tally_match() -> void:
+	var key := "%s-%d" % [game_id, match_no]
+	if tally != null and tally.key != key:
+		_close_tally(MatchTally.End.CUT_OFF) # the host started again in the middle of it
+	if tally == null:
+		tally = MatchTally.new(key, score_limit == 0 and phase_end_tick == 0)
+	if phase == Protocol.Phase.ENDED and tally.report == null and roster.has(my_id):
+		_count_mine()
+		if roster[my_id].played > 0 or tally.total().played > 0.0:
+			paid.emit(tally.settle(MatchTally.End.OVER, winner))
+
+
+func _count_mine() -> void:
+	if tally == null or tally.report != null or not roster.has(my_id):
+		return
+	var e := roster[my_id]
+	tally.saw(e.kills, e.assists, e.damage, e.played, e.team, defs[e.class_index].body)
+	if tally.block_is_full():
+		paid.emit(Progress.settle(tally.key, tally.total(), tally.shares()))
+
+
+func _close_tally(how: MatchTally.End) -> void:
+	if tally != null and tally.report == null and tally.total().played > 0.0:
+		tally.settle(how)
+	tally = null
 
 
 # --- The logbook -------------------------------------------------------------------------
@@ -1486,8 +1536,8 @@ func scoped() -> bool:
 
 ## Horizontal field of view while aiming this gun. A gun set to 66 zooms the same amount
 ## no matter what field of view the player likes.
-static func aim_view(g: WeaponDef) -> float:
-	var zoom := tan(deg_to_rad(95.0) * 0.5) / tan(deg_to_rad(Sights.view(g, MySights.of(g.model))) * 0.5)
+static func aim_view(g: WeaponDef, sight := MySights.of(g.model)) -> float:
+	var zoom := tan(deg_to_rad(95.0) * 0.5) / tan(deg_to_rad(Sights.view(g, sight)) * 0.5)
 	return rad_to_deg(2.0 * atan(tan(deg_to_rad(Settings.num("fov")) * 0.5) / zoom))
 
 
@@ -1669,9 +1719,12 @@ func _swing_here(c: PlayerCmd, g: WeaponDef) -> void:
 						hit.emit(0, 0, Vector3.ZERO, true)
 					return
 	var ahead := look * Vector3.FORWARD
-	if world.ray(eye, eye + ahead * g.max_range, view):
+	if world.ray_through(eye, eye + ahead * g.max_range, view, [], true):
 		var surface: int = MapSolids.Surface.GLASS as int if world.ray_pane != 0 else (Breakable.SURFACE[world.get_prop(world.ray_prop).def.stuff] if world.ray_prop != 0 else map.surface_at(world.ray_body, world.ray_part))
 		var spot := world.ray_pos
+		if world.ray_prop != 0 and world.get_prop(world.ray_prop).def.sheer:
+			_hit_wires(spot, true)
+			return
 		effects.impact(spot, world.ray_normal, surface, false, true)
 		if world.ray_pane == 0:
 			Sfx.play_at("hit_wood" if surface == MapSolids.Surface.WOOD else "bat_wall", spot, -4.0, 1.0, 0.1)
@@ -1753,6 +1806,8 @@ func _draw_bullets(shooter: int, shooter_team: int, eye: Vector3, p_yaw: float, 
 				to_body[who.id] = int(to_body.get(who.id, 0)) + 1
 				if head and g.headshot_multiplier > 1.0:
 					to_head[who.id] = int(to_head.get(who.id, 0)) + 1
+		elif solid and prop != 0 and world.get_prop(prop).def.sheer and end.is_equal_approx(stop):
+			_hit_wires(end, not many or n % 5 == 0)
 		elif solid and end.is_equal_approx(stop):
 			effects.impact(end, normal, surface, not many or n % 5 == 0, door != 0, key)
 			if pane != 0:
@@ -1782,6 +1837,9 @@ func _show_hole(h: Piercing.Hole, dir: Vector3, full: bool) -> void:
 	var glass_there := h.pane != 0 or (h.door != 0 and world.get_door(h.door).glass)
 	var surface := MapSolids.Surface.GLASS as int
 	if h.prop != 0:
+		if world.get_prop(h.prop).def.sheer:
+			_hit_wires(h.pos, full)
+			return
 		surface = Breakable.SURFACE[world.get_prop(h.prop).def.stuff]
 	elif not glass_there:
 		surface = MapSolids.Surface.METAL if world.get_door(h.door).style == MapDoor.Style.METAL else MapSolids.Surface.WOOD
@@ -1792,6 +1850,13 @@ func _show_hole(h: Piercing.Hole, dir: Vector3, full: bool) -> void:
 		effects.exit_hole(h.out, dir, surface, full)
 		if full:
 			Sfx.play_at("hit_wood" if surface != MapSolids.Surface.METAL else "hit_metal", h.pos, -11.0, 1.0, 0.15)
+
+
+## Chain-link gets no bullet holes, there's nothing there to put them on.
+func _hit_wires(at: Vector3, full: bool) -> void:
+	effects.sparks(at, 3 if full else 1)
+	if full:
+		Sfx.play_at("chain_hit", at, -9.0, 1.15, 0.12)
 
 
 ## Where our Hellfire bullet really goes. The server works it out the same way.
@@ -2066,6 +2131,16 @@ func _on_drop(b: StreamPeerBuffer) -> void:
 	_drops[id] = spin
 
 
+## Something broke: first aid kits and fires on top of it end up on the floor.
+func _let_go(p: SimWorld.Prop) -> void:
+	for spin: Node3D in _drops.values():
+		var n := spin.get_parent() as Node3D
+		var at := world.sunk(p, n.position)
+		spin.position.y += (n.position.y - at.y) / maxf(n.scale.y, 0.1)
+		n.position = at
+	fires.let_go(p, world)
+
+
 func _on_drop_taken(id: int) -> void:
 	if _drops.has(id):
 		var at := _drops[id].global_position
@@ -2092,6 +2167,7 @@ func _show_drops(dt: float, view: float) -> void:
 		var n := spin.get_parent() as Node3D
 		n.scale = Vector3.ONE * move_toward(n.scale.x, 0.6, dt * 3.5)
 		spin.rotation.y += dt * 1.6
+		spin.position.y = move_toward(spin.position.y, 0.12, dt * 7.0)
 		n.visible = left > 1.2 or fmod(left, 0.24) > 0.09
 
 

@@ -31,12 +31,17 @@ class Kind:
 	## Tips over in one piece, instead of falling apart.
 	var falls := false
 	var group := "" ## for the statistics
+	## A bullet that only hits the parts nobody can bump into does this many times as much: see FRAGILE.
+	var fragile := 1.0
+	## You can see through it, and hardly hold back a bullet with it: chain-link.
+	var sheer := false
 
 
 #                      material       health stops thick  light  falls  group
 const KINDS := {
 	"fence":          [Stuff.WOOD,     130.0, 0.40, 0.10, true,  false, "fences"],
 	"picket":         [Stuff.WOOD,      70.0, 0.30, 0.08, true,  false, "fences"],
+	"chain_link":     [Stuff.METAL,    100.0, 0.12, 0.05, true,  true,  "fences"],
 	"street_lamp":    [Stuff.METAL,    170.0, 3.00, 0.18, false, true,  "lights"],
 	"traffic_light":  [Stuff.METAL,    210.0, 3.00, 0.20, false, true,  "lights"],
 	"floor_lamp":     [Stuff.METAL,     15.0, 0.50, 0.10, true,  true,  "lights"],
@@ -85,6 +90,10 @@ const KINDS := {
 	"plant":          [Stuff.PLANT,     35.0, 0.25, 0.32, true,  false, "plants"],
 }
 
+## Glass and thin housings: shooting at the head brings these down sooner than shooting at the pole.
+const FRAGILE := {"street_lamp": 2.5, "traffic_light": 2.5, "floor_lamp": 2.0}
+const SHEER: Array[String] = ["chain_link"]
+
 # Doors and windows have been breakable for longer, and keep their own rules. These are for bullets.
 const GLASS_STOPS := 0.15
 const DOOR_STOPS := 1.1
@@ -111,6 +120,8 @@ static func kind(name: String) -> Kind:
 		k.light = v[4]
 		k.falls = v[5]
 		k.group = v[6]
+		k.fragile = FRAGILE.get(name, 1.0)
+		k.sheer = name in SHEER
 		_kinds[name] = k
 	return _kinds[name]
 

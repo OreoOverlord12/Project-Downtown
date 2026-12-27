@@ -93,6 +93,7 @@ func _ready() -> void:
 	client.assisted.connect(func(who: String) -> void: _note("Assist: %s" % who, Color(0.78, 0.84, 0.92)))
 	client.voice.no_microphone.connect(func() -> void: say("No microphone found", "Settings > Sound and more", 3.0))
 	client.match_changed.connect(_on_match)
+	client.paid.connect(_on_paid)
 	_on_match()
 
 
@@ -398,6 +399,17 @@ func _on_match() -> void:
 	_goal.text = "First to %d" % client.score_limit if client.score_limit > 0 else "Most kills wins"
 	if client.phase == Protocol.Phase.ENDED:
 		_center_until = 0.0 # the scoreboard says who won
+
+
+## The scoreboard shows what a finished match paid. One without any limit has no end, so there it's only
+## a note every now and then.
+func _on_paid(r: Progress.Report) -> void:
+	if not r.facts.endless or r.fresh <= 0:
+		return
+	r.shown = true
+	Sfx.play("unlocked" if r.first_match else "tokens_in", -8.0)
+	toast("%s for the last minutes.\nMatches without a limit pay every %d minutes." % [Tokenz.gain(r.fresh), roundi(Catalog.ENDLESS_MATCH / 60.0)]
+		+ ("\nAll characters unlocked. %s: choose one." % InputSetup.hint("pick_class") if r.first_match else ""), 9.0)
 
 
 # --- Every frame ---------------------------------------------------------------------------------

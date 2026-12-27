@@ -4,7 +4,7 @@ extends RefCounted
 ## and who plays with how many kills. The host sends this to whoever is next in line all the
 ## time, so it's already there when it's needed.
 
-const FORMAT := 3
+const FORMAT := 4
 const LONGEST := 3600 ## bytes; a message to a server can't be longer than 4000
 const MOST_SEATS := 40
 
@@ -20,7 +20,9 @@ class Seat:
 	var number := 0
 	var kills := 0
 	var deaths := 0
+	var assists := 0
 	var damage := 0
+	var played := 0 ## seconds in this match, see GameServer._count_time
 	var wait := 0 ## seconds until the special of that class is ready
 	var proof := "" ## see proof_of()
 	var stat_code := ""
@@ -48,7 +50,8 @@ var scores: Array[int] = [0, 0]
 var winner := -1
 var match_no := 0
 var match_began := 0
-var wreck := PackedByteArray() ## what is broken, see Wreckage.to_bits
+var wreck := PackedByteArray() ## what is broken, see Wear.gone
+var hurt := PackedInt32Array() ## and what is damaged, see Wear.hurt
 var seats: Array[Seat] = []
 
 
@@ -96,12 +99,18 @@ func to_bytes() -> PackedByteArray:
 		b.put_u8(s.number)
 		b.put_u16(mini(s.kills, 65535))
 		b.put_u16(mini(s.deaths, 65535))
-		b.put_u16(mini(s.damage, 65535))
+		b.put_u16(mini(s.assists, 65535))
+		b.put_u32(s.damage)
+		b.put_u16(mini(s.played, 65535))
 		b.put_u8(clampi(s.wait, 0, 255))
 		Wire.put_text(b, s.name)
 		if not s.is_bot:
 			Wire.put_text(b, s.proof)
 			Wire.put_text(b, s.stat_code)
+	# Last, so that it gets all the room that's left.
+	var worn := Wear.pack(hurt, LONGEST - b.get_position() - 2)
+	b.put_u16(worn.size())
+	b.put_data(worn)
 	var raw := b.data_array
 	raw[count_at] = count
 	return raw
@@ -143,7 +152,7 @@ static func from_bytes(raw: PackedByteArray) -> Baton:
 	if bits > 0:
 		t.wreck = b.get_data(bits)[1]
 	for i in b.get_u8():
-		if b.get_available_bytes() < 14:
+		if b.get_available_bytes() < 20:
 			return null
 		var s := Seat.new()
 		s.id = b.get_u8()
@@ -157,13 +166,18 @@ static func from_bytes(raw: PackedByteArray) -> Baton:
 		s.number = b.get_u8()
 		s.kills = b.get_u16()
 		s.deaths = b.get_u16()
-		s.damage = b.get_u16()
+		s.assists = b.get_u16()
+		s.damage = b.get_u32()
+		s.played = b.get_u16()
 		s.wait = b.get_u8()
 		s.name = Wire.clean_text(Wire.get_text(b), 24)
 		if not s.is_bot:
 			s.proof = Wire.get_text(b)
 			s.stat_code = PlayerCode.clean(Wire.get_text(b))
 		t.seats.append(s)
+	var worn := b.get_u16() if b.get_available_bytes() >= 2 else 0
+	if worn > 0 and b.get_available_bytes() >= worn:
+		t.hurt = Wear.unpack(b.get_data(worn)[1])
 	if t.map_path != GameConst.CITY and not t.map_path.begins_with("res://maps/"):
 		return null
 	return t if t.game_id.length() == 16 and t.game_id.is_valid_hex_number() else null

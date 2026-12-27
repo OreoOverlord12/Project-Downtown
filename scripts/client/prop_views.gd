@@ -39,8 +39,14 @@ class Shard:
 	var vel := Vector3.ZERO
 	var spin := Vector3.ZERO
 	var turn := Basis.IDENTITY
-	var flat := Basis.IDENTITY ## how it comes to rest
+	var tip := Basis.IDENTITY ## puts it on its widest side
+	var yaw := 0.0 ## and which way it points, lying there
+	var flat := Basis.IDENTITY ## how it comes to rest: both together
 	var half := 0.05 ## half its thickness, lying flat
+	var reach := Vector2.ZERO ## half its length and width, lying flat
+	var tall := 0.0 ## half its height, still standing
+	var push := Vector3.ZERO ## it still moves this far, to lie clear of the walls
+	var looks := 2 ## how often it may look for room
 	var floor_y := -99.0
 	var squash := 1.0
 	var down := false
@@ -59,11 +65,15 @@ class Topple:
 	var left := 6.0
 	var sunk := 0.0
 
+## Shows it broken from now on. Whatever lay on it has nothing to lie on any more.
+signal broke(p: SimWorld.Prop)
+
 var grenades: GrenadeViews
 var shown_broken := 0 ## for tests
 var _world: SimWorld
 var _effects: Effects
 var _pieces: MapPieces
+var _links: LinkViews ## chain-link fences look after themselves
 var _look: MapLook
 var _meshes: Array[Array] = [] ## for each surface: the meshes that have it, two for the houses' gardens
 var _surface := PackedInt32Array()
@@ -106,10 +116,13 @@ func setup(map: GameMap, world: SimWorld, effects: Effects) -> void:
 				list.append((_look.other_side[String(node.name)] as Mesh).get_rid())
 		_meshes.append(list)
 		_surface.append(int(name_.get_slice("/", 1)))
+	_links = LinkViews.new()
+	add_child(_links)
+	_links.setup(world)
 	_load_bare_light(map)
 	for file: String in ["props", "signs", "leaves"]:
 		_materials.append(load("res://textures/%s.tres" % file))
-	for i in world.props.size():
+	for i in _pieces.things.size() / 4:
 		_plans.append(Plan.new())
 	_job = WorkerThreadPool.add_task(_plan_all, false, "pieces of breakable things")
 
@@ -170,8 +183,17 @@ func on_all(b: StreamPeerBuffer) -> void:
 			_shape(p.id - 1, stage, Vector3.FORWARD)
 
 
+## How battered it is by the last news about it, even if that isn't on the screen yet.
+func stage_of(i: int) -> int:
+	var out := int(_stage[i]) if i < _stage.size() else 0
+	for c in _waiting:
+		if c.id == i + 1:
+			out = maxi(out, c.stage)
+	return out
+
+
 ## Bullet holes in something carry this number, so they can go together with it.
-func mark_key(id: int) -> int:
+static func mark_key(id: int) -> int:
 	return 1000 + id
 
 
@@ -209,6 +231,9 @@ func _change(c: Change) -> void:
 	shown_broken += 1
 	_effects.clear_marks(mark_key(c.id))
 	_shape(i, c.stage, c.dir)
+	_let_go(p)
+	_effects.let_go(p)
+	broke.emit(p)
 	_debris(p, c, 1.0)
 	_noise(p, false)
 	if _pieces != null:
@@ -224,8 +249,10 @@ static func _random(a: int, b: int) -> float:
 
 ## Makes something look whole, battered or gone, by moving its corners in the city's mesh.
 func _shape(i: int, stage: int, dir: Vector3) -> void:
-	if _pieces == null:
+	if _pieces == null or _world.props[i].def.sheer:
 		_stage[i] = stage
+		if _links != null:
+			_links.show_stage(i, stage, dir)
 		return
 	if _stage[i] == Breakable.BROKEN and stage != Breakable.BROKEN:
 		_show_light(i, false)
@@ -305,7 +332,7 @@ func _load_bare_light(map: GameMap) -> void:
 	if map.bare_path == "":
 		return
 	_bare = load(map.bare_path)
-	_gone = Image.create(_bare.cells_across, _bare.cells_down, false, Image.FORMAT_R8)
+	_gone = Image.create(_bare.cells_across, _bare.cells_down, false, Image.FORMAT_RG8)
 	_gone_map = ImageTexture.create_from_image(_gone)
 	for name_ in _bare.surfaces:
 		var node := _look.get_node_or_null(name_.get_slice("/", 0)) as MeshInstance3D
@@ -329,23 +356,33 @@ func _load_bare_light(map: GameMap) -> void:
 					_wall = m
 	if _wall != null:
 		_wall.set_shader_parameter("bare_map", _bare.light)
+		_wall.set_shader_parameter("dark_map", _bare.dark)
 		_wall.set_shader_parameter("gone_map", _gone_map)
 
 
-## Takes the shadow of something off the floor and the wall behind it, or puts it back.
+## Takes the shadow of something off the floor and the wall behind it, or puts it back. If it was a lamp,
+## its light goes out too.
 func _show_light(i: int, gone: bool) -> void:
 	if _bare == null:
 		return
 	for c in range(_bare.first_cell[i], _bare.first_cell[i + 1]):
-		var cell := _bare.cells[c]
-		_gone.set_pixel(cell % _bare.cells_across, cell / _bare.cells_across, Color.WHITE if gone else Color.BLACK)
-		_gone_changed = true
+		_mark_gone(_bare.cells[c], 0, gone)
+	for c in range(_bare.first_lamp_cell[i], _bare.first_lamp_cell[i + 1]):
+		_mark_gone(_bare.lamp_cells[c], 1, gone)
 	var data := PackedByteArray()
 	data.resize(4)
 	for k in range(_bare.first_corner[i], _bare.first_corner[i + 1], 4):
 		data.encode_s32(0, _bare.corners[k + (3 if gone else 2)])
 		for m: Array in _bare_meshes[_bare.corners[k]]:
 			RenderingServer.mesh_surface_update_attribute_region(m[0], m[1], _bare.corners[k + 1] * int(m[3]) + int(m[2]), data)
+
+
+func _mark_gone(cell: int, channel: int, gone: bool) -> void:
+	var at := Vector2i(cell % _bare.cells_across, cell / _bare.cells_across)
+	var now := _gone.get_pixelv(at)
+	now[channel] = 1.0 if gone else 0.0
+	_gone.set_pixelv(at, now)
+	_gone_changed = true
 
 
 # --- Pieces -----------------------------------------------------------------------------------------
@@ -504,18 +541,28 @@ func _fall_apart(c: Change) -> void:
 		var heavy := 1.0 + size.x * size.y * size.z * 14.0
 		s.vel = (c.dir * lerpf(1.0, 6.5, c.force) * randf_range(0.7, 1.3) + (s.middle - p.middle) * randf_range(1.0, 2.5) + Vector3(randf_range(-0.8, 0.8), randf_range(0.6, 2.4) + 2.0 * c.force, randf_range(-0.8, 0.8))) / heavy
 		s.spin = Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * lerpf(2.0, 9.0, c.force) / heavy
+		# Next to a wall it falls away from it, without much tumbling.
+		for side: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]:
+			if _world.ray_fixed(s.pos, s.pos + side * size.length() * 0.5):
+				var out := _world.ray_normal
+				s.spin *= 0.4
+				s.vel += out * (maxf(-s.vel.dot(out), 0.0) + minf(2.2 * (size.length() * 0.5 - s.pos.distance_to(_world.ray_pos)), 2.0))
 		# The thinnest side ends up at the top.
 		var thin := size.min_axis_index()
 		s.half = size[thin] * 0.5
 		if s.squash < 1.0:
 			thin = Vector3.AXIS_Y
 			s.half = size.y * 0.5 * s.squash
-		var tip := Basis.IDENTITY
+		s.reach = Vector2(size.x, size.z) * 0.5
+		s.tall = size.y * 0.5
 		if thin == Vector3.AXIS_X:
-			tip = Basis(Vector3.BACK, PI * 0.5)
+			s.tip = Basis(Vector3.BACK, PI * 0.5)
+			s.reach.x = size.y * 0.5
 		elif thin == Vector3.AXIS_Z:
-			tip = Basis(Vector3.RIGHT, PI * 0.5)
-		s.flat = Basis(Vector3.UP, randf_range(-0.7, 0.7)) * tip
+			s.tip = Basis(Vector3.RIGHT, PI * 0.5)
+			s.reach.y = size.y * 0.5
+		s.yaw = randf_range(-0.7, 0.7)
+		s.flat = Basis(Vector3.UP, s.yaw) * s.tip
 		s.floor_y = _effects._floor_y(s.pos + Vector3(0, 0.1, 0), 9.0)
 		s.left = STAY[_quality] * randf_range(0.8, 1.2)
 		_place(s)
@@ -548,6 +595,15 @@ func _move_shards(dt: float) -> void:
 			else:
 				s.pos = next
 			s.turn = (Basis.from_euler(s.spin * dt) * s.turn).orthonormalized()
+			if s.vel.y < 0.0 and s.pos.y < s.floor_y + maxf(s.tall, s.half + 0.05):
+				# A tall one tips over, it doesn't sink into the floor.
+				if s.looks == 2:
+					_find_room(s)
+				s.turn = s.turn.slerp(s.flat, minf(dt * 9.0, 1.0))
+			if s.push != Vector3.ZERO:
+				var step := s.push if s.push.length_squared() < 0.0001 else s.push * minf(dt * 12.0, 1.0)
+				s.pos += step
+				s.push -= step
 			if s.pos.y <= s.floor_y + s.half and s.vel.y < 0.0:
 				s.pos.y = s.floor_y + s.half
 				if s.vel.y < -2.2:
@@ -556,19 +612,54 @@ func _move_shards(dt: float) -> void:
 					s.vel = Vector3(s.vel.x * 0.6, 0.0, s.vel.z * 0.6)
 					s.spin *= 0.4
 					s.turn = s.turn.slerp(s.flat, minf(dt * 14.0, 1.0))
-					if s.vel.length_squared() < 0.02:
-						s.down = true
-						s.turn = s.flat
+					if s.vel.length_squared() < 0.02 and s.push == Vector3.ZERO:
+						if s.looks > 0:
+							_find_room(s) # it may have slid along
+						if s.push.length_squared() < 0.0004:
+							s.down = true
+							s.turn = s.flat
 			_place(s)
 		elif s.left < 0.4:
 			_place(s)
 		i += 1
 
 
+## A piece comes to rest along a wall, not halfway through it: turns it and says how far it has to move.
+func _find_room(s: Shard) -> void:
+	s.looks -= 1
+	var from := Vector3(s.pos.x, s.floor_y + maxf(s.half, 0.15), s.pos.z)
+	var at := from
+	var turned := false
+	for look in 4:
+		var deep := 0.02
+		var wall := Vector3.ZERO
+		var lie := Basis(Vector3.UP, s.yaw)
+		for x in [-1.0, 0.0, 1.0]:
+			for z in [-1.0, 0.0, 1.0]:
+				var end := at + lie * Vector3(s.reach.x * x, 0.0, s.reach.y * z)
+				if (x != 0.0 or z != 0.0) and _world.ray_fixed(at, end) and absf(_world.ray_normal.y) < 0.6:
+					var out := Vector3(_world.ray_normal.x, 0.0, _world.ray_normal.z).normalized()
+					var far := (_world.ray_pos - end).dot(out)
+					if far > deep:
+						deep = far
+						wall = out
+		if wall == Vector3.ZERO:
+			break
+		if not turned:
+			turned = true
+			var along := Vector3.UP.cross(wall)
+			var yaw := atan2(-along.z, along.x) if s.reach.x >= s.reach.y else atan2(along.x, along.z)
+			s.yaw += wrapf(yaw - s.yaw, -PI * 0.5, PI * 0.5) # both ends look the same
+			continue
+		at += wall * (deep + 0.01)
+	s.flat = Basis(Vector3.UP, s.yaw) * s.tip
+	s.push = at - from
+
+
 ## Lamps, signs and boxes that stand alone go down in one piece, away from whatever hit them.
 func _tip_over(p: SimWorld.Prop, c: Change) -> void:
 	var t := fall_of(p, c)
-	t.node = _node(p.id - 1, 0)
+	t.node = _node(p.id - 1, 0) if not p.def.sheer else _links.loose(p.id - 1, c.dir)
 	t.left = STAY[_quality] + 1.5
 	_toppled.append(t)
 	for k in _toppled.size() - TOPPLED[_quality]:
@@ -593,12 +684,35 @@ func fall_of(p: SimWorld.Prop, c: Change) -> Topple:
 	# Against a wall it stops halfway.
 	var from := t.pivot + Vector3(0.0, 0.25, 0.0)
 	var wide := minf(p.bounds.size.x, p.bounds.size.z) * 0.5 + 0.06
+	var ends := _far_ends(p, t.pivot)
 	for turn: float in [88.0, 74.0, 60.0, 46.0, 32.0, 18.0, 8.0, 1.0]:
 		t.most = deg_to_rad(turn)
 		var tip := from + (Vector3.UP * cos(t.most) + c.dir * sin(t.most)) * maxf(tall * 0.95 - 0.25, 0.2)
-		if not _world.ray_world(from, tip) and not _world.ray_world(tip, tip + c.dir * wide):
+		if not _world.ray_world(from, tip) and not _world.ray_world(tip, tip + c.dir * wide) and _have_room(ends, t):
 			break
 	return t
+
+
+## The outermost corners of what sticks out sideways, like the arm of a street lamp. Seen from the pivot.
+func _far_ends(p: SimWorld.Prop, pivot: Vector3) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for list: Array in [[p.boxes, p.halves], [p.part_boxes, p.part_halves]]:
+		for i: int in list[0].size():
+			var box: Transform3D = (list[0][i] as Transform3D).affine_inverse()
+			for k in 8:
+				var half: Vector3 = list[1][i]
+				var v := box * (half * Vector3(1 if k & 1 else -1, 1 if k & 2 else -1, 1 if k & 4 else -1)) - pivot
+				if v.y > 0.3 and Vector2(v.x, v.z).length() > 0.35:
+					out.append(v)
+	return out
+
+
+func _have_room(ends: PackedVector3Array, t: Topple) -> bool:
+	var tilt := Basis(t.axis, t.most)
+	for v in ends:
+		if _world.ray_fixed(t.pivot + tilt * Vector3(0.0, v.y, 0.0), t.pivot + tilt * v) and _world.ray_pos.distance_to(t.pivot + tilt * v) > 0.1:
+			return false
+	return true
 
 
 func _move_toppled(dt: float) -> void:
@@ -639,6 +753,28 @@ func _land(t: Topple) -> void:
 		Sfx.play_at("glass_break1", tip, -5.0, 1.2, 0.08)
 
 
+## Pieces of other things that lay on it, or leaned against it, fall further.
+func _let_go(p: SimWorld.Prop) -> void:
+	for s in _shards:
+		var y := _world.sunk(p, Vector3(s.pos.x, s.floor_y, s.pos.z)).y
+		if y < s.floor_y - 0.02:
+			s.floor_y = y
+			s.down = false
+			s.looks = maxi(s.looks, 1)
+	for t in _toppled:
+		var up := Vector3.UP * cos(t.most) + t.axis.cross(Vector3.UP) * sin(t.most)
+		var tall := _world.get_prop(t.id).bounds.size.y
+		for k in range(1, 9):
+			if t.id != p.id and p.distance_to(t.pivot + up * tall * k / 8.0) < 0.3:
+				var c := Change.new()
+				c.dir = t.axis.cross(Vector3.UP)
+				var most := fall_of(_world.get_prop(t.id), c).most
+				if most > t.most:
+					t.most = most
+					t.hops = 0
+				break
+
+
 func _forget_pieces() -> void:
 	for s in _shards:
 		s.node.queue_free()
@@ -653,7 +789,7 @@ func _forget_pieces() -> void:
 
 func _debris(p: SimWorld.Prop, c: Change, much: float) -> void:
 	var color := Color(0.62, 0.47, 0.30)
-	if _pieces != null and _job < 0:
+	if _pieces != null and _job < 0 and not p.def.sheer:
 		color = _plans[p.id - 1].color
 	match p.def.stuff:
 		Breakable.Stuff.METAL:
@@ -672,6 +808,9 @@ func _noise(p: SimWorld.Prop, only_damaged: bool) -> void:
 		return
 	var quiet := -9.0 if only_damaged else 0.0
 	var pitch := clampf(1.35 - p.size * 0.3, 0.7, 1.35)
+	if p.def.sheer:
+		Sfx.play_at("chain_hit" if only_damaged else "chain_break", p.middle, -3.0 if only_damaged else 0.0, 1.0, 0.08)
+		return
 	match p.def.stuff:
 		Breakable.Stuff.WOOD:
 			Sfx.play_at("wood_break%d" % randi_range(1, 2), p.middle, quiet, pitch, 0.08)
@@ -688,8 +827,9 @@ func warm_up(at: Vector3) -> void:
 	_wait_for_plans()
 	var seen := {}
 	for p in _world.props:
-		if not seen.has(p.def.stuff):
-			seen[p.def.stuff] = true
-			var n := _node(p.id - 1, 0)
-			n.position = at - _plans[p.id - 1].middles[0]
+		var what: int = p.def.stuff if not p.def.sheer else -1
+		if not seen.has(what):
+			seen[what] = true
+			var n := _node(p.id - 1, 0) if not p.def.sheer else _links.loose(p.id - 1, Vector3.FORWARD)
+			n.position = at - (_plans[p.id - 1].middles[0] if not p.def.sheer else p.middle)
 			get_tree().create_timer(1.0).timeout.connect(n.queue_free)

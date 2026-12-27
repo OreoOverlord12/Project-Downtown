@@ -3,6 +3,9 @@ extends VBoxContainer
 ## Which guns and grenade every character takes along, and what is on every gun. Opens from the main
 ## menu and from the class screen, and shows one character at a time: primary, secondary, grenade.
 ## What can be picked is written in the files of the classes.
+##
+## This is also where guns and sights get bought. Everything can be looked at before: clicking something
+## that is locked only shows it, and the picture it shows in gets a price and a button.
 
 signal finished
 signal saved
@@ -11,7 +14,8 @@ signal saved
 class Place:
 	var title := ""
 	var things: Array[Resource] = [] ## guns, or grenades
-	var now := 0
+	var now := 0 ## what they take along
+	var shown := 0 ## what they're looking at: the same, or something that's still locked
 	var pick: Callable
 
 const DOT_BUTTON := Vector2(64, 40)
@@ -21,16 +25,24 @@ var _team := GameConst.TEAM_BLUE
 var _who := 0 ## the character that shows
 var _places: Array[Place] = [] ## what this one takes along
 var _at := 0
+var _sight := 0 ## the sight they're looking at, on the gun they're looking at
 var _sights_before := {}
 var _gear_before := {}
 var _done := false
+var _small := false ## the window is small, or the text is big: leave out what isn't needed
 var _list := Kit.column(6)
 var _rows := Kit.column(4)
+var _rows_room: Control
+var _need := 221.0 ## the most room the rows have needed so far, so that the pictures don't jump around
 var _name: Label
 var _title: Label
+var _tag := Kit.label("", 19, Kit.DIM, Kit.semi)
+var _about: Label
 var _numbers := HBoxContainer.new()
 var _gun_picture: GunPicture
 var _sight_picture: SightPicture
+var _gun_side: Control
+var _sight_side: Control
 var _wheel_room := AspectRatioContainer.new() ## where the gun's picture is otherwise
 var _wheel: ColorWheel
 
@@ -45,6 +57,8 @@ static func create(defs: Array[ClassDef], team: int, start: int) -> WeaponsPage:
 
 
 func _ready() -> void:
+	MyGear.settle(_defs)
+	MySights.settle()
 	_sights_before = (Settings.values.sights as Dictionary).duplicate(true)
 	_gear_before = (Settings.values.gear as Dictionary).duplicate(true)
 	add_theme_constant_override("separation", 12)
@@ -66,11 +80,18 @@ func _ready() -> void:
 	left.size_flags_horizontal = Control.SIZE_FILL
 	left.custom_minimum_size.x = 220
 	body.add_child(left)
-	var right := Kit.column(8)
+	var right := Kit.column(6)
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.add_child(right)
 	_title = Kit.label("", 27, Kit.TEXT, Kit.bold)
-	right.add_child(_title)
+	_about = Kit.note("", Kit.DIM, 20)
+	_about.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_about.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	var words := Kit.column(-3)
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.add_child(Kit.line_of([_title, _tag], 14))
+	words.add_child(_about)
+	right.add_child(Kit.line_of([words, Tokenz.chip()]))
 	var pictures := HBoxContainer.new()
 	pictures.add_theme_constant_override("separation", 12)
 	pictures.custom_minimum_size.y = 96
@@ -79,19 +100,37 @@ func _ready() -> void:
 	_gun_picture = GunPicture.new()
 	_sight_picture = SightPicture.new()
 	_sight_picture.defs = _defs
-	for c: Control in [_gun_picture, _wheel_room, _sight_picture]:
-		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		pictures.add_child(c)
+	_gun_side = _side([_gun_picture, _wheel_room])
+	_sight_side = _side([_sight_picture])
+	pictures.add_child(_gun_side)
+	pictures.add_child(_sight_side)
 	_numbers.add_theme_constant_override("separation", 30)
 	right.add_child(_numbers)
 	var rows := Kit.scroller(_rows)
 	resized.connect(func() -> void:
-		rows.custom_minimum_size.y = clampf(size.y - 290.0, 150.0, 226.0)
-		_fit_list())
+		var was := _small
+		_small = size.y < 540.0
+		_about.visible = not _small
+		_need = 221.0
+		_fit_rows()
+		_fit_list()
+		if was != _small and not _places.is_empty():
+			_fill_rows.call_deferred())
 	rows.size_flags_vertical = Control.SIZE_FILL
 	right.add_child(rows)
+	_rows_room = rows
+	_rows.minimum_size_changed.connect(_fit_rows, CONNECT_DEFERRED)
 	_show_person(_who)
 	save.grab_focus.call_deferred(not InputSetup.using_pad)
+
+
+## A picture with room on top of it, for the price of what it shows.
+func _side(pictures: Array[Control]) -> Control:
+	var m := MarginContainer.new()
+	m.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for p in pictures:
+		m.add_child(p)
+	return m
 
 
 func _show_person(who: int) -> void:
@@ -102,7 +141,7 @@ func _show_person(who: int) -> void:
 	_add_place("Primary", d.primaries, MyGear.main_of(d), func(k: int) -> void: MyGear.pick_main(d, k))
 	_add_place("Secondary", d.secondaries, MyGear.second_of(d), func(k: int) -> void: MyGear.pick_second(d, k))
 	_add_place("Grenade", d.grenades, MyGear.nade_of(d), func(k: int) -> void: MyGear.pick_nade(d, k))
-	_fill()
+	_look_at(_at)
 
 
 func _add_place(title: String, things: Array, now: int, pick: Callable) -> void:
@@ -110,14 +149,23 @@ func _add_place(title: String, things: Array, now: int, pick: Callable) -> void:
 	p.title = title
 	p.things.assign(things)
 	p.now = now
+	p.shown = now
 	p.pick = pick
 	_places.append(p)
 
 
-## The gun in this place, or null if it's a grenade.
+## Turns to one of the places, at what they have there.
+func _look_at(at: int) -> void:
+	_at = at
+	_places[at].shown = _places[at].now
+	_sight = MySights.of(_gun().model) if _gun() != null else 0
+	_fill()
+
+
+## The gun they're looking at, or null if it's a grenade.
 func _gun() -> WeaponDef:
 	var p := _places[_at]
-	return p.things[p.now] as WeaponDef
+	return p.things[p.shown] as WeaponDef
 
 
 func _fill() -> void:
@@ -125,9 +173,7 @@ func _fill() -> void:
 	Kit.empty(_list)
 	for i in _places.size():
 		var p := _places[i]
-		var b := Kit.button("", func() -> void:
-			_at = i
-			_fill())
+		var b := Kit.button("", _look_at.bind(i))
 		b.custom_minimum_size = Vector2(0, 66)
 		var words := Kit.column(-4)
 		words.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -149,6 +195,14 @@ func _fill() -> void:
 	_fill_rows()
 
 
+## In a narrow window the sights need two lines. The pictures get a bit smaller then.
+func _fit_rows() -> void:
+	if _rows.size.x > size.x - 280.0: # before that they don't have their width yet
+		_need = maxf(_need, _rows.get_combined_minimum_size().y)
+	var above := (214.0 if _small else 225.0) + _numbers.get_combined_minimum_size().y # with the smallest picture that still shows something
+	_rows_room.custom_minimum_size.y = clampf(size.y - above, 150.0, _need + 5.0)
+
+
 ## In a small window the buttons on the left get a bit flatter, so that all of them show at once.
 func _fit_list() -> void:
 	var tall := clampf((size.y - 74.0 - 6.0 * (_places.size() - 1)) / _places.size(), 47.0, 66.0)
@@ -159,45 +213,82 @@ func _fit_list() -> void:
 func _fill_rows() -> void:
 	var focus := Kit.focus_place(_rows)
 	Kit.empty(_rows)
-	Kit.empty(_numbers)
 	Kit.empty(_wheel_room)
 	_wheel = null
 	var place := _places[_at]
 	var g := _gun()
-	_title.text = place.things[place.now].display_name
-	for fact: Array in (ClassInfo.gun(g) if g != null else ClassInfo.nade(place.things[place.now])):
-		var both := Kit.column(-5)
-		both.add_child(Kit.label(fact[1], 22, Kit.TEXT, Kit.semi))
-		both.add_child(Kit.label(fact[0], 17, Kit.DIM))
-		_numbers.add_child(both)
+	var locked := g != null and not Progress.owns_gun(g.model)
+	_title.text = place.things[place.shown].display_name
+	_tag.text = "Locked" if locked else ("Equipped" if place.shown == place.now else "")
+	_tag.add_theme_color_override("font_color", Kit.DIM if locked else Kit.ACCENT)
+	_about.text = Catalog.ABOUT_GUNS.get(g.model, "") if g != null else (place.things[place.shown] as GrenadeDef).text
+	_fill_numbers()
 	if place.things.size() > 1:
-		var names: Array[String] = []
-		for q in place.things:
-			names.append(q.display_name)
-		_rows.add_child(_row("Weapon" if g != null else "Type", Kit.choice(names, place.now, func(i: int) -> void:
-			place.now = i
-			place.pick.call(i)
-			_fill())))
+		var buttons: Array[Control] = []
+		for i in place.things.size():
+			var gun := place.things[i] as WeaponDef
+			var item := Catalog.item(Catalog.gun_id(gun.model)) if gun != null and not Progress.owns_gun(gun.model) else null
+			buttons.append(_pick_button(place.things[i].display_name, i == place.now, i == place.shown, item, _on_thing.bind(i)))
+		_rows.add_child(_row("Weapon" if g != null else "Type", _flow(buttons)))
 	if g != null:
 		_sight_rows(g)
 	else:
-		_rows.add_child(Kit.note((place.things[place.now] as GrenadeDef).text, Kit.TEXT, 20))
-		_rows.add_child(Kit.note("One at a time. A new one %d seconds after using it." % roundi((place.things[place.now] as GrenadeDef).again), Kit.DIM, 17))
+		_rows.add_child(Kit.note("One at a time. A new one %d seconds after using it." % roundi((place.things[place.shown] as GrenadeDef).again), Kit.DIM, 17))
 	Kit.focus_again(_rows, focus)
 	_show()
 
 
+## The numbers of the gun or grenade. If it isn't the one they have, what theirs does is below them.
+func _fill_numbers() -> void:
+	Kit.empty(_numbers)
+	var place := _places[_at]
+	var facts := func(thing: Resource) -> Array: return ClassInfo.gun(thing) if thing is WeaponDef else ClassInfo.nade(thing)
+	var theirs := {}
+	if place.shown != place.now:
+		for fact: Array in facts.call(place.things[place.now]):
+			theirs[fact[0]] = fact[1]
+	for fact: Array in facts.call(place.things[place.shown]):
+		var both := Kit.column(-5)
+		both.add_child(Kit.label(fact[1], 22, Kit.TEXT, Kit.semi))
+		both.add_child(Kit.label(fact[0], 17, Kit.DIM))
+		if not theirs.is_empty():
+			var same: bool = theirs.get(fact[0], "") == fact[1]
+			both.add_child(Kit.label("same" if same else ("now " + theirs[fact[0]] if theirs.has(fact[0]) else ""), 16, Color(Kit.DIM, 0.7) if same else Kit.ACCENT))
+		_numbers.add_child(both)
+	_fit_rows.call_deferred()
+
+
+## Something unlocked goes right into their hands. The rest is only shown.
+func _on_thing(i: int) -> void:
+	var place := _places[_at]
+	var gun := place.things[i] as WeaponDef
+	place.shown = i
+	if gun == null or Progress.owns_gun(gun.model):
+		place.now = i
+		place.pick.call(i)
+	_sight = MySights.of(gun.model) if gun != null else 0
+	_fill()
+
+
+func _on_sight(i: int) -> void:
+	_sight = i
+	if Progress.owns_sight(_gun().model, i):
+		MySights.pick(_gun().model, i)
+	_fill_rows()
+
+
 func _sight_rows(g: WeaponDef) -> void:
-	var titles: Array[String] = []
+	var buttons: Array[Control] = []
+	var now := MySights.of(g.model)
 	for i in Sights.list(g.model).size():
-		var is_iron := Sights.kind(g.model, i) == Sights.Kind.IRON
-		titles.append(("Iron: " + Sights.title(g.model, i).to_lower()) if is_iron else Sights.title(g.model, i))
-	if titles.is_empty():
+		var title := Sights.title(g.model, i)
+		if Sights.kind(g.model, i) == Sights.Kind.IRON:
+			title = "Iron: " + title.to_lower()
+		buttons.append(_pick_button(title, i == now, i == _sight, Catalog.item(Catalog.sight_id(g.model, i)) if not Progress.owns_sight(g.model, i) else null, _on_sight.bind(i)))
+	if buttons.is_empty():
 		return
-	_rows.add_child(_row("Sight", Kit.choice(titles, MySights.of(g.model), func(i: int) -> void:
-		MySights.pick(g.model, i)
-		_fill_rows())))
-	var kind := Sights.kind(g.model, MySights.of(g.model))
+	_rows.add_child(_row("Sight", _flow(buttons)))
+	var kind := Sights.kind(g.model, _sight)
 	if kind != Sights.Kind.IRON:
 		_rows.add_child(_row("Shape", _shapes(g.model, kind)))
 		_rows.add_child(_row("Color", _colors(g.model, kind)))
@@ -209,7 +300,8 @@ func _sight_rows(g: WeaponDef) -> void:
 				for n in _rows.find_children("*", "Button", true, false):
 					(n as Button).queue_redraw()
 				_sight_picture.repaint())
-	_rows.add_child(Kit.note("Sights change only the look. Damage, spread and speed stay the same.", Kit.DIM, 17))
+	if not _small:
+		_rows.add_child(Kit.note("Sights change only the look. Damage, spread and speed stay the same.", Kit.DIM, 17))
 
 
 func _show() -> void:
@@ -217,22 +309,170 @@ func _show() -> void:
 	var g := _gun()
 	_gun_picture.visible = _wheel == null
 	_wheel_room.visible = _wheel != null
-	_sight_picture.visible = g != null
+	_sight_side.visible = g != null
+	_price_on(_gun_side, Catalog.item(Catalog.gun_id(g.model)) if g != null and not Progress.owns_gun(g.model) else null)
+	_price_on(_sight_side, Catalog.item(Catalog.sight_id(g.model, _sight)) if g != null and not Progress.owns_sight(g.model, _sight) else null)
 	if g == null:
-		_gun_picture.show_thing((place.things[place.now] as GrenadeDef).model, _team, 0)
+		_gun_picture.show_thing((place.things[place.shown] as GrenadeDef).model, _team, 0)
 		return
-	var sight := MySights.of(g.model)
-	_gun_picture.show_thing(g.model, _team, sight)
-	_sight_picture.show_view(_who, g, _team, sight)
+	_gun_picture.show_thing(g.model, _team, _sight)
+	_sight_picture.show_view(_who, g, _team, _sight)
 
 
 func _row(title: String, control: Control) -> Control:
 	var name_label := Kit.label(title, 21, Kit.DIM)
-	name_label.custom_minimum_size.x = 66
+	name_label.custom_minimum_size = Vector2(66, 40)
+	name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	name_label.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	var line := Kit.line_of([name_label, control])
 	line.custom_minimum_size.y = 44
 	control.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	return line
+
+
+## Buttons next to each other, and in a small window on more than one line.
+func _flow(buttons: Array[Control]) -> Control:
+	var f := HFlowContainer.new()
+	f.add_theme_constant_override("h_separation", 6)
+	f.add_theme_constant_override("v_separation", 6)
+	f.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for b in buttons:
+		f.add_child(b)
+	return f
+
+
+## Something to pick. What they have on is filled and has a tick, what is locked has a padlock and its price.
+func _pick_button(title: String, on: bool, shown: bool, locked: Catalog.Item, action: Callable) -> Button:
+	var b := Button.new()
+	if shown:
+		b.set_meta("shown", true)
+	var ink := Kit.INK if on else (Kit.TEXT if locked == null else Color(Kit.TEXT, 0.80))
+	var parts: Array = []
+	if on:
+		parts.append(Kit.tick(16))
+	elif locked != null:
+		parts.append(Kit.lock(17, Color(Kit.TEXT, 0.72)))
+	parts.append(Kit.label(title, 22, ink, Kit.semi))
+	if locked != null:
+		var enough := locked.price <= Progress.balance()
+		parts.append(Kit.label(Tokenz.number(locked.price), 20, Tokenz.GOLD if enough else Color(Kit.DIM, 0.85), Kit.semi))
+		b.tooltip_text = "%s: %s" % [locked.title, Tokenz.text(locked.price)] + ("" if enough else ". %s missing" % Tokenz.text(locked.price - Progress.balance()))
+	var line := Kit.line_of(parts, 7)
+	for c: Control in line.get_children():
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	line.alignment = BoxContainer.ALIGNMENT_CENTER
+	b.add_child(line)
+	b.custom_minimum_size = Vector2(maxf(line.get_combined_minimum_size().x + (18.0 if _small else 24.0), 44.0), 40)
+	for state: String in ["normal", "pressed", "hover"]:
+		var c := Color(Kit.ACCENT, 0.9) if on else (Kit.FIELD if locked == null else Color(Kit.FIELD, 0.45))
+		var box := Kit.box(c.lightened(0.1) if state == "hover" else c, 6, 12, 6, Kit.ACCENT if shown and not on else (Color(Kit.LINE, 0.9) if locked != null else Color.TRANSPARENT))
+		if shown and not on:
+			box.set_border_width_all(2)
+		b.add_theme_stylebox_override(state, box)
+	b.pressed.connect(func() -> void:
+		Sfx.play("ui_click")
+		action.call())
+	return b
+
+
+# --- Buying -------------------------------------------------------------------------------------------
+
+
+## The strip with the price at the bottom of a picture, or nothing if that thing is unlocked.
+func _price_on(side: Control, item: Catalog.Item) -> void:
+	for c in side.get_children():
+		if c.has_meta("price"):
+			side.remove_child(c)
+			c.queue_free()
+	if side == _gun_side:
+		_gun_picture.covered = 0.0
+	if item == null:
+		return
+	var strip := PanelContainer.new()
+	strip.set_meta("price", item.id)
+	strip.size_flags_vertical = Control.SIZE_SHRINK_END
+	strip.add_theme_stylebox_override("panel", Kit.box(Color(Kit.INK, 0.90), 8, 14, 3 if _small else 7, Color(Tokenz.GOLD, 0.45)))
+	strip.custom_minimum_size.y = 42 if _small else 52
+	var missing := item.price - Progress.balance()
+	var line: Array = [Kit.lock(20, Kit.TEXT), Tokenz.amount(item.price, 23, Tokenz.GOLD if missing <= 0 else Kit.TEXT), Kit.spacer()]
+	if missing > 0:
+		line.append(Kit.label("%s missing" % Tokenz.text(missing), 19, Kit.DIM))
+	else:
+		var buy := Kit.button("Buy", _ask_to_buy.bind(item), true)
+		buy.custom_minimum_size = Vector2(86, 34 if _small else 38)
+		if _small:
+			for state: String in ["normal", "hover", "pressed"]:
+				(buy.get_theme_stylebox(state) as StyleBoxFlat).set_content_margin_all(2)
+		line.append(buy)
+	strip.add_child(Kit.line_of(line, 12))
+	side.add_child(strip)
+	_gun_picture.covered = strip.get_combined_minimum_size().y if side == _gun_side else _gun_picture.covered
+
+
+func _ask_to_buy(item: Catalog.Item) -> void:
+	var d := Dialog.open(self, "Buy %s?" % item.full_title(), 430)
+	if item.kind == Catalog.Kind.SIGHT:
+		d.box.add_child(Kit.note("Fits %s: %d guns. Bought once for all of them." % [Catalog.fits(item), item.guns.size()], Kit.TEXT, 20))
+	elif item.classes.size() > 1:
+		d.box.add_child(Kit.note("For %s. Bought once for all of them." % _names_of(item), Kit.TEXT, 20))
+	d.fact("Price", Tokenz.amount(item.price, 22))
+	d.fact("Balance", Tokenz.amount(Progress.balance(), 22))
+	d.fact("Left after that", Tokenz.amount(Progress.balance() - item.price, 22))
+	d.answers([["Buy", _buy.bind(item, d), true], ["Cancel", d.close, false]])
+	d.closed.connect(_focus_shown.bind(item.kind))
+
+
+## The button to buy is gone after buying. For a controller something has to be marked, so go on with
+## what the window was about.
+func _focus_shown(kind: Catalog.Kind) -> void:
+	var shown := _rows.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.has_meta("shown"))
+	if get_viewport().gui_get_focus_owner() == null and not shown.is_empty():
+		(shown[0] if kind == Catalog.Kind.WEAPON else shown[-1] as Button).grab_focus(not InputSetup.using_pad)
+
+
+func _names_of(item: Catalog.Item) -> String:
+	if item.classes.size() == _defs.size():
+		return "every character"
+	return " and ".join(item.classes.map(func(c: int) -> String: return _defs[c].display_name))
+
+
+func _buy(item: Catalog.Item, d: Dialog) -> void:
+	match Progress.buy(item.id):
+		Progress.Buy.DONE:
+			Sfx.play("tokens_out", -4.0)
+			_fill()
+			d.clear("%s unlocked" % item.full_title())
+			d.fact("Balance", Tokenz.amount(Progress.balance(), 22))
+			d.answers([["Equip", _equip.bind(item, d), true], ["Not now", d.close, false]])
+		Progress.Buy.HAVE_IT:
+			_fill()
+			d.close()
+		Progress.Buy.TOO_EXPENSIVE:
+			_fill()
+			d.close()
+		_:
+			d.clear("That didn't work")
+			d.box.add_child(Kit.note("The purchase couldn't be saved, so nothing was paid. Check the free disk space.", Kit.TEXT, 20))
+			d.answers([["Close", d.close, true]])
+
+
+## Puts on what was just bought. That stays, even if they leave the page with Cancel.
+func _equip(item: Catalog.Item, d: Dialog) -> void:
+	d.close()
+	var place := _places[_at]
+	var g := _gun()
+	if g == null:
+		return
+	if item.kind == Catalog.Kind.WEAPON:
+		_on_thing(place.shown)
+		_gear_before = (Settings.values.gear as Dictionary).duplicate(true)
+	else:
+		_on_sight(_sight)
+		_sights_before = (Settings.values.sights as Dictionary).duplicate(true)
+	Settings.save_file()
+	saved.emit()
 
 
 ## What can glow in this sight, drawn on the buttons in the chosen color.
@@ -322,6 +562,7 @@ class GunPicture:
 	var _gun: Node3D
 	var _time := 0.0
 	var _whole := AABB()
+	var covered := 0.0 ## so many pixels at the bottom belong to something else
 
 	func _ready() -> void:
 		stretch = true
@@ -361,7 +602,9 @@ class GunPicture:
 		if _gun == null:
 			return
 		var small := _whole.size.z < 0.2 # a grenade
-		_cam.size = maxf(maxf(_whole.size.y * (1.25 if not small else 1.7), _whole.size.z * 1.08 / maxf(size.x / maxf(size.y, 1.0), 0.5)), 0.24)
+		var free := clampf(1.0 - covered / maxf(size.y, 1.0), 0.4, 1.0)
+		_cam.size = maxf(maxf(_whole.size.y * (1.25 if not small else 1.7) / free, _whole.size.z * 1.08 / maxf(size.x / maxf(size.y, 1.0), 0.5)), 0.24)
+		_cam.v_offset = -_cam.size * (1.0 - free) * 0.5
 		var turn := Basis(Vector3.UP, sin(_time * 0.7) * 0.35 - (0.9 if small else 0.0)) * Basis(Vector3.BACK, 0.06)
 		_gun.transform = Transform3D(turn, Vector3(0, 1, 0) - turn * _whole.get_center())
 
@@ -441,7 +684,7 @@ class SightPicture:
 		_state.aim_t = 1000 if g.kind != WeaponDef.Kind.SWING else 0
 		_hands.set_weapon(class_index, defs[class_index], g, team, int(Settings.num("look")), sight)
 		_hands.visible = Sights.kind(g.model, sight) != Sights.Kind.SCOPE
-		_cam.fov = GameClient.vertical_fov(GameClient.aim_view(g))
+		_cam.fov = GameClient.vertical_fov(GameClient.aim_view(g, sight))
 		for i in 30:
 			_hands.update(0.05, _state, g, Vector2.ZERO)
 		repaint()

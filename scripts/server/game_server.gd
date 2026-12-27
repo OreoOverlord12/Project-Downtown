@@ -75,7 +75,11 @@ class Player:
 
 	var kills := 0
 	var deaths := 0
-	var damage := 0
+	var assists := 0
+	var damage := 0 ## to enemies, decoys not counted, and never more than they had left
+	var played := 0 ## seconds in which they took part in this match, see _count_time()
+	var awake_at := 0 ## when they last touched the controls
+	var _touch := 0
 	var ping_ms := 0
 	var last_attacker := 0
 	var last_attacker_tick := 0
@@ -442,6 +446,7 @@ func _physics_process(_delta: float) -> void:
 		_run_player(p)
 	_update_decoys()
 	_update_doors()
+	nav.update()
 	_update_packs()
 	_update_drops()
 	_update_grenades()
@@ -517,6 +522,7 @@ func _every_second() -> void:
 		if now - int(_pending[peer]) > (60000 if waiting_for_baton else 15000):
 			_pending.erase(peer)
 			peer.peer_disconnect()
+	_count_time()
 	if opts.host_pid > 0 and OS.get_name() == "Linux" and not DirAccess.dir_exists_absolute("/proc/%d" % opts.host_pid):
 		say("The game that started this server is gone.")
 		_host_left()
@@ -533,6 +539,20 @@ func _every_second() -> void:
 		_choose_heirs()
 		_baton_for_all = true
 	_baton_due = true
+
+
+## Adds a second for everybody who takes part. That is more than being connected: they are in the match,
+## did something on the controls lately, and there's somebody to play against. Being dead for a while
+## or sitting behind a window with a rifle is taking part too.
+func _count_time() -> void:
+	if phase != Protocol.Phase.PLAYING or gathering_until > 0 or waiting_for_baton or _moved_at > 0:
+		return
+	var there := [false, false]
+	for p: Player in players.values():
+		there[p.team] = there[p.team] or (p.deployed and p.decoy_of == 0)
+	for p: Player in players.values():
+		if p.deployed and there[1 - p.team] and (p.is_bot or tick - p.awake_at < Catalog.ASLEEP * GameConst.TICK_RATE):
+			p.played += 1
 
 
 func _poll() -> void:
@@ -752,7 +772,7 @@ func _on_hello(peer: ENetPacketPeer, b: StreamPeerBuffer) -> void:
 	if p.is_host:
 		_host_seen = true
 		_host_gone_at = 0
-	p.class_index = wanted_class if wanted_class < defs.size() else 0
+	p.class_index = gear.class_or_first(wanted_class if wanted_class < defs.size() else 0)
 	p.next_class = p.class_index
 	p.look = look % GameConst.LOOKS
 	p.number = clean_number(number)
@@ -1003,6 +1023,11 @@ func _run_player(p: Player) -> void:
 
 func _execute(p: Player, c: PlayerCmd, view: float) -> void:
 	p.last_seq = c.seq
+	if not p.is_bot:
+		var touch := c.buttons ^ (c.yaw_q << 16) ^ ((c.pitch_q & 0xFFFF) << 32) ^ ((c.move_x & 255) << 48) ^ ((c.move_y & 127) << 56)
+		if touch != p._touch:
+			p._touch = touch
+			p.awake_at = tick
 	if not p.alive:
 		p.state.buttons = c.buttons
 		return
@@ -1209,7 +1234,7 @@ func _fire_bullets(p: Player, c: PlayerCmd, d: ClassDef, view: float, spread: fl
 				glass_at[k] = h.pos
 			else:
 				var k := h.prop if h.prop != 0 else -h.door
-				wood[k] = wood.get(k, 0.0) + g.damage * g.strength_at(h.at) * h.before
+				wood[k] = wood.get(k, 0.0) + g.damage * g.strength_at(h.at) * h.before * (world.get_prop(k).softness(eye, dir) if k > 0 else 1.0)
 		if victim >= 0 or car >= 0:
 			continue
 		if pane != 0:
@@ -1217,7 +1242,7 @@ func _fire_bullets(p: Player, c: PlayerCmd, d: ClassDef, view: float, spread: fl
 			glass_at[pane] = eye + dir * best
 		elif (prop != 0 or door != 0) and best == limit:
 			var k := prop if prop != 0 else -door
-			wood[k] = wood.get(k, 0.0) + g.damage * g.strength_at(best) * Piercing.strength(best)
+			wood[k] = wood.get(k, 0.0) + g.damage * g.strength_at(best) * Piercing.strength(best) * (world.get_prop(k).softness(eye, dir) if k > 0 else 1.0)
 	world.viewer = 0
 	var cause := Protocol.Kill.PISTOL if p.state.slot == 1 else (Protocol.Kill.HELLFIRE if fire else Protocol.Kill.GUN)
 	if fire:
@@ -1289,7 +1314,7 @@ func _swing(p: Player, c: PlayerCmd, d: ClassDef, view: float) -> void:
 	var swung: Array[int] = []
 	for turn: float in [0.0, 0.25, -0.25, 9.0]:
 		var way := look * (Basis(Vector3.UP, turn) * Vector3.FORWARD) if turn < 9.0 else (aim + Vector3(0.0, -0.7, 0.0)).normalized() # low things too
-		if world.ray(eye, eye + way * g.max_range, view):
+		if world.ray_through(eye, eye + way * g.max_range, view, [], true):
 			var what := world.ray_prop if world.ray_prop != 0 else -world.ray_door
 			if world.ray_prop != 0 and what not in swung:
 				wreck.hit(world.get_prop(what), g.damage, Breakable.Cause.BAT, aim, p)
@@ -1455,18 +1480,21 @@ func _car_blast(p: Player, d: ClassDef, view: float, seq: int) -> void:
 ## A claymore does half as much to those behind it: "facing" is where it looks.
 func _boom(p: Player, center: Vector3, radius: float, power: float, push: float, view: float, seq: int, cause: Protocol.Kill, spared: Array, gentle := false, facing := Vector3.ZERO) -> void:
 	for door in world.doors:
-		if not door.broken and not gentle and door.keeps_out != p.team and door.pos.distance_to(center) < radius * 0.75:
+		var far := door.pos.distance_to(center)
+		if door.broken or far >= radius or wreck.hides(center, door.to_local, door.width, door.height, 0.0):
+			continue
+		if not gentle and door.keeps_out != p.team and far < radius * 0.75:
 			_smash_door(door, center)
-		elif door.glass and not door.glass_gone and not door.broken and door.pos.distance_to(center) < radius:
+		elif door.glass and not door.glass_gone:
 			_break_door_glass(door, center, p)
 	for pane in world.panes:
-		if not pane.broken and pane.distance_to(center) < radius * 0.85:
+		if not pane.broken and pane.distance_to(center) < radius * 0.85 and not wreck.hides(center, pane.to_local, pane.width, pane.height, -pane.height * 0.5):
 			_break_pane(pane, center, p)
 	if not gentle:
 		wreck.blast(center, radius, power, p)
 		wreck.tell(p)
 	for m in mines:
-		if m.team != p.team and m.trips_at == 0 and not gentle and m.at.origin.distance_to(center) < radius * 0.8:
+		if m.team != p.team and m.trips_at == 0 and not gentle and m.at.origin.distance_to(center) < radius * 0.8 and not world.ray_fixed(center, Claymore.middle(m.at)):
 			m.trips_at = tick + 3
 	for o: Player in players.values():
 		if not o.alive or (o.team == p.team and o != p) or o.id in spared:
@@ -2012,6 +2040,12 @@ func _smash_door(d: SimWorld.Door, from: Vector3) -> void:
 	_set_door(d, Protocol.DoorState.BROKEN)
 
 
+## The last host had this door in pieces, and it stays like that for a while.
+func keep_smashed(d: SimWorld.Door, ticks: int) -> void:
+	d.hold_until = tick + ticks
+	_set_door(d, Protocol.DoorState.BROKEN)
+
+
 ## Bullets and bats wear down doors that aren't made of glass. The doors of the houses don't mind.
 func _wear_door(d: SimWorld.Door, amount: float, cause: Breakable.Cause, from: Vector3) -> void:
 	if d == null or d.broken or d.glass or d.keeps_out >= 0 or phase != Protocol.Phase.PLAYING:
@@ -2131,7 +2165,9 @@ func _damage(o: Player, amount: int, by: Player, cause: Protocol.Kill, spot: Vec
 	amount = mini(amount, o.health)
 	o.health -= amount
 	if by != null and by != o and o.decoy_of == 0:
-		by.damage += amount
+		var owner: Player = by if by.decoy_of == 0 else players.get(by.decoy_of)
+		if owner != null: # what a decoy does counts for whoever sent it out
+			owner.damage += amount
 		o.last_attacker = by.id if by.decoy_of == 0 else by.decoy_of
 		o.last_attacker_tick = tick
 		o.hurt_by[o.last_attacker] = tick
@@ -2231,14 +2267,17 @@ func _kill(o: Player, by: Player, cause: Protocol.Kill, push: Vector3) -> void:
 	_roster_dirty = true
 
 
-## Lets everyone know who had just hurt somebody that a teammate has finished now.
+## Lets everyone know who had just hurt somebody that a teammate has finished now. This is what an assist
+## is, for the note on the screen, the scoreboard and the pay.
 func _tell_helpers(o: Player, by: Player) -> void:
 	for id: int in o.hurt_by:
 		var p: Player = players.get(id)
-		if p != null and p != by and not p.is_bot and p.team == by.team and tick - int(o.hurt_by[id]) < GameConst.ASSIST_TICKS:
-			var b := Wire.message(Protocol.S.ASSIST)
-			b.put_u8(o.id)
-			_send(p, GameConst.CH_EVENTS, b)
+		if p != null and p != by and p.team == by.team and tick - int(o.hurt_by[id]) < GameConst.ASSIST_TICKS:
+			p.assists += 1
+			if not p.is_bot:
+				var b := Wire.message(Protocol.S.ASSIST)
+				b.put_u8(o.id)
+				_send(p, GameConst.CH_EVENTS, b)
 
 
 func _spawn(p: Player) -> void:
@@ -2296,8 +2335,10 @@ func _spawn(p: Player) -> void:
 
 ## Someone picked a class and pressed Deploy. The first time that puts them in the match.
 func _deploy(p: Player, index: int) -> void:
+	index = p.gear.class_or_first(index)
 	p.next_class = index
 	p.choosing = false
+	p.awake_at = tick
 	if not p.deployed:
 		p.deployed = true
 		p.class_index = index
@@ -2434,7 +2475,9 @@ func _new_match() -> void:
 	for p: Player in players.values():
 		p.kills = 0
 		p.deaths = 0
+		p.assists = 0
 		p.damage = 0
+		p.played = 0
 		var was_dead := not p.alive
 		p.alive = false
 		_wait_anew(p)
@@ -2458,6 +2501,7 @@ func _update_match() -> void:
 			winner = -1 if scores[0] == scores[1] else (0 if scores[0] > scores[1] else 1)
 			phase_end_tick = tick + GameConst.MATCH_END_TICKS
 			_match_dirty = true
+			_roster_dirty = true # goes out first, so everybody has the final numbers when they hear that it's over
 	elif tick >= phase_end_tick:
 		_new_match()
 
@@ -2544,13 +2588,15 @@ func _send_roster() -> void:
 		b.put_u8(p.look)
 		b.put_u8(p.number)
 		Sights.write(b, p.sights)
-		b.put_u16(p.kills)
-		b.put_u16(p.deaths)
-		b.put_u16(mini(p.damage, 65535))
+		b.put_u16(mini(p.kills, 65535))
+		b.put_u16(mini(p.deaths, 65535))
+		b.put_u16(mini(p.assists, 65535))
+		b.put_u32(p.damage)
 		b.put_u16(mini(p.ping_ms, 9999))
 		Wire.put_text(b, p.name)
 		if not p.is_bot:
 			Wire.put_text(b, p.stat_code)
+			b.put_u32(p.played)
 	_broadcast(GameConst.CH_CONTROL, b)
 
 
@@ -3049,7 +3095,8 @@ func _make_baton() -> Baton:
 	t.winner = winner
 	t.match_no = match_no
 	t.match_began = match_began
-	t.wreck = wreck.to_bits()
+	t.wreck = Wear.gone(world)
+	t.hurt = Wear.hurt(world, tick)
 	# Real people first, in case there isn't enough room for everybody.
 	for humans: bool in [true, false]:
 		for p: Player in players.values():
@@ -3074,7 +3121,9 @@ func _seat_of(p: Player) -> Baton.Seat:
 	s.number = p.number
 	s.kills = p.kills
 	s.deaths = p.deaths
+	s.assists = p.assists
 	s.damage = p.damage
+	s.played = p.played
 	s.wait = _wait_of(p)
 	s.proof = p.proof
 	s.stat_code = p.stat_code
@@ -3120,7 +3169,7 @@ func _take_baton(t: Baton) -> void:
 	scores = t.scores.duplicate()
 	winner = t.winner
 	phase_end_tick = t.phase_end_tick
-	wreck.from_bits(t.wreck)
+	wreck.take_over(t.wreck, t.hurt)
 	_seats.clear()
 	var highest := 0
 	for s in t.seats:
@@ -3136,7 +3185,9 @@ func _take_baton(t: Baton) -> void:
 			p.number = s.number
 			p.kills = s.kills
 			p.deaths = s.deaths
+			p.assists = s.assists
 			p.damage = s.damage
+			p.played = s.played
 			p.ready_at[p.class_index] = tick + s.wait * GameConst.TICK_RATE
 	_next_id = highest % 250 + 1
 	gathering_until = Time.get_ticks_msec() + 8000
@@ -3223,12 +3274,15 @@ func _sit_down(p: Player, s: Baton.Seat) -> void:
 				count[o.team] += 1
 		if count[s.team] <= count[1 - s.team] + 1:
 			p.team = s.team
-	p.class_index = s.class_index
-	p.next_class = s.class_index
+	p.class_index = p.gear.class_or_first(s.class_index)
+	p.next_class = p.class_index
 	p.deployed = s.deployed
 	p.kills = s.kills
 	p.deaths = s.deaths
+	p.assists = s.assists
 	p.damage = s.damage
+	p.played = s.played
+	p.awake_at = tick
 	p.ready_at[p.class_index] = tick + maxi(s.wait - (Time.get_ticks_msec() - s.since) / 1000, 0) * GameConst.TICK_RATE
 	if p.deployed and gathering_until == 0:
 		p.respawn_tick = tick + 30

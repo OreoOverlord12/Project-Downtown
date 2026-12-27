@@ -7,8 +7,9 @@ signal finished
 
 enum Step { READING, ADDING, READY }
 
-const TABS: Array[String] = ["Classes", "Kills", "Weapons", "Heat map", "Players"]
+const TABS: Array[String] = ["Classes", "Kills", "Weapons", "Heat map", "Players", "Tokenz"]
 const HEAT := 3 ## the heat map among them
+const MONEY := 5 ## this one isn't about the logbook, but about what this player has earned: see Progress
 const SPANS := [["All time", 0], ["Today", 1], ["Last 7 days", 7], ["Last 30 days", 30]]
 const WHAT: Array[String] = ["Gun", "Headshot", "Second weapon", "Special", "Grenade", "Other"]
 const WHAT_COLORS: Array[Color] = [Color("338ced"), Color("e76624"), Color("00a888"), Color("d28e05"), Color("8f78f2"), Color("6b7580")]
@@ -148,6 +149,7 @@ func _draw_tabs() -> void:
 			if InputSetup.using_pad:
 				b.grab_focus.call_deferred()
 		_tab_row.add_child(b)
+	_filters.visible = _tab != MONEY
 
 
 ## One row of choices for everything below it.
@@ -270,6 +272,13 @@ func _draw() -> void:
 	_scroll = null
 	_view = null
 	_summary.text = ""
+	if _tab == MONEY:
+		var money := Kit.column(8)
+		_tokenz_tab(money)
+		_scroll = Kit.scroller(money)
+		_scroll.follow_focus = false
+		_holder.add_child(_scroll)
+		return
 	if _pages.is_empty():
 		_holder.add_child(_empty("No matches yet.\nEvery match is added when it ends."))
 		return
@@ -626,6 +635,77 @@ func _players_tab(page: Control) -> void:
 		page.add_child(Kit.note("No real players."))
 		return
 	page.add_child(_table([["Code", ""], ["Matches", ""], ["Time played", "Time alive"], ["Plays most", ""], ["K/D, players", ""], ["K/D, bots", ""], ["Kills/min", "While alive"], ["Wins", ""]], rows))
+
+
+# --- Tokenz -----------------------------------------------------------------------------------------
+
+
+## Only about this player on this PC, so the choices at the top don't matter here.
+func _tokenz_tab(page: Control) -> void:
+	var d := Progress.data
+	var both := HFlowContainer.new()
+	both.add_theme_constant_override("h_separation", 40)
+	both.add_theme_constant_override("v_separation", 14)
+	var left := Kit.column(2)
+	left.custom_minimum_size.x = 380
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.add_child(Kit.line_of([Tokenz.icon(48), Kit.label(Tokenz.text(Progress.balance()), 36, Kit.TEXT, Kit.bold)], 12))
+	left.add_child(Kit.spacer(4))
+	for fact: Array in [
+			["Earned so far", Tokenz.text(d.earned)],
+			["Spent", Tokenz.text(d.spent)],
+			["Finished matches", Tokenz.number(d.matches)],
+			["Average for a finished match", Tokenz.text(roundi(float(d.matches_paid) / d.matches)) if d.matches > 0 else "-"],
+			["Best match", Tokenz.text(d.best) if d.best > 0 else "-"],
+			["Time played in matches", _long_time(d.seconds)],
+			["Weapons bought", str(Progress.count_bought(Catalog.Kind.WEAPON))],
+			["Sights bought", str(Progress.count_bought(Catalog.Kind.SIGHT))]]:
+		left.add_child(Kit.line_of([Kit.label(fact[0], 21, Kit.DIM), Kit.spacer(), Kit.label(fact[1], 21, Kit.TEXT, Kit.semi)], 10))
+	both.add_child(left)
+	var right := Kit.column(5)
+	right.custom_minimum_size.x = 520
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right.size_flags_stretch_ratio = 1.5
+	right.add_child(Kit.line_of([Kit.label("Unlocked", 25, Kit.ACCENT, Kit.bold), Kit.spacer(), Kit.label("%d of %d  ·  %s" % [Progress.count_owned(), Catalog.all().size(), _percent(Progress.completion())], 21, Kit.TEXT, Kit.semi)]))
+	var bar := ProgressBar.new()
+	bar.show_percentage = false
+	bar.max_value = 1.0
+	bar.step = 0.001
+	bar.value = Progress.completion()
+	bar.custom_minimum_size.y = 10
+	bar.add_theme_stylebox_override("background", Kit.box(Color(0.20, 0.24, 0.30), 5, 0, 0))
+	bar.add_theme_stylebox_override("fill", Kit.box(Tokenz.GOLD, 5, 0, 0))
+	right.add_child(bar)
+	for kind: Catalog.Kind in Catalog.Kind.values():
+		right.add_child(Kit.label("Weapons" if kind == Catalog.Kind.WEAPON else "Sights", 19, Kit.DIM))
+		var all := HFlowContainer.new()
+		all.add_theme_constant_override("h_separation", 6)
+		all.add_theme_constant_override("v_separation", 6)
+		for i in Catalog.all():
+			if i.kind == kind:
+				all.add_child(_unlock_tag(i))
+		right.add_child(all)
+	both.add_child(right)
+	page.add_child(both)
+	page.add_child(Kit.spacer(4))
+	page.add_child(_title("By character", "Kills, assists and damage count for the character that made them, the rest by time."))
+	var rows: Array[Array] = []
+	for c in _defs:
+		var one: Dictionary = d.by_class.get(c.body, {"earned": 0, "seconds": 0})
+		rows.append([c.display_name, Tokenz.text(one.earned), _long_time(one.seconds), Tokenz.text(roundi(one.earned * 60.0 / one.seconds)) if one.seconds >= 60 else "-"])
+	page.add_child(_table([["", ""], ["Earned", ""], ["Time played", ""], ["Per minute", ""]], rows, -1, [1.0, 1.0, 1.0, 1.0], true))
+
+
+func _unlock_tag(i: Catalog.Item) -> Control:
+	var has := Progress.owns(i.id)
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", Kit.box(Color(Kit.FIELD_HOVER, 0.9) if has else Color(Kit.FIELD, 0.35), 5, 10, 4, Color(Tokenz.GOLD, 0.5) if has else Color(Kit.LINE, 0.8)))
+	p.tooltip_text = i.text
+	var line: Array = [Kit.tick(15, Tokenz.GOLD) if has else Kit.lock(15, Color(Kit.DIM, 0.8)), Kit.label(i.title, 19, Kit.TEXT if has else Kit.DIM, Kit.semi)]
+	if not has:
+		line.append(Kit.label(Tokenz.number(i.price), 18, Color(Kit.DIM, 0.85)))
+	p.add_child(Kit.line_of(line, 7))
+	return p
 
 
 # --- Building blocks ---------------------------------------------------------------------------------

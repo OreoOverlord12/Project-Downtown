@@ -39,7 +39,7 @@ static func throw(s: PlayerState, c: PlayerCmd, g: GrenadeDef, w: SimWorld, tick
 	if shot:
 		side = side * -0.6 - Vector3(0.0, 0.05, 0.0)
 	var start := eye + dir * 0.45 + side
-	if w.ray_sight(eye, start + (start - eye).normalized() * 0.12, tick):
+	if w.ray_throw(eye, start + (start - eye).normalized() * 0.12, tick):
 		start = eye + (w.ray_pos - eye) * 0.5
 	n.pos = start
 	n.before = start
@@ -77,7 +77,7 @@ func step(w: SimWorld, tick: float) -> void:
 		if length < 0.00001:
 			break
 		var dir := motion / length
-		if not w.ray_sight(pos, pos + dir * (length + RADIUS), tick):
+		if not w.ray_throw(pos, pos + dir * (length + RADIUS), tick):
 			pos += motion
 			break
 		var n := w.ray_normal

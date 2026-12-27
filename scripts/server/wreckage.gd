@@ -4,6 +4,7 @@ extends RefCounted
 ## what goes down along with it, and telling everybody. What a thing can take is in Breakable.
 
 const MOST_IN_MESSAGE := 90
+const CORNERS: Array[Vector3] = [Vector3(0, 0.9, 0), Vector3(-1, 0.5, -1), Vector3(1, 0.5, 1), Vector3(-1, 0.5, 1), Vector3(1, 0.5, -1), Vector3(-1, -0.5, -1), Vector3(1, -0.5, 1), Vector3(-1, -0.5, 1), Vector3(1, -0.5, -1)]
 
 var broken_by_group: Dictionary[String, int] = {} ## of this match, for tests and the log
 var damage_done := 0.0
@@ -50,6 +51,11 @@ func _break(p: SimWorld.Prop, dir: Vector3, force: float, by: int) -> void:
 		if m.trips_at == 0 and p.distance_to(Claymore.middle(m.at)) < 0.2:
 			m.trips_at = _server.tick + 3
 	loosen(_server.grenades, p)
+	for drop in _server.drops:
+		drop.pos = _world.sunk(p, drop.pos)
+	for z in _server.blazes:
+		for i in z.spots.size():
+			z.spots[i] = _world.sunk(p, z.spots[i])
 	_server.nav.open_up(p)
 
 
@@ -64,7 +70,8 @@ func bullet(id: int, amount: float, dir: Vector3, by: GameServer.Player) -> void
 	hit(_world.get_prop(id), amount, Breakable.Cause.BULLET, dir, by)
 
 
-## An explosion. Walls protect what's behind them.
+## An explosion. Walls protect what's behind them. Other things that break don't: they fly around too.
+## So it makes no difference which of them goes first.
 func blast(center: Vector3, radius: float, power: float, by: GameServer.Player) -> void:
 	for p in _world.props:
 		if p.broken or absf(p.middle.x - center.x) > radius + p.size or absf(p.middle.z - center.z) > radius + p.size:
@@ -75,11 +82,27 @@ func blast(center: Vector3, radius: float, power: float, by: GameServer.Player) 
 		hit(p, power * (1.0 - 0.7 * far / radius), Breakable.Cause.BLAST, p.middle - center, by)
 
 
+## Is there a wall between the explosion and every part of this thing? Most of the time the first look
+## already tells. The corners are for things that only stick out a bit.
 func _hidden(from: Vector3, p: SimWorld.Prop) -> bool:
 	var near := p.place * (p.to_local * from).clamp(p.bounds.position, p.bounds.end)
-	for to: Vector3 in [near.lerp(p.middle, 0.15), p.middle, p.middle + Vector3(0.0, p.bounds.size.y * 0.35, 0.0)]:
-		if not _world.ray_world(from, to) or _world.ray_prop != 0:
-			return false # other things that break are no protection: they fly around too
+	if not _world.ray_fixed(from, near.lerp(p.middle, 0.15)) or not _world.ray_fixed(from, p.middle):
+		return false
+	var half := p.bounds.size * 0.4
+	for at: Vector3 in CORNERS:
+		if not _world.ray_fixed(from, p.place * (p.bounds.get_center() + half * at)):
+			return false
+	return true
+
+
+## The same for a door or window. Only the side that faces the explosion counts: the frame
+## around it isn't in the way.
+func hides(from: Vector3, to_local: Transform3D, width: float, height: float, low: float) -> bool:
+	var place := to_local.affine_inverse()
+	var side := signf((to_local * from).z) * 0.14
+	for at: Vector2 in [Vector2(0.0, 0.5), Vector2(-0.4, 0.5), Vector2(0.4, 0.5), Vector2(0.0, 0.9), Vector2(0.0, 0.1)]:
+		if not _world.ray_fixed(from, place * Vector3(at.x * width, low + at.y * height, side)):
+			return false
 	return true
 
 
@@ -166,34 +189,10 @@ func everything() -> StreamPeerBuffer:
 # --- For the next host ------------------------------------------------------------------------
 
 
-## One bit for everything that's gone, windows and door glass included.
-func to_bits() -> PackedByteArray:
-	var out := PackedByteArray()
-	out.resize((_world.props.size() + _world.panes.size() + _world.doors.size() + 7) >> 3)
-	var i := 0
-	for list: Array in [_world.props.map(func(p: SimWorld.Prop) -> bool: return p.broken), _world.panes.map(func(p: SimWorld.Pane) -> bool: return p.broken),
-			_world.doors.map(func(d: SimWorld.Door) -> bool: return d.glass_gone)]:
-		for gone: bool in list:
-			if gone:
-				out[i >> 3] |= 1 << (i & 7)
-			i += 1
-	return out
-
-
-func from_bits(bits: PackedByteArray) -> void:
-	if bits.size() != (_world.props.size() + _world.panes.size() + _world.doors.size() + 7) >> 3:
-		return
-	var i := 0
+## Goes on where another host stopped, see Wear.
+func take_over(bits: PackedByteArray, hurt: PackedInt32Array) -> void:
+	for smashed in Wear.apply(_world, bits, hurt):
+		_server.keep_smashed(smashed[0], smashed[1])
 	for p in _world.props:
-		if bits[i >> 3] & (1 << (i & 7)):
-			_world.set_prop(p, true)
+		if p.broken:
 			_server.nav.open_up(p)
-		i += 1
-	for p in _world.panes:
-		if bits[i >> 3] & (1 << (i & 7)):
-			_world.set_pane(p, true)
-		i += 1
-	for d in _world.doors:
-		if bits[i >> 3] & (1 << (i & 7)):
-			_world.set_door_glass(d, true)
-		i += 1

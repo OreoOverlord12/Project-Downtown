@@ -8,7 +8,7 @@ extends RefCounted
 ## there. Walls, floors, cars and everything else that can't break always stop it.
 
 const LEAST := 0.2 ## with less than this much of its damage left, a bullet stops
-const MOST := 2 ## things it can go through at most, windows not counted
+const MOST := 2 ## things it can go through at most, windows and chain-link not counted
 const MOST_GLASS := 3
 
 class Hole:
@@ -37,7 +37,7 @@ static func trace(w: SimWorld, eye: Vector3, dir: Vector3, far: float, pierce: f
 	var solid := 0
 	var glass := 0
 	while true:
-		stopped = w.ray_through(eye, eye + dir * far, tick, skip)
+		stopped = w.ray_through(eye, eye + dir * far, tick, skip, true)
 		reach = far
 		if not stopped:
 			return
@@ -61,7 +61,9 @@ static func trace(w: SimWorld, eye: Vector3, dir: Vector3, far: float, pierce: f
 		elif w.ray_prop != 0:
 			var p := w.get_prop(w.ray_prop)
 			long = p.way_through(eye, dir)
-			cost = p.def.stops * clampf(long / p.def.thick, 0.6, 2.0)
+			# The face of a sign or a few leaves take less out of it than the thing itself.
+			cost = p.def.stops * clampf(long / p.def.thick, 0.2 if p.only_parts(eye, dir) else 0.6, 2.0)
+			clear = p.def.sheer
 		if clear:
 			glass += 1
 		else:
@@ -80,7 +82,10 @@ static func trace(w: SimWorld, eye: Vector3, dir: Vector3, far: float, pierce: f
 		left -= cost
 		h.after = left / pierce
 		holes.append(h)
-		skip.append(w.ray_body)
+		if w.ray_prop != 0:
+			skip.append_array(SimWorld.bodies_of(w.get_prop(w.ray_prop)))
+		else:
+			skip.append(w.ray_body)
 
 
 ## How much of its damage the bullet still has this many meters away.

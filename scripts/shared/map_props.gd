@@ -9,7 +9,7 @@ const STRIDE := 15
 @export var kinds: PackedStringArray
 ## Fifteen numbers per thing: kind, where it stands x y z, turn (yaw), its lowest corner x y z and its
 ## highest x y z (seen from where it stands), the thing it stands on (or -1), its first box and how
-## many, and one spare.
+## many, and a second thing it stands on (or -1).
 @export var things := PackedFloat32Array()
 ## Hit boxes, with the same ten numbers as in MapSolids.
 @export var boxes := PackedFloat32Array()
@@ -37,6 +37,11 @@ func bounds_of(i: int) -> AABB:
 ## The number of the thing below it, counted like the others from 0, or -1.
 func stands_on(i: int) -> int:
 	return int(things[i * STRIDE + 11])
+
+
+## A crate on two others needs both of them.
+func also_on(i: int) -> int:
+	return int(things[i * STRIDE + 14])
 
 
 func boxes_of(i: int) -> Vector2i:

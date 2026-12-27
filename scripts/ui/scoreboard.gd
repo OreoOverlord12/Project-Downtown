@@ -1,6 +1,6 @@
 class_name Scoreboard
 extends CenterContainer
-## Hold Tab (or Back on a controller).
+## Hold Tab (or Back on a controller). After the match it stays, with what the match paid.
 
 var client: GameClient
 var _panel := PanelContainer.new()
@@ -8,6 +8,8 @@ var _body: HBoxContainer
 var _title: Label
 var _result: Label ## who won, once the match is over
 var _next: Label
+var _pay := Kit.column(0) ## what we earned
+var _paid_for: Progress.Report
 
 
 func _ready() -> void:
@@ -22,6 +24,9 @@ func _ready() -> void:
 	_next = Kit.label("", 23, Kit.TEXT, Kit.semi)
 	_next.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(_next)
+	_pay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pay.visible = false
+	col.add_child(_pay)
 	_title = Kit.label("", 24, Kit.DIM, Kit.semi)
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(_title)
@@ -44,6 +49,14 @@ func show_result(winner: int, seconds: int) -> void:
 		_result.text = ("Your team wins" if winner == client.my_team() else "The other team wins") if winner >= 0 else "It's a tie"
 		_result.add_theme_color_override("font_color", GameConst.team_color(winner).lightened(0.25) if winner >= 0 else Color.WHITE)
 		_next.text = "New match in %d" % seconds if seconds > 0 else "New match soon"
+	var report := client.tally.report if client.tally != null and _result.visible else null
+	_pay.visible = report != null
+	if report != _paid_for:
+		_paid_for = report
+		Kit.empty(_pay)
+		if report != null:
+			report.shown = true
+			_pay.add_child(Earnings.create(report))
 
 
 func refresh() -> void:
@@ -57,7 +70,7 @@ func refresh() -> void:
 
 func _team(team: int) -> Control:
 	var col := Kit.column(4)
-	col.custom_minimum_size.x = 470
+	col.custom_minimum_size.x = 520
 	var color := GameConst.team_color(team).lightened(0.25)
 	# Names on the outside, scores next to each other in the middle.
 	var head := [Kit.label("Blue" if team == GameConst.my_side else "Red", 34, color, Kit.bold), Kit.spacer(), Kit.label(str(client.scores[team]), 44, color, Kit.bold)]
@@ -66,7 +79,7 @@ func _team(team: int) -> Control:
 	col.add_child(Kit.line_of(head))
 	# You can see what your own team plays. The other team keeps that to themselves.
 	var ours := team == client.my_team()
-	col.add_child(_row(["Player", "Class" if ours else "", "Kills", "Deaths", "Damage", "Ping"], Kit.DIM, 17, false, Kit.medium))
+	col.add_child(_row(["Player", "Class" if ours else "", "Kills", "Assists", "Deaths", "Damage", "Ping"], Kit.DIM, 17, false, Kit.medium))
 	var list: Array = client.roster.values().filter(func(e: GameClient.Entry) -> bool: return e.team == team)
 	list.sort_custom(func(a: GameClient.Entry, b: GameClient.Entry) -> bool: return a.kills > b.kills or (a.kills == b.kills and a.deaths < b.deaths))
 	for e: GameClient.Entry in list:
@@ -74,7 +87,7 @@ func _team(team: int) -> Control:
 		var plays := client.defs[e.class_index].display_name if ours else ""
 		if not e.deployed:
 			plays = "choosing"
-		col.add_child(_row([e.name, plays, str(e.kills), str(e.deaths), str(e.damage), ping], Kit.TEXT if e.alive else Color(Kit.DIM, 0.75), 20, e.id == client.my_id, Kit.semi))
+		col.add_child(_row([e.name, plays, str(e.kills), str(e.assists), str(e.deaths), str(e.damage), ping], Kit.TEXT if e.alive else Color(Kit.DIM, 0.75), 20, e.id == client.my_id, Kit.semi))
 	return col
 
 
@@ -83,7 +96,7 @@ func _row(cells: Array, color: Color, size: int, me: bool, font: Font) -> Contro
 	p.add_theme_stylebox_override("panel", Kit.box(Color(Kit.ACCENT, 0.20) if me else Color(0, 0, 0, 0), 4, 8, 3))
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 6)
-	var widths := [0, 72, 44, 56, 62, 40]
+	var widths := [0, 72, 40, 52, 52, 62, 40]
 	for i in cells.size():
 		var l := Kit.label(cells[i], size, color, font)
 		if i == 0:

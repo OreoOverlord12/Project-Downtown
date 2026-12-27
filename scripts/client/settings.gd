@@ -3,7 +3,7 @@ extends Node
 
 signal changed
 
-const FILE := "user://settings.cfg"
+static var FILE := "user://testing/settings.cfg" if About.testing() else "user://settings.cfg"
 const RULES := 4 ## goes up when the usual match rules change, so old saved ones don't stay around
 
 ## How finished pictures get to the screen. Without any of this the screen can switch to a new
@@ -159,6 +159,7 @@ func save_file() -> void:
 		cfg.set_value("settings", key, values[key])
 	for key: String in binds:
 		cfg.set_value("controls", key, binds[key])
+	DirAccess.make_dir_recursive_absolute(FILE.get_base_dir())
 	cfg.save(FILE)
 
 

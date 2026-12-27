@@ -155,6 +155,35 @@ static func button(text: String, action: Callable, main := false) -> Button:
 	return b
 
 
+## A small padlock, for things that aren't unlocked yet.
+static func lock(size: float, color := DIM) -> Control:
+	return _sign(size, func(c: Control) -> void:
+		var k := size / 20.0
+		c.draw_arc(Vector2(10.0, 8.2) * k, 4.3 * k, PI, TAU, 16, color, 2.3 * k, true)
+		for x: float in [5.7, 14.3]:
+			c.draw_line(Vector2(x, 8.0) * k, Vector2(x, 10.5) * k, color, 2.3 * k, true)
+		var body := StyleBoxFlat.new()
+		body.bg_color = color
+		body.set_corner_radius_all(roundi(2.0 * k))
+		c.draw_style_box(body, Rect2(Vector2(3.4, 9.4) * k, Vector2(13.2, 9.2) * k)))
+
+
+## A tick, for what somebody has on.
+static func tick(size: float, color := INK) -> Control:
+	return _sign(size, func(c: Control) -> void:
+		var k := size / 20.0
+		c.draw_polyline(PackedVector2Array([Vector2(3.6, 10.8) * k, Vector2(8.2, 15.2) * k, Vector2(16.6, 5.2) * k]), color, 2.9 * k, true))
+
+
+static func _sign(size: float, paint: Callable) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(size, size)
+	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.draw.connect(paint.bind(c))
+	return c
+
+
 static func spacer(height := 0.0) -> Control:
 	var c := Control.new()
 	c.custom_minimum_size.y = height
@@ -172,10 +201,11 @@ static func focus_place(c: Control) -> int:
 	return c.find_children("*", "Button", true, false).find(who) if who != null else -1
 
 
+## If there are fewer buttons than before, the last one gets it.
 static func focus_again(c: Control, place: int) -> void:
 	var all := c.find_children("*", "Button", true, false)
-	if place >= 0 and place < all.size():
-		(all[place] as Button).grab_focus(not InputSetup.using_pad)
+	if place >= 0 and not all.is_empty():
+		(all[mini(place, all.size() - 1)] as Button).grab_focus(not InputSetup.using_pad)
 
 
 ## Takes everything out of a container.

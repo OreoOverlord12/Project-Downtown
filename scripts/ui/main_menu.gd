@@ -104,7 +104,7 @@ func _name_row() -> Control:
 func show_home(message := "") -> void:
 	_clear("home")
 	# With large menu text there's less room, so everything moves closer together.
-	var room := get_viewport().get_visible_rect().size.y - (110.0 if message != "" else 0.0)
+	var room := get_viewport().get_visible_rect().size.y - (110.0 if message != "" else 0.0) - (70.0 if not Progress.notices.is_empty() else 0.0)
 	var tight := clampf((room - 500.0) / 260.0, 0.0, 1.0)
 	var col := Kit.column(roundi(lerpf(3, 12, tight)))
 	for side: String in ["top", "bottom"]:
@@ -114,7 +114,14 @@ func show_home(message := "") -> void:
 	var news := Kit.button("What's new", func() -> void: show_news())
 	news.custom_minimum_size.y = 32
 	news.add_theme_font_size_override("font_size", 19)
-	col.add_child(Kit.line_of([Kit.label("Working title  ·  test build %s" % ProjectSettings.get_setting("application/config/version"), 21, Kit.DIM), news], 14))
+	col.add_child(Kit.line_of([Kit.label("Working title  ·  test build %s" % ProjectSettings.get_setting("application/config/version"), 21, Kit.DIM), news, Tokenz.chip()], 14))
+	var last := Progress.last
+	if last != null and not last.shown and last.fresh > 0:
+		last.shown = true
+		col.add_child(Kit.label("%s for the last match%s." % [Tokenz.gain(last.fresh), "" if last.facts.finished or last.facts.cut_off or last.facts.endless else ". Finishing it pays %d more" % Catalog.PAY_FINISHED], 20, Tokenz.GOLD, Kit.semi))
+		Sfx.play("tokens_in", -8.0)
+	if not Progress.notices.is_empty():
+		col.add_child(_notice(Progress.notices))
 	if message != "":
 		var box := PanelContainer.new()
 		box.add_theme_stylebox_override("panel", Kit.box(Color(Kit.BAD, 0.16), 8, 16, 10, Color(Kit.BAD, 0.7)))
@@ -166,6 +173,21 @@ func show_home(message := "") -> void:
 	show_no_answer(_no_answer)
 	Kit.focus_first(buttons)
 	home_shown.emit()
+
+
+## Something about the progress that the player should know, until they press OK.
+func _notice(texts: Array[String]) -> Control:
+	var box := PanelContainer.new()
+	box.add_theme_stylebox_override("panel", Kit.box(Color(Kit.FIELD, 0.96), 8, 16, 10, Color(Tokenz.GOLD, 0.7)))
+	var ok := Kit.button("OK", func() -> void:
+		texts.clear()
+		show_home())
+	ok.custom_minimum_size.x = 64
+	ok.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	for state: String in ["normal", "hover", "pressed"]:
+		ok.add_theme_stylebox_override(state, Kit.box(Kit.LINE if state == "normal" else Kit.LINE.lightened(0.12), 6, 14, 8))
+	box.add_child(Kit.line_of([Kit.note("\n".join(texts), Kit.TEXT, 20), ok], 14))
+	return box
 
 
 # --- What's new ---------------------------------------------------------------------------------

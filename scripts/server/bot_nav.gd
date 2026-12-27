@@ -4,18 +4,31 @@ extends RefCounted
 ## the server starts, so edited or brand new maps work without any extra setup. Each team
 ## has its own, because neither team can enter the other one's house.
 
+const SQUARE := 2.0 ## meters, see _ground()
+const SMALL := 0.7 ## meters; anything smaller isn't in anybody's way
+const WORTH := 2.0 ## so many meters have to be saved by a new way
+const LOOK_STEP := 0.15 ## meters between two looks for walkable ground: some aisles are narrow
+const FAR_STEPS := 20
+const STEP := 0.25 ## people walk over edges this high
+const TRY := 3 ## new ways to work out for one path
+
 var _maps: Array[RID] = []
 var _regions: Array[RID] = []
 var _meshes: Array[NavigationMesh] = []
 # For picking random places: all walkable triangles, and their areas added up.
 var _corners: Array[PackedVector3Array] = []
 var _areas: Array[PackedFloat32Array] = []
-var _gaps: Array[Array] = [[], []] ## for each team: ways through broken fences, from one side to the other
+var _squares: Array[Dictionary] = [] ## for each team: the triangles in every square of the ground
+var version := 0 ## goes up when there are other ways than before
+var _world: SimWorld
+var _gaps: Array[Array] = [[], []] ## for each team: ways through what broke, from one side to the other
 var _open: Array[int] = []
+var _todo: Array[SimWorld.Prop] = [] ## broken things that still have to be looked at
 var _rng := RandomNumberGenerator.new()
 
 
-func build(map: GameMap, _world: SimWorld = null) -> void:
+func build(map: GameMap, world: SimWorld = null) -> void:
+	_world = world
 	for team in 2:
 		var mesh: NavigationMesh = map.walk_maps[team] if team < map.walk_maps.size() else null
 		if mesh == null:
@@ -54,6 +67,44 @@ func _measure(mesh: NavigationMesh) -> void:
 			areas.append(sum)
 	_corners.append(corners)
 	_areas.append(areas)
+	var squares: Dictionary[Vector2i, Array] = {}
+	for t in range(0, corners.size(), 3):
+		var low := (corners[t].min(corners[t + 1]).min(corners[t + 2]) / SQUARE).floor()
+		var high := (corners[t].max(corners[t + 1]).max(corners[t + 2]) / SQUARE).floor()
+		for x in range(int(low.x), int(high.x) + 1):
+			for z in range(int(low.z), int(high.z) + 1):
+				var key := Vector2i(x, z)
+				if not squares.has(key):
+					squares[key] = []
+				squares[key].append(t)
+	_squares.append(squares)
+
+
+## The walkable ground right at this spot, or INF. The engine's own search for the closest point takes far
+## longer.
+func _ground(team: int, p: Vector3) -> Vector3:
+	var list: Variant = _squares[team].get(Vector2i(floori(p.x / SQUARE), floori(p.z / SQUARE)))
+	if list == null:
+		return Vector3.INF
+	var v := _corners[team]
+	var at := Vector2(p.x, p.z)
+	for t: int in list:
+		var a := v[t]
+		var b := v[t + 1]
+		var c := v[t + 2]
+		var u := Vector2(b.x - a.x, b.z - a.z)
+		var w := Vector2(c.x - a.x, c.z - a.z)
+		var whole := u.cross(w)
+		if absf(whole) < 0.00001:
+			continue
+		var q := at - Vector2(a.x, a.z)
+		var m := q.cross(w) / whole
+		var n := u.cross(q) / whole
+		if m >= 0.0 and n >= 0.0 and m + n <= 1.0:
+			var y := a.y + (b.y - a.y) * m + (c.y - a.y) * n
+			if absf(y - p.y) < 0.5:
+				return Vector3(p.x, y, p.z)
+	return Vector3.INF
 
 
 static func bake(map: Node3D, team: int) -> NavigationMesh:
@@ -76,6 +127,8 @@ static func bake(map: Node3D, team: int) -> NavigationMesh:
 		for i in props.count():
 			var some := props.boxes_of(i)
 			for k in range(some.x, some.x + some.y):
+				if props.box_layer(k) == GameConst.LAYER_PART:
+					continue
 				var box := BoxMesh.new()
 				box.size = props.box_half(k) * 2.0
 				source.add_mesh_array(box.get_mesh_arrays(), props.box_transform(k))
@@ -154,25 +207,28 @@ func path(team: int, from: Vector3, to: Vector3) -> PackedVector3Array:
 	var way := NavigationServer3D.map_get_path(_maps[team], from, to, true)
 	if _gaps[team].is_empty():
 		return way
-	# Is it shorter through one of the gaps? Only the most promising one gets worked out.
-	var least := _length(way) - 1.5 if not way.is_empty() and way[-1].distance_to(to) < 1.0 else 60.0
-	var a := Vector3.ZERO
-	var b := Vector3.INF
+	# Is it shorter through one of the gaps? Only the most promising ones get worked out.
+	var best := _length(way) - 1.0 if not way.is_empty() and way[-1].distance_to(to) < 1.0 else 60.0
+	var some: Array[Array] = []
 	for gap: PackedVector3Array in _gaps[team]:
+		var long := gap[0].distance_to(gap[1])
 		for k in 2:
-			var far := from.distance_to(gap[k]) + gap[k].distance_to(gap[1 - k]) + gap[1 - k].distance_to(to)
-			if far < least:
-				least = far
-				a = gap[k]
-				b = gap[1 - k]
-	if b == Vector3.INF:
-		return way
-	var first := NavigationServer3D.map_get_path(_maps[team], from, a, true)
-	var second := NavigationServer3D.map_get_path(_maps[team], b, to, true)
-	if first.is_empty() or second.is_empty() or second[-1].distance_to(to) > 1.0 or first[-1].distance_to(a) > 0.5:
-		return way
-	first.append_array(second)
-	return first if way.is_empty() or way[-1].distance_to(to) > 1.0 or _length(first) < _length(way) - 1.0 else way
+			var far := from.distance_to(gap[k]) + long + gap[1 - k].distance_to(to)
+			if far < best - 0.5:
+				some.append([far, gap[k], gap[1 - k]])
+	some.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	for i in mini(some.size(), TRY):
+		if some[i][0] >= best:
+			break
+		var first := NavigationServer3D.map_get_path(_maps[team], from, some[i][1], true)
+		var second := NavigationServer3D.map_get_path(_maps[team], some[i][2], to, true)
+		if first.is_empty() or second.is_empty() or second[-1].distance_to(to) > 1.0 or first[-1].distance_to(some[i][1]) > 0.5:
+			continue
+		first.append_array(second)
+		if _length(first) < best:
+			best = _length(first)
+			way = first
+	return way
 
 
 ## Anywhere on the ground or in a building.
@@ -205,27 +261,87 @@ func closest(team: int, p: Vector3) -> Vector3:
 	return NavigationServer3D.map_get_closest_point(_maps[team], p)
 
 
-## A fence is gone: from now on the way may lead through there. Everything else that breaks stands in
-## the open, where people walk around it anyway. The engine would need several milliseconds to take up
-## a change in its own map, which is too long in the middle of a fight, so path() does it.
+# --- New ways ---------------------------------------------------------------------------------
+
+
+## Something is gone, and maybe there's a way through now where it stood. Small things don't matter:
+## people walk around them without noticing. The engine would need several milliseconds to take up a change
+## in its own map, which is too long in the middle of a fight. So these ways are kept in a list of their
+## own, and path() knows about them. Looking for them happens in update(), one thing per tick.
 func open_up(p: SimWorld.Prop) -> void:
-	if p.def.group != "fences" or p.id in _open:
+	if p.id in _open or p.stands_on > 0 or maxf(p.bounds.size.x, p.bounds.size.z) < SMALL:
 		return
 	_open.append(p.id)
+	_todo.append(p)
+
+
+func update() -> void:
+	if _todo.is_empty() or not is_ready() or _world == null:
+		return
+	var p: SimWorld.Prop = _todo.pop_front()
 	for team in _maps.size():
+		for axis: int in ([2] if p.def.group == "fences" else [2, 0]):
+			_look_through(team, p, axis)
+
+
+## Is there a way across the place where this stood, and is it any good? It may lead through the places of
+## other things that are gone too.
+func _look_through(team: int, p: SimWorld.Prop, axis: int) -> void:
+	var side_axis := 2 - axis
+	var out := p.bounds.size[axis] * 0.5 + 0.43
+	for off: float in [0.0, -0.3, 0.3]:
 		var ends: Array[Vector3] = []
-		for side: float in [-0.8, 0.8]:
-			var want := p.place * Vector3(p.bounds.get_center().x, 0.1, side)
-			var got := closest(team, want)
-			if got.distance_to(want) < 0.8:
-				ends.append(got)
-		if ends.size() == 2 and ends[0].distance_to(ends[1]) > 0.6:
+		for side: float in [-1.0, 1.0]:
+			for k in FAR_STEPS:
+				var at := p.bounds.get_center()
+				at.y = 0.1
+				at[axis] += side * (out + k * LOOK_STEP)
+				at[side_axis] += off * p.bounds.size[side_axis]
+				var got := _ground(team, p.place * at)
+				if got != Vector3.INF:
+					ends.append(got)
+					break
+			if ends.is_empty():
+				break
+		if ends.size() < 2 or absf(ends[0].y - ends[1].y) > 0.6 or not _is_free(team, ends[0], ends[1]):
+			continue
+		var straight := ends[0].distance_to(ends[1])
+		var around := NavigationServer3D.map_get_path(_maps[team], ends[0], ends[1], true)
+		if around.is_empty() or around[-1].distance_to(ends[1]) > 0.5 or _length(around) > straight + WORTH:
 			_gaps[team].append(PackedVector3Array(ends))
+			version += 1
+		return
 
 
-## All fences stand again.
+## Can somebody walk from one end to the other in a straight line, with a bit of room on both sides? Goes
+## along the real floor in short pieces: there may be a curb on the way, or a chair that's still standing.
+func _is_free(team: int, a: Vector3, b: Vector3) -> bool:
+	var way := Vector3(b.x - a.x, 0.0, b.z - a.z)
+	var pieces := ceili(way.length() / 0.35)
+	if pieces < 1:
+		return false
+	_world.use_hull(SimWorld.Hull.STAND, team)
+	var side := way.normalized().cross(Vector3.UP) * 0.09
+	for off: Vector3 in [Vector3.ZERO, side, -side]:
+		if _world.sweep(a + off + Vector3.UP * STEP, b - a):
+			return false
+	var before := Vector3.INF
+	for k in pieces + 1:
+		var at := a.lerp(b, float(k) / pieces)
+		if not _world.ray_floor(at + Vector3.UP * 0.5, at + Vector3.DOWN * 0.45) or _world.ray_prop != 0:
+			return false
+		at.y = _world.ray_pos.y
+		if before != Vector3.INF and (absf(at.y - before.y) > GameConst.STEP_HEIGHT or _world.sweep(before + Vector3.UP * STEP, at - before)):
+			return false
+		before = at
+	return true
+
+
+## Everything stands again.
 func close_up() -> void:
 	_open.clear()
+	_todo.clear()
+	version += 1
 	for g in _gaps:
 		g.clear()
 

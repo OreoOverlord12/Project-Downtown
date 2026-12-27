@@ -62,6 +62,9 @@ func _show_main() -> void:
 		col.add_child(Kit.button("Mute players", _show_people))
 	col.add_child(Kit.button("Settings", _show_settings))
 	col.add_child(Kit.button("Leave match", func() -> void: leave.emit()))
+	var tally := client.tally
+	if tally != null and tally.report == null and not tally.endless:
+		col.add_child(Kit.note("Leaving now pays %s. The %s for finishing only come at the end." % [Tokenz.text(MatchPay.work_out(tally.total()).total()), Tokenz.text(Catalog.PAY_FINISHED)], Kit.DIM, 17))
 	left.add_child(col)
 	row.add_child(left)
 	if client.is_host and client.host_code != "":

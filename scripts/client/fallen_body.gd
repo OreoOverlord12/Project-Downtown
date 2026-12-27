@@ -148,6 +148,12 @@ func still_there() -> float:
 	return clampf(1.0 - (_age - STAY) / FADE, 0.0, 1.0)
 
 
+## What it lay on is gone.
+func wake() -> void:
+	for part in _parts:
+		PhysicsServer3D.body_set_state(part.get_rid(), PhysicsServer3D.BODY_STATE_SLEEPING, false)
+
+
 ## Makes this body go away soon, to make room for newer ones.
 func hurry() -> void:
 	_age = maxf(_age, STAY - 0.1)

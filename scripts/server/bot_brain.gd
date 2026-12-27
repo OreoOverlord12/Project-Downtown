@@ -32,6 +32,7 @@ var _pitch := 0.0
 # Walking
 var _path := PackedVector3Array()
 var _path_at := 0
+var _ways := 0 ## see BotNav.version
 var _repath := 0
 var _goal := Vector3.INF
 var _route: Array[BotMap.Spot] = [] ## places to check, in order
@@ -654,8 +655,9 @@ func _arrived(tick: int) -> void:
 
 
 func _walk_to(goal: Vector3, tick: int) -> Vector3:
-	if tick >= _repath and (goal.distance_squared_to(_goal) > 1.0 or _path_at >= _path.size()):
+	if tick >= _repath and (goal.distance_squared_to(_goal) > 1.0 or _path_at >= _path.size() or _ways != server.nav.version):
 		_repath = tick + _rng.randi_range(25, 45)
+		_ways = server.nav.version
 		_goal = goal
 		_path = server.nav.path(me.team, me.state.pos, goal)
 		_path_at = 0

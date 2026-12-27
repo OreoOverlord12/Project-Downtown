@@ -19,10 +19,32 @@ WAYS TO PLAY
   First team to 50 kills wins. When you host you can change all of that.
   Everybody needs the same version of the game. Your name is at the bottom of the start page.
 
+TOKENZ AND UNLOCKS
+  You start with Jim. Your first finished match unlocks all the other characters. It can be any
+  kind of match, also offline against bots, and you don't have to win. A minute in it is enough,
+  as long as you're there when it ends.
+  Every match pays Tokenz (TZ). Main menu > Weapons is where you spend them.
+    Finished match                  150 TZ
+    Every 10 damage to enemies        1 TZ
+    Kill                             10 TZ
+    Assist                            5 TZ
+    Victory                          20 TZ
+  Getting killed never costs anything. The 150 and the 20 are for 4 minutes or more in the match.
+  If you join late or it's over sooner, you get a part of them. If you leave early, you still get
+  the TZ for damage, kills and assists.
+  A weapon costs 1,000 TZ, a sight 200 to 400 TZ. A sight is bought once and then fits every gun
+  that can have it, for all characters. You can look at everything before you buy it.
+  Free from the start: the first gun of every character, Carl's Old SMG, the pistol, all grenades
+  and specials, the usual sights, and all their shapes and colors.
+  Nothing here costs real money.
+  Your progress is on this PC. Settings > Progress saves it to a file and loads it again, for
+  example on a new PC. If it ever gets damaged, the game goes back to its own backup.
+  You played an older version on this PC? Then everything is unlocked already.
+
 UPDATES
   The game looks for a new version when it starts, gets it, and starts again by itself. That
-  never happens during a match. Your name, settings and stats stay. Without internet it just
-  starts the way it is. If the game can't replace itself where it is, move its folder to
+  never happens during a match. Your name, settings, stats and progress stay. Without internet it
+  just starts the way it is. If the game can't replace itself where it is, move its folder to
   your Documents or the desktop.
   After an update the game shows what's new. "What's new" on the start page opens that again,
   back to the very first version.
@@ -34,8 +56,9 @@ WHEN THE HOST LEAVES
   at their base. The score, the clock, the teams, your kills and the game code stay the same.
   If the host's game crashes or their internet is gone, the others notice after a few seconds and
   do the same.
-  Whoever drops out can come back with the game code and keeps their score. If it's your own
-  internet that's gone, you go on with bots, and the game takes you back when it works again.
+  Whoever drops out can come back with the game code and keeps their score. The match pays you the
+  same TZ as if the host had never changed. If it's your own internet that's gone, you go on with
+  bots, and the game takes you back when it works again.
   Two players who both have one of the stricter kinds of internet can't reach each other. If
   only they are left, each of them goes on with bots.
 
@@ -96,10 +119,13 @@ THINGS THAT BREAK
   they get battered first, then they break, and stay that way until the next match. Buildings,
   cars, trees and concrete never break.
   Wood breaks quickly. Metal takes few hits from explosions, but a lot of bullets.
-  Bullets go through thin things and lose damage on the way: a little in glass, about a third in a
-  fence, more in crates and wooden doors. Sniper rifles get through the most, shotguns the least.
+  Bullets go through thin things and lose damage on the way: a little in glass and chain-link,
+  about a third in a wooden fence, more in crates and wooden doors. Sniper rifles get through the
+  most, shotguns the least.
   After two things a bullet stops. The doors of the houses you start in stop everything.
   Bob's dash goes right through fences, crates and light furniture.
+  You can see and shoot through the chain-link fences next to the basketball courts, but grenades
+  bounce off.
 
 THE CLASSES
   Jim    Assault rifles. RC car: for 10 seconds you drive a little car with a bomb on it. The
@@ -140,7 +166,8 @@ WEAPONS
   Main menu > Weapons, or the Weapons button on the class screen. Every character has a primary, a
   secondary and a grenade of their own, and every gun has a sight. The names at the top switch to
   another character. A new choice counts from your next life on, or at once while you're in your
-  base.
+  base. A padlock means that you have to buy it first: click it to see what it's like, then "Buy".
+  The first gun of every character is free, and so are the pistol and the Old SMG.
   Jim     Medium AR, Heavy AR (stronger, slower)
   Bob     Shotgun, Double barrel (2 strong shots), Automatic shotgun (weaker shots, 8 in it)
   Tucker  Uzi, Light SMG (fastest, 40 rounds), Heavy SMG (strongest, 25 rounds)
@@ -176,8 +203,10 @@ STATS
   Main menu > Stats. The game keeps a logbook of every match you play, on your own PC. It shows
   how the average player does with each class and gun, who beats who, how far away the kills are,
   how often the specials get used, and a heat map of where everybody goes, floor by floor.
-  There are no names in it, only a random code for every copy of the game. The code stays the
-  same when somebody changes their name, and nobody sees it during a match.
+  Your Tokenz have a page of their own there: earned, spent, your best match, and how much of
+  everything you have unlocked.
+  There are no names in the logbook, only a random code for every copy of the game. The code stays
+  the same when somebody changes their name, and nobody sees it during a match.
   "Save logbook to a file" puts everything into one file on your desktop, so you can send it.
 
 PICTURE AND SOUND

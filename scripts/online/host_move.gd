@@ -36,6 +36,7 @@ var six_port := 0
 var caller: Caller
 var searching := false
 var log: MatchLog ## the page of the logbook goes along
+var tally: MatchTally ## and so does what we've earned in this match
 var wanted_class := 0
 
 var start_server: Callable ## (HostMove) -> bool: starts our own server
@@ -317,6 +318,8 @@ func _finish_baton() -> void:
 		return
 	var t := Baton.from_bytes(baton)
 	if t != null:
+		if is_instance_valid(_client):
+			_client.add_what_we_saw(t)
 		for s in t.seats:
 			if s.id == _old_host or s.id in _gone or (is_me and _is_out_of_reach(s.id)):
 				s.away = true
