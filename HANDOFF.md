@@ -4,11 +4,11 @@
 
 | | |
 |---|---|
-| **Version this describes** | 0.9.2 on `main`, released 28 December 2026, and the beta 0.9.90 on `beta` |
+| **Version this describes** | 0.9.2 on `main`, released 28 December 2026, and the beta 0.9.91 on `beta` |
 | **Last updated** | 28 December 2026 |
-| **Protocol** | 21 on `main`, 22 on `beta` |
-| **Newest beta** | 0.9.90 is ready on `beta`. It's out once the owner has pressed Run workflow: look under Releases |
-| **Being worked on** | 0.10.0, the second map, "Creekside". Stages 1 and 2 are done. Next, the owner plays them |
+| **Protocol** | 21 on `main`, 23 on `beta` |
+| **Newest beta** | 0.9.91 is ready on `beta`. It's out once the owner has pressed Run workflow: look under Releases. 0.9.90 was never released |
+| **Being worked on** | 0.10.0, the second map, "Creekside". Stages 1 to 3 are done, and parts of 5 and 6. Next, the owner plays 0.9.91 |
 | **Engine** | Godot 4.8-stable, GDScript only |
 
 This file is the same on `main` and `beta`. Change it on both.
@@ -29,16 +29,13 @@ Player-facing rules and controls are in `READ ME FIRST.txt` and `HOW TO PLAY.txt
 
 - Larger suburban map with a creek through the middle and bridges, about 5 times the ground of the city, with many two-story houses. In the end it needs the same level of detail as the city.
 - **All of it is on the branch `beta`.** `main` has nothing of it. It goes out as betas from 0.9.90 on.
-- Stages: (1) tools, and a game that can handle more than one map: **done**. (2) Plain block version: **done**, that's 0.9.90. (3) One finished corner. (4) All houses. (5) Light, breakables, cars and sounds. (6) Bots, bigger teams and Quick Match. The owner plays it after stages 2, 3, 4 and 6.
-- **Don't begin stage 3 before he has played 0.9.90, said what should change, and said "go".**
-- In 0.9.90: 37 buildings with doors, stairs and upper floors, windows that break, 7 bridges, 4 shallow spots, swimming, 3 houses per team to start from, up to 12 against 12, and pages to pick the map for practice and hosting.
-- Not in it yet: details, breakable furniture, vehicles that burn, sounds of its own. Trucks and hedges are only cover.
-- His wishes so far: start houses have to look like they belong where they stand (the middle ones close a dead-end street now), and the creek should be deep: people wade in shallow places and swim slowly everywhere else.
-- **He wants these in 0.10.0. Not built yet, he hasn't said "go":**
-  - What breaks in the city should break on Creekside too: furniture, fences, lamps, and vehicles that burn.
-  - The four wooden footbridges can be destroyed, but only with a very large amount of damage.
-  - On every map, vehicles take twice as much damage before they start burning (`HEALTH` in `car_fires.gd`). They catch fire a bit too easily now.
-- Decided without him. Ask him about these after he has played: no shooting while swimming, 100 kills to win, 12 against 12 as the usual size, and Quick Match still hosts in the city (it does find games on both maps).
+- Stages: (1) tools, and a game that can handle more than one map: **done**. (2) Plain block version: **done**. (3) One finished corner, to judge the look: **done**, that's 0.9.91. (4) All houses and yards like that. (5) Final light, sounds. (6) Quick Match. The owner plays it after stages 2, 3, 4 and 6.
+- **Don't begin stage 4 before he has played 0.9.91, said what should change, and said "go".** For most of it, put more houses into `FINE` and widen `FINE_AREA` in `creekside.py`.
+- The finished corner is Orchard Road around the creek: houses 8, 14 and 15, their yards and the street.
+- Also in 0.9.91: furniture, fences and other small things break on Creekside, 42 vehicles burn there, vehicles on every map take twice as much, the four wooden footbridges can be destroyed (6 direct hits; he said 15 is excessive), more cover along the creek, up to 16 v 16, and bots that use upstairs windows and avoid deadly crossings.
+- Not in it yet: details outside of that corner, sounds of its own.
+- His wishes so far: start houses have to look like they belong where they stand (the middle ones close a dead-end street now). The creek should be deep: people wade in shallow places and swim slowly everywhere else.
+- Decided without him. Ask him about these after he has played: no shooting while swimming, 100 kills to win at 12 v 12 and 150 above that, 12 against 12 as the usual size, one vehicle's explosion practically never sets off another any more (it follows from their double health), and Quick Match still hosts in the city (it does find games on both maps).
 
 **Ideas nobody has approved yet.** Ask before building any of them.
 
@@ -55,6 +52,7 @@ Player-facing rules and controls are in `READ ME FIRST.txt` and `HOW TO PLAY.txt
 **Working together**
 
 - Agree on a plan first. **Build nothing until he says "go".**
+- Show him pictures while you work, not only at the end.
 - Always start from the newest version on GitHub, not from a copy an older chat still has. More than one chat may be working on the game.
 - **Only he releases.** Push, wait for the green check, then tell him to press Run workflow.
 - Say plainly what wasn't tested.
@@ -149,6 +147,8 @@ Player-facing rules and controls are in `READ ME FIRST.txt` and `HOW TO PLAY.txt
 
 - What a thing can take is in `Breakable.KINDS`.
 - Vehicle health, burning time and blast are at the top of `car_fires.gd`. One car should set off another at most 10% of the time (`t_chain.gd` checks it).
+- A footbridge is such a thing too, with `bridge = true`: its own stages of damage, pieces that fall into the water one after the other, and an own region in the bots' walk map that gets switched off (`BotNav`).
+- `SimWorld.props_near()` finds things quickly. Never loop over all of them for every shot or blast: Creekside has 1,100.
 
 **The city**
 
@@ -166,7 +166,9 @@ Player-facing rules and controls are in `READ ME FIRST.txt` and `HOW TO PLAY.txt
 **Creekside** (on `beta`)
 
 - Made by `extras/map/creekside.py` out of `creekside.json`, which has every road, house, fence and tree. `extras/map/setup.sh` sets the tools up, and `README.txt` there has the steps. Nothing is missing on GitHub.
-- `PLAIN = True` at the top of it gives the simple look. Boxes, houses and hit boxes already have their final sizes, so the later stages only add detail.
+- `PLAIN = True` at the top of it gives the simple look everywhere except in `FINE_AREA`. Houses, yards and streets there get their details from `fine.py`, which works from the floor plan, so it fits every house.
+- `with s.thing('chair'):` around what draws something makes it breakable. `broken.py` turns that into hit boxes, pieces and the light behind them.
+- Triangles in view are 200,000 to 700,000, like in the city. When adding detail, leave out sides that nobody sees (`faces=`), and put tiny things into `near()`.
 - `screens` in the json are the hedges, walls and trucks that cut long views. `screens.py` finds places for them.
 
 **Water** (on `beta`)
@@ -174,6 +176,14 @@ Player-facing rules and controls are in `READ ME FIRST.txt` and `HOW TO PLAY.txt
 - Everything below `GameMap.water` is under water. The rules are in `movement.gd` and `loadout.gd`, the numbers in `game_const.gd` (`WADE_FROM` to `WET`). Too deep to stand means swimming: slow, and with both hands busy.
 - Bots have separate walkable maps for it, `walk_wade.res` and `walk_swim.res`, made by the importer. They cost more than land, so bots prefer bridges. RC cars never use them.
 - Don't cut the water into pieces whose edges don't match. Bots can't get from one to the next and get stuck.
+- After moving furniture, run `t_doors`: on Creekside it once found 17 doors with something right behind them.
+- Rocks in the water need a meter between them, or people get stuck in there (`t_swim` finds such places).
+
+**Bots on Creekside** (on `beta`)
+
+- `BotMap` knows the crossings and where people died lately. Bots pick a crossing by its length and the trouble there, and stay with it for 15 seconds.
+- `GameMap.lookouts` is the share of bots that like upstairs windows. Whoever shoots from up there gets hunted.
+- One path search per tick for all bots together (`may_ask`), otherwise the host stutters with 32 people.
 
 ---
 
@@ -196,14 +206,16 @@ A file that starts with the name of another test, like `t_090`, runs the same wa
 | Breaking things, vehicles | `t_075`, `t_cars`, `t_chain`, `t_sync75` |
 | Tokenz and shop | `t_progress`, `t_shop`, `t_economy`, `t_090shop` |
 | Betas | `t_beta` |
-| After a map change | `check`, `t_doors`, `t_windows`, `t_homes`, `t_keepout`, `t_ways`, `t_leftover` |
+| Footbridges (on `beta`) | `t_bridge` |
+| Many people (on `beta`) | `t_sync75` and `t_bytes` with `--map=creekside --size=16`, `t_big` for the menus and the scoreboard |
+| After a map change | `check`, `t_doors`, `t_windows`, `t_homes`, `t_keepout`, `t_ways`, `t_leftover`. On `beta`, `t_doors`, `t_windows`, `t_keepout`, `t_topple` and `t_cars` take `--map=creekside` |
 | A whole map (on `beta`) | `t_mapbots` with `map_report.py` for numbers and pictures, `t_clumsy` for places to get stuck, `map_shots` for pictures |
 | Water (on `beta`) | `t_swim`, and `t_clumsy` with `--creek=1` |
+| Crossing the creek (on `beta`) | `t_cross` walks straight over everything, `t_exposed` counts from where people can be seen on the way |
 | Balance | `t_balance` with `bal81.py`, `t_compare` for two versions, `t_secondaries` |
 
 - Balance runs need at least 1500 seconds of match time. Short ones say nothing.
 - Bots don't slide or control recoil, and they barely work together, so they miss a lot of what people do.
-- On Creekside "2 edge error(s)" from the navigation is harmless.
 - `t_outbots` and `t_rails` run into their time limit. They did in 0.9.0 too, so it isn't new.
 - `t_server` was already outdated in 0.7.4: it looks for a map that no longer exists. Always use a time limit.
 - Many `.sh` tests have fixed paths in them.
@@ -238,9 +250,9 @@ A file that starts with the name of another test, like `t_090`, runs the same wa
 - With a high ping, a shot can hit glass that already looked broken. Windows aren't rewound.
 - The programs aren't signed, so Windows warns about an unknown publisher.
 - `game_server.gd` (3,400 lines) and `game_client.gd` (2,900) are very big.
-- Creekside, in matches with only bots: 0.8 deaths per person and minute, half as many as in the city. They're upstairs only 8% of the time.
-- Nobody has measured the frame rate of Creekside on a real graphics card. It draws fewer triangles than the city but needs more draw calls: up to 465 per picture, against 144.
-
+- Creekside, in matches with only bots: 0.7 to 0.8 deaths per person and minute, half as many as in the city. They spend 14% of their time upstairs.
+- 16 v 16 on Creekside: the host sends 235 kbit/s to every player (12 v 12: 180, city 8 v 8: 130), and its work per tick is 4 ms on average, 18 at worst, on the slow test machine. Nobody has tried it with more than a few real players.
+- Nobody has measured the frame rate of Creekside on a real graphics card. It draws about as many triangles as the city but needs more draw calls: up to 420 per picture, against 144.
 ## 8. Tried and dropped
 
 | Tried | Why it went | Now |
@@ -254,12 +266,15 @@ A file that starts with the name of another test, like `t_090`, runs the same wa
 | Vulkan for everybody | Black screen on old graphics cards | The game picks by itself |
 | One matchmaking service | Down at the wrong moment | Several |
 | Full damage between cars | Chain reactions | 45% |
+| Footbridges with open rails | People on them were seen from everywhere | Boards on alternating sides, 1.92 m high |
+| Drawing only what isn't hidden behind houses (occlusion culling) | Saved 0 to 9% on Creekside | Fewer triangles per house |
 
 ## 9. Versions
 
 | Version | Protocol | In short |
 |---|---|---|
-| 0.9.90 (beta) | 22 | Creekside, plain version: a second map, water and swimming, up to 12 against 12 |
+| 0.9.91 (beta) | 23 | Creekside: one finished corner, everything breaks and burns, footbridges fall, up to 16 against 16. Tougher vehicles everywhere |
+| 0.9.90 (beta, never released) | 22 | Creekside, plain version: a second map, water and swimming, up to 12 against 12 |
 | 0.9.2 | 21 | Betas by choice |
 | 0.9.1 | 21 | Cars hurt everybody, wreckage, Stubby and Thumper tuning |
 | 0.9.0 | 20 | Camos, skins, impact grenade, burning vehicles |

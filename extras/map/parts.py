@@ -39,7 +39,7 @@ def wall(s,a,b,y0,y1,t,out,inn,ops=(),surf='concrete',ext=None,inx=None,trim=Non
     if capm is not None: s.face(O-e*ext[0]+n*(-t/2)+up*y1,e,n,L+ext[0]+ext[1],t,capm)
     tr=trim or M('paint','f3efe6'); ti=trim_in or tr
     for o,r in zip(ops,R):
-        with s.at(*mid(o['at'],r[1]),yaw=yaw+180): opening(s,o,t,tr,ti)   # local +z points outside
+        with s.at(*mid(o['at'],r[1]),yaw=yaw+180): opening(s,o,t,tr,ti,inner)   # local +z points outside
     for bm,sg,on in ((base_in,-1,inn),(base,1,out)):  # skirting
         if bm is None or on is None: continue
         h,d,m=bm; x=0; cuts=sorted([(r[0]-.08,r[2]+.08) for r in R if r[1]<.05])+[(L,L)]
@@ -48,10 +48,11 @@ def wall(s,a,b,y0,y1,t,out,inn,ops=(),surf='concrete',ext=None,inx=None,trim=Non
               if c0-x>.05: s.box((c0-x,h,d),tuple(O+e*(x+c0)/2+up*(y0+h/2)+n*sg*(t/2+d/2)),m,.006,yaw)
             x=max(x,c1)
     return chart
-def opening(s,o,t,tr,ti):
+def opening(s,o,t,tr,ti,inner=None):
     w,h=o['w'],o['h']; k=o.get('kind','door'); z=t/2; q=o.get('trim',True)
     if s.solid_on: s.openings.append([*map(float,s.tp((0,h/2,0))),s.yaw(),w,h,['window','shop','door','open','hatch'].index(k),o.get('team',-1) if o.get('team') is not None else -1])
-    jm=o.get('jamb',tr)
+    # lite (and plain): no sides that nobody ever sees, soft edges only where they catch the eye, and what's inside goes with the rooms. A third of the triangles
+    jm=o.get('jamb',tr); lite=bool(o.get('lite')) or s.plain; e=lambda b,keep=False: b if keep or not lite else 0; seen=lambda q,full=False: 'xXyYzZ' if full or not lite else q; room=(inner if lite and inner else None) or s.chunk
     # the inside of the hole
     s.quad([(-w/2,0,-z),(-w/2,0,z),(-w/2,h,z),(-w/2,h,-z)][::-1],jm); s.quad([(w/2,0,z),(w/2,0,-z),(w/2,h,-z),(w/2,h,z)][::-1],jm); s.quad([(-w/2,h,z),(-w/2,h,-z),(w/2,h,-z),(w/2,h,z)],jm)
     if o.get('y',0)>0: s.quad([(-w/2,0,-z),(-w/2,0,z),(w/2,0,z),(w/2,0,-z)],jm)
@@ -59,19 +60,22 @@ def opening(s,o,t,tr,ti):
         f=o.get('fw',.09)
         for sg,m in ((1,tr),(-1,ti)):
             if m is None: continue
-            zz=sg*(z+.018)
-            for x in (-w/2-f/2,w/2+f/2): s.box((f,h+f*(1 if k!='window' else 1),.04),(x,(h+f)/2 if k!='window' else h/2+f/2,zz),m,.008)
-            s.box((w+f*2+.04,f+.02,.055),(0,h+f/2,zz),m,.008)
-            if k=='window' : s.box((w+f*2+.08,.05,.14 if sg>0 else .12),(0,-.025,sg*(z+.05)),m,.01)
+            zz=sg*(z+.018); F='Z' if sg>0 else 'z'; best=sg>0 and not s.plain
+            with s.into(room if sg<0 else s.chunk):
+                for x in (-w/2-f/2,w/2+f/2): s.box((f,h+f*(1 if k!='window' else 1),.04),(x,(h+f)/2 if k!='window' else h/2+f/2,zz),m,e(.008),faces=seen('xX'+F))
+                s.box((w+f*2+.04,f+.02,.055),(0,h+f/2,zz),m,e(.008,sg>0),faces=seen('xXyY'+F,best))
+                if k=='window' : s.box((w+f*2+.08,.05,.14 if sg>0 else .12),(0,-.025,sg*(z+.05)),m,e(.01,sg>0),faces=seen('xXyY'+F,best))
     if k=='window':
         fm=o.get('frame',tr); b=.055; nx=o.get('nx',2); ny=o.get('ny',2); d=.05
-        s.box((w,b,d),(0,b/2,0),fm,.006); s.box((w,b,d),(0,h-b/2,0),fm,.006); [s.box((b,h-2*b,d),(x,h/2,0),fm,.006) for x in (-w/2+b/2,w/2-b/2)]
+        s.box((w,b,d),(0,b/2,0),fm,e(.006),faces=seen('YzZ')); s.box((w,b,d),(0,h-b/2,0),fm,e(.006),faces=seen('yzZ')); [s.box((b,h-2*b,d),(x,h/2,0),fm,e(.006),faces=seen(('X' if x<0 else 'x')+'zZ')) for x in (-w/2+b/2,w/2-b/2)]
         s.pane((0,h/2,0),w,h,nx,ny,0,fm)   # the glass and the thin bars break away together
         cu=o.get('curtain')
         if cu:
-            for sg in (-1,1): curtain(s,sg*(w/2-.02),h+.10,-z-.09,w*.26,h+.12+o.get('drop',0),M('fabric',cu),sg)
+          with s.into(room):
+            for sg in (-1,1): curtain(s,sg*(w/2-.02),h+.10,-z-.09,w*o.get('cw',.26),h+.12+o.get('drop',0),M('fabric',cu),sg)
             s.tube([(-w/2-.2,h+.11,-z-.09),(w/2+.2,h+.11,-z-.09)],.012,M('metal','6b5a45'),6)
         if o.get('blinds'):
+          with s.into(room):
             n=int((h-.1)*o['blinds']/.055); [s.box((w-.1,.004,.045),(0,h-.07-i*.055,-.055),M('plain','e9e4d8'),0,pitch=28) for i in range(n)]
     elif k=='shop':  # big shop window with a low panel under it
         fm=o.get('frame',M('metal','3a3f45')); b=.06; n=o.get('nx',3); lo=o.get('low',.45); top=o.get('top',.55)
@@ -122,7 +126,7 @@ def rail(s,pts,y,mat,h=1.0,gap=.13,solid=True,post=.03):
     for (ax,az),(bx,bz) in zip(pts[:-1],pts[1:]):
         L=math.hypot(bx-ax,bz-az); yaw=math.degrees(math.atan2(-(bz-az),bx-ax))
         with s.at((ax+bx)/2,y,(az+bz)/2,yaw):
-            s.box((L,.05,.05),(0,h-.025,0),mat,.01); s.box((L,.035,.035),(0,.10,0),mat,.006); n=max(1,int(L/gap)); [s.box((.016,h-.15,.016),(-L/2+L*(i+.5)/n,h/2+.02,0),mat,0) for i in range(n)]
+            s.box((L,.05,.05),(0,h-.025,0),mat,.01); s.box((L,.035,.035),(0,.10,0),mat,.006); n=max(1,int(L/gap)); [s.box((.016,h-.15,.016),(-L/2+L*(i+.5)/n,h/2+.02,0),mat,0,faces='xXzZ') for i in range(n)]
             [s.box((post*1.6,h,post*1.6),(q,h/2,0),mat,.006) for q in (-L/2,L/2)]
             if solid:
                 s.solid((0,h/2,0),(L,h,.06),layer=CLIP)

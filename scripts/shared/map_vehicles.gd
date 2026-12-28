@@ -3,15 +3,17 @@ extends Resource
 ## The parked cars, the truck and the bus of a map: what and where they are, which hit boxes are theirs, and which
 ## corners and triangles of the map's big meshes show them. Written by extras/tests/import_vehicles.gd.
 
-enum Kind { SEDAN, HATCH, SUV, PICKUP, TRUCK, BUS }
+enum Kind { SEDAN, HATCH, SUV, PICKUP, TRUCK, BUS, MOVER, SCHOOL, CAMPER }
 
 ## The room each kind takes, standing on the ground and looking along its own z: from and to.
-const LOW: Array[Vector3] = [Vector3(-1.08, 0, -2.34), Vector3(-1.06, 0, -2.02), Vector3(-1.14, 0, -2.34), Vector3(-1.14, 0, -2.73), Vector3(-1.2, 0, -3.3), Vector3(-1.6, 0, -5.65)]
-const HIGH: Array[Vector3] = [Vector3(1.08, 1.75, 2.34), Vector3(1.06, 1.68, 2.07), Vector3(1.14, 1.82, 2.40), Vector3(1.14, 1.82, 2.68), Vector3(1.2, 3.1, 3.18), Vector3(1.6, 3.2, 5.65)]
+const LOW: Array[Vector3] = [Vector3(-1.08, 0, -2.34), Vector3(-1.06, 0, -2.02), Vector3(-1.14, 0, -2.34), Vector3(-1.14, 0, -2.73), Vector3(-1.2, 0, -3.3), Vector3(-1.6, 0, -5.65), Vector3(-1.28, 0, -5.06), Vector3(-1.34, 0, -5.56), Vector3(-1.3, 0, -3.8)]
+const HIGH: Array[Vector3] = [Vector3(1.08, 1.75, 2.34), Vector3(1.06, 1.68, 2.07), Vector3(1.14, 1.82, 2.40), Vector3(1.14, 1.82, 2.68), Vector3(1.2, 3.1, 3.18), Vector3(1.6, 3.2, 5.65), Vector3(1.28, 3.26, 3.58), Vector3(1.34, 3.0, 5.42), Vector3(1.3, 3.32, 3.77)]
 
 ## How high the pile of rubble is that's left of each kind, and how much of its width and length that covers. The same
 ## numbers for what you see and for what stops you and your bullets.
-const WRECK_HIGH: Array[float] = [0.55, 0.55, 0.6, 0.6, 1.05, 1.1]
+const WRECK_HIGH: Array[float] = [0.55, 0.55, 0.6, 0.6, 1.05, 1.1, 1.05, 1.1, 1.05]
+## How much bigger than a car the dents and the flames are.
+const BIG: Array[float] = [1.0, 1.0, 1.0, 1.0, 1.3, 1.6, 1.4, 1.6, 1.4]
 const WRECK_WIDE := 0.88
 const WRECK_LONG := 0.8
 

@@ -4,7 +4,7 @@ extends RefCounted
 ## Anything in here must be the same on both sides, so change it and re-export for everyone.
 
 ## Bump this whenever the network messages change, so old and new versions refuse to mix.
-const PROTOCOL_VERSION := 22
+const PROTOCOL_VERSION := 23
 ## What the game tells others. A beta and a normal version never play together, even if nothing about
 ## the messages has changed.
 static var NET_VERSION := PROTOCOL_VERSION + (30000 if About.is_beta() else 0)
@@ -21,8 +21,8 @@ const SNAPSHOT_EVERY := 2
 
 const DEFAULT_PORT := 24777
 const LAN_PORT := 24778
-const MAX_HUMANS := 24
-const MAX_TEAM := 12 ## on the biggest map, see MapList
+const MAX_HUMANS := 32
+const MAX_TEAM := 16 ## on the biggest map, see MapList
 
 ## Each input packet repeats this many recent inputs, so lost packets don't lose inputs.
 const CMD_REDUNDANCY := 10
@@ -66,9 +66,9 @@ const SLIDE_STEER := 0.012 ## how far it can be steered per tick, in radians (ab
 
 # --- Water: a map can have one level of it, see GameMap.water ---
 const WADE_FROM := 0.25 ## meters of water that nobody cares about
-const WADE_SPEED := 0.5 ## what's left of the speed right before the feet lose the ground
+const WADE_SPEED := 0.55 ## what's left of the speed right before the feet lose the ground
 const FLOAT := 1.30 ## how deep the feet hang while swimming: the eyes are 32 cm above the water then
-const SWIM_SPEED := 0.42 ## as a fraction of walking speed
+const SWIM_SPEED := 0.55 ## as a fraction of walking speed
 const WET := 0.45 ## deep enough to put out flames, to drown a toy car, and too deep to crouch
 
 # --- Accuracy (multiplied with each gun's own spread) ---

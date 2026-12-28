@@ -24,6 +24,12 @@ const CHUNK := 24.0
 ## deep to stand there.
 @export var wet := PackedVector2Array()
 @export var wet_deep := PackedByteArray()
+## Where one can get across it, also for bots: the middle of every shallow spot and of every bridge, and the middle of the
+## creek as a line (x and z).
+@export var crossings := PackedVector3Array()
+@export var creek := PackedVector2Array()
+## So many of the bots, 0 to 1, like to watch from upstairs.
+@export var lookouts := 0.0
 ## Where bots can walk, worked out in advance (red, then blue). Leave empty to have the
 ## game work it out when the match starts.
 @export var walk_maps: Array[NavigationMesh] = []

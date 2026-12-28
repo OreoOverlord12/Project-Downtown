@@ -4,8 +4,8 @@ extends RefCounted
 ## while it burns, and a heap of rubble once it has blown up. Only for the looks; the hit box of the heap is
 ## MapVehicles.wreck_room. The same numbers on every computer give the same heap.
 
-const EDGE: Array[float] = [0.4, 0.4, 0.4, 0.4, 0.45, 0.48] ## longer edges get split, so that there's something to bend
-const PIECE: Array[float] = [0.75, 0.7, 0.75, 0.8, 1.05, 1.35] ## size of the bits it falls apart into
+const EDGE: Array[float] = [0.4, 0.4, 0.4, 0.4, 0.45, 0.48, 0.48, 0.48, 0.46] ## longer edges get split, so that there's something to bend
+const PIECE: Array[float] = [0.75, 0.7, 0.75, 0.8, 1.05, 1.35, 1.2, 1.35, 1.15] ## size of the bits it falls apart into
 
 ## One mesh surface's worth of corners.
 class Part:
@@ -132,7 +132,7 @@ class Bend:
 		level = level_
 		low = room.position
 		high = room.end
-		big = 1.0 if kind < MapVehicles.Kind.TRUCK else (1.3 if kind == MapVehicles.Kind.TRUCK else 1.6)
+		big = MapVehicles.BIG[kind]
 		noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 		noise.seed = seed_
 		noise.frequency = 1.6 / (big * big) # big flat sides would show their panels through each other

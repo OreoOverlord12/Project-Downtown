@@ -197,5 +197,13 @@
   "Every team has three houses on Creekside. You start in any of them that's safe.",
   "Practice against bots has its own page now: map, match size and how good the bots are.",
   "Hosting lets you pick the map too. Quick Match finds games on both.",
-  "Trucks and furniture on Creekside don't break yet, windows and doors do."]}
+  "Trucks and furniture on Creekside don't break yet, windows and doors do."]},
+ {"version": "0.9.91", "title": "Creekside falls apart", "news": [
+  "Creekside: furniture, fences and other small things break now. Cars, trucks, buses and campers burn and blow up.",
+  "Both maps: vehicles take twice as much damage before they catch fire.",
+  "Six direct hits with explosives bring down a wooden footbridge, and everybody on it falls into the creek. It stays broken until the next match.",
+  "More cover at the creek: boards on the footbridges, boulders, fallen trees, landings. You swim a bit faster.",
+  "Creekside goes up to 16 v 16, then to 150 kills. The usual 12 v 12 still ends at 100.",
+  "Bots use upstairs windows more, go around crossings where people keep dying, and deal with enemies above them.",
+  "One corner is in full detail: Orchard Road, around the creek. That's what all of Creekside is going to look like."]}
 ]

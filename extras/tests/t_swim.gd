@@ -100,7 +100,7 @@ func walk(z: float, from: float, to: float, buttons := 0, cls := 0) -> Dictionar
 
 func across() -> void:
 	print("across, where it's deep:")
-	for z: float in [-68.0, -56.0, 66.0]:
+	for z: float in [-68.0, -56.0, 71.0]: # where nothing lies in the water
 		var mid := middle(z)
 		for way: float in [1.0, -1.0]:
 			var r := walk(z, mid - 9.0 * way, mid + 9.0 * way)
@@ -233,8 +233,13 @@ func ways() -> void:
 	var worst := 0.0
 	for zi in range(-72, 73, 4):
 		var mid := middle(zi)
-		var a := nav.closest(0, Vector3(mid - 8.0, 0.2, zi))
-		var b := nav.closest(0, Vector3(mid + 8.0, 0.2, zi))
+		var a := Vector3.ZERO
+		var b := Vector3.ZERO
+		for out: float in [13.0, 11.0, 9.5, 8.0]: # the nearest dry place, the creek is wider where it runs at an angle
+			var left := nav.closest(0, Vector3(mid - out, 0.2, zi))
+			var right := nav.closest(0, Vector3(mid + out, 0.2, zi))
+			a = left if nav.wet_at(left) == 0 or a == Vector3.ZERO else a
+			b = right if nav.wet_at(right) == 0 or b == Vector3.ZERO else b
 		var way := nav.path(0, a, b)
 		var car := nav.path(0, a, b, true)
 		var most := 0
@@ -252,7 +257,7 @@ func ways() -> void:
 		var far := BotNav._length(way)
 		worst = maxf(worst, far)
 		if way.is_empty() or way[-1].distance_to(b) > 1.0 or car_wet > 0 or car[-1].distance_to(b) > 1.0:
-			check(false, "z %d: way %.1f m ends %.1f m off, the car's way is wet: %d" % [zi, far, way[-1].distance_to(b) if not way.is_empty() else -1.0, car_wet])
+			check(false, "z %d: way %.1f m ends %.1f m off, the car's way is wet: %d and ends %.1f m off, from %s to %s" % [zi, far, way[-1].distance_to(b) if not way.is_empty() else -1.0, car_wet, car[-1].distance_to(b) if not car.is_empty() else -1.0, a, b])
 	# Out of the water, from everywhere in it: red to the left side, blue to the right one.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 8

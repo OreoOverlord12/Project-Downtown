@@ -4,12 +4,12 @@ extends RefCounted
 ## up, and telling everybody. A burning or exploding one is nobody's: it hurts everybody alike, and nobody gets
 ## a kill for it. What's left of one is a low pile of rubble, see GameMap.set_wreck.
 
-const HEALTH: Array[float] = [1000.0, 1000.0, 1200.0, 1200.0, 1700.0, 2400.0] ## for each kind, in damage of a gun
+const HEALTH: Array[float] = [2000.0, 2000.0, 2400.0, 2400.0, 3400.0, 4800.0, 3800.0, 4800.0, 3600.0] ## for each kind, in damage of a gun
 const BLASTS := 3.0 ## explosions count this much against them
 const SMOKES := 0.5 ## below this part of their health they smoke
 const BURN_TICKS := 40 * GameConst.TICK_RATE ## burning...
 const FLARE_TICKS := 5 * GameConst.TICK_RATE ## ...then flaring up, and then they blow up
-const RADIUS: Array[float] = [9.75, 9.75, 10.5, 10.5, 12.0, 12.75] ## of their explosion, in meters
+const RADIUS: Array[float] = [9.75, 9.75, 10.5, 10.5, 12.0, 12.75, 12.0, 12.75, 12.0] ## of their explosion, in meters
 const POWER := 285.0 ## damage right next to it
 const CHAIN := 0.45 ## how much of BLASTS another one's explosion counts, so that they rarely set each other off
 const PUSH := 11.0

@@ -10,6 +10,14 @@ def pack(charts,scale,W):
         if x+tw>W: y+=row; x=0; row=0
         c.update(x=x,y=y,tw=tw,th=th,dd=d); x+=tw; row=max(row,th)
     return y+row
+def rules(s):
+    """what the game needs to know about a map besides how it looks"""
+    return {'lookouts':s.lookouts,'doors':s.doors,'spots':s.spots,'alike':s.alike,'panes':s.panes,'openings':s.openings,'rails':s.rails,**({} if s.water is None else {'water':s.water,'wet':s.wet,'no_room':s.no_room,'creek':s.creek,'crossings':s.crossings}),'hulls':[[a,b,[round(float(q),4) for q in p.reshape(-1)]] for a,b,p in s.hulls]}
+def only_rules(s,name):
+    """new hit boxes, doors, spawns and water for a map that keeps its old looks for now. Then import_map.sh --only=rules"""
+    old=json.load(open(OUT+name+'.json')); old.update(rules(s)); json.dump(old,open(OUT+name+'.json','w'),default=float); np.array(s.solids,np.float32).tofile(OUT+name+'.solids')
+    if s.things: import broken; broken.write_rules(s,name)
+    print('only the rules:',len(s.solids),'+',len(s.hulls),'solids')
 def build(s,name,W=2048,H=2048,spp=196,passes=3,bounds=None,probe=(1.0,1.25),low=-.5):
     t0=time.time(); scale=1.0
     while pack(s.charts,scale,W)>H: scale*=.97
@@ -38,7 +46,7 @@ def build(s,name,W=2048,H=2048,spp=196,passes=3,bounds=None,probe=(1.0,1.25),low
         f.write(np.array([[*l['p'],l['x'],l['z'],l['yaw'],*(np.asarray(l['c'],float)*1.10)] for l in s.lamps],np.float32).reshape(-1,9).tobytes()); f.write(leaf.tobytes())
     if os.environ.get('SCAN'): np.savez('/tmp/city_who.npz',base=np.array([[r[2],r[3]] for r in ref]),names=np.array(['%s/%s'%(r[0],r[1]) for r in ref]),ob=np.concatenate(OB),lay=np.concatenate([r[8][:,0] for r in ref])); os.replace(OUT+name+'.in','/tmp/'+name+'.in'); print('scene only'); sys.exit()
     print('corners %d triangles %d lamps %d probes %d, packed in %.1f s'%(len(P),len(T),len(s.lamps),gx*gy*gz,time.time()-t0)); t0=time.time()
-    None if os.environ.get('RELIGHT') else subprocess.run(['/home/claude/art/bake',OUT+name+'.in',OUT+name+'.light'],check=True); print('light traced in %.0f s'%(time.time()-t0))
+    None if os.environ.get('RELIGHT') and os.path.exists(OUT+name+'.light') else subprocess.run(['/home/claude/art/bake',OUT+name+'.in',OUT+name+'.light'],check=True); print('light traced in %.0f s'%(time.time()-t0))
     raw=np.fromfile(OUT+name+'.light',np.float32); lm=raw[:W*H*4].reshape(H,W,4); vl=raw[W*H*4:W*H*4+len(P)*5].reshape(-1,5).copy(); o=W*H*4+len(P)*5; pr=raw[o:o+gx*gy*gz*8].reshape(gy,gz,gx,8).copy(); o+=gx*gy*gz*8; cm=raw[o:o+W*H].reshape(H,W); cv_=raw[o+W*H:]; os.remove(OUT+name+'.in')
     import cv2
     KL,KV=float(os.environ.get('KL',2.2)),float(os.environ.get('KV',.5)); lm=lm.copy()
@@ -47,7 +55,7 @@ def build(s,name,W=2048,H=2048,spp=196,passes=3,bounds=None,probe=(1.0,1.25),low
     fix_corners(P,N,vl,ref,kinds,OB); fix_probes(pr); rg=np.random.default_rng(0); SC=4.0
     enc=lambda a,dith=0: np.clip(np.sqrt(np.clip(a,0,None)/SC)*255+.5+(rg.random(a.shape)-.5)*dith,0,255).astype(np.uint8)
     img=np.concatenate([enc(lm[...,:3],.9),np.clip(lm[...,3:]*255+.5,0,255).astype(np.uint8)],2); used=max(c['y']+c['th'] for c in s.charts)
-    img.tofile(OUT+name+'.lightmap'); meta={'W':W,'H':H,'chunks':[],'sun':SUN.tolist(),'sunc':SUNC.tolist(),'probe':{'n':[gx,gy,gz],'min':[x0,y0,z0],'size':[gx*probe[0],gy*probe[1],gz*probe[0]]},'doors':s.doors,'spots':s.spots,'alike':s.alike,'panes':s.panes,'openings':s.openings,'rails':s.rails,**({} if s.water is None else {'water':s.water,'wet':s.wet,'no_room':s.no_room}),'hulls':[[a,b,[round(float(q),4) for q in p.reshape(-1)]] for a,b,p in s.hulls]}
+    img.tofile(OUT+name+'.lightmap'); meta={'W':W,'H':H,'chunks':[],'sun':SUN.tolist(),'sunc':SUNC.tolist(),'probe':{'n':[gx,gy,gz],'min':[x0,y0,z0],'size':[gx*probe[0],gy*probe[1],gz*probe[0]]},**rules(s)}
     np.concatenate([enc(pr[...,:3]),np.clip(pr[...,3:4]*255,0,255).astype(np.uint8)],3).tofile(OUT+name+'.probe_up'); np.concatenate([enc(pr[...,4:7]),np.full(pr.shape[:3]+(1,),255,np.uint8)],3).tofile(OUT+name+'.probe_down')
     np.array(s.solids,np.float32).tofile(OUT+name+'.solids'); off=0
     with open(OUT+name+'.geo','wb') as f:

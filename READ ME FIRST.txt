@@ -150,13 +150,13 @@ THINGS THAT BREAK
   bounce off.
 
 VEHICLES
-  Parked cars, the truck and the bus can be destroyed. Bullets, melee weapons, explosions, Molotov
-  fire and Bob's dash all damage them, and explosions count triple. A badly hurt one smokes. A
-  finished one catches fire, burns for 40 seconds, flares up for 5 more, and explodes, looking
-  worse the longer it burns. The blast reaches about 10 to 13 meters, the bigger the vehicle the
-  further. The fire and the blast hurt everybody, both teams and whoever started it, and nobody
-  gets the kill. What's left is a low pile of wreckage that you can climb on and shoot over. It
-  stays until the next match.
+  Parked cars, trucks, buses and campers can be destroyed, but it takes a lot. Bullets, melee
+  weapons, explosions, Molotov fire and Bob's dash all damage them, and explosions count triple. A
+  badly hurt one smokes. A finished one catches fire, burns for 40 seconds, flares up for 5 more,
+  and explodes, looking worse the longer it burns. The blast reaches about 10 to 13 meters, the
+  bigger the vehicle the further. The fire and the blast hurt everybody, both teams and whoever
+  started it, and nobody gets the kill. What's left is a low pile of wreckage that you can climb on
+  and shoot over. It stays until the next match.
 
 THE CLASSES
   Jim    Assault rifles. RC car: for 10 seconds you drive a little car with a bomb on it. The

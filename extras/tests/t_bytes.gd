@@ -14,8 +14,9 @@ func _ready() -> void:
 		if q.begins_with("--size="): o.bot_fill = int(q.get_slice("=", 1))
 	sv.start(o); await ticks(20)
 	var c := GameClient.new(); add_child(c); c.join("127.0.0.1", o.port, "One", 0); while c.status != GameClient.Status.PLAYING: await ticks(1)
-	c.deploy(0); await ticks(120); sv.on = true; var sent: int = sv._host.pop_statistic(ENetConnection.HOST_TOTAL_SENT_DATA); await ticks(secs * 60); sent = int(sv._host.pop_statistic(ENetConnection.HOST_TOTAL_SENT_DATA)); var names := Protocol.S.keys(); var total := 0
+	c.deploy(0); await ticks(120); sv.on = true; sv.stat_snapshot_most = 0; var sent := 0.0; for i in secs: await ticks(60); sent += sv.stat_bytes_out / secs
+	var names := Protocol.S.keys(); var total := 0
 	for k in sv.by: if k is int: total += sv.by[k]
-	print("BYTES everything on the wire, positions included: ", snappedf(sent * 8.0 / 1000 / secs, 0.1), " kbit/s for one player")
+	print("BYTES everything on the wire, positions included: ", snappedf(sent * 8.0 / 1000, 0.1), " kbit/s for one player; the biggest snapshot: ", sv.stat_snapshot_most, " bytes")
 	print("BYTES total ", snappedf(total * 8.0 / 1000 / secs, 0.1), " kbit/s"); for k in sv.by: if k is int and sv.by[k] * 8.0 / 1000 / secs > 0.005: print("BYTES   ", names[k - 1], " ", snappedf(sv.by[k] * 8.0 / 1000 / secs, 0.01), " kbit/s, ", sv.by["n%d" % k], " messages")
 	c.leave(); sv.stop(); get_tree().quit()

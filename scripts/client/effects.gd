@@ -244,7 +244,7 @@ func water_burst(at: Vector3, radius: float) -> void:
 
 ## Chips and dust from something that got battered or broke. "box" is its size, seen from "place".
 func break_up(place: Transform3D, box: AABB, dir: Vector3, color: Color, stuff: int, much: float, force: float) -> void:
-	var wood := stuff == Breakable.Stuff.WOOD
+	var wood := stuff == Breakable.Stuff.WOOD or stuff == Breakable.Stuff.TIMBER
 	var push := lerpf(1.0, 6.0, force)
 	for i in _n(roundi(15.0 * much)):
 		var at := place * (box.position + box.size * Vector3(randf(), randf(), randf()))

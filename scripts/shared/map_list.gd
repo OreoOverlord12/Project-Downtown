@@ -9,9 +9,10 @@ class Entry:
 	var about := "" ## one line for the menu
 	var most := 8 ## people per team, at most
 	var usual := 6 ## bots fill a team up to this many, if nobody says otherwise
-	var goal := 50 ## kills to win, in practice
+	var goal := 50 ## kills to win, if nobody says otherwise
+	var big_goal := 50 ## and with more people than usual
 
-	func _init(p_id: String, p_title: String, p_about: String, p_most: int, p_usual: int, p_goal: int) -> void:
+	func _init(p_id: String, p_title: String, p_about: String, p_most: int, p_usual: int, p_goal: int, p_big_goal: int) -> void:
 		id = p_id
 		path = "res://maps/%s.tscn" % p_id
 		title = p_title
@@ -19,6 +20,10 @@ class Entry:
 		most = p_most
 		usual = p_usual
 		goal = p_goal
+		big_goal = p_big_goal
+
+	func goal_for(per_team: int) -> int:
+		return big_goal if per_team > usual else goal
 
 	## Some settings are kept for each map. The city uses the names from before there was a second one.
 	func setting(name: String) -> String:
@@ -30,8 +35,8 @@ static var _all: Array[Entry] = []
 static func all() -> Array[Entry]:
 	if _all.is_empty():
 		_all = [
-			Entry.new("city", "City", "Main Street and the houses at both ends.", 8, 6, 50),
-			Entry.new("creekside", "Creekside", "A suburb on both sides of a creek. Five times as big.", 12, 12, 100),
+			Entry.new("city", "City", "Main Street and the houses at both ends.", 8, 6, 50, 50),
+			Entry.new("creekside", "Creekside", "A suburb on both sides of a creek. Five times as big.", 16, 12, 100, 150),
 		]
 	return _all
 

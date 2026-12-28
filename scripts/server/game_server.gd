@@ -237,6 +237,7 @@ var _host_gone_at := 0
 
 # Health numbers for testing and for the server window
 var stat_tick_usec := 0.0
+var stat_snapshot_most := 0 ## bytes, the biggest one so far
 var stat_tick_worst := 0
 var stat_bytes_out := 0.0
 var stat_bytes_in := 0.0
@@ -888,7 +889,8 @@ func _remove_player(p: Player) -> void:
 
 const BOT_NAMES: Array[String] = ["Waffles", "Moose", "Static", "Biscuit", "Comet", "Pickle", "Duke", "Ziggy", "Tater", "Rocket",
 	"Banjo", "Cricket", "Domino", "Gizmo", "Hank", "Jitter", "Kazoo", "Lefty", "Mango", "Nacho", "Otis", "Pogo", "Radar", "Scooter",
-	"Turbo", "Whiskers", "Yeti", "Bagel", "Cobra", "Doc"]
+	"Turbo", "Whiskers", "Yeti", "Bagel", "Cobra", "Doc", "Noodle", "Rusty", "Pretzel", "Bandit", "Sprocket", "Marbles", "Ranger",
+	"Tugboat", "Wombat", "Zippy"]
 
 
 func _balance_bots() -> void:
@@ -2379,6 +2381,8 @@ func _kill(o: Player, by: Player, cause: Protocol.Kill, push: Vector3) -> void:
 	o.dazed_until = 0
 	o.respawn_tick = tick + GameConst.RESPAWN_TICKS
 	_end_decoys_of(o)
+	if by != null and by.team != o.team:
+		bot_map.note_trouble(o.team, o.state.pos, 1.0, tick)
 	kill_log.append(cause)
 	if kill_log.size() > 32:
 		kill_log.pop_front()
@@ -2634,6 +2638,7 @@ func _new_match() -> void:
 	for d in world.doors:
 		d.wear = 0.0
 	wreck.reset()
+	bot_map.forget()
 	_broadcast(GameConst.CH_EVENTS, wreck.everything())
 	car_fires.reset()
 	_broadcast(GameConst.CH_EVENTS, car_fires.everything())
@@ -2837,6 +2842,7 @@ func _send_snapshots() -> void:
 		if p.peer.get_state() == ENetPacketPeer.STATE_CONNECTED:
 			# With a big crowd of decoys it can outgrow one packet. Split it, but never resend it.
 			p.peer.send(GameConst.CH_SNAPSHOT, raw, ENetPacketPeer.FLAG_UNRELIABLE_FRAGMENT if raw.size() > 1300 else 0)
+			stat_snapshot_most = maxi(stat_snapshot_most, raw.size())
 
 
 # --- Letting friends in through the router ----------------------------------------------

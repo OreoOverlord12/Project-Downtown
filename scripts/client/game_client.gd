@@ -429,6 +429,7 @@ func _build_view() -> void:
 	add_child(water)
 	water.setup(effects, map.water)
 	grenades.water = water
+	props.water = water
 	props.grenades = grenades
 	grenades.burst_here.connect(_on_burst_here)
 	mines = MineViews.new()

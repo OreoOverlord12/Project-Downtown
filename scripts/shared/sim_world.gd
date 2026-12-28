@@ -7,6 +7,7 @@ enum Hull { STAND, CROUCH, CAR }
 
 const CAR_RADIUS := 0.2
 const MARGIN := 0.004
+const SQUARE := 8.0 ## meters, see props_near()
 
 ## A door. People push straight through it, but it stops bullets and sight while closed. A glass
 ## door doesn't stop sight, and no bullets either once its glass is broken.
@@ -88,6 +89,7 @@ class Prop:
 	var clip: RID ## the part that only stops people, like the room below a table
 	var parts: RID ## see GameConst.LAYER_PART
 	var shapes: Array[RID] = []
+	var _asked := 0 ## see props_near()
 
 	func distance_to(p: Vector3) -> float:
 		var q := to_local * p
@@ -149,6 +151,8 @@ var ray_part := 0 ## which box of that body
 var doors: Array[Door] = []
 var panes: Array[Pane] = []
 var props: Array[Prop] = []
+var _props_in: Dictionary[Vector2i, Array] = {} ## for every square of the ground: what reaches into it
+var _questions := 0
 var bushes: Array[Transform3D] = [] ## see GameMap.get_bushes, turned around: from the world into the box
 var _holes: Array[Pane] = [] ## broken windows big enough to get through
 var _door_of: Dictionary[RID, int] = {}
@@ -217,6 +221,7 @@ func cleanup() -> void:
 			if r.is_valid():
 				PhysicsServer3D.free_rid(r)
 	props.clear()
+	_props_in.clear()
 	_fading.clear()
 	for r in _bodies:
 		PhysicsServer3D.free_rid(r)
@@ -524,7 +529,28 @@ func add_prop(id: int, list: MapProps, i: int) -> Prop:
 		if body.is_valid():
 			PhysicsServer3D.body_set_space(body, _space)
 	props.append(p)
+	for x in range(floori((p.middle.x - p.size) / SQUARE), floori((p.middle.x + p.size) / SQUARE) + 1):
+		for z in range(floori((p.middle.z - p.size) / SQUARE), floori((p.middle.z + p.size) / SQUARE) + 1):
+			_props_in.get_or_add(Vector2i(x, z), []).append(p)
 	return p
+
+
+## Everything that still stands and may be within "reach" of a spot, seen from above. A big map has more than a thousand of
+## these things, so nobody should look through all of them.
+func props_near(at: Vector3, reach: float) -> Array[Prop]:
+	var out: Array[Prop] = []
+	_questions += 1
+	for x in range(floori((at.x - reach) / SQUARE), floori((at.x + reach) / SQUARE) + 1):
+		for z in range(floori((at.z - reach) / SQUARE), floori((at.z + reach) / SQUARE) + 1):
+			var some: Variant = _props_in.get(Vector2i(x, z))
+			if some == null:
+				continue
+			for p: Prop in some:
+				if p._asked != _questions:
+					p._asked = _questions
+					if not p.broken and absf(p.middle.x - at.x) <= reach + p.size and absf(p.middle.z - at.z) <= reach + p.size:
+						out.append(p)
+	return out
 
 
 ## Everything of it that a bullet can hit.

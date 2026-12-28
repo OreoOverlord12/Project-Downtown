@@ -1,6 +1,6 @@
 extends SceneTree
 # The parked cars, the truck and the bus with the host's own code: what hurts them, when they burn, blow up, whom that
-# hurts and who it counts for, a new match and the next host.
+# hurts and who it counts for, a new match and the next host. --map=creekside: the same there.
 class Still extends BotBrain:
 	var want := PlayerCmd.new(); var yaw := 0.0; var pitch := 0.0; var btn := 0; var fwd := 0; var side := 0; var slot := 0
 	func on_spawn(_y: float) -> void: pass
@@ -28,7 +28,9 @@ func br(p: GameServer.Player) -> Still: return p.brain as Still
 func aim(p: GameServer.Player, at: Vector3) -> void: var g := at - p.state.eye(); br(p).yaw = atan2(-g.x, -g.z); br(p).pitch = atan2(g.y, Vector2(g.x, g.z).length())
 func tap(p: GameServer.Player, b: int, n := 2) -> void: var had := br(p).btn; br(p).btn = had | b; step(n); br(p).btn = had
 func run() -> void:
-	sv = Ears.new(); get_root().add_child(sv); var o := GameServer.Options.new(); o.local_only = true; o.bots = false; o.port = 24000 + randi() % 700; o.score_limit = 0; o.time_limit_minutes = 0; await sv.start(o); sv.set_physics_process(false)
+	sv = Ears.new(); get_root().add_child(sv); var o := GameServer.Options.new(); o.local_only = true; o.bots = false; o.port = 24000 + randi() % 700; o.score_limit = 0; o.time_limit_minutes = 0
+	for a in OS.get_cmdline_user_args(): if a.begins_with("--map="): o.map_path = MapList.of(a.trim_prefix("--map=")).path
+	await sv.start(o); sv.set_physics_process(false)
 	for i in 6: await physics_frame
 	step(30)
 	for f: Callable in [t_data, t_shots, t_others, t_fire, t_bang, t_reset, t_baton, t_bots, t_wreck]: print(f.get_method().trim_prefix("t_")); clear(); f.call()
@@ -52,7 +54,8 @@ func beside(i: int, far: float) -> Array:
 
 func t_data() -> void:
 	var d := sv.map.vehicles
-	ok("28 parked cars, trucks and buses", d != null and d.count() == 28, d.count() if d != null else 0)
+	var many := 42 if "creekside" in sv.opts.map_path else 28
+	ok("%d parked cars, trucks and buses" % many, d != null and d.count() == many, d.count() if d != null else 0)
 	ok("each has hit boxes", range(d.count()).all(func(i: int) -> bool: return not d.solids[i].is_empty()))
 	ok("all of them new and whole", sv.car_fires.cars.size() == d.count() and sv.car_fires.cars.all(func(c: CarFires.Car) -> bool: return c.state == Protocol.CarState.WHOLE))
 	var seen := 0
@@ -99,10 +102,13 @@ func t_others() -> void:
 	var side := (spot[0] as Vector3) - Vector3(middle.x, (spot[0] as Vector3).y, middle.z)
 	var near := Vector3(middle.x, d.place(i).origin.y + 0.1, middle.z) + side.normalized() * 2.2
 	sv._boom(a, near, 6.0, 150.0, 8.0, sv.tick, 0, Protocol.Kill.GRENADE, [])
-	ok("a grenade next to it takes a good part of it", full - c.health > full * 0.2 and full - c.health < full * 0.6, [full - c.health, full])
-	sv._boom(a, near, 6.0, 150.0, 8.0, sv.tick, 0, Protocol.Kill.GRENADE, [])
-	sv._boom(a, near, 6.0, 150.0, 8.0, sv.tick, 0, Protocol.Kill.GRENADE, [])
-	ok("three of them set it on fire", c.state == Protocol.CarState.BURNING, c.health)
+	ok("a grenade next to it takes a good part of it", full - c.health > full * 0.1 and full - c.health < full * 0.3, [full - c.health, full])
+	for k in 3:
+		sv._boom(a, near, 6.0, 150.0, 8.0, sv.tick, 0, Protocol.Kill.GRENADE, [])
+	ok("four of them don't set it on fire", c.state != Protocol.CarState.BURNING, c.health)
+	for k in 2:
+		sv._boom(a, near, 6.0, 150.0, 8.0, sv.tick, 0, Protocol.Kill.GRENADE, [])
+	ok("six of them do", c.state == Protocol.CarState.BURNING, c.health)
 	for row: Array in [[0, "fists", 0.02], [3, "sledgehammer", 0.12]]:
 		clear(); c = sv.car_fires.cars[i]
 		var foot: Vector3 = spot[0]; var close := beside(i, 2.4)
@@ -174,7 +180,7 @@ func t_bang() -> void:
 	# Nobody gets anything for it, not even somebody who had just shot them.
 	clear(); c = sv.car_fires.cars[i]
 	owner = add(1, 0, 0, (spot[0] as Vector3) + Vector3(40, 0, 40)); enemy = add(2, 1, 0, near[0]); mate = add(3, 0, 0, near[0])
-	sv.car_fires.hurt(i, 99999.0); step(CarFires.BURN_TICKS + CarFires.FLARE_TICKS - 3)
+	sv.car_fires.hurt(i, 99999.0); enemy.health = 9999; mate.health = 9999; step(CarFires.BURN_TICKS + CarFires.FLARE_TICKS - 3)
 	for p: GameServer.Player in [enemy, mate]:
 		p.health = 20; p.state.reset(near[0], p.kit, p.team); p.protect_until = 0
 	enemy.last_attacker = owner.id; enemy.last_attacker_tick = sv.tick; enemy.hurt_by[owner.id] = sv.tick

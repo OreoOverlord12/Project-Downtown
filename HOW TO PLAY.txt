@@ -22,12 +22,17 @@ WAYS TO PLAY
 
 MAPS
   City                   Main Street and the houses at both ends. Up to 8 against 8.
-  Creekside              A suburb on both sides of a creek, about five times as big. Up to 12 against
-                         12, first team to 100 kills. Every team has three houses, and you start in
-                         any of them that's safe. Not finished yet, so it still looks simple.
+  Creekside              A suburb on both sides of a creek, about five times as big. Up to 16 against
+                         16. The usual 12 against 12 goes to 100 kills, bigger matches to 150. Every
+                         team has three houses, and you start in any of them that's safe. Not
+                         finished yet: one corner shows what all of it is going to look like.
   Water                  You can wade through the shallow spots of the creek, where the rocks are.
                          Everywhere else you swim: slowly, and with both hands, so without a gun.
                          Water puts out fire. An RC car doesn't float.
+  Footbridges            The four wooden bridges over the creek can be destroyed. That takes six
+                         direct hits with grenades, launcher rounds or RC cars. Bullets do very
+                         little. Everybody on it falls into the water, and the bridge stays broken
+                         until the next match. The bridges with roads on them never break.
 
 TOKENZ AND UNLOCKS
   You start with Jim. Your first finished match unlocks all the other characters. It can be any
@@ -156,13 +161,13 @@ THINGS THAT BREAK
   bounce off.
 
 VEHICLES
-  Parked cars, the truck and the bus can be destroyed. Bullets, melee weapons, explosions, Molotov
-  fire and Bob's dash all damage them, and explosions count triple. A badly hurt one smokes. A
-  finished one catches fire, burns for 40 seconds, flares up for 5 more, and explodes, looking
-  worse the longer it burns. The blast reaches about 10 to 13 meters, the bigger the vehicle the
-  further. The fire and the blast hurt everybody, both teams and whoever started it, and nobody
-  gets the kill. What's left is a low pile of wreckage that you can climb on and shoot over. It
-  stays until the next match.
+  Parked cars, trucks, buses and campers can be destroyed, but it takes a lot. Bullets, melee
+  weapons, explosions, Molotov fire and Bob's dash all damage them, and explosions count triple. A
+  badly hurt one smokes. A finished one catches fire, burns for 40 seconds, flares up for 5 more,
+  and explodes, looking worse the longer it burns. The blast reaches about 10 to 13 meters, the
+  bigger the vehicle the further. The fire and the blast hurt everybody, both teams and whoever
+  started it, and nobody gets the kill. What's left is a low pile of wreckage that you can climb on
+  and shoot over. It stays until the next match.
 
 THE CLASSES
   Jim    Assault rifles. RC car: for 10 seconds you drive a little car with a bomb on it. The

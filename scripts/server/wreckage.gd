@@ -24,7 +24,7 @@ func setup(server: GameServer) -> void:
 func hit(p: SimWorld.Prop, amount: float, cause: Breakable.Cause, dir: Vector3, by: GameServer.Player) -> bool:
 	if p == null or p.broken or amount <= 0.0 or _server.phase != Protocol.Phase.PLAYING:
 		return false
-	var before := Breakable.stage(p.damage)
+	var before := Breakable.stage(p.damage, p.def.bridge)
 	var more: float = amount * Breakable.HARM[p.def.stuff][cause] / p.def.health
 	p.damage += more
 	damage_done += more * p.def.health
@@ -32,7 +32,7 @@ func hit(p: SimWorld.Prop, amount: float, cause: Breakable.Cause, dir: Vector3, 
 	if p.damage > 0.9999:
 		_break(p, dir, force, by.id if by != null else 0)
 		return true
-	if Breakable.stage(p.damage) != before:
+	if Breakable.stage(p.damage, p.def.bridge) != before:
 		_news[p.id] = [dir, force]
 	return false
 
@@ -73,8 +73,8 @@ func bullet(id: int, amount: float, dir: Vector3, by: GameServer.Player) -> void
 ## An explosion. Walls protect what's behind them. Other things that break don't: they fly around too.
 ## So it makes no difference which of them goes first.
 func blast(center: Vector3, radius: float, power: float, by: GameServer.Player) -> void:
-	for p in _world.props:
-		if p.broken or absf(p.middle.x - center.x) > radius + p.size or absf(p.middle.z - center.z) > radius + p.size:
+	for p in _world.props_near(center, radius):
+		if p.broken: # what it stood on went first
 			continue
 		var far := p.distance_to(center)
 		if far >= radius or _hidden(center, p):
@@ -108,8 +108,8 @@ func hides(from: Vector3, to_local: Transform3D, width: float, height: float, lo
 
 ## Bob runs through light things, and dents what stops him.
 func charge(s: PlayerState, ahead: Vector3, by: GameServer.Player) -> void:
-	for p in _world.props:
-		if not p.broken and p.def.light and absf(p.middle.x - s.pos.x) < p.size + 1.0 and absf(p.middle.z - s.pos.z) < p.size + 1.0 \
+	for p in _world.props_near(s.pos, 1.0):
+		if not p.broken and p.def.light \
 				and (p.touches(s.pos, GameConst.HULL_RADIUS) or p.touches(s.pos + ahead * 0.35, GameConst.HULL_RADIUS * 0.6)):
 			hit(p, 100000.0, Breakable.Cause.CHARGE, ahead, by)
 
@@ -122,8 +122,8 @@ func crash(s: PlayerState, ahead: Vector3, power: float, by: GameServer.Player) 
 
 ## The floor burns: called every "seconds".
 func burn(z: GameServer.Blaze, seconds: float, by: GameServer.Player) -> void:
-	for p in _world.props:
-		if p.broken or absf(p.place.origin.x - z.middle.x) > z.def.radius + 1.0 or absf(p.place.origin.z - z.middle.z) > z.def.radius + 1.0:
+	for p in _world.props_near(z.middle, z.def.radius + 1.0):
+		if p.broken:
 			continue
 		for at in z.spots:
 			if p.distance_to(at) < GameServer.FLAME_REACH * 0.7:
@@ -170,7 +170,7 @@ func tell(by: GameServer.Player) -> void:
 
 static func _put(b: StreamPeerBuffer, p: SimWorld.Prop, dir: Vector3, force: float) -> void:
 	b.put_u16(p.id)
-	b.put_u8(Breakable.stage(p.damage) if not p.broken else Breakable.BROKEN)
+	b.put_u8(Breakable.stage(p.damage, p.def.bridge) if not p.broken else Breakable.BROKEN)
 	b.put_u8(roundi(fposmod(atan2(dir.x, dir.z), TAU) / TAU * 255.0))
 	b.put_u8(roundi(clampf(force, 0.0, 1.0) * 255.0))
 
@@ -178,11 +178,11 @@ static func _put(b: StreamPeerBuffer, p: SimWorld.Prop, dir: Vector3, force: flo
 ## Everything that isn't like new.
 func everything() -> StreamPeerBuffer:
 	var b := Wire.message(Protocol.S.PROPS)
-	var list := _world.props.filter(func(p: SimWorld.Prop) -> bool: return Breakable.stage(p.damage) > 0)
+	var list := _world.props.filter(func(p: SimWorld.Prop) -> bool: return Breakable.stage(p.damage, p.def.bridge) > 0)
 	b.put_u16(list.size())
 	for p: SimWorld.Prop in list:
 		b.put_u16(p.id)
-		b.put_u8(Breakable.stage(p.damage) if not p.broken else Breakable.BROKEN)
+		b.put_u8(Breakable.stage(p.damage, p.def.bridge) if not p.broken else Breakable.BROKEN)
 	return b
 
 

@@ -15,8 +15,16 @@ const TRY := 3 ## new ways to work out for one path
 const DRY := 1 ## navigation layers
 const WET := 2
 const WADE_COST := 1.5
-const SWIM_COST := 2.4
+const SWIM_COST := 2.0
 const SHORE := 0.2 ## meters of water at the edge of those pieces
+# A bridge that can break is a walkable area of its own, with a layer of its own. So paths can leave it out from one
+# moment to the next, without the engine working out its map again.
+const BRIDGES := 4 ## layer of the first one, the others have the next ones
+const BRIDGE_OUT := 0.4 ## meters that area reaches out over its ends
+const BRIDGE_SIDE := 0.55 ## and to both sides of its middle
+const BRIDGE_WIDE := 1.0 ## half of the bridge itself
+const BRIDGE_ROOM := 0.45 ## people don't fit right next to its rails
+const DECK := 0.12 ## people walk on it this high above where it stands, see extras/map/creekstuff.py
 const BAKE_BOX := AABB(Vector3(-200, -4, -200), Vector3(400, 13, 400)) ## down to the bed of a creek
 
 var _maps: Array[RID] = []
@@ -30,12 +38,14 @@ var _wet_at: Dictionary[Vector2i, PackedInt32Array] = {} ## the pieces in every 
 var _corners: Array[PackedVector3Array] = []
 var _areas: Array[PackedFloat32Array] = []
 var _squares: Array[Dictionary] = [] ## for each team: the triangles in every square of the ground
+var _bridges: Array[SimWorld.Prop] = []
 var version := 0 ## goes up when there are other ways than before
 var _world: SimWorld
 var _gaps: Array[Array] = [[], []] ## for each team: ways through what broke, from one side to the other
 var _open: Array[int] = []
 var _todo: Array[SimWorld.Prop] = [] ## broken things that still have to be looked at
 var _rng := RandomNumberGenerator.new()
+var _asked := -1
 
 
 func build(map: GameMap, world: SimWorld = null) -> void:
@@ -51,6 +61,10 @@ func build(map: GameMap, world: SimWorld = null) -> void:
 				var list: PackedInt32Array = _wet_at.get(Vector2i(x, z), PackedInt32Array())
 				list.append(i)
 				_wet_at[Vector2i(x, z)] = list
+	if world != null:
+		for p in world.props:
+			if p.def.bridge:
+				_bridges.append(p)
 	for team in 2:
 		var mesh: NavigationMesh = map.walk_maps[team] if team < map.walk_maps.size() else null
 		if mesh == null:
@@ -74,6 +88,8 @@ func build(map: GameMap, world: SimWorld = null) -> void:
 			NavigationServer3D.map_set_edge_connection_margin(m, 0.6)
 			_add_water(m, map.water_maps[0] if map.water_maps.size() > 1 else _pieces(0), WADE_COST)
 			_add_water(m, map.water_maps[1] if map.water_maps.size() > 1 else _pieces(1), SWIM_COST)
+		for k in _bridges.size():
+			_add_bridge(m, k)
 
 
 ## The water that is deep, or the rest of it, as a walkable area of its own.
@@ -85,6 +101,48 @@ func _add_water(m: RID, mesh: NavigationMesh, cost: float) -> void:
 	NavigationServer3D.region_set_travel_cost(region, cost)
 	NavigationServer3D.region_set_navigation_mesh(region, mesh)
 	_regions.append(region)
+
+
+func _add_bridge(m: RID, k: int) -> void:
+	var p := _bridges[k]
+	var mesh := NavigationMesh.new()
+	mesh.cell_size = _meshes[0].cell_size
+	mesh.cell_height = _meshes[0].cell_height
+	mesh.vertices = p.place * PackedVector3Array(bridge_outline(p.bounds, BRIDGE_SIDE, DECK))
+	mesh.add_polygon(PackedInt32Array([0, 1, 2, 3]))
+	var region := NavigationServer3D.region_create()
+	NavigationServer3D.region_set_use_async_iterations(region, false)
+	NavigationServer3D.region_set_map(region, m)
+	NavigationServer3D.region_set_navigation_layers(region, BRIDGES << k)
+	NavigationServer3D.region_set_navigation_mesh(region, mesh)
+	_regions.append(region)
+	NavigationServer3D.map_set_edge_connection_margin(m, 0.6)
+
+
+## The corners of the area on top of a bridge, seen from where it stands. It lies along its own x axis.
+static func bridge_outline(bounds: AABB, side: float, y: float) -> Array[Vector3]:
+	var a := bounds.position.x - BRIDGE_OUT
+	var b := bounds.end.x + BRIDGE_OUT
+	return [Vector3(a, y, -side), Vector3(b, y, -side), Vector3(b, y, side), Vector3(a, y, side)]
+
+
+## Which areas a path may use right now.
+func _layers(dry: bool) -> int:
+	var out := DRY if dry else DRY | WET
+	for k in _bridges.size():
+		if not _bridges[k].broken:
+			out |= BRIDGES << k
+	return out
+
+
+## Is this on top of a bridge that still stands? Then exactly where, otherwise INF.
+func _on_bridge(p: Vector3, side: float) -> Vector3:
+	for b in _bridges:
+		if not b.broken:
+			var q := b.to_local * p
+			if absf(q.z) <= side and absf(q.y - DECK) < 0.5 and q.x >= b.bounds.position.x - BRIDGE_OUT and q.x <= b.bounds.end.x + BRIDGE_OUT:
+				return b.place * Vector3(q.x, DECK, q.z)
+	return Vector3.INF
 
 
 ## For maps without water_maps: the pieces as they are.
@@ -209,7 +267,8 @@ func _ground(team: int, p: Vector3) -> Vector3:
 
 ## The same for others: is this somewhere people of that team can stand? Then exactly where, otherwise INF.
 func ground(team: int, p: Vector3) -> Vector3:
-	return _ground(team, p)
+	var got := _ground(team, p)
+	return got if got != Vector3.INF or _bridges.is_empty() else _on_bridge(p, BRIDGE_SIDE + 0.1)
 
 
 static func bake(map: Node3D, team: int) -> NavigationMesh:
@@ -230,6 +289,11 @@ static func bake(map: Node3D, team: int) -> NavigationMesh:
 	var props := (map as GameMap).props
 	if props != null:
 		for i in props.count():
+			if Breakable.kind(props.kind_of(i)).bridge: # see _add_bridge()
+				var bounds := props.bounds_of(i)
+				var hole := props.place_of(i) * PackedVector3Array(bridge_outline(bounds, BRIDGE_WIDE + BRIDGE_ROOM, 0.0))
+				source.add_projected_obstruction(hole, -4.0, 5.0, true)
+				continue
 			var some := props.boxes_of(i)
 			for k in range(some.x, some.x + some.y):
 				if props.box_layer(k) == GameConst.LAYER_PART:
@@ -249,6 +313,7 @@ static func bake(map: Node3D, team: int) -> NavigationMesh:
 	for t in (map as GameMap).get_spawns(team):
 		starts.append(t.origin)
 	_keep_reachable(mesh, starts)
+	_put_together(mesh)
 	return mesh
 
 
@@ -304,6 +369,91 @@ static func _keep_reachable(mesh: NavigationMesh, starts: PackedVector3Array) ->
 		mesh.add_polygon(p)
 
 
+## The baker leaves only triangles. Put together to bigger pieces wherever that makes no dent, they are less than half as
+## many, and looking for a way takes half as long. All corners stay, so that the edges of neighbors still match.
+static func _put_together(mesh: NavigationMesh) -> void:
+	const MOST_CORNERS := 12
+	const FLAT := 0.02 ## how far a corner may be from the plane of the other piece
+	var v := mesh.vertices
+	var pieces: Array[PackedInt32Array] = []
+	var ids: Dictionary[Vector3i, int] = {} # corners at the same place get the same number
+	var at := PackedInt32Array()
+	for p in v:
+		at.append(ids.get_or_add(Vector3i((p * 200.0).round()), at.size()))
+	var sides := {} # edge, in one direction -> the piece it belongs to
+	for i in mesh.get_polygon_count():
+		var p := mesh.get_polygon(i)
+		for k in p.size():
+			p[k] = at[p[k]]
+			sides[Vector2i(p[k], at[mesh.get_polygon(i)[(k + 1) % p.size()]])] = i
+		pieces.append(p)
+	var inner: Array[Vector2i] = []
+	for e: Vector2i in sides:
+		if e.x < e.y and sides.has(Vector2i(e.y, e.x)):
+			inner.append(e)
+	inner.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return v[a.x].distance_squared_to(v[a.y]) > v[b.x].distance_squared_to(v[b.y]))
+	var now := range(pieces.size()) # which piece each one has become part of
+	var find := func(i: int) -> int:
+		while now[i] != i:
+			now[i] = now[now[i]]
+			i = now[i]
+		return i
+	for e in inner:
+		var i: int = find.call(sides[e])
+		var j: int = find.call(sides[Vector2i(e.y, e.x)])
+		if i == j or pieces[i].size() + pieces[j].size() - 2 > MOST_CORNERS:
+			continue
+		var a := pieces[i]
+		var b := pieces[j]
+		var ka := a.find(e.x)
+		var kb := b.find(e.y)
+		if ka < 0 or kb < 0 or a[(ka + 1) % a.size()] != e.y or b[(kb + 1) % b.size()] != e.x:
+			continue
+		# all of a from the end of the edge on, then what b has beyond it
+		var whole := PackedInt32Array()
+		for k in a.size():
+			whole.append(a[(ka + 1 + k) % a.size()])
+		for k in range(2, b.size()):
+			whole.append(b[(kb + k) % b.size()])
+		if _is_flat(v, a, b, FLAT) and _has_no_dent(v, whole):
+			pieces[i] = whole
+			pieces[j] = PackedInt32Array()
+			now[j] = i
+	mesh.clear_polygons()
+	for p in pieces:
+		if p.size() > 2:
+			mesh.add_polygon(p)
+
+
+static func _is_flat(v: PackedVector3Array, a: PackedInt32Array, b: PackedInt32Array, most: float) -> bool:
+	var normal := Vector3.ZERO
+	for k in range(2, a.size()):
+		normal += (v[a[k - 1]] - v[a[0]]).cross(v[a[k]] - v[a[0]])
+	if normal.length_squared() < 0.0000001:
+		return false
+	normal = normal.normalized()
+	for list in [a, b]:
+		for i: int in list:
+			if absf(normal.dot(v[i] - v[a[0]])) > most:
+				return false
+	return true
+
+
+static func _has_no_dent(v: PackedVector3Array, p: PackedInt32Array) -> bool:
+	var turn := 0.0
+	for k in p.size():
+		var a := v[p[k]]
+		var b := v[p[(k + 1) % p.size()]]
+		var c := v[p[(k + 2) % p.size()]]
+		var bend := (b.x - a.x) * (c.z - b.z) - (b.z - a.z) * (c.x - b.x)
+		if absf(bend) < 0.0002:
+			continue
+		if turn != 0.0 and signf(bend) != turn:
+			return false
+		turn = signf(bend)
+	return turn != 0.0
+
+
 ## The engine finishes the walkable map a moment after build().
 func is_ready() -> bool:
 	return NavigationServer3D.map_get_iteration_id(_maps[0]) > 0 and NavigationServer3D.map_get_iteration_id(_maps[1]) > 0
@@ -313,10 +463,20 @@ func polygon_count() -> int:
 	return _meshes[0].get_polygon_count()
 
 
+## The engine needs a millisecond or more for every way it looks for on a big map. So only one bot may ask in each tick, and
+## the others walk on until it's their turn.
+func may_ask(tick: int) -> bool:
+	if _asked == tick:
+		return false
+	_asked = tick
+	return true
+
+
 func path(team: int, from: Vector3, to: Vector3, dry := false) -> PackedVector3Array:
 	if not is_ready():
 		return PackedVector3Array()
-	var way := NavigationServer3D.map_get_path(_maps[team], from, to, true, DRY if dry else DRY | WET)
+	var layers := _layers(dry)
+	var way := NavigationServer3D.map_get_path(_maps[team], from, to, true, layers)
 	if _gaps[team].is_empty() or dry:
 		return way
 	# Is it shorter through one of the gaps? Only the most promising ones get worked out.
@@ -332,8 +492,8 @@ func path(team: int, from: Vector3, to: Vector3, dry := false) -> PackedVector3A
 	for i in mini(some.size(), TRY):
 		if some[i][0] >= best:
 			break
-		var first := NavigationServer3D.map_get_path(_maps[team], from, some[i][1], true)
-		var second := NavigationServer3D.map_get_path(_maps[team], some[i][2], to, true)
+		var first := NavigationServer3D.map_get_path(_maps[team], from, some[i][1], true, layers)
+		var second := NavigationServer3D.map_get_path(_maps[team], some[i][2], to, true, layers)
 		if first.is_empty() or second.is_empty() or second[-1].distance_to(to) > 1.0 or first[-1].distance_to(some[i][1]) > 0.5:
 			continue
 		first.append_array(second)
@@ -377,7 +537,13 @@ func reach(from: Vector3, across: Vector3) -> float:
 func closest(team: int, p: Vector3) -> Vector3:
 	if not is_ready():
 		return p
-	return NavigationServer3D.map_get_closest_point(_maps[team], p)
+	var got := NavigationServer3D.map_get_closest_point(_maps[team], p)
+	if not _bridges.is_empty():
+		for b in _bridges:
+			var q := b.to_local * got
+			if b.broken and absf(q.z) <= BRIDGE_SIDE + 0.05 and absf(q.y - DECK) < 0.3 and q.x > b.bounds.position.x - BRIDGE_OUT and q.x < b.bounds.end.x + BRIDGE_OUT:
+				return b.place * Vector3(b.bounds.position.x - BRIDGE_OUT - 0.3 if q.x < 0.0 else b.bounds.end.x + BRIDGE_OUT + 0.3, 0.0, q.z)
+	return got
 
 
 # --- New ways ---------------------------------------------------------------------------------
@@ -388,6 +554,9 @@ func closest(team: int, p: Vector3) -> Vector3:
 ## in its own map, which is too long in the middle of a fight. So these ways are kept in a list of their
 ## own, and path() knows about them. Looking for them happens in update(), one thing per tick.
 func open_up(p: SimWorld.Prop) -> void:
+	if p.def.bridge: # one way less
+		version += 1
+		return
 	if p.id in _open or p.stands_on > 0 or maxf(p.bounds.size.x, p.bounds.size.z) < SMALL:
 		return
 	_open.append(p.id)
@@ -425,7 +594,7 @@ func _look_through(team: int, p: SimWorld.Prop, axis: int) -> void:
 		if ends.size() < 2 or absf(ends[0].y - ends[1].y) > 0.6 or not _is_free(team, ends[0], ends[1]):
 			continue
 		var straight := ends[0].distance_to(ends[1])
-		var around := NavigationServer3D.map_get_path(_maps[team], ends[0], ends[1], true)
+		var around := NavigationServer3D.map_get_path(_maps[team], ends[0], ends[1], true, _layers(false))
 		if around.is_empty() or around[-1].distance_to(ends[1]) > 0.5 or _length(around) > straight + WORTH:
 			_gaps[team].append(PackedVector3Array(ends))
 			version += 1

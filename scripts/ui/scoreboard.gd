@@ -69,7 +69,9 @@ func refresh() -> void:
 
 
 func _team(team: int) -> Control:
-	var col := Kit.column(4)
+	var list: Array = client.roster.values().filter(func(e: GameClient.Entry) -> bool: return e.team == team)
+	var many := list.size() > 12
+	var col := Kit.column(4 if not many else 1)
 	col.custom_minimum_size.x = 520
 	var color := GameConst.team_color(team).lightened(0.25)
 	# Names on the outside, scores next to each other in the middle.
@@ -80,20 +82,19 @@ func _team(team: int) -> Control:
 	# You can see what your own team plays. The other team keeps that to themselves.
 	var ours := team == client.my_team()
 	col.add_child(_row(["Player", "Class" if ours else "", "Kills", "Assists", "Deaths", "Damage", "Ping"], Kit.DIM, 17, false, Kit.medium))
-	var list: Array = client.roster.values().filter(func(e: GameClient.Entry) -> bool: return e.team == team)
 	list.sort_custom(func(a: GameClient.Entry, b: GameClient.Entry) -> bool: return a.kills > b.kills or (a.kills == b.kills and a.deaths < b.deaths))
 	for e: GameClient.Entry in list:
 		var ping := "-" if e.is_bot else (str(roundi(client.ping_ms)) if e.id == client.my_id else str(e.ping))
 		var plays := client.defs[e.class_index].display_name if ours else ""
 		if not e.deployed:
 			plays = "choosing"
-		col.add_child(_row([e.name, plays, str(e.kills), str(e.assists), str(e.deaths), str(e.damage), ping], Kit.TEXT if e.alive else Color(Kit.DIM, 0.75), 20, e.id == client.my_id, Kit.semi))
+		col.add_child(_row([e.name, plays, str(e.kills), str(e.assists), str(e.deaths), str(e.damage), ping], Kit.TEXT if e.alive else Color(Kit.DIM, 0.75), 20 if not many else 18, e.id == client.my_id, Kit.semi, many))
 	return col
 
 
-func _row(cells: Array, color: Color, size: int, me: bool, font: Font) -> Control:
+func _row(cells: Array, color: Color, size: int, me: bool, font: Font, tight := false) -> Control:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", Kit.box(Color(Kit.ACCENT, 0.20) if me else Color(0, 0, 0, 0), 4, 8, 3))
+	p.add_theme_stylebox_override("panel", Kit.box(Color(Kit.ACCENT, 0.20) if me else Color(0, 0, 0, 0), 4, 8, 3 if not tight else 1))
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 6)
 	var widths := [0, 72, 40, 52, 52, 62, 40]

@@ -2,16 +2,24 @@
 houses are built by homes.py and the ground by land.py. This puts them together and adds everything in between.
 
   python3 creekside.py [draft|beta|final]     then  extras/tests/import_map.sh --name=creekside
+  python3 creekside.py rules             only the hit boxes, doors, spawns and the water: seconds instead of minutes, to try out a
+                                         layout. Then import_map.sh with --only=rules as well. What you see stays as it was
   python3 creekside.py plan              only a picture of the hit boxes from above, /tmp/creekside.png, and how far people can see
 
 PLAIN = the first, simple version: sharp edges and only rough shapes for whatever isn't finished yet."""
 import sys, json, os
 from homes import *
 from land import *
+from creekstuff import *
+import fine
 from shapely import affinity
 import build, layout
 PLAIN=True
+FINE={8,14,15}     # these houses are finished, inside and out: see fine.py
+FINE_AREA=box(-61,-67,5,3)     # and so is everything here
+NICE=lambda x,z: FINE_AREA.contains(Point(x,z))
 s=Scene(); s.plain=PLAIN; s.alike=True   # people start from any of their three houses
+s.lookouts=.35 # so many bots like to watch from upstairs
 CREEK=[]
 J=layout.load()
 W2,D2=120.0,75.0                       # half the size of the map
@@ -24,6 +32,14 @@ def zone(x,z):
 def ground_chunk(x,z): return ('ground_' if abs(x)<W2 and abs(z)<D2 else 'far_')+zone(x,z)
 def street(x,z): return s.into('street_'+zone(x,z))
 def yard(x,z): return s.into('yard_'+zone(x,z))
+def near(x,z): return s.into('small_'+zone(x,z)+'_near')     # nobody misses it from far away, so it isn't drawn then: see MapLook
+import contextlib
+@contextlib.contextmanager
+def nice(x,z):
+    was=s.plain; s.plain=PLAIN and not NICE(x,z)
+    try: yield
+    finally: s.plain=was
+fine.YARD=lambda h,x,z: yard(*s.tp((x,0,z))[[0,2]])
 # ================================================================= the ground
 def longer(p,k=70):
     """roads and the creek go on outside of the map"""
@@ -73,7 +89,6 @@ def build_ground():
     # one bridge for every road that crosses
     for n in ('upper','middle','lower'):
         r=ROAD[n]; e=r['line'].buffer(r['width']/2+r['walk']-.12,cap_style=2); mine=[(f,K) for f,K in decks if e.buffer(.4).contains(f.representative_point())]; bridge(s,mine,creek,[e.boundary],lambda x,z:'creek_'+zone(x,z))
-    for a,b in J['footbridges']: footbridge(s,tuple(a),tuple(b),creek,lambda x,z:'creek_'+zone(x,z))
     # the lines on the roads
     Y=M('plain','d9a82e'); 
     for r in ROAD.values():
@@ -82,10 +97,14 @@ def build_ground():
         for d in np.arange(2,me.length-2,5.0):
             q=substring(me,d,d+2.4)
             if not q.intersects(other): land.paint(q.buffer(.06,cap_style=2),Y)
-    CREEK[:]=[creek]; return road,walk,creek
+    CREEK[:]=[creek]
+    # for bots: which side of the creek is which, and where one can get across
+    s.creek=[[round(float(v),2) for v in p] for p in creek.P[::3]]; s.crossings=[[float(x),creek.WATER-.2,float(z)] for x,z in FORDS]+[[(a[0]+b[0])/2,G+DECK,(a[1]+b[1])/2] for a,b in J['footbridges']]
+    for n in ('upper','middle','lower'): p=creek.line.intersection(ROAD[n]['line']); s.crossings.append([p.x,.02,p.y])
+    return road,walk,creek
 # ================================================================= houses
 SIDING=['e6dcc4','b9c7b4','d8c3a5','c9d0d6','e0cfa6','c9b7a4','a9bac6','ddd3c4','bfc7a8','e2c9bb']; ROOFS=['6b5a50','55606a','7a4f42','5d5a55','4f5a52','64524a']; DOORS=['8a3b32','3f6480','5a7a5a','c98f2e','6a4636','2f4a5c','efe7d8']
-HOMES=[]; LOTS=[]; MAIL=[]; FORDS=[]; ROCKS=[]
+HOMES=[]; LOTS=[]; MAIL=[]; FORDS=[]; ROCKS=[]; LYING=[]
 def place(h,g):
     """from a house's own plan to the map"""
     return affinity.translate(affinity.rotate(g,-h['yaw'],origin=(0,0)),h['x'],h['z'])
@@ -111,7 +130,7 @@ def houses(only=None):
     for h in HOMES:
         if only and h['name'] not in only: continue
         with s.at(h['x'],G,h['z'],h['yaw']):
-            b=House(s,h['plan'],h['name'],look(h['i'],h['team']),h['team'],h['i']); b.gaps=h.get('gaps',[]); b.build()
+            b=House(s,h['plan'],h['name'],dict(look(h['i'],h['team']),fine=h['i'] in FINE),h['team'],h['i']); b.gaps=h.get('gaps',[]); b.build()
             if h['team'] is not None:
                 spots=h['plan']['spots']; outs=[(d[0],d[1]) for d in h['plan']['doors'] if d[3] in('F','F2','S','M','B','G')]; grp=['RedSpawns','BlueSpawns'][h['team']]+('' if h['nr']==1 else str(h['nr']))
                 for x,z in spots: ex=min(outs,key=lambda o:math.dist(o,(x,z))); s.spot(grp,x,F+.02,z,math.degrees(math.atan2(x-ex[0],z-ex[1])))
@@ -128,20 +147,31 @@ def planks():
         L=l.length; yaw=math.degrees(math.atan2(-(b[1]-a[1]),b[0]-a[0])); mx,mz=(a[0]+b[0])/2,(a[1]+b[1])/2
         with yard(mx,mz): [s.box((L,.06,.42),(mx+math.sin(math.radians(yaw))*o,G+DK+.03,mz+math.cos(math.radians(yaw))*o),m.but(tint=m.tint*t),.01,yaw) for o,t in ((-.45,.9),(0,1.0),(.45,.86))]; s.solid((mx,G+DK+.03,mz),(L,.07,1.34),yaw,surf='wood')
 # ================================================================= yards and streets
+def doorways():
+    """in front of every door to the outside"""
+    return unary_union([place(h,box(x-w/2-.35,z-1.6,x+w/2+.35,z+1.6) if a=='h' else box(x-1.6,z-w/2-.35,x+1.6,z+w/2+.35)) for h in HOMES for x,z,a,k,w,*_ in h['plan']['doors'] if k in('F','F2','B','M','S','G')])
 def fence_line(line,wood):
     m=M('wood','a0968a') if wood else M('paint','f0ece2'); h=1.8 if wood else .95
-    for (ax,az),(bx,bz) in zip(line[:-1],line[1:]):
+    for (ax,az),(bx,bz) in [(a,b) for q in lines(LineString(line).difference(DOORWAYS)) if q.length>.6 for a,b in zip(q.coords[:-1],q.coords[1:])]:
         L=math.dist((ax,az),(bx,bz)); n=max(1,round(L/2.6)); yaw=math.degrees(math.atan2(-(bz-az),bx-ax))
         if L<.3: continue
-        with yard((ax+bx)/2,(az+bz)/2), s.at((ax+bx)/2,G,(az+bz)/2,yaw):
-            if wood: s.box((L,h-.10,.05),(0,(h-.10)/2+.05,0),m,0); s.box((L+.02,.05,.12),(0,h-.02,0),m,0)
-            else: s.box((L,.09,.04),(0,.30,0),m,0); s.box((L,.09,.04),(0,.74,0),m,0); k=max(2,int(L/.26)); [s.box((.09,h-.06,.025),(-L/2+L*(i+.5)/k,h/2+.02,.03),m,0) for i in range(k)]
-            [s.box((.11,h+.06,.11),(-L/2+L*i/n,(h+.06)/2,0),m,0) for i in range(n+1)]; s.solid((0,h/2,0),(L+.06,h,.10),surf='wood')
+        l=L/n; g=np.random.default_rng(int(abs(ax*31+az*17))%9999)
+        for i in range(n):      # every piece can break on its own
+            x,z=ax+(bx-ax)*(i+.5)/n,az+(bz-az)*(i+.5)/n
+            with yard(x,z), s.at(x,G,z,yaw), s.thing('fence' if wood else 'picket'):
+                if wood: k=max(1,round(l/.15)); [s.box((l/k-.004,h+g.uniform(-.02,.02),.022),(-l/2+l*(j+.5)/k,h/2+.03,.012),m.but(tint=m.tint*g.uniform(.80,1.08)),0,cell=1.9,faces='YzZ') for j in range(k)]; [s.box((l,.09,.035),(0,y,-.018),m.but(tint=m.tint*.85),0) for y in (.35,h-.30)]
+                else: k=max(2,round(l/.16)); [s.box((.085,h-.06,.02),(-l/2+l*(j+.5)/k,h/2+.02,.022),m,0,cell=1.9,faces='xXYzZ') for j in range(k)]; [s.box((l,.07,.03),(0,y,-.004),m,0) for y in (.28,h-.24)]
+                for x_ in ([-l/2+.055] if i==0 else [])+[l/2-(.055 if i==n-1 else 0)]: s.box((.11,h+.08,.11),(x_,(h+.08)/2,-.03),m.but(tint=m.tint*(.8 if wood else 1)),0); s.box((.13,.03,.13),(x_,h+.095,-.03),m,0)
+                s.solid((0,h/2,0),(l,h,.10),surf='wood')
 def shed(): s.box((2.5,2.05,2.1),(0,1.025,0),M('siding','9a7a5c'),.02,solid='wood'); gable(s,-1.25,-1.05,1.25,1.05,'x',2.02,2.0,.62,M('shingles','5d5a55'),M('siding','9a7a5c'),.22); s.box((1.0,1.8,.05),(0,.92,1.07),M('wood','e8dcc6'),.01)
 def ring_pool():
     """a pool that stands on the lawn"""
-    r,h,k=2.35,1.12,12; w=M('metal','4d86a8'); a=np.arange(k)*2*np.pi/k; s.lathe([(r,0),(r,h),(r-.16,h),(r-.16,h-.14)],(0,0,0),w,k,False); s.lathe([(r-.15,0),(0,0)],(0,h-.12,0),M('plain','3fa9c8',gloss=.9),k,False)
-    s.hull([(r*math.cos(q),y,r*math.sin(q)) for q in a for y in (0,h)],surf='metal')
+    r,h,k=2.35,1.12,12; w=M('metal','4d86a8'); a=np.arange(k)*2*np.pi/k; s.hull([(r*math.cos(q),y,r*math.sin(q)) for q in a for y in (0,h)],surf='metal')
+    if s.plain: s.lathe([(r,0),(r,h),(r-.16,h),(r-.16,h-.14)],(0,0,0),w,k,False); s.lathe([(r-.15,0),(0,0)],(0,h-.12,0),M('plain','3fa9c8',gloss=.9),k,False); return
+    k=30; s.lathe([(r-.03,.02),(r-.03,h-.05)],(0,0,0),w,k,False); s.lathe([(r-.10,h-.02),(r-.14,h-.13)],(0,0,0),M('plain','2f7fa0'),k,False); s.lathe([(r-.13,0),(r*.5,.004),(0,0)],(0,h-.13,0),M('plain','3fa9c8',gloss=1),k,False); s.lathe([(r+.05,h-.06),(r+.06,h+.01),(r-.12,h+.01),(r-.12,h-.05)],(0,0,0),M('plain','ece7da',gloss=.3),k,False)
+    for q in np.arange(10)*np.pi/5: s.box((.09,h-.04,.06),((r-.01)*math.cos(q),(h-.04)/2,(r-.01)*math.sin(q)),M('plain','ece7da',gloss=.3),.008,yaw=90-math.degrees(q)); s.box((.20,.06,.12),((r+.02)*math.cos(q),.03,(r+.02)*math.sin(q)),IRON,.01,yaw=90-math.degrees(q))
+    with s.at(0,0,r+.02): [s.tube([(x*.22,0,.28),(x*.22,h+.55,.06),(x*.22,h+.55,-.16),(x*.22,h-.1,-.24)],.018,CHROME,7) for x in (-1,1)]; [s.box((.42,.03,.09),(0,.25+i*.27,.235-i*.05),PLASTIC('ece7da'),.006) for i in range(4)]
+    s.tube([(.7+.38*math.cos(q),h-.10,-.5+.38*math.sin(q)) for q in np.linspace(0,2*np.pi,15)],.10,M('plain','e8564a',gloss=.5),8,False); s.box((.62,.05,1.7),(-.9,h-.10,.3),M('plain','e3a52c',gloss=.4),.02,yaw=35)
 def trampoline():
     k=12; r=1.85; s.lathe([(r-.14,.84),(r,.84),(r,.90),(r-.14,.90)],(0,0,0),M('fabric','2f5f86'),k,False); s.lathe([(r-.14,.87),(0,.87)],(0,0,0),M('fabric','2a2d31'),k,False); s.lathe([(0,.86),(r-.14,.86)],(0,0,0),M('fabric','2a2d31'),k,False)
     [s.box((.06,.86,.06),(1.7*math.cos(a),.43,1.7*math.sin(a)),IRON,0) for a in np.arange(6)*np.pi/3]; s.hull([(r*math.cos(q),y,r*math.sin(q)) for q in np.arange(k)*2*np.pi/k for y in (.80,.90)],surf='soft')
@@ -162,20 +192,15 @@ def playground():
     with s.at(3.6,0,-2.2): [s.box((.10,2.5,.10),(x*1.7,1.25,z*.7),b,0,pitch=z*-14) for x in (-1,1) for z in (-1,1)]; s.box((3.6,.10,.10),(0,2.42,0),b,0,solid='metal'); [(s.box((.5,.04,.24),(x,.55,0),BLACK,0),[s.box((.015,1.85,.015),(x+k*.22,1.48,0),IRON,0) for k in (-1,1)]) for x in (-.8,.8)]; [s.solid((x*1.7,1.25,0),(.12,2.5,.5),surf='metal') for x in (-1,1)]
     with s.at(3.9,0,3.2): s.box((2.4,.35,2.4),(0,.175,0),w,0,solid='wood'); s.box((2.1,.02,2.1),(0,.352,0),M('dirt','ead7ae'),0)
 def barrier():
-    for z in (-2.6,2.6):
-        for y in (.45,.85):
-            for i in range(6): s.box((.04,.22,.40),(0,y,z-1.0+i*.4),M('plain',['d9622b','f1eee6'][i%2]),0)
-        [s.box((.5,.06,.10),(0,.03,z+k*.95),IRON,0) for k in (-1,1)]; [s.box((.06,1.0,.06),(0,.5,z+k*.95),IRON,0) for k in (-1,1)]; s.solid((0,.5,z),(.12,1.0,2.4),surf='wood')
-def wheels(xs,zs,r=.46,w=.28):
-    for x in xs:
-        for z in zs: s.cyl(r,w,(x-(w if x>0 else 0),r,z),M('plain','22252a'),14,roll=-90)
-def school_bus():
-    y=M('plain','e0a020',gloss=.4); s.box((2.45,2.35,9.6),(0,1.75,-.7),y,0,solid='metal'); s.box((2.2,1.25,1.5),(0,1.15,4.85),y,0,solid='metal'); [s.box((.04,.70,8.6),(x*1.225,2.25,-.8),GLASSD,0) for x in (-1,1)]; s.box((2.1,.95,.05),(0,2.25,4.11),GLASSD,0); [s.box((.05,.12,9.6),(x*1.23,h,-.7),BLACK,0) for x in (-1,1) for h in (1.05,1.55)]; s.box((2.3,.9,.05),(0,2.2,-5.51),GLASSD,0)
-    wheels((-1.2,1.2),(-3.6,4.0)); s.solid((0,.3,-.5),(2.0,.6,9.6),surf='metal')   # nobody crawls under it
-def moving_truck(c='e9e6de',c2='c9502f'):
-    s.box((2.5,2.65,6.0),(0,2.05,-1.3),M('plain',c,gloss=.3),0,solid='metal'); [s.box((.03,.9,6.0),(x*1.255,2.0,-1.3),M('plain',c2),0) for x in (-1,1)]; s.box((2.2,1.75,1.9),(0,1.35,2.75),M('plain',c2,gloss=.4),0,solid='metal'); s.box((2.0,.75,.05),(0,1.85,3.71),GLASSD,0); [s.box((.05,.65,.95),(x*1.105,1.85,2.95),GLASSD,0) for x in (-1,1)]; wheels((-1.2,1.2),(-3.2,2.9)); s.solid((0,.38,-.4),(2.0,.74,7.6),surf='metal')
-def camper(c='efeadd',c2='4d7a86'):
-    m=M('plain',c,gloss=.3); s.box((2.4,2.45,6.4),(0,1.85,-.3),m,0,solid='metal'); s.box((2.3,.55,1.2),(0,2.80,3.3),m,0,solid='metal'); s.box((2.2,1.1,1.0),(0,1.15,3.35),m,0,solid='metal'); s.box((2.0,.8,.05),(0,2.05,2.93),GLASSD,0); [s.box((.03,.22,6.4),(x*1.205,1.35,-.3),M('plain',c2),0) for x in (-1,1)]; [s.box((.04,.6,1.1),(x*1.205,2.2,z),GLASSD,0) for x in (-1,1) for z in (-2.4,-.4)]; wheels((-1.15,1.15),(-2.3,3.0),.4); s.solid((0,.32,.2),(2.0,.62,6.6),surf='metal')
+    for z_ in (-2.6,2.6):
+        with s.at(0,0,z_), s.thing('barrier'):
+            for y in (.45,.85):
+                for i in range(6): s.box((.04,.22,.40),(0,y,-1.0+i*.4),M('plain',['d9622b','f1eee6'][i%2]),0)
+            [s.box((.5,.06,.10),(0,.03,k*.95),IRON,0) for k in (-1,1)]; [s.box((.06,1.0,.06),(0,.5,k*.95),IRON,0) for k in (-1,1)]; s.solid((0,.5,0),(.12,1.0,2.4),surf='wood')
+# these burn
+def school_bus(): parked(s,'school')
+def moving_truck(c='e9e6de',c2='c9502f'): parked(s,'mover',c,c2)
+def camper(c='efeadd',c2='4d7a86'): parked(s,'camper',c,c2)
 def container(c='3f6f8f'):
     m=M('metal',c,gloss=.2); s.box((2.45,2.6,6.1),(0,1.3,0),m,0,solid='metal'); [s.box((.06,2.4,.07),(x*1.24,1.3,-2.8+i*.7),m.but(tint=m.tint*.8),0) for x in (-1,1) for i in range(9)]; [s.box((.05,2.3,.05),(x*.55,1.25,3.07),STEEL,0) for x in (-1,1)]
 def skip(c='4f6d5a'):
@@ -191,16 +216,6 @@ def hoop():
     s.box((.12,3.2,.12),(0,1.6,0),IRON,0,solid='metal'); s.box((.08,.08,.75),(0,3.05,.36),IRON,0); s.box((1.25,.85,.05),(0,3.30,.72),M('plain','efeee8'),0,solid='wood'); s.box((.50,.38,.01),(0,3.22,.75),M('plain','c9502f'),0); s.box((.44,.32,.012),(0,3.22,.751),M('plain','efeee8'),0); s.lathe([(.23,0),(.25,.0),(.25,.03),(.23,.03),(.23,0)],(0,2.98,1.01),M('plain','d9622b'),12)
 def postbox(c='3a4148'):
     m=M('plain',c,gloss=.35); s.box((.10,1.0,.10),(0,.5,0),WDD,0); s.box((.21,.16,.50),(0,1.08,.06),m,0); s.lathe([(.105,0),(.105,.50)],(0,1.16,-.19),m,10,pitch=90); s.box((.02,.20,.04),(.118,1.26,-.05),M('plain','c9402f'),0); s.box((.19,.20,.01),(0,1.12,.312),M('metal','b9bdbf'),0); s.solid((0,.63,.05),(.22,1.26,.50),surf='metal')
-def rock(r,h,seed=0,solid=True):
-    """a boulder, flat below"""
-    g=np.random.default_rng(seed); k=8; a=np.arange(k)*2*np.pi/k+g.uniform(0,1); q=r*g.uniform(.80,1.12,k); m=M('concrete',['a39d90','8f8b82','b0a898'][seed%3]); ring=lambda f,y:[(q[i]*f*math.cos(a[i]),y*g.uniform(.92,1.06),q[i]*f*math.sin(a[i])) for i in range(k)]
-    P=np.array(ring(.92,-.10)+ring(1.0,h*.35)+ring(.62,h*.86)+[(g.uniform(-.1,.1)*r,h,g.uniform(-.1,.1)*r)]); T=[]
-    for i in range(k):
-        j=(i+1)%k
-        for b in (0,k): T+=[(b+i,b+k+j,b+j),(b+i,b+k+i,b+k+j)]
-        T.append((2*k+i,3*k,2*k+j))
-    N=P*np.array([1,.0,1])/r; N[:,1]=np.repeat([-.1,.35,1.2,2.5],[k,k,k,1]); N/=np.linalg.norm(N,axis=1,keepdims=True); s.tris(P,N,(P[:,[0,2]]+P[:,[1,1]]*.7)/m.m,T,m,tint=m.tint*np.repeat([.6,.78,1,1.05],[k,k,k,1])[:,None])
-    if solid: s.hull(P[:-1],surf='concrete')
 def gravel(r,h,seed=0):
     """a little island"""
     g=np.random.default_rng(seed); k=12; a=np.arange(k)*2*np.pi/k; q=r*g.uniform(.88,1.12,k)*np.where(np.abs(np.sin(a))>.7,1.25,1); m=M('concrete','c4b698'); P=[(q[i]*f*math.cos(a[i]),y,q[i]*f*math.sin(a[i])) for f,y in ((1,0),(.62,h*.72),(.36,h)) for i in range(k)]+[(0,h+.02,0)]; T=[]
@@ -209,20 +224,51 @@ def gravel(r,h,seed=0):
         for b in (0,k): T+=[(b+i,b+k+j,b+j),(b+i,b+k+i,b+k+j)]
         T.append((2*k+i,3*k,2*k+j))
     P=np.array(P); N=P*np.array([1,0,1])/r; N[:,1]=np.repeat([1.2,1.2,2.5,4],[k,k,k,1]); N/=np.linalg.norm(N,axis=1,keepdims=True); s.tris(P,N,P[:,[0,2]]/m.m,T,m,tint=m.tint*np.repeat([.6,.85,1,1],[k,k,k,1])[:,None]); s.hull(P,surf='dirt')
+def crossings():
+    """the footbridges, what ends a straight view down each of them, and what swims and lies in the water"""
+    c=CREEK[0]
+    for k,(a,b) in enumerate(J['footbridges']):
+        x,z=(a[0]+b[0])/2,(a[1]+b[1])/2; L=math.dist(a,b)
+        with yard(x,z), s.at(x,G,z,math.degrees(math.atan2(a[1]-b[1],b[0]-a[0]))):
+            footbridge_base(s,L,bed=c.BED-G)
+            with s.thing('footbridge',nr=k): footbridge(s,L,flip=1 if k%2 else -1)
+    for i,(what,x,z,yaw) in enumerate(J['covers']):
+        with yard(x,z), s.at(x,G,z,yaw): dict(board=trail_board,green=green_wall,wood=firewood,rocks=two_boulders)[what](*((s,) if what=='board' else (s,3.0,i) if what=='green' else (s,2.9,i) if what=='wood' else (s,i)))
+    for what,d,side,turn,nr,*long in J['afloat']:
+        (x,z),yaw=c.bank(d,side); yaw+=turn
+        with yard(x,z), s.at(x,G,z,yaw):
+            if what=='landing': b=1 if nr%2 else -1; landing(s,boat=b,seed=nr); mine=[box(-1.35,.4,1.35,4.2),box(min(b*1.3,b*2.85),.6,max(b*1.3,b*2.85),4.0)]
+            else: L=long[0]; fallen_tree(s,L,nr,-1.02 if L>7 else -.86); mine=[box(-.40,.2,.40,L+.1),box(-1.0,-.7,1.0,.3)]
+        a=math.radians(yaw); LYING.extend(affinity.translate(affinity.rotate(q,-yaw,origin=(0,0)),x,z) for q in mine)
+    g=np.random.default_rng(31)
+    for k in range(90):     # reeds along the water's edge, not where people cross
+        d,sd=g.uniform(58,235),int(g.integers(2)); i=int(np.abs(c.d-d).argmin()); w=c.edge[sd][i]+g.uniform(-.5,.35); p=c.P[i]+c.n[i]*w*(1,-1)[sd]; q=Point(*p)
+        if min(abs(d-e) for e in c.fords)<5.5 or WALKS.buffer(2).contains(q) or any(LineString([a,b]).distance(q)<3.2 for a,b in J['footbridges']) or any(m.distance(q)<.9 for m in LYING): continue
+        with near(*p), s.at(p[0],c.SHORE-.10,p[1],g.uniform(0,360)): reeds(s,k,int(g.integers(9,17)),g.uniform(.45,.85))
 def fords():
-    """where the creek is shallow: rocks on both sides of the way through, and on two of them a little island with first aid"""
+    """where the creek is shallow: rocks on both sides of the way through, some of them big enough to hide behind, and on two of
+    them a little island with first aid"""
     c=CREEK[0]
     for n,(d0,(x,z)) in enumerate(zip(c.fords,FORDS)):
         i=int(np.abs(c.d-d0).argmin()); t,r=c.t[i],c.n[i]; g=np.random.default_rng(90+n); yaw=math.degrees(math.atan2(t[0],t[1])); isle=n in(1,2)
         if isle:
-            with s.into('creek_'+zone(x,z)), s.at(x,c.FORD-.02,z,yaw): gravel(1.75,.70,n)
+            with yard(x,z), s.at(x,c.FORD-.02,z,yaw): gravel(1.75,.70,n)
         put=[]
-        for k in range(80):
-            u=g.choice([-1,1])*g.uniform(2.2,4.6); v=g.uniform(-4.3,4.3); q=g.uniform(.28,.72)
-            if len(put)>=10 or any(math.dist((u,v),o[:2])<q+o[2]+.35 for o in put): continue
+        for k,(u,v) in enumerate(BIG[n]):      # they block the view along the creek, and leave room to swim past
+            q=g.uniform(1.0,1.18); put.append((u,v,q)); px,pz=c.P[i]+t*u+r*v; y=min(c.bed[int(np.abs(c.d-c.line.project(Point(px,pz))).argmin())],c.SHORE)
+            with yard(px,pz), s.at(px,y,pz,g.uniform(0,360)): boulder(s,q,G+g.uniform(.34,.52)-y,n*5+k,.25)
+            ROCKS.append((float(px),float(pz),float(q)*1.02))
+        for k in range(260):
+            u=g.choice([-1,1])*g.uniform(1.9,5.4); v=g.uniform(-4.3,4.3); q=g.uniform(.28,.72)
+            if len(put)>=12 or any(math.dist((u,v),o[:2])<q+o[2]+1.0 for o in put) or (isle and math.hypot(u/1.25,v)<1.95+q+1.0): continue     # nobody may get stuck between them
+            row=sorted([(o[1]-o[2]-.42,o[1]+o[2]+.42) for o in put+[(u,v,q)] if o[0]*u>0]); at,room=-4.3,0     # somewhere there has to be a way past
+            for lo,hi in row+[(4.3,4.3)]: room=max(room,lo-at); at=max(at,hi)
+            if room<1.1: continue
             put.append((u,v,q)); px,pz=c.P[i]+t*u+r*v; j=int(np.abs(c.d-c.line.project(Point(px,pz))).argmin()); w=abs(v); sd=0 if v>0 else 1; f=c.foot[sd][j]; e=c.edge[sd][j]; y=c.bed[j] if w<f else c.bed[j]+(c.SHORE-c.bed[j])*min((w-f)/(e-f),1)
-            with s.into('creek_'+zone(px,pz)), s.at(px,y,pz,g.uniform(0,360)): rock(q,(c.WATER-y)+g.uniform(-.12,.30)*q*2,int(k+n*100),q>.34)
+            with yard(px,pz), s.at(px,y,pz,g.uniform(0,360)): rock(s,q,(c.WATER-y)+g.uniform(-.12,.30)*q*2,int(k+n*100),q>.34)
             if q>.34: ROCKS.append((float(px),float(pz),float(q)))
+# along the creek and across it, seen from the ford
+BIG=[[(-4.1,-2.7),(-4.5,1.5),(4.1,3.0),(4.6,-1.2)],[(-4.2,2.6),(-4.6,-1.6),(4.2,-3.0),(4.5,1.3)],[(-4.1,-2.7),(-4.5,1.5),(4.1,3.0),(4.6,-1.2)],[(-4.2,2.6),(-4.6,-1.6),(4.2,-3.0),(4.5,1.3)]]
 def grate():
     """where the creek leaves the map"""
     c=CREEK[0]
@@ -232,13 +278,8 @@ def grate():
 def block_wall(L,h=2.0,c='b9ab93'): s.box((L,h,.30),(0,h/2,0),M('brick_tan',c),0,solid='concrete'); s.box((L+.1,.10,.42),(0,h+.05,0),M('concrete'),0)
 def tall_hedge(L,h=2.1,d=.95,seed=0):
     """thick enough that nobody sees or shoots through"""
-    s.box((L-.25,h-.2,d-.35),(0,h/2-.05,0),M('plain','2d4a24'),0,solid='grass'); g=np.random.default_rng(seed); tint='c4dcae'
-    for i in range(int(L*h*15)): f=i%5; x=g.uniform(-L/2+.1,L/2-.1); y=g.uniform(.15,h-.1); z=g.uniform(-d/2+.12,d/2-.12); p=(x,y,d*.40) if f<2 else ((x,y,-d*.40) if f<4 else (x,h-.10,z)); s.card(p,g.uniform(.55,.80),(0 if f<2 else math.pi)+g.uniform(-.5,.5),(-1.3 if f==4 else g.uniform(-.5,.4)),M('plain',tint).but(tint=lin(hexc(tint))*g.uniform(.62,1.0)),.15,(p[0],h*.4,0),g.random()*3)
+    s.box((L-.30,h-.2,d-.40),(0,h/2-.05,0),M('plain','2d4a24'),0,solid='grass'); s.solids[-1][3]+=.10; s.solids[-1][5]+=.03; fine.leaves(s,L-.16,.20,h-.12,d-.20,seed)
 CARC=['8a2f2b','2f5f86','3c4a42','c9c6bc','23282d','b9782e','5a6b74','7a8f6a','d8d4c8','4b3557']
-def van(c='e8e4da'):
-    m=M('plain',c,gloss=.4); s.box((2.15,2.15,5.2),(0,1.55,-.7),m,0,solid='metal'); s.box((2.0,1.25,1.5),(0,1.05,2.6),m,0,solid='metal'); s.box((1.9,.75,.9),(0,2.0,2.25),GLASSD,0,solid='metal'); s.solid((0,.28,0),(1.6,.5,6.0),layer=CLIP)
-    for x in (-1,1):
-        for z in (-2.2,2.2): s.cyl(.42,.24,(x*1.0-(0 if x<0 else .24)+(.02 if x>0 else -.02),.42,z),M('plain','22252a'),14,roll=-90)
 def at_road(name,v,side=0.0):
     """the place on a road at that x (or z, for the two that run up and down), a bit to one side, and which way the road goes there"""
     l=ROAD[name]['line']; k=1 if name in('left','right') else 0; c=np.array([l.interpolate(q).coords[0] for q in np.arange(0,l.length,.5)]); i=int(np.abs(c[:,k]-v).argmin()); d=c[min(i+2,len(c)-1)]-c[max(i-2,0)]; d/=np.linalg.norm(d); p=c[i]+np.array([-d[1],d[0]])*side; return p[0],p[1],math.degrees(math.atan2(d[0],d[1]))
@@ -251,12 +292,13 @@ BLOCKS=[
  (moving_truck,'upper',-28,1.2,32,'b9c4cc','a8483a'),(skip,'lower',-55.5,2.5,16,'a86a32'),(camper,'lower',39.5,-1.2,32,'e6e0d0','6a7f4a'),(container,'upper',52,-2.4,16,'b9782e'),(moving_truck,'middle',13.5,2.3,16,'e9e6de','4b3557'),   # these ten were found by screens.py
  (camper,'middle',-40,.9,28,'e6e0d0','a8483a'),(skip,'middle',-31,-1.9,0),(moving_truck,'middle',24,-.9,-26),(container,'middle',35,1.6,8,'c98f2e'),
 ]
+BURN=(school_bus,moving_truck,camper)
 def blocks():
     for f,r,v,side,turn,*a in BLOCKS:
         x,z,yaw=at_road(r,v,side); q=Point(x,z).buffer(1.5)
         for i,c in enumerate(list(J['cars'])):
             if math.dist((c[0],c[1]),(x,z))<7.0: J['cars'].remove(c)   # their place is taken
-        with street(x,z), s.at(x,0,z,yaw+turn): f(*a)
+        with s.into('cars_'+zone(x,z)) if f in BURN else street(x,z), s.at(x,0,z,yaw+turn), nice(x,z): f(*a)
 def dress():
     for i,(k,x,z,yaw) in enumerate(J['things']):
         f=dict(shed=shed,pool=ring_pool,tramp=trampoline,table=picnic,veg=beds,play=playground,barrier=barrier,hoop=hoop).get(k); y=0 if k=='barrier' else G
@@ -264,21 +306,192 @@ def dress():
         if f is None: print('  !! what is a',k); continue
         near=min(math.inf if k in('barrier','treehouse','play') else Point(x,z).distance(h['area']) for h in HOMES)
         if near<{'shed':1.7,'pool':2.5,'tramp':2.0,'table':1.2,'veg':1.5}.get(k,0): print('  !! no room for',k,round(x),round(z),round(near,1)); continue
-        with yard(x,z), s.at(x,y,z,yaw): f()
+        if NICE(x,z): f=dict(shed=lambda: fine.fine_shed(s,['9a7a5c','7d8f82','a8906c'][i%3]),veg=lambda: (beds(),[tom(z_,i) for z_ in (-.85,)])).get(k,f)
+        with yard(x,z), s.at(x,y,z,yaw), nice(x,z):
+            if k in('table','tramp','hoop'):
+                with s.thing(dict(table='picnic_table',tramp='trampoline',hoop='hoop')[k]): f()
+            else: f()
     for i,(x,z,yaw,k) in enumerate(J['cars']):
-        with street(x,z), s.at(x,0 if ROADS.contains(Point(x,z)) else G,z,yaw): van(CARC[(i*3)%10]) if k=='van' else car_block(s,CARC[(i*7+2)%10],{'pickup':2}.get(k,i%2))
+        with s.into('cars_'+zone(x,z)), s.at(x,0 if ROADS.contains(Point(x,z)) else G,z,yaw), nice(x,z): parked(s,'suv' if k=='van' else (k if k=='pickup' else ['sedan','hatch','suv','sedan'][(i*3)%4]),CARC[(i*7+2)%10],i)
+    global DOORWAYS
+    DOORWAYS=doorways()
     for q in J['fences']: fence_line(q['line'],q['wood'])
     for i,(x,z,yaw) in enumerate(MAIL):
-        with yard(x,z), s.at(x,G,z,yaw): postbox(['3a4148','ece7da','5a6b52','7a3b32'][(i*5)%4])
-    fords(); grate()
+        with yard(x,z), s.at(x,G,z,yaw), s.thing('postbox'): postbox(['3a4148','ece7da','5a6b52','7a3b32'][(i*5)%4])
+    crossings(); fords(); grate()
     for i,(x,z,yaw,L,k) in enumerate(J.get('screens',[])):   # found by screens.py
-        with yard(x,z), s.at(x,G,z,yaw): block_wall(L,2.0,['b9ab93','a8786a'][i%2]) if k=='wall' else tall_hedge(L,2.15,.95,700+i)
+        with yard(x,z), s.at(x,G,z,yaw), nice(x,z): tall_hedge(L,2.15,.95,700+i) if k!='wall' else (fine.fine_wall(s,L,2.0,['b9ab93','a8786a'][i%2],i) if NICE(x,z) else block_wall(L,2.0,['b9ab93','a8786a'][i%2]))
     for i,(x,z,r) in enumerate(J['trees']):
         if any(Point(x,z).distance(h['area'])<1.1 for h in HOMES): print('  tree left out',round(x),round(z)); continue
         with yard(x,z), s.at(x,G,z): tree(s,5.0+r*1.1,r*.86,300+i,False)
     for i,(x,z,r) in enumerate(J['bushes']):
         if any(Point(x,z).distance(h['area'])<.35 for h in HOMES) or WALKS.contains(Point(x,z)): continue
         with yard(x,z), s.at(x,G,z,i*47): bush(s,r*2,r*1.75,r*2,14,500+i)
+    finish()
+def tom(z,i):
+    with s.at(0,0,z): fine.tomatoes(s,i)
+# ================================================================= what makes it look lived in, in FINE_AREA
+class Free:
+    """where there is still room"""
+    def __init__(f):
+        f.g=[]; a,b,c,d=FINE_AREA.buffer(3).bounds
+        for q in s.solids:
+            if not(a<q[0]<c and b<q[2]<d) or q[1]+q[4]<G+.14 or q[1]-q[4]>2.2 or q[8] not in(1,4,128): continue
+            cy,sy=math.cos(q[6]),math.sin(q[6]); w=abs(q[5]*math.cos(q[7]))+abs(q[4]*math.sin(q[7])); f.g.append(Polygon([(q[0]+dx*q[3]*cy+dz*w*sy,q[2]-dx*q[3]*sy+dz*w*cy) for dx,dz in((-1,-1),(1,-1),(1,1),(-1,1))]))
+        for ly,sf,p in s.hulls:
+            if ly in(1,4) and a<p[:,0].mean()<c and b<p[:,2].mean()<d and p[:,1].max()>G+.14 and p[:,1].min()<2: f.g.append(shapely.MultiPoint(p[:,[0,2]]).convex_hull)
+        f.ways=unary_union([k['area'] for k in land.kinds if k.get('way')]+[place(h,LineString([(x,z),(x+(0 if a=='h' else dx*1.7),z+(dx*1.7 if a=='h' else 0))]).buffer(.75)) for h in HOMES for x,z,a,k,w in h['plan']['doors'] if k in 'FBSMF2G' for dx in (-1,1)]); f.homes=unary_union([place(h,outline(h['plan'])) for h in HOMES]); f.start=len(f.g)
+        out=[]
+        for a,b in J['footbridges']: a,b=np.array(a),np.array(b); e=(b-a)/np.linalg.norm(b-a); out.append(LineString([a-e*6,b+e*6]).buffer(1.7))
+        for x,z in FORDS: c=CREEK[0]; i=int(np.abs(c.d-c.line.project(Point(x,z))).argmin()); r=c.n[i]; out.append(LineString([(x-r[0]*17,z-r[1]*17),(x+r[0]*17,z+r[1]*17)]).buffer(2.4))
+        f.ways=unary_union([f.ways]+out)
+    def room(f,g,gap=.5,way=True,walk=True,water=True):
+        if not FINE_AREA.contains(g) or any(q.distance(g)<gap for q in f.g): return False
+        if way and f.ways.distance(g)<.25: return False
+        if walk and WALKS.distance(g)<.5: return False
+        return not(water and land.creek.distance(g)<1.6)
+    def take(f,g): f.g.append(g)
+PUT=[]; PATIOS=[]
+def stone(p,seed):
+    """one flat stone in the lawn"""
+    g=np.random.default_rng(seed); k=7; a=np.arange(k)*2*np.pi/k+g.uniform(0,1); r=g.uniform(.24,.33,k); land.paint(Polygon([(p[0]+r[i]*math.cos(a[i]),p[1]+r[i]*math.sin(a[i])*.8) for i in range(k)]),M('concrete',['b9b1a2','a79f91','c4bcac'][seed%3]),1,.012)
+def finish():
+    f=Free(); g=np.random.default_rng(77); roads=[r for r in ROAD.values() if 'turn' not in r]; R=lambda x,z,w,d,yaw: affinity.translate(affinity.rotate(box(-w/2,-d/2,w/2,d/2),-yaw,origin=(0,0)),x,z)
+    def along(r,d,off): l=r['line']; d=min(d,l.length-.4); p,q=l.interpolate(d),l.interpolate(d+.3); t=np.array([q.x-p.x,q.y-p.y]); t/=np.linalg.norm(t)+1e-9; n=np.array([-t[1],t[0]]); return np.array([p.x,p.y])+n*off,t,n
+    water=land.creek.buffer(1.0); cross=lambda r,p: any(Point(*p).distance(q['line'])<q['width']/2+q['walk']+1.0 for q in ROAD.values() if q is not r)
+    # ---- the street: lamps, poles with wires, hydrants, signs, lids and drains
+    for r in roads:
+        L=r['line'].length; w=r['width']/2; side=1; last=None
+        for d in np.arange(9,L-6,26.0):
+            side=-side
+            for e in (0,2,-2,4,-4,6,-6,9,-9):
+                p,t,n=along(r,min(max(d+e,1),L-1),side*(w+.42)); q=Point(*p).buffer(.20)
+                if NICE(*p) and not water.contains(Point(*p)) and not cross(r,p) and f.room(q,.55,True,False):
+                    with s.into('street_'+zone(*p)), s.at(p[0],G,p[1],math.degrees(math.atan2(-n[0]*side,-n[1]*side))), s.thing('street_lamp'): street_lamp(s)
+                    f.take(q); break
+        for d in np.arange(4,L-2,17.0):
+            p,t,n=along(r,d,(1 if int(d)%2 else -1)*w*.45)
+            if NICE(*p) and not land.creek.buffer(.5).contains(Point(*p)) and int(d/17)%2==0:
+                with near(*p), s.at(p[0],.004,p[1],math.degrees(math.atan2(t[0],t[1]))+g.uniform(0,40)): fine.manhole(s)
+            sg=1 if int(d/17)%2 else -1; p,t,n=along(r,d+5,sg*(w-.20))
+            if NICE(*p) and not land.creek.buffer(.5).contains(Point(*p)) and not cross(r,p):
+                with near(*p), s.at(p[0],.002,p[1],math.degrees(math.atan2(-t[1],t[0]))): fine.drain(s)
+        if r['name'] in('upper','lower'):      # one line of poles, on the outer side
+            sg=-1 if r['name']=='upper' else 1; tops=[]
+            for d in np.arange(3,L,29.0):
+                for e in (0,3,-3,6,-6,9,-9):
+                    p,t,n=along(r,min(max(d+e,1),L-1),sg*(w+r['walk']+.55)); q=Point(*p).buffer(.2)
+                    if NICE(*p) and not water.contains(Point(*p)) and f.room(q,.9,True,False):
+                        yaw=math.degrees(math.atan2(t[0],t[1]))
+                        with s.into('street_'+zone(*p)), s.at(p[0],G,p[1],yaw): fine.pole(s); tops.append([s.tp((x*.98,7.15,.12)) for x in (-1,-.5,.5,1)]+[s.tp((.0,5.9,.17))])
+                        f.take(q); break
+            for a,b in zip(tops[:-1],tops[1:]):
+                m=(a[0]+b[0])/2
+                with s.into('street_'+zone(m[0],m[2])): [wire(s,a[i],b[i],.55 if i<4 else .7,.012 if i<4 else .022,11) for i in range(5)]
+            for h in HOMES:      # and to every house
+                if h['i'] in FINE and tops:
+                    x0,z0,x1,z1,ax,fl,ri=h['plan']['roofs'][0]; c=[place(h,Point(x,z)) for x in (x0,x1) for z in ((z0+z1)/2,)]; y=(RY2 if fl else RY)+ri*.55+G; t_=min(tops,key=lambda t:min(math.dist((t[4][0],t[4][2]),(q.x,q.y)) for q in c)); e=min(c,key=lambda q:math.dist((t_[4][0],t_[4][2]),(q.x,q.y)))
+                    if math.dist((t_[4][0],t_[4][2]),(e.x,e.y))<34:
+                        with s.into('street_'+zone(e.x,e.y)): wire(s,t_[4],(e.x,y,e.y),.8,.012,11)
+        for d in np.arange(14,L,58.0):
+            for e in (0,2,-2,5,-5):
+                p,t,n=along(r,min(d+e,L-1),(w+.45)*(-1 if r['name']=='upper' else 1)); q=Point(*p).buffer(.2)
+                if NICE(*p) and not water.contains(Point(*p)) and not cross(r,p) and f.room(q,.6,True,False):
+                    with street(*p), s.at(p[0],G,p[1],math.degrees(math.atan2(-n[0],-n[1]))): hydrant(s)
+                    f.take(q); break
+    NAME=dict(upper='st_orchard',lower='st_mill',left='st_willow',right='st_maple',middle='st_creek',west='st_heron',east='st_heron')
+    for a in ('left','right'):
+        for b in ('upper','lower','middle'):
+            q=ROAD[a]['line'].intersection(ROAD[b]['line']); q=q if not q.is_empty else ROAD[a]['line'].interpolate(ROAD[a]['line'].project(Point(*ROAD[b]['points'][0 if a=='left' else -1])))
+            q=q if q.geom_type=='Point' else q.centroid; done=False
+            for dx,dz in ((1,1),(1,-1),(-1,1),(-1,-1)):
+                p=np.array([q.x+dx*(ROAD[a]['width']/2+.75),q.y+dz*(ROAD[b]['width']/2+.75)])
+                if not done and NICE(*p) and not ROADS.buffer(.25).contains(Point(*p)) and f.room(Point(*p).buffer(.12),.4,True,False):
+                    with street(*p), s.at(p[0],G,p[1],0), s.thing('street_names'): fine.names(s,NAME[b],NAME[a])
+                    f.take(Point(*p).buffer(.12)); done=True
+    # tar on the cracks, and patches where somebody dug
+    for r in roads:
+        for d in np.arange(3,r['line'].length-3,7.5):
+            p,t,n=along(r,d+g.uniform(-2,2),g.uniform(-.8,.8)*r['width']/2)
+            if not NICE(*p) or land.creek.buffer(1.2).contains(Point(*p)): continue
+            if g.random()<.24: land.paint(R(p[0],p[1],g.uniform(1.0,2.4),g.uniform(.8,1.5),math.degrees(math.atan2(t[0],t[1]))+g.uniform(-3,3)).intersection(ROADS),M('asphalt',['a9a7a2','d9d6cf'][int(g.integers(2))]),0,.003)
+            else:
+                l=[p]; a=g.uniform(0,6.28)
+                for _ in range(int(g.integers(5,12))): a+=g.uniform(-.7,.7); l.append(l[-1]+np.array([math.cos(a),math.sin(a)])*g.uniform(.25,.55))
+                land.paint(LineString([tuple(q) for q in l]).buffer(g.uniform(.012,.024),cap_style=2,join_style=2).intersection(ROADS.buffer(-.05)),M('plain','2a2a2c',gloss=.25),0,.004)
+    # ---- cones around what stands in the street
+    for k_,rd,v,side,turn,*a in BLOCKS:
+        if k_ in BURN: continue
+        x,z,yaw=at_road(rd,v,side); wd,dp={container:(2.9,6.7),digger:(3.0,9.0),mound:(5.6,5.6),skip:(2.8,6.0)}[k_]
+        for u,w_ in ((-1,-1),(1,-1),(-1,1),(1,1)):
+            c=affinity.translate(affinity.rotate(Point(u*(wd/2+.35),w_*(dp/2+.35)),-(yaw+turn),origin=(0,0)),x,z); q=c.buffer(.13)
+            if ROADS.buffer(-.3).contains(c) and f.room(q,.12,False,False,False):
+                with street(c.x,c.y), s.at(c.x,0,c.y,g.uniform(0,90)), s.thing('cone'): fine.cone(s)
+                f.take(q)
+    # ---- the yards
+    for h in HOMES:
+        if h['i'] not in FINE: continue
+        i=h['i']; p=h['plan']; P=lambda x,z: (lambda q:(q.x,q.y))(place(h,Point(x,z))); back=area(p).bounds[1]
+        def put_(what,q,yaw,kind=None,y=G):
+            x,z=q.centroid.x,q.centroid.y; f.take(q); PUT.append((i,kind or getattr(what,'__name__','?'),round(x,1),round(z,1)))
+            with yard(x,z), s.at(x,y,z,yaw), nice(x,z):
+                if kind:
+                    with s.thing(kind): what(s)
+                else: what(s)
+        # a patio behind the back door, with a table, chairs and a grill
+        for x,z,a,k,w,*_ in p['doors']:
+            if k not in('B','S') or a!='h' or abs(z-back)>.01 or z>0: continue
+            for wd,dp,sh in [(w_,d_,q*s_) for w_,d_ in ((5.2,3.6),(4.6,3.2),(4.0,2.8),(3.6,2.3)) for q in (0,.6,1.2) for s_ in (1,-1)]:
+                under=any(d.get('posts') and d['r'][1]<back-.1 for d in p['decks']); z0=back-TW/2; pat=place(h,box(x+sh-wd/2,z0-dp-(1.0 if under else 0),x+sh+wd/2,z0))
+                if WALKS.distance(pat)>.6 and land.creek.distance(pat)>2 and not any(q.distance(pat)<.05 and q.area>.12 for q in f.g if not f.homes.buffer(.5).contains(q)): break
+            else: continue
+            PATIOS.append(pat); land.paint(pat,M('sidewalk','d9c4a4'),1,.010); [land.paint(LineString([e0,e1]).buffer(.09,cap_style=3),M('brick_red','c9b3a4'),1,.014) for e0,e1 in zip(list(pat.exterior.coords)[:-1],list(pat.exterior.coords)[1:])]
+            spots=[(x+sh+sg*(wd/2-u),z0-v) for sg in (1,-1) for u in (1.0,1.25,.8) for v in (dp-1.0,dp-.7,1.3,dp)]; c=['c2453a','3f7f8f','c98f2e'][i%3]
+            for a_,b_ in spots:
+                x_,z_=P(a_,b_); q=Point(x_,z_).buffer(.48)
+                if f.room(q,.35,False) and f.ways.distance(q)>.35:
+                    put_(lambda s: umbrella_table(s,c),q,g.uniform(0,45),'umbrella_table')
+                    for an in np.arange(4)*90+h['yaw']+45:
+                        cx,cz=x_+.80*math.sin(math.radians(an)),z_+.80*math.cos(math.radians(an)); qc=R(cx,cz,.46,.46,an+180)
+                        if not any(o.distance(qc)<.06 for o in f.g) and FINE_AREA.contains(qc): put_(lambda s: fine.garden_chair(s,['f1eee6','3f5a4a','8a4b3a'][i%3]),qc,an+180+g.uniform(-14,14),'chair')
+                    break
+            for a_,b_ in spots[::-1]:
+                x_,z_=P(a_,b_); q=Point(x_,z_).buffer(.30)
+                if f.room(q,.45,False) and f.ways.distance(q)>.3: put_(bbq,q,g.uniform(0,90),'bbq'); break
+        # and what else lies around in the garden
+        todo=[(fine.laundry,(4.0,1.3),'laundry',1.0),(fine.doghouse,(1.2,1.5),None,.6),(fine.hammock,(4.2,1.1),None,1.0),(fine.woodpile,(1.3,1.0),None,.6),(fine.lounger,(.7,2.0),None,.7),(fine.birdbath,(.7,.7),None,.8),(fine.barrow,(.7,1.4),None,.5),(fine.compost,(1.1,1.1),None,.6),(fine.toys,(1.3,1.2),None,.4),(fine.mower,(.6,1.6),None,.5),(fine.gnome,(.25,.25),None,.3)]
+        mine=h['area'].buffer(9.5).difference(h['area'].buffer(.9)).difference(unary_union([o['area'].buffer(4) for o in HOMES if o is not h]+[WALKS.buffer(.6),land.creek.buffer(2.0),f.ways.buffer(.35)])).intersection(FINE_AREA); inner=place(h,box(area(p).bounds[0]-7,area(p).bounds[1]-10,area(p).bounds[2]+7,area(p).bounds[3]-1.5))
+        big=[q for q in todo if q[1][0]>3]; small=[q for q in todo if q[1][0]<=3]; todo=[big[(i//2+i)%2]]+[small[(j*2+i*3)%len(small)] for j in range(len(small))]     # what needs the most room first
+        for j,(what,(wd,dp),kind,gap) in enumerate(todo):
+            for _ in range(160):
+                bx=(inner.intersection(mine) if j<8 and not inner.intersection(mine).is_empty else mine); x0,z0,x1,z1=bx.bounds; x_,z_=g.uniform(x0,x1),g.uniform(z0,z1); yaw=h['yaw']+90*int(g.integers(4))+g.uniform(-12,12); q=R(x_,z_,wd,dp,yaw)
+                if bx.contains(q) and f.room(q,gap+.25): put_(lambda s: what(s,*((i,) if what in(fine.laundry,fine.toys,fine.woodpile) else ())),q,yaw,kind); break
+        # stones that lead from the front door's path around the house
+        ring_=place(h,area(p).buffer(1.5,join_style=2)).exterior; n=int(ring_.length/.78); run=[ring_.interpolate(k*ring_.length/n) for k in range(n)]
+        a0=int(g.integers(n)); cnt=0
+        for k in range(n):
+            q=run[(k+a0)%n]; o=q.buffer(.30)
+            if cnt<14 and NICE(q.x,q.y) and not f.ways.buffer(.1).intersects(o) and not WALKS.intersects(o) and not any(b.distance(o)<.1 for b in f.g): stone((q.x,q.y),i*50+k); cnt+=1
+            elif cnt: cnt=99
+    # ---- around the trees, along the walls and the fences
+    for k,(x,z,r) in enumerate(J['trees']):
+        if NICE(x,z) and all(Point(x,z).distance(h['area'])>=1.1 for h in HOMES):
+            q=Point(x,z).buffer(.95); ok=f.ways.distance(q)>.1 and WALKS.distance(q)>.1 and not any(o.distance(q)<.05 for o in f.g if o.area>.2)
+            with near(x,z), s.at(x,G,z): fine.ring(s,.85,k) if ok and k%2 else [tuft_(.15*math.cos(a)*1.6,.15*math.sin(a)*1.6,k*9+n) for n,a in enumerate(np.arange(7)*.9)]
+    edge=[place(h,outline(h['plan'])).buffer(.16).exterior for h in HOMES if NICE(h['x'],h['z'])]+[l for q in J['fences'] for l in (LineString(q['line']).parallel_offset(.14,'left'),LineString(q['line']).parallel_offset(.14,'right')) if not l.is_empty]+[R(x,z,L+.1,.75 if k!='wall' else .55,yaw).exterior for x,z,yaw,L,k in J['screens']]
+    hard=unary_union([WALKS]+[k['area'] for k in land.kinds if k.get('way')]+[land.creek]+[q.buffer(.05) for q in PATIOS]); beds_=f.homes
+    for l in lines(shapely.MultiLineString([c for l in edge for c in ([l] if l.geom_type!='MultiLineString' else l.geoms)])):
+        for d in np.arange(.2,l.length,.62):
+            p=l.interpolate(d+g.uniform(-.25,.25)); x,z=p.x,p.y
+            if g.random()<.30 or not NICE(x,z) or hard.buffer(.12).contains(p) or f.homes.contains(p): continue
+            with near(x,z), s.at(x,G,z): fine.tuft(s,int(x*37+z*91)%9999,int(g.integers(6,11)),.13,g.uniform(.16,.30))
+    for _ in range(420):      # and here and there on the lawn, more of them near the creek
+        x,z=g.uniform(*FINE_AREA.bounds[::2]),g.uniform(*FINE_AREA.bounds[1::2]); q=Point(x,z); dc=land.creek.distance(q)
+        if hard.buffer(.2).contains(q) or f.homes.buffer(.3).contains(q) or (dc>3 and g.random()<.72): continue
+        with near(x,z), s.at(x,G,z): fine.tuft(s,int(x*41+z*77)%9999,int(g.integers(5,10)),.16,g.uniform(.14,.24) if dc>3 else g.uniform(.24,.42))
+    print('  finished corner: things placed',len(f.g)-f.start,PUT)
+def tuft_(x,z,k):
+    with s.at(x,0,z): fine.tuft(s,k,7,.10,.24)
 # ================================================================= the edge of the map
 def edges():
     m=M('wood','8f867b'); g=np.random.default_rng(8)
@@ -351,15 +564,17 @@ def main(q='draft',only=None):
     global ROADS,WALKS
     s.density={'draft':7,'beta':9,'final':12}[q]; read_homes(); planks(); road,walk,creek=build_ground(); ROADS,WALKS=road,walk
     houses(only); blocks(); dress(); edges(); packs()
-    creek.no_room(s,unary_union([walk]+[LineString([tuple(a),tuple(b)]).buffer(1.0,cap_style=2) for a,b in J['footbridges']]),ROCKS); return s
+    creek.no_room(s,walk,[LineString([tuple(a),tuple(b)]) for a,b in J['footbridges']],ROCKS,LYING); return s
 from kit import tidy as kit_tidy
 if __name__=='__main__':
-    q=sys.argv[1] if len(sys.argv)>1 else 'draft'; main('draft' if q=='plan' else q)
+    q=sys.argv[1] if len(sys.argv)>1 else 'draft'; main('draft' if q in('plan','rules') else q)
     import collections; c=collections.Counter(); kd=collections.Counter()
     for n,ch in s.chunks.items():
         for k,b in ch.items(): t=sum(len(i) for i in b.idx); c[n.rstrip('0123456789_') if '_in' not in n else 'inside']+=t; kd[k]+=t
     print(dict(c)); print(dict(kd),'all',sum(kd.values()),'chunks',len(s.chunks),'solids',len(s.solids),'hulls',len(s.hulls),'doors',len(s.doors),'panes',len(s.panes),'lamps',len(s.lamps))
-    if q=='plan':
+    if q=='rules': build.only_rules(s,'creekside')
+    elif q=='plan':
         import sight,cv2; picture('/tmp/creekside.png'); im=cv2.imread('/tmp/creekside.png'); sight.report(s,W2,D2,im[30:-30,30:-30],'/tmp/creekside_sight.png')
     else:
-        kit_tidy(s); W,H,spp,ps={'draft':(4096,4096,48,2),'beta':(4096,4096,96,3),'final':(4096,4096,196,4)}[q]; build.build(s,'creekside',W,H,spp=spp,passes=ps,bounds=(-W2-2,-D2-2,W2+2,D2+2,8.0),probe=(1.25,1.25),low=-2.75)
+        kit_tidy(s); W,H,spp,ps={'draft':(4096,4096,48,2),'beta':(4096,4096,96,3),'final':(4096,4096,196,4)}[q]; set_=dict(W=W,H=H,spp=spp,passes=ps,bounds=(-W2-2,-D2-2,W2+2,D2+2,8.0),probe=(1.25,1.25),low=-2.75); build.build(s,'creekside',**set_)
+        import broken; broken.write(s,'creekside',set_)

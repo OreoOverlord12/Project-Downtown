@@ -438,8 +438,10 @@ func _process(dt: float) -> void:
 	var now := ViewClock.now()
 	var d := client.kit
 	var s := client.state
+	# With more than 12 on a team the scoreboard needs all the height there is.
+	var covered := _board.visible and client.roster.size() > 24
 	for p in _playing_parts:
-		p.visible = client.alive
+		p.visible = client.alive and not covered
 	if client.alive:
 		_health.text = str(client.health)
 		_health_max.text = "/ %d" % d.health

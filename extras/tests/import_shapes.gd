@@ -61,9 +61,10 @@ static func together(a: Box, b: Box) -> Box:
 	var out := around(points, a.yaw, a.pitch); out.full = minf(a.full + b.full, out.volume()); return out
 func _initialize() -> void:
 	var map: GameMap = load(arg("map", "res://maps/city.tscn")).instantiate(); var props := map.props; var look: MapPieces = load(map.pieces_path); var known := {}; var rng := RandomNumberGenerator.new(); var boxes := PackedFloat32Array(); var things := props.things.duplicate(); var added := {}; var S := MapSolids.STRIDE; var different := 0
+	if look.things.size() / 4 != props.count(): print("the pictures are of %d things, the hit boxes of %d: nothing done. Build and import the whole map first" % [look.things.size() / 4, props.count()]); quit(1); return
 	for i in props.count():
 		var place := props.place_of(i); var inv := place.affine_inverse(); var mine: Array[Box] = []; var some := props.boxes_of(i); var o := i * MapProps.STRIDE; var kind := props.kind_of(i); var first := boxes.size() / S; var surface := 0.0; var body: Array[Array] = []
-		if i >= look.things.size() / 4: # chain-link has its boxes already, see import_links.gd
+		if i >= look.things.size() / 4 or Breakable.kind(kind).bridge: # chain-link has its boxes already, see import_links.gd, and so do bridges
 			boxes.append_array(props.boxes.slice(some.x * S, (some.x + some.y) * S)); things[o + 12] = first; continue
 		for k in range(some.x, some.x + some.y):
 			if props.box_layer(k) == GameConst.LAYER_PART: continue

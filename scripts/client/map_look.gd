@@ -14,6 +14,9 @@ extends Node3D
 
 ## How far away you can still look into buildings, for low, medium and high details.
 const INSIDE_FAR: Array[float] = [26.0, 38.0, 58.0]
+## Grass tufts, flowers around trees and lids in the road: those chunks end in "_near". Measured to
+## the middle of the chunk, which is up to 27 m from its corner.
+const SMALL_FAR: Array[float] = [45.0, 62.0, 85.0]
 const ACROSS: Array[String] = ["redhouse_in", "bluehouse_in"]
 
 var _environment: Environment
@@ -53,6 +56,8 @@ func apply_settings() -> void:
 			# can look through a broken window of the house at the other end of the street.
 			var across := quality == 2 and String(n.name) in ACROSS
 			(n as MeshInstance3D).visibility_range_end = 115.0 if across else inside_far(quality)
+		elif n is MeshInstance3D and String(n.name).ends_with("_near"):
+			(n as MeshInstance3D).visibility_range_end = SMALL_FAR[quality]
 		elif n is DirectionalLight3D:
 			(n as DirectionalLight3D).shadow_enabled = shadows
 			(n as DirectionalLight3D).directional_shadow_max_distance = [30.0, 38.0, 48.0][quality]

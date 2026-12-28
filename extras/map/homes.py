@@ -22,7 +22,7 @@ PLAN={
  'cottage': P_([(-5,0,1,4.5,'living'),(1,0,5,4.5,'kitchen'),(-5,-4.5,-.5,0,'bed'),(-.5,-4.5,1.6,0,'bath'),(1.6,-4.5,5,0,'bed')],
    [(-2,4.5,'h','F',1.25),(1,3.0,'v','O',1.5),(-3,0,'h','D',1.15),(.3,0,'h','D',1.0),(3.2,0,'h','D',1.15),(5,1.2,'v','F',1.2),(-3.4,-4.5,'h','B',1.3)],
    porch=[(-3.6,4.5,-.4,6.0)],roofs=[(-5,-4.5,5,4.5,'x',0,2.1)],
-   furn=[('sofa',-4.42,2.4,90),('coffee',-3.1,2.4,90),('tv',.68,1.25,-90),('shelf',-1.2,.24,0)]+kitchen(4.06,180,('c',1.7),('s',2.5),('c',3.3),('o',4.05))+[('fridge',4.56,2.75,-90)]+dining(2.7,1.7,.9,.9,1)+
+   furn=[('sofa',-4.42,2.4,90),('coffee',-3.1,2.4,90),('wtv',.90,1.25,-90),('shelf',-1.2,.24,0)]+kitchen(4.06,180,('c',1.7),('s',2.5),('c',3.3),('o',4.05))+[('fridge',4.56,2.75,-90)]+dining(2.7,1.7,.9,.9,1)+
         [('bed',-1.64,-2.7,-90),('dresser',-4.7,-1.9,90),('tub',.55,-4.05,0),('toilet',1.25,-2.6,-90),('vanity',-.2,-2.0,90),('bed',4.05,-3.36,0),('dresser',1.92,-2.6,90)]),
  'ranch': P_([(-8.5,0,-1,4.5,'living'),(-1,0,3.5,4.5,'kitchen'),(-8.5,-4.5,-4,0,'bed'),(-4,-4.5,-1.6,0,'bath'),(-1.6,-4.5,3.5,0,'bed'),(3.5,-3.5,9,4.5,'garage')],
    [(-3,4.5,'h','F',1.25),(-1,2.6,'v','O',1.6),(3.5,1.2,'v','D',1.15),(-6,0,'h','D',1.15),(-2.8,0,'h','D',1.0),(1.4,0,'h','D',1.15),(1,-4.5,'h','B',1.4),(8.0,-3.5,'h','M',1.2),(6.25,4.5,'h','G',3.7)],
@@ -63,18 +63,18 @@ PLAN={
  'narrow': P_([(-3.5,1,3.5,6.5,'living'),(-3.5,-2,3.5,1,'hall'),(-3.5,-6.5,3.5,-2,'kitchen')],
    [(-1.5,6.5,'h','F',1.25),(-2.3,1,'h','O',1.4),(-2.45,-2,'h','O',1.3),(1.8,-6.5,'h','B',1.3),(-3.5,.2,'v','F',1.1)],
    up=[(-3.5,1,3.5,6.5,'bed'),(-3.5,-2,3.5,1,'hall'),(-3.5,-6.5,.8,-2,'bed'),(.8,-6.5,3.5,-2,'bath')],
-   updoors=[(-.6,1,'h','D',1.15),(-2.45,-2,'h','D',1.15),(.8,-3.9,'v','D',1.0),(-1.5,-6.5,'h','B',1.4)],
+   updoors=[(-.6,1,'h','D',1.15),(-2.45,-2,'h','D',1.15),(.8,-3.9,'v','D',1.0),(-.15,-6.5,'h','B',1.4)],
    stair=(2.35,-1.28,1.32,3.70,90),hole=(-1.35,-1.935,2.40,-.59),holerail=[[(-1.33,-.62),(2.37,-.62),(2.37,-1.93)]],
    porch=[(-2.9,6.5,-.1,7.9)],decks=[dict(r=(-3.5,-8.5,3.5,-6.5),posts=True)],ext=[(7.4,-7.8,1.3,3.9,90)],roofs=[(-3.5,-6.5,3.5,6.5,'z',1,2.2)],
    furn=[('sofa',2.92,3.8,-90),('coffee',1.6,3.8,90),('tv',-3.07,4.0,90),('shelf',1.7,1.26,0),('cab',-3.06,-6.0,90),('cabsink',-3.06,-5.2,90),('cab',-3.06,-4.4,90),('stove',-3.06,-3.65,90),('fridge',-1.9,-6.04,0)]+dining(1.5,-3.9,1.2,.9,1),
    upfurn=[('bed',2.36,3.9,-90),('dresser',-3.16,3.8,90),('wardrobe',2.7,1.38,0),('bed',-2.36,-5.0,90),('dresser',-.2,-2.38,180),('tub',2.6,-6.05,0),('toilet',3.08,-4.6,-90),('vanity',2.5,-2.36,180)]),
  'manor': P_([(-3,-1,3,6.5,'foyer'),(-10,-1,-3,6.5,'living'),(3,-1,10,6.5,'dining'),(3,-6.5,10,-1,'kitchen'),(-4,-6.5,3,-1,'living'),(-10,-6.5,-4,-1,'study')],
-   [(0,6.5,'h','F2',1.9),(-3,2.6,'v','O',1.9),(3,2.6,'v','O',1.9),(-1.95,-1,'h','O',1.6),(6,-1,'h','O',1.5),(3,-4,'v','O',1.5),(-4,-4,'v','D',1.15),(-7,-1,'h','D',1.15),(-.5,-6.5,'h','S',1.9),(10,-4,'v','F',1.2),(-10,2,'v','F',1.2)],
+   [(0,6.5,'h','F2',1.9),(-3,2.6,'v','O',1.9),(3,2.6,'v','O',1.9),(-1.95,-1,'h','O',1.6),(6,-1,'h','O',1.5),(3,-4,'v','O',1.5),(-4,-4,'v','D',1.15),(-7,-1,'h','D',1.15),(-2.9,-6.5,'h','S',1.8),(10,-4,'v','F',1.2),(-10,2,'v','F',1.2)],
    up=[(-3,-1,3,6.5,'hall'),(-10,-1,-3,6.5,'bed'),(3,-1,10,6.5,'bed'),(-10,-6.5,-1,-1,'bed'),(-1,-6.5,3,-1,'bath'),(3,-6.5,10,-1,'study')],
    updoors=[(-3,4.9,'v','D',1.15),(3,4.9,'v','D',1.15),(-2,-1,'h','D',1.15),(1.9,-1,'h','D',1.0),(6.5,-1,'h','D',1.15),(0,6.5,'h','S',1.7),(-6,-6.5,'h','B',1.4)],
    stair=(0,4.0,1.72,3.70,0),hole=(-.89,.30,.89,4.05),holerail=[[(-.86,.32),(-.86,4.02),(.86,4.02),(.86,.32)]],
    porch=[(-4,6.5,4,8.8)],decks=[dict(r=(-4,6.5,4,8.8),posts=True),dict(r=(-10,-9,-2,-6.5),posts=True)],ext=[(1.9,-8.25,1.3,3.9,90)],roofs=[(-10,-6.5,10,6.5,'x',1,2.9)],
-   furn=[('sofa',-6.4,5.3,180),('coffee',-6.4,4.0,0),('tv',-5.0,-.62,0),('armchair',-8.7,4.6,120),('shelf',-9.72,.0,90),('sofa',1.5,-1.62,180),('coffee',1.5,-3.0,0),('shelf',-3.72,-5.6,90),('desk',-7.4,-4.6,0),('shelf',-9.74,-3.0,90),('shelf',-9.74,-4.4,90),('armchair',-5.0,-5.8,30),('dresser',9.64,2.8,-90)]+dining(6.5,2.9,2.6,1.1,4)+
+   furn=[('sofa',-6.4,5.3,180),('coffee',-6.4,4.0,0),('tv',-5.0,-.62,0),('armchair',-8.7,4.6,120),('shelf',-9.72,.0,90),('sofa',1.5,-1.62,180),('coffee',1.5,-3.0,0),('shelf',-3.72,-2.25,90),('desk',-7.4,-4.6,0),('shelf',-9.74,-3.0,90),('shelf',-9.74,-4.4,90),('armchair',-5.0,-5.8,30),('dresser',9.64,2.8,-90)]+dining(6.5,2.9,2.6,1.1,4)+
         kitchen(-6.06,0,('c',4.0),('c',4.8),('s',5.6),('c',6.4),('o',7.15),('c',7.9),('c',8.7))+[('fridge',9.54,-1.7,-90),('island',6.3,-3.7,0),('island',7.9,-3.7,0)],
    upfurn=[('bed',-8.86,3.2,90),('dresser',-6.4,-.62,0),('wardrobe',-3.36,1.8,-90),('sofa',-6.2,5.8,180),('bed',8.86,3.2,-90),('dresser',8.6,-.62,0),('wardrobe',3.36,1.8,90),('desk',6.3,6.05,180),('bed',-8.86,-3.7,90),('dresser',-3.6,-6.12,0),('wardrobe',-1.32,-4.0,-90),('tub',1.9,-6.05,0),('toilet',-.55,-5.4,90),('vanity',2.62,-3.4,-90),('desk',6.4,-5.9,0),('shelf',9.74,-3.6,-90),('shelf',9.74,-5.0,-90),('armchair',4.0,-5.6,40)]),
  'store': P_([(-10,-2,10,7.5,'shop'),(-10,-7.5,3,-2,'stock'),(3,-7.5,10,-2,'hall')],
@@ -107,13 +107,20 @@ WINDOW=dict(living=(1.7,1.35,.85,2,2),dining=(1.6,1.35,.85,2,2),bed=(1.5,1.35,.8
 class House:
     def __init__(h,s,plan,name,look,team=None,seed=0,stands_on=0.0):
         h.s,h.p,h.n,h.look,h.team,h.g=s,plan,name,look,team,np.random.default_rng(seed); kit.LAMPK[name+'_in']=(15.5,15.5); h.y=stands_on; h.gaps=[]
+        h.i=seed; h.fine=bool(look.get('fine')); h.holes=[]; h.outer=[]; h.hung=[]; h.stuff=[[],[]]     # for fine.py: windows and doors, outside walls, what stands where
         h.walls=dict(living=M('paint',look.get('w1','efe7da')),dining=M('paint',look.get('w1','efe7da')),hall=M('paint',look.get('w1','efe7da')),foyer=M('paint',look.get('w1','efe7da')),bed=M('wallpaper',look.get('w2','e6ebe4')),study=M('paint',look.get('w3','cfd8c6')),kitchen=M('paint',look.get('w4','e4e6de')),bath=M('subway_tile'),garage=M('paint','cfccc4'),shop=M('paint','ecdcb8'),stock=M('paint','c9c6bd'))
         h.floors=dict(living=M('wood_floor'),dining=M('wood_floor'),hall=M('wood_floor'),foyer=M('wood_floor_dark'),study=M('wood_floor_dark'),bed=M('carpet',look.get('c','a8a08c')),kitchen=M('tile_beige') if seed%2 else M('checker'),bath=M('tile_grey'),garage=M('concrete'),shop=M('checker'),stock=M('concrete'))
     def build(h):
-        s,p=h.s,h.p
+        s,p=h.s,h.p; was=s.plain
+        if h.fine: s.plain=False
         with s.into(h.n):
             h.storey(p['rooms'],p['doors'],0); p['up'] and h.storey(p['up'],p['updoors'],1); h.slabs(); h.stairs(); h.porches(); h.decks(); h.roofs()
         with s.into(h.n+'_in'): h.furnish(p['rooms'],p['furn'],F); p['up'] and h.furnish(p['up'],p['upfurn'],F2)
+        if h.fine:
+            import fine
+            with s.into(h.n+'_in'): fine.inside(h)
+            with s.into(h.n): fine.outside(h)
+        s.plain=was
     # --- walls
     def op(h,d,floor,outside,at):
         x,z,dr,k,w=d; base=(F if floor==0 else F2-RY) if outside else 0.0; T=dict(team=1-h.team) if h.team is not None and outside else {}; col=h.look['door']
@@ -157,8 +164,8 @@ class House:
                             if m==0:
                                 if k in('bath','garage','stock') or lf<.95: continue
                                 ww=min(w,lf-.05); m=1
-                            for q in range(min(m,3)): ops.append(dict(at=f0+lf*(q+.5)/m,w=ww,h=wh,y=(F+sill if floor==0 else F2+sill-RY),kind='window',nx=nx if ww>1.0 else 1,ny=ny,**T))
-                ops.sort(key=lambda o:o['at'])
+                            for q in range(min(m,3)): ops.append(dict(at=f0+lf*(q+.5)/m,w=ww,h=wh,y=(F+sill if floor==0 else F2+sill-RY),kind='window',nx=nx if ww>1.0 else 1,ny=ny,**T,**({} if not h.fine else dict(lite=True)),**({} if not h.fine else (dict(curtain=['b9a184','8a4b3a','4d6f86','d8cdb8','7f8f6a','a98a9a'][(h.i*2+r)%6],cw=.16) if k in('living','bed','dining','study') else (dict(blinds=.30) if k in('kitchen','bath') else {})))))
+                ops.sort(key=lambda o:o['at']); h.outer.append((a,b,e,ins,floor)); h.holes+=[dict(floor=floor,p=(a[0]+e[0]*o['at'],a[1]+e[1]*o['at']),e=e,n=ins,w=o['w'],h=o['h'],y=o['y']-F if floor==0 else o['y']+RY-F2,kind=o['kind'],style=o.get('style','')) for o in ops]
                 wall(s,a,b,y0,y1,TW,h.look['out'],mats,ops,surf=h.look.get('surf','wood'),ext=(tt if q0 else -tt,tt if q1 else -tt),inx=(0,0),sx=(tt,tt),trim=TRIM,inner=inn)
                 if q0 and h.look.get('corners',True): s.box((.14,y1-y0,.14),(a[0]-(ins[0]+e[0])*.065,(y0+y1)/2,a[1]-(ins[1]+e[1])*.065),TRIM,.01)   # a board on the corner
         # inside
@@ -181,7 +188,7 @@ class House:
         s=h.s; f=(F,F2)[floor]; t0,t1=run[0][0],run[-1][1]; join=lambda j:[(a-t0,b-t0,h.walls[rooms[q][4]]) for a,b,*w in run for q in [w[j]]]; ops=[]
         for j,d in enumerate(doors):
             if (d[2]=='h')==(axis==0) and abs((d[1] if axis==0 else d[0])-v)<.01 and t0-.01<(d[0] if axis==0 else d[1])<t1+.01: ops.append(h.op(d,floor,False,(d[0] if axis==0 else d[1])-t0)); used.add(j)
-        ops.sort(key=lambda o:o['at']); a,b=((t0,v),(t1,v)) if axis==0 else ((v,t0),(v,t1)); lo,hi=join(0),join(1)
+        ops.sort(key=lambda o:o['at']); a,b=((t0,v),(t1,v)) if axis==0 else ((v,t0),(v,t1)); lo,hi=join(0),join(1); e=(1,0) if axis==0 else (0,1); h.holes+=[dict(floor=floor,p=(a[0]+e[0]*o['at'],a[1]+e[1]*o['at']),e=e,n=(e[1],e[0]),w=o['w'],h=o['h'],y=0.0,kind=o['kind'],style=o.get('style','')) for o in ops]
         with s.into(h.n+'_in'): wall(s,a,b,f,f+H,TI,lo if axis==0 else hi,hi if axis==0 else lo,ops,surf='wood',ext=(0,0),inx=(0,0),trim=TRIM)
     # --- floors, stairs, porches, balconies
     def slabs(h):
@@ -250,9 +257,13 @@ class House:
                     if y==F and any(a-.3<x<c+.3 and b-.3<z<d+.3 for a,b,c,d in as_list(h.p['hole'])): a,b,c,d=as_list(h.p['hole'])[0]; x=(x0+a)/2 if a-x0>x1-c else (c+x1)/2
                     if kd in('shop','stock','garage'): ceiling_panel(s,x,y+H,z,1.2,.3,pw*.8,C or 'fff3e2')
                     else: round_lamp(s,x,y+H,z,.19,pw)
+        if h.fine: import fine; h.stuff[0 if y==F else 1]+=[fine.footprint(f) for f in furn]
         for f in furn:
             nm,x,z,yaw,*a=f; k+=1
-            with s.at(x,y,z,yaw): FURN[nm](s,L,k,*a)
+            with s.at(x,y,z,yaw):
+                if nm in BREAKS:
+                    with s.thing(BREAKS[nm]): FURN[nm](s,L,k,*a)
+                else: FURN[nm](s,L,k,*a)
 def boxes_in(g):
     """cuts an area with only right angles into rectangles"""
     out=[]
@@ -282,21 +293,22 @@ def gable(s,x0,z0,x1,z1,axis,y,yc,rise,RM,SD,ov=.5):
         w=D/2+TW/2; s.hull([(x,py,pz) for x in (-W/2-TW/2,W/2+TW/2) for py,pz in ((yc,-w),(yc,w),(y,w),(y+rise,0),(y,-w))],surf='wood')
         s.solid((0,y+.2+4.4,0),(2*e+.2,8.8,2*q+.1),layer=CLIP)
 # ================================================================= furniture: name -> how to build it. L = the look of the house
-def car_block(s,c='7a3a34',kind=0):
-    """a parked car, only roughly"""
-    L,W=(4.5,1.8) if kind<2 else (5.3,1.95); m=M('plain',c,gloss=.5); s.box((W,.62,L),(0,.62,0),m,.08,solid='metal')
-    if kind==0: s.box((W-.24,.58,2.3),(0,1.18,-.25),GLASSD,.12); s.box((W-.30,.06,1.7),(0,1.48,-.25),m,.03); s.solid((0,1.2,-.25),(W-.24,.6,2.2),surf='metal')
-    elif kind==1: s.box((W-.16,.70,3.0),(0,1.26,-.55),GLASSD,.12); s.box((W-.20,.06,2.7),(0,1.63,-.55),m,.03); s.solid((0,1.28,-.55),(W-.16,.74,2.9),surf='metal')
-    else: s.box((W-.16,.74,1.6),(0,1.28,.25),GLASSD,.12); s.box((W-.20,.06,1.4),(0,1.67,.25),m,.03); s.solid((0,1.30,.25),(W-.16,.78,1.5),surf='metal'); [s.box((.10,.30,1.9),(x*(W/2-.06),1.05,-1.62),m,.02) for x in (-1,1)]; s.solid((0,1.05,-1.62),(W,.30,1.95),surf='metal')
-    for x in (-1,1):
-        for z in (-1,1): s.cyl(.34,.22,(x*(W/2-.02)-(0 if x<0 else .20),.34,z*L*.30),M('plain','22252a'),14,roll=-90)
-    for x in (-1,1): s.box((.34,.12,.04),(x*(W/2-.28),.70,L/2+.01),M('plain','f4efdc',glow=.3),0); s.box((.30,.10,.04),(x*(W/2-.26),.74,-L/2-.01),M('plain','b3261e',glow=.2),0)
+# those that fall to pieces, and what they are in the game, see Breakable.KINDS there. Beds, bathtubs and kitchens stay
+BREAKS=dict(wtv='tv_stand',sofa='sofa',armchair='armchair',coffee='coffee_table',tv='tv_stand',shelf='bookcase',dtable='table',chair='chair',dresser='dresser',wardrobe='wardrobe',desk='desk',bench='workbench',wire='wire_shelf',gondola='gondola')
 COLORS=['7f8f6a','8a4b3a','4d6f86','96523f','5c6470','b08a3e','6a7f8a','7d6aa8']
 pick=lambda L,k: COLORS[(k*3+L.get('seed',0))%len(COLORS)]
-FURN=dict(sofa=lambda s,L,k:sofa(s,2.1,pick(L,k),'e3d6b8'),coffee=lambda s,L,k:coffee_table(s),tv=lambda s,L,k:tv_stand(s),shelf=lambda s,L,k:bookcase(s,1.0,5,WDD,(k*.17)%1),armchair=lambda s,L,k:armchair(s,pick(L,k)),
+def wall_tv(s): s.box((1.32,.77,.05),(0,1.38,0),BLACK,.012); s.sign('tv',1.26,(0,1.38,.026),glow=.75); s.box((.30,.20,.05),(0,1.38,-.04),IRON,.006); s.solid((0,1.38,0),(1.32,.8,.08),surf='glass')     # where a stand would be in the way
+FURN=dict(sofa=lambda s,L,k:sofa(s,2.1,pick(L,k),'e3d6b8'),coffee=lambda s,L,k:coffee_table(s),tv=lambda s,L,k:tv_stand(s),wtv=lambda s,L,k:wall_tv(s),shelf=lambda s,L,k:bookcase(s,1.0,5,WDD,(k*.17)%1),armchair=lambda s,L,k:armchair(s,pick(L,k)),
     cab=lambda s,L,k:cabinet(s,.8,L.get('cab','f0ebe0'),'granite',.88,.62),cabsink=lambda s,L,k:(cabinet(s,.8,L.get('cab','f0ebe0'),'granite',.88,.62),sink(s,.90)),stove=lambda s,L,k:stove(s),fridge=lambda s,L,k:fridge(s),island=lambda s,L,k:cabinet(s,1.5,'8a5c3c','marble',.90,.8),
-    dtable=lambda s,L,k,w,d:table(s,w,d,.75,WDD),chair=lambda s,L,k:chair(s,WDD),bed=lambda s,L,k:bed(s,1.5,pick(L,k)),dresser=lambda s,L,k:dresser(s,1.2,False),wardrobe=lambda s,L,k:wardrobe(s,1.3),desk=lambda s,L,k:desk(s,1.3),
-    tub=lambda s,L,k:bathtub(s),toilet=lambda s,L,k:toilet(s),vanity=lambda s,L,k:vanity(s,.8),car=lambda s,L,k:car_block(s,['7a3a34','2f5f86','c9c6bc','3c4a42'][k%4],0),bench=lambda s,L,k:workbench(s,1.8),wire=lambda s,L,k:wire_shelf(s,1.2),
-    gondola=lambda s,L,k:gondola(s,2.4),checkout=lambda s,L,k:checkout(s),cooler=lambda s,L,k:cooler(s,3),crates=lambda s,L,k:[put_(s,crate,x,z,a,y,q) for x,z,a,y,q in ((0,0,5,0,.7),(.8,.05,-8,0,.6),(.1,-.02,20,.7,.55),(-.05,.75,14,0,.55))])
+    dtable=lambda s,L,k,w,d:(table(s,w,d,.75,WDD),L.get('fine') and __import__('fine').set_table(s,w,d,k+L.get('seed',0))),chair=lambda s,L,k:chair(s,WDD),bed=lambda s,L,k:bed(s,1.5,pick(L,k)),dresser=lambda s,L,k:dresser(s,1.2,bool(L.get('fine'))),wardrobe=lambda s,L,k:wardrobe(s,1.3),desk=lambda s,L,k:desk(s,1.3),
+    tub=lambda s,L,k:bathtub(s),toilet=lambda s,L,k:toilet(s),vanity=lambda s,L,k:vanity(s,.8),car=lambda s,L,k:parked(s,['hatch','sedan'][k%2],['7a3a34','2f5f86','c9c6bc','3c4a42'][(k//2+L.get('seed',0))%4],k),bench=lambda s,L,k:workbench(s,1.8),wire=lambda s,L,k:wire_shelf(s,1.2),
+    gondola=lambda s,L,k:gondola(s,2.4),checkout=lambda s,L,k:checkout(s),cooler=lambda s,L,k:cooler(s,3),crates=lambda s,L,k:[put_(s,crate_,x,z,a,y,q) for x,z,a,y,q in ((0,0,5,0,.7),(.8,.05,-8,0,.6),(.1,-.02,20,.7,.55),(-.05,.75,14,0,.55))])
+def crate_(s,q):
+    with s.thing('crate'): crate(s,q)
+def parked(s,kind,*a):
+    """a real vehicle: it burns and blows up, see CarFires in the game"""
+    import cars; f=dict(truck=cars.parcel_truck,bus=cars.bus,mover=cars.mover,school=cars.school_bus,camper=cars.camper).get(kind); old,s.plain=s.plain,False
+    with s.thing('car:'+kind): f(s,*a) if f else cars.car(s,kind,*(a[:1] or ('2f5f86',)),seed=int(a[1]) if len(a)>1 else 0)
+    s.plain=old
 def put_(s,f,x,z,yaw,y,*a):
     with s.at(x,y,z,yaw): f(s,*a)

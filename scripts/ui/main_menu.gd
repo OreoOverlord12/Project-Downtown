@@ -26,6 +26,7 @@ var _lan_games := {}
 var _lan_list: VBoxContainer
 var _lan_timer := 0.0
 var _join_field: LineEdit
+var _goals: HBoxContainer ## on the page for hosting
 var new_version := "" ## set when there is one
 var new_beta := "" ## a newer one than this beta
 var _getting := Updater.Get.UPDATE
@@ -322,8 +323,9 @@ func show_host() -> void:
 	page.add_child(Kit.setting_row("Match size", _per_team(map, "host_team_size", 1)))
 	page.add_child(Kit.setting_row("Bots fill up to", _per_team(map, "host_bot_fill", 0), "Players replace bots."))
 	page.add_child(Kit.setting_row("Bot skill", Kit.choice(["Easy", "Normal", "Hard"], int(Settings.num("host_bot_skill")), func(i: int) -> void: Settings.put("host_bot_skill", i))))
-	var goals := [25, 50, 75, 100, 0]
-	page.add_child(Kit.setting_row("Kills to win", Kit.choice(["25", "50", "75", "100", "No limit"], maxi(0, goals.find(int(Settings.num(map.setting("host_score"))))), func(i: int) -> void: Settings.put(map.setting("host_score"), goals[i]))))
+	_goals = HBoxContainer.new()
+	_draw_goals(map)
+	page.add_child(Kit.setting_row("Kills to win", _goals))
 	var times := [5, 10, 15, 30, 0]
 	page.add_child(Kit.setting_row("Minutes per match", Kit.choice(["5", "10", "15", "30", "No limit"], maxi(0, times.find(int(Settings.num("host_minutes")))), func(i: int) -> void: Settings.put("host_minutes", times[i]))))
 	page.add_child(Kit.setting_row("Port", Kit.text_field(str(int(Settings.num("host_port"))), str(GameConst.DEFAULT_PORT), func(s: String) -> void:
@@ -367,11 +369,32 @@ func _map_row(again: Callable) -> Control:
 		again.call_deferred()), map.about)
 
 
+## How many kills it takes to win.
+func _draw_goals(map: MapList.Entry) -> void:
+	for n in _goals.get_children():
+		n.queue_free()
+	var key := map.setting("host_score")
+	var list := [25, 50, 75, 100, 150, 0] if map.big_goal > 100 else [25, 50, 75, 100, 0]
+	_goals.add_child(Kit.choice(list.map(func(n: int) -> String: return str(n) if n > 0 else "No limit"), maxi(0, list.find(int(Settings.num(key)))), func(i: int) -> void: Settings.put(key, list[i])))
+
+
+## With more people than usual a match takes more kills, unless somebody has picked a number of their own.
+func _follow_size(map: MapList.Entry, change: Callable) -> void:
+	var biggest := func() -> int: return maxi(int(Settings.num(map.setting("host_team_size"))), int(Settings.num(map.setting("host_bot_fill"))))
+	var key := map.setting("host_score")
+	var usual := int(Settings.num(key)) == map.goal_for(biggest.call())
+	change.call()
+	var now := map.goal_for(biggest.call())
+	if usual and int(Settings.num(key)) != now and _page == "host":
+		Settings.put(key, now)
+		_draw_goals(map)
+
+
 func _per_team(map: MapList.Entry, setting: String, least: int) -> Control:
 	var key := map.setting(setting)
 	return Kit.slider(mini(int(Settings.num(key)), map.most), least, map.most, 1,
 		func(v: float) -> String: return "%d v %d" % [int(v), int(v)] if v > 0.0 else "No bots",
-		func(v: float) -> void: Settings.put(key, int(v)))
+		func(v: float) -> void: _follow_size(map, func() -> void: Settings.put(key, int(v))))
 
 
 func show_join(message := "") -> void:

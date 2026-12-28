@@ -14,7 +14,11 @@ class Watch extends GameServer:
 		super(ch, b)
 	func restart_bot(p: Player) -> void: stuck.append([tick, p.team, snapped(p.state.pos.x, 0.01), snapped(p.state.pos.y, 0.01), snapped(p.state.pos.z, 0.01), int(p.decoy_of != 0)]); super(p)
 	func _spawn(p: Player) -> void: super(p); if p.decoy_of == 0: spawns.append([tick, p.team, snapped(p.state.pos.x, 0.1), snapped(p.state.pos.z, 0.1), 0]); seen[p.id] = spawns.size() - 1
+	var down := [] ## bridges: [second, x, z]
 	func look() -> void:
+		if tick % 30 == 0:
+			for p in world.props:
+				if p.def.bridge and p.broken and not down.any(func(d: Array) -> bool: return d[3] == match_no and d[1] == int(p.middle.x)): down.append([tick / 60, int(p.middle.x), int(p.middle.z), match_no])
 		if tick % 60 == 0:
 			for p: Player in players.values(): if p.alive and p.decoy_of == 0: walks.append([p.team, snapped(p.state.pos.x, 0.1), snapped(p.state.pos.y, 0.1), snapped(p.state.pos.z, 0.1), p.class_index])
 		if tick % 6 == 0:
@@ -38,4 +42,9 @@ func run() -> void:
 	for t in some: sum += t
 	var out := {"map": map.id, "size": o.bot_fill, "secs": secs, "walks": sv.walks, "fights": sv.fights, "stuck": sv.stuck, "spawns": sv.spawns, "matches": sv.matches, "packs": sv.packs.map(func(p): return [p.pos.x, p.pos.y, p.pos.z]), "spots": sv.bot_map.spots.map(func(s): return [snapped(s.pos.x, 0.1), snapped(s.pos.y, 0.1), snapped(s.pos.z, 0.1), int(s.inside), snapped(s.view, 0.1), s.checked[0], s.checked[1]]),
 		"avg": sum / float(some.size()), "median": some[some.size() / 2], "p99": some[some.size() * 99 / 100], "p999": some[some.size() * 999 / 1000], "max": some[-1], "over8": some.size() - some.bsearch(8000)}
+	if not sv.bot_map.crossings.is_empty(): print("over the creek, picked by red and blue: ", sv.bot_map.crossings.map(func(c: BotMap.Crossing) -> String: return "(%d, %d)%s %d:%d" % [c.pos.x, c.pos.z, " wet" if c.wet else (" bridge" if c.bridge != null else ""), c.used[0], c.used[1]]))
+	print("broken at the end: ", sv.wreck.broken_by_group, " bridges down in all: ", sv.down.size(), " ", sv.down, "; vehicles blown up ", sv.car_fires.exploded, " of ", sv.car_fires.cars.size())
+	var worn := []
+	for i in sv.car_fires.cars.size(): worn.append(roundi(100.0 - 100.0 * sv.car_fires.cars[i].health / sv.car_fires.full(i)))
+	worn.sort(); worn.reverse(); print("vehicles, how much of their health is gone in %: ", worn)
 	FileAccess.open(args.get("out", "/tmp/mb.json"), FileAccess.WRITE).store_string(JSON.stringify(out)); print("done: ", sv.matches.size(), " matches, ", sv.fights.size(), " deaths, ", sv.stuck.size(), " restarts, spots ", sv.bot_map.spots.size(), ". Tick avg ", int(out.avg), " median ", out.median, " p99 ", out.p99, " p99.9 ", out.p999, " max ", out.max, " us"); sv.stop(); get_tree().quit()
