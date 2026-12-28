@@ -179,9 +179,11 @@ Import once with `godot --headless --path . --import`. Set `HOME` and `XDG_DATA_
 ```bash
 # The file starts with "extends SceneTree"
 godot --headless --path . --script res://extras/tests/t_rules.gd
-# The first way complains about missing autoloads, or the file starts with "extends Node"
-godot --headless --path . --script res://extras/tests/boot.gd -- --node=res://extras/tests/t_090.gd
+# The file starts with "extends Node"
+godot --headless --path . --script res://extras/tests/boot.gd -- --node=res://extras/tests/t_beta.gd
 ```
+
+A file that starts with the name of another test, like `t_090`, runs the same way as that one: the first way here. Started the other way it waits forever. "SCRIPT ERROR: Compile Error" at the top of the first kind is normal. The last line counts.
 
 | For | Run |
 |---|---|
