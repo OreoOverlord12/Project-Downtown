@@ -4,12 +4,14 @@
 
 | | |
 |---|---|
-| **Version this describes** | 0.9.2 (commit `11073d4`), released 28 December 2026 |
+| **Version this describes** | 0.9.2 on `main`, released 28 December 2026, and the beta 0.9.90 on `beta` |
 | **Last updated** | 28 December 2026 |
-| **Protocol** | 21 |
-| **Beta out right now** | None |
-| **Being worked on** | 0.10.0, the second map, "Creekside" |
+| **Protocol** | 21 on `main`, 22 on `beta` |
+| **Newest beta** | 0.9.90 is ready on `beta`. It's out once the owner has pressed Run workflow: look under Releases |
+| **Being worked on** | 0.10.0, the second map, "Creekside". Stages 1 and 2 are done. Next, the owner plays them |
 | **Engine** | Godot 4.8-stable, GDScript only |
+
+This file is the same on `main` and `beta`. Change it on both.
 
 Player-facing rules and controls are in `READ ME FIRST.txt` and `HOW TO PLAY.txt`. The history of every version is in `whats_new.json`. This file has what those don't say.
 
@@ -25,15 +27,14 @@ Player-facing rules and controls are in `READ ME FIRST.txt` and `HOW TO PLAY.txt
 
 **In progress: 0.10.0, Creekside**
 
-- Larger suburban map with a creek through the middle and bridges, about 5 times the ground of the city, with many two-story houses. It needs the same level of detail as the city.
-- Built in stages, in a separate chat. **Nothing of it is on GitHub yet as of this update.**
-- Stages: (1) tools, and a game that can handle more than one map, (2) plain block version, (3) one finished corner, (4) all houses, (5) light, breakables, cars and sounds, (6) bots, bigger teams and Quick Match. The owner plays it after stages 2, 3, 4 and 6.
-- Goes out as betas from 0.9.90 on, from the branch `beta`. That branch doesn't exist yet.
-- What it runs into:
-  - `GameConst.CITY` is used directly in `main.gd`, `menu_stage.gd`, `game_client.gd` and `game_server.gd`.
-  - `MAX_TEAM` is 8 and `MAX_HUMANS` is 16. 12 against 12 is the size being tried.
-  - `Wire.put_place` reaches 255 m from the middle of the map.
-  - Quick Match and the heat map were written with one map in mind.
+- Larger suburban map with a creek through the middle and bridges, about 5 times the ground of the city, with many two-story houses. In the end it needs the same level of detail as the city.
+- **All of it is on the branch `beta`.** `main` has nothing of it. It goes out as betas from 0.9.90 on.
+- Stages: (1) tools, and a game that can handle more than one map: **done**. (2) Plain block version: **done**, that's 0.9.90. (3) One finished corner. (4) All houses. (5) Light, breakables, cars and sounds. (6) Bots, bigger teams and Quick Match. The owner plays it after stages 2, 3, 4 and 6.
+- **Don't begin stage 3 before he has played 0.9.90, said what should change, and said "go".**
+- In 0.9.90: 37 buildings with doors, stairs and upper floors, windows that break, 7 bridges, 4 shallow spots, swimming, 3 houses per team to start from, up to 12 against 12, and pages to pick the map for practice and hosting.
+- Not in it yet: details, breakable furniture, vehicles that burn, sounds of its own. Trucks and hedges are only cover.
+- His wishes so far: start houses have to look like they belong where they stand (the middle ones close a dead-end street now), and the creek should be deep: people wade in shallow places and swim slowly everywhere else.
+- Decided without him. Ask him about these after he has played: no shooting while swimming, 100 kills to win, 12 against 12 as the usual size, and Quick Match still hosts in the city (it does find games on both maps).
 
 **Ideas nobody has approved yet.** Ask before building any of them.
 
@@ -149,6 +150,26 @@ Player-facing rules and controls are in `READ ME FIRST.txt` and `HOW TO PLAY.txt
 - `extras/map/README.txt` says which tools run in which order.
 - Some files those tools need were never put on GitHub, so the city can't be fully rebuilt from here. **Save the sources of every new map in this repository.**
 
+**More than one map** (on `beta`)
+
+- `scripts/shared/map_list.gd` has the maps, with the size of the teams and the kills to win. Settings that differ per map have its name at the end, like `practice_bots_creekside`.
+- The very first message of a server says which map it is (`Protocol.S.PLACE`). The client loads that one.
+- The city stays the first map: the menu shows it, and Quick Match hosts there.
+- With `homes_alike`, a team starts in any of its houses that's safe. In the city the middle one is preferred.
+- Everything that draws needs room for the largest map, see `Effects.EVERYWHERE`. `Wire.put_place` reaches 255 m from the middle.
+
+**Creekside** (on `beta`)
+
+- Made by `extras/map/creekside.py` out of `creekside.json`, which has every road, house, fence and tree. `extras/map/setup.sh` sets the tools up, and `README.txt` there has the steps. Nothing is missing on GitHub.
+- `PLAIN = True` at the top of it gives the simple look. Boxes, houses and hit boxes already have their final sizes, so the later stages only add detail.
+- `screens` in the json are the hedges, walls and trucks that cut long views. `screens.py` finds places for them.
+
+**Water** (on `beta`)
+
+- Everything below `GameMap.water` is under water. The rules are in `movement.gd` and `loadout.gd`, the numbers in `game_const.gd` (`WADE_FROM` to `WET`). Too deep to stand means swimming: slow, and with both hands busy.
+- Bots have separate walkable maps for it, `walk_wade.res` and `walk_swim.res`, made by the importer. They cost more than land, so bots prefer bridges. RC cars never use them.
+- Don't cut the water into pieces whose edges don't match. Bots can't get from one to the next and get stuck.
+
 ---
 
 ## 5. Testing
@@ -158,9 +179,11 @@ Import once with `godot --headless --path . --import`. Set `HOME` and `XDG_DATA_
 ```bash
 # The file starts with "extends SceneTree"
 godot --headless --path . --script res://extras/tests/t_rules.gd
-# The first way complains about missing autoloads, or the file starts with "extends Node"
-godot --headless --path . --script res://extras/tests/boot.gd -- --node=res://extras/tests/t_090.gd
+# The file starts with "extends Node"
+godot --headless --path . --script res://extras/tests/boot.gd -- --node=res://extras/tests/t_beta.gd
 ```
+
+A file that starts with the name of another test, like `t_090`, runs the same way as that one: the first way here. Started the other way it waits forever. "SCRIPT ERROR: Compile Error" at the top of the first kind is normal. The last line counts.
 
 | For | Run |
 |---|---|
@@ -169,10 +192,13 @@ godot --headless --path . --script res://extras/tests/boot.gd -- --node=res://ex
 | Tokenz and shop | `t_progress`, `t_shop`, `t_economy`, `t_090shop` |
 | Betas | `t_beta` |
 | After a map change | `check`, `t_doors`, `t_windows`, `t_homes`, `t_keepout`, `t_ways`, `t_leftover` |
+| A whole map (on `beta`) | `t_mapbots` with `map_report.py` for numbers and pictures, `t_clumsy` for places to get stuck, `map_shots` for pictures |
+| Water (on `beta`) | `t_swim`, and `t_clumsy` with `--creek=1` |
 | Balance | `t_balance` with `bal81.py`, `t_compare` for two versions, `t_secondaries` |
 
 - Balance runs need at least 1500 seconds of match time. Short ones say nothing.
 - Bots don't slide or control recoil, and they barely work together, so they miss a lot of what people do.
+- On Creekside "2 edge error(s)" from the navigation is harmless.
 - `t_outbots` and `t_rails` run into their time limit. They did in 0.9.0 too, so it isn't new.
 - `t_server` was already outdated in 0.7.4: it looks for a map that no longer exists. Always use a time limit.
 - Many `.sh` tests have fixed paths in them.
@@ -207,6 +233,8 @@ godot --headless --path . --script res://extras/tests/boot.gd -- --node=res://ex
 - With a high ping, a shot can hit glass that already looked broken. Windows aren't rewound.
 - The programs aren't signed, so Windows warns about an unknown publisher.
 - `game_server.gd` (3,400 lines) and `game_client.gd` (2,900) are very big.
+- Creekside, in matches with only bots: 0.8 deaths per person and minute, half as many as in the city. They're upstairs only 8% of the time.
+- Nobody has measured the frame rate of Creekside on a real graphics card. It draws fewer triangles than the city but needs more draw calls: up to 465 per picture, against 144.
 
 ## 8. Tried and dropped
 
@@ -226,6 +254,7 @@ godot --headless --path . --script res://extras/tests/boot.gd -- --node=res://ex
 
 | Version | Protocol | In short |
 |---|---|---|
+| 0.9.90 (beta) | 22 | Creekside, plain version: a second map, water and swimming, up to 12 against 12 |
 | 0.9.2 | 21 | Betas by choice |
 | 0.9.1 | 21 | Cars hurt everybody, wreckage, Stubby and Thumper tuning |
 | 0.9.0 | 20 | Camos, skins, impact grenade, burning vehicles |
