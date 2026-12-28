@@ -288,16 +288,17 @@ func think() -> PlayerCmd:
 	# Stuck on something? Hop and shuffle.
 	if tick >= _stuck_check:
 		_stuck_check = tick + 45
+		var wet := server.nav.wet_at(s.pos) > 0 # everything takes longer in there
 		if _dodging:
 			# Backed into something in the middle of a fight: just go the other way.
 			if s.pos.distance_to(_stuck_pos) < 0.35 and _going.length_squared() > 0.3:
 				_turn_around(tick)
 			_stuck_count = 0
-		elif move.length_squared() > 0.1 and s.pos.distance_to(_stuck_pos) < 0.5:
+		elif move.length_squared() > 0.1 and s.pos.distance_to(_stuck_pos) < (0.2 if wet else 0.5):
 			_stuck_until = tick + 25 + _rng.randi_range(0, 20)
 			_strafe = -_strafe if _strafe != 0.0 else 1.0
 			_path.clear()
-			_repath = tick + 30
+			_repath = tick + (6 if wet else 30)
 			_run_until = 0
 			_hide_until = 0
 			_stuck_count += 1

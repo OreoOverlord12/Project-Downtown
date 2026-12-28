@@ -7,6 +7,7 @@ var defs: Array[ClassDef]
 var ev := SimEvents.new()
 var map: GameMap
 var bad := 0
+var space: PhysicsDirectSpaceState3D
 
 func check(ok: bool, what: String) -> void:
 	print("  ", "ok   " if ok else "BAD  ", what)
@@ -24,6 +25,7 @@ func _ready() -> void:
 	await get_tree().physics_frame
 	w = SimWorld.new()
 	w.setup(vp.find_world_3d())
+	space = vp.find_world_3d().direct_space_state
 	map.add_doors(w)
 	map.add_windows(w)
 	map.add_props(w)
@@ -39,6 +41,18 @@ func _ready() -> void:
 	w.cleanup()
 	print("swimming: ", bad, " problems")
 	get_tree().quit(1 if bad > 0 else 0)
+
+
+## Is there room for somebody to stand (or float) there? A little smaller than people are, so touching something is fine.
+func fits(at: Vector3) -> bool:
+	var q := PhysicsShapeQueryParameters3D.new()
+	var body := CapsuleShape3D.new()
+	body.radius = GameConst.HULL_RADIUS - 0.04
+	body.height = GameConst.HULL_HEIGHT - 0.08
+	q.shape = body
+	q.transform.origin = at + Vector3(0, GameConst.HULL_HEIGHT * 0.5, 0)
+	q.collision_mask = GameConst.LAYER_SOLID | GameConst.LAYER_CLIP
+	return space.intersect_shape(q, 1).is_empty()
 
 func at_top(x: float, z: float) -> Vector3:
 	return w.ray_pos if w.ray_floor(Vector3(x, 2.5, z), Vector3(x, -6, z)) else Vector3(x, 0.2, z)
@@ -169,6 +183,7 @@ func car() -> void:
 func everywhere() -> void:
 	var stuck := 0
 	var tries := 0
+	var no_room := 0
 	var worst := 0
 	for zi in range(-73, 74, 3):
 		var mid := middle(zi)
@@ -176,7 +191,11 @@ func everywhere() -> void:
 			for k in 4:
 				if not w.ray_floor(Vector3(mid + off, -0.3, zi), Vector3(mid + off, -6, zi)):
 					continue
-				var s := mk(Vector3(mid + off, maxf(w.ray_pos.y, -1.6), zi))
+				var at := Vector3(mid + off, maxf(w.ray_pos.y, w.water - GameConst.FLOAT) + 0.05, zi)
+				if not fits(at):
+					no_room += 1 # below the edge of a bridge
+					continue
+				var s := mk(at)
 				tries += 1
 				var yaw := k * PI / 2.0 + 0.3
 				for i in 150:
@@ -198,7 +217,7 @@ func everywhere() -> void:
 					stuck += 1
 					if stuck < 12:
 						print("   stuck at ", s.pos, " from ", Vector3(mid + off, 0, zi))
-	print("   %d tries, slowest way to the bank %.1f s" % [tries, worst / 60.0])
+	print("   %d tries, no room in %d, slowest way to the bank %.1f s" % [tries, no_room, worst / 60.0])
 	check(stuck == 0, "nobody gets stuck (%d)" % stuck)
 
 ## How bots get to the other side.
@@ -234,6 +253,32 @@ func ways() -> void:
 		worst = maxf(worst, far)
 		if way.is_empty() or way[-1].distance_to(b) > 1.0 or car_wet > 0 or car[-1].distance_to(b) > 1.0:
 			check(false, "z %d: way %.1f m ends %.1f m off, the car's way is wet: %d" % [zi, far, way[-1].distance_to(b) if not way.is_empty() else -1.0, car_wet])
+	# Out of the water, from everywhere in it: red to the left side, blue to the right one.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 8
+	var homes := [map.get_spawns(0)[0].origin, map.get_spawns(1)[0].origin]
+	var from_water := 0
+	var lost := 0
+	var off := 0.0
+	while from_water < 1500:
+		var k := rng.randi() % map.wet_deep.size()
+		var p := map.wet[k * 4].lerp(map.wet[k * 4 + 1], rng.randf()).lerp(map.wet[k * 4 + 3].lerp(map.wet[k * 4 + 2], rng.randf()), rng.randf())
+		if absf(p.x) > 118.0 or absf(p.y) > 73.0 or not w.ray_floor(Vector3(p.x, -0.3, p.y), Vector3(p.x, -6.0, p.y)):
+			continue
+		var at := Vector3(p.x, maxf(w.ray_pos.y, w.water - GameConst.FLOAT) + 0.05, p.y)
+		if not fits(at):
+			continue
+		from_water += 1
+		for team in 2:
+			var home: Vector3 = homes[team]
+			var way := nav.path(team, at, home)
+			if way.is_empty() or way[-1].distance_to(home) > 1.5:
+				lost += 1
+				if lost < 8:
+					print("   no way out from ", at, " to ", home, ", it ends at ", way[-1] if not way.is_empty() else at)
+			elif not way.is_empty():
+				off = maxf(off, Vector2(way[0].x - at.x, way[0].z - at.z).length())
+	check(lost == 0, "from %d places in the water there's a way to both sides, it begins at most %.2f m away" % [from_water, off])
 	check(swam > 0 and waded > 0 and dry > 0, "across the creek: %d times swimming, %d wading, %d over a bridge, longest %.0f m" % [swam, waded, dry, worst])
 	nav.cleanup()
 

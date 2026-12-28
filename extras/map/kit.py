@@ -30,7 +30,7 @@ class Bucket:
         s.l2.append(np.zeros((k,3),np.float32)-1 if l2 is None else np.asarray(l2,np.float32)); s.idx.append(np.asarray(tris,np.int32).reshape(-1,3)+s.count); s.count+=k
 class Scene:
     def __init__(s):
-        s.chunks={}; s.chunk='main'; s.T=[np.eye(4)]; s.solids=[]; s.rails=[]; s.doors=[]; s.panes=[]; s.openings=[]; s.lamps=[]; s.charts=[]; s.leafcards=[]; s.spots={}; s.density=12.0; s.rng=np.random.default_rng(1); s.solid_on=True; s.sheet=META['signs']; s.hulls=[]; s.plain=False; s.water=None; s.wet=[]; s.alike=False
+        s.chunks={}; s.chunk='main'; s.T=[np.eye(4)]; s.solids=[]; s.rails=[]; s.doors=[]; s.panes=[]; s.openings=[]; s.lamps=[]; s.charts=[]; s.leafcards=[]; s.spots={}; s.density=12.0; s.rng=np.random.default_rng(1); s.solid_on=True; s.sheet=META['signs']; s.hulls=[]; s.plain=False; s.water=None; s.wet=[]; s.no_room=[]; s.alike=False
     # --- where things go
     @contextlib.contextmanager
     def at(s,x=0,y=0,z=0,yaw=0,pitch=0,roll=0,scale=1.0):

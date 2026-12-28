@@ -206,6 +206,17 @@ class Creek:
             if c.d[j]<clip[0] or c.d[i]>clip[1]: continue
             w=[c.edge[k]+(c.foot[k]-c.edge[k])*.03 for k in (0,1)]; q=[c.P[i]+c.n[i]*w[0][i],c.P[j]+c.n[j]*w[0][j],c.P[j]-c.n[j]*w[1][j],c.P[i]-c.n[i]*w[1][i]]
             s.wet.append([round(float(v),3) for p in q for v in p]+[int(c.WATER-min(c.bed[i],c.bed[j])>1.3)])
+    def no_room(c,s,low,rocks):
+        """outlines of the places in the water where people don't fit, for bots. low = where a bridge is above, so there's only
+        room in the middle; rocks = (x, z, size)"""
+        s.no_room=[[(x+(r+.40)*math.cos(k*math.pi/4),z+(r+.40)*math.sin(k*math.pi/4)) for k in range(8)] for x,z,r in rocks]; low=low.buffer(.45)
+        for i in range(len(c.P)-1):
+            j=i+1
+            if not LineString([tuple(c.P[i]-c.n[i]*c.edge[1][i]),tuple(c.P[i]+c.n[i]*c.edge[0][i])]).union(LineString([tuple(c.P[j]-c.n[j]*c.edge[1][j]),tuple(c.P[j]+c.n[j]*c.edge[0][j])])).intersects(low): continue
+            for k,m in ((0,1),(1,-1)):
+                q=Polygon([tuple(c.P[i]+c.n[i]*2.9*m),tuple(c.P[j]+c.n[j]*2.9*m),tuple(c.P[j]+c.n[j]*(c.edge[k][j]+1)*m),tuple(c.P[i]+c.n[i]*(c.edge[k][i]+1)*m)]).buffer(0)
+                s.no_room+=[list(p.exterior.coords)[:-1] for p in polys(q.intersection(low)) if p.area>.02]
+        s.no_room=[[round(float(v),3) for p in q for v in p] for q in s.no_room]
 def bridge(s,decks,creek,edges,chunk):
     """road bridges: the road itself is laid by Land.cut; this adds what's below it and a low wall on both sides"""
     CO=M('concrete','cfcac0'); D=M('concrete','a9a499')

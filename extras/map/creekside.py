@@ -85,7 +85,7 @@ def build_ground():
     CREEK[:]=[creek]; return road,walk,creek
 # ================================================================= houses
 SIDING=['e6dcc4','b9c7b4','d8c3a5','c9d0d6','e0cfa6','c9b7a4','a9bac6','ddd3c4','bfc7a8','e2c9bb']; ROOFS=['6b5a50','55606a','7a4f42','5d5a55','4f5a52','64524a']; DOORS=['8a3b32','3f6480','5a7a5a','c98f2e','6a4636','2f4a5c','efe7d8']
-HOMES=[]; LOTS=[]; MAIL=[]; FORDS=[]
+HOMES=[]; LOTS=[]; MAIL=[]; FORDS=[]; ROCKS=[]
 def place(h,g):
     """from a house's own plan to the map"""
     return affinity.translate(affinity.rotate(g,-h['yaw'],origin=(0,0)),h['x'],h['z'])
@@ -222,6 +222,7 @@ def fords():
             if len(put)>=10 or any(math.dist((u,v),o[:2])<q+o[2]+.35 for o in put): continue
             put.append((u,v,q)); px,pz=c.P[i]+t*u+r*v; j=int(np.abs(c.d-c.line.project(Point(px,pz))).argmin()); w=abs(v); sd=0 if v>0 else 1; f=c.foot[sd][j]; e=c.edge[sd][j]; y=c.bed[j] if w<f else c.bed[j]+(c.SHORE-c.bed[j])*min((w-f)/(e-f),1)
             with s.into('creek_'+zone(px,pz)), s.at(px,y,pz,g.uniform(0,360)): rock(q,(c.WATER-y)+g.uniform(-.12,.30)*q*2,int(k+n*100),q>.34)
+            if q>.34: ROCKS.append((float(px),float(pz),float(q)))
 def grate():
     """where the creek leaves the map"""
     c=CREEK[0]
@@ -349,7 +350,8 @@ def picture(path,S=10,top=2.0):
 def main(q='draft',only=None):
     global ROADS,WALKS
     s.density={'draft':7,'beta':9,'final':12}[q]; read_homes(); planks(); road,walk,creek=build_ground(); ROADS,WALKS=road,walk
-    houses(only); blocks(); dress(); edges(); packs(); return s
+    houses(only); blocks(); dress(); edges(); packs()
+    creek.no_room(s,unary_union([walk]+[LineString([tuple(a),tuple(b)]).buffer(1.0,cap_style=2) for a,b in J['footbridges']]),ROCKS); return s
 from kit import tidy as kit_tidy
 if __name__=='__main__':
     q=sys.argv[1] if len(sys.argv)>1 else 'draft'; main('draft' if q=='plan' else q)

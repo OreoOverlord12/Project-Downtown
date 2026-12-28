@@ -154,5 +154,10 @@ func extras() -> void:
 	for team in 2:
 		var t := Time.get_ticks_msec(); var p := "res://maps/%s/walk_%s.res" % [name_, ["red", "blue"][team]]
 		var nav := BotNav.bake(root, team); ResourceSaver.save(nav, p, ResourceSaver.FLAG_COMPRESS); root.walk_maps.append(load(p)); print("walk map ", team, " polygons ", nav.get_polygon_count(), " in ", Time.get_ticks_msec() - t, " ms")
+	if not root.wet_deep.is_empty():
+		var no_room: Array[PackedVector2Array] = []
+		for q: Array in meta.get("no_room", []): no_room.append(PackedVector2Array(range(0, q.size(), 2).map(func(k: int) -> Vector2: return Vector2(q[k], q[k + 1]))))
+		for deep in 2:
+			var p := "res://maps/%s/walk_%s.res" % [name_, ["wade", "swim"][deep]]; var nav := BotNav.bake_water(root, deep, no_room); ResourceSaver.save(nav, p, ResourceSaver.FLAG_COMPRESS); root.water_maps.append(load(p)); print("water map ", deep, " polygons ", nav.get_polygon_count(), " places without room ", no_room.size())
 	get_root().remove_child(root); for kid in root.get_children(): if kid.name == "Built": root.remove_child(kid); kid.free()
 	var ps := PackedScene.new(); ps.pack(root); print("scene saved ", ResourceSaver.save(ps, "res://maps/%s.tscn" % name_)); root.free()

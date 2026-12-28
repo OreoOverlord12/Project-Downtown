@@ -27,6 +27,8 @@ const CHUNK := 24.0
 ## Where bots can walk, worked out in advance (red, then blue). Leave empty to have the
 ## game work it out when the match starts.
 @export var walk_maps: Array[NavigationMesh] = []
+## The same for the water: where bots wade, and where they swim. Leave empty to have them take the pieces above as they are.
+@export var water_maps: Array[NavigationMesh] = []
 
 ## The picture of the map, for maps where that is a separate file. Servers leave it out.
 @export_file("*.tscn") var look_path := ""

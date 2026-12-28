@@ -17,6 +17,7 @@ const WET := 2
 const WADE_COST := 1.5
 const SWIM_COST := 2.4
 const SHORE := 0.2 ## meters of water at the edge of those pieces
+const BAKE_BOX := AABB(Vector3(-200, -4, -200), Vector3(400, 13, 400)) ## down to the bed of a creek
 
 var _maps: Array[RID] = []
 var _regions: Array[RID] = []
@@ -71,12 +72,23 @@ func build(map: GameMap, world: SimWorld = null) -> void:
 		_measure(mesh)
 		if not _wet_deep.is_empty():
 			NavigationServer3D.map_set_edge_connection_margin(m, 0.6)
-			_add_water(m, 0, WADE_COST)
-			_add_water(m, 1, SWIM_COST)
+			_add_water(m, map.water_maps[0] if map.water_maps.size() > 1 else _pieces(0), WADE_COST)
+			_add_water(m, map.water_maps[1] if map.water_maps.size() > 1 else _pieces(1), SWIM_COST)
 
 
-## The pieces of water that are deep, or those that are not, as a walkable area of their own.
-func _add_water(m: RID, deep: int, cost: float) -> void:
+## The water that is deep, or the rest of it, as a walkable area of its own.
+func _add_water(m: RID, mesh: NavigationMesh, cost: float) -> void:
+	var region := NavigationServer3D.region_create()
+	NavigationServer3D.region_set_use_async_iterations(region, false)
+	NavigationServer3D.region_set_map(region, m)
+	NavigationServer3D.region_set_navigation_layers(region, WET)
+	NavigationServer3D.region_set_travel_cost(region, cost)
+	NavigationServer3D.region_set_navigation_mesh(region, mesh)
+	_regions.append(region)
+
+
+## For maps without water_maps: the pieces as they are.
+func _pieces(deep: int) -> NavigationMesh:
 	var mesh := NavigationMesh.new()
 	mesh.cell_size = _meshes[0].cell_size
 	mesh.cell_height = _meshes[0].cell_height
@@ -88,13 +100,37 @@ func _add_water(m: RID, deep: int, cost: float) -> void:
 				v.append(Vector3(_wet[i * 4 + k].x, _water - SHORE, _wet[i * 4 + k].y))
 			mesh.add_polygon(PackedInt32Array([first, first + 1, first + 2, first + 3]))
 	mesh.vertices = v
-	var region := NavigationServer3D.region_create()
-	NavigationServer3D.region_set_use_async_iterations(region, false)
-	NavigationServer3D.region_set_map(region, m)
-	NavigationServer3D.region_set_navigation_layers(region, WET)
-	NavigationServer3D.region_set_travel_cost(region, cost)
-	NavigationServer3D.region_set_navigation_mesh(region, mesh)
-	_regions.append(region)
+	return mesh
+
+
+## The same, but worked out in advance, without the rocks and other places where nobody fits.
+static func bake_water(map: GameMap, deep: int, no_room: Array[PackedVector2Array]) -> NavigationMesh:
+	var mesh := NavigationMesh.new()
+	mesh.cell_size = 0.15
+	mesh.cell_height = 0.1
+	mesh.agent_radius = 0.0
+	mesh.agent_max_climb = 0.2
+	mesh.region_min_size = 4.0
+	mesh.filter_baking_aabb = BAKE_BOX
+	var faces := PackedVector3Array()
+	for i in map.wet_deep.size():
+		if map.wet_deep[i] != deep:
+			continue
+		var at := PackedVector3Array()
+		for k in 4:
+			at.append(Vector3(map.wet[i * 4 + k].x, map.water - SHORE, map.wet[i * 4 + k].y))
+		if (at[1] - at[0]).cross(at[2] - at[0]).y > 0.0: # they have to face up
+			at.reverse()
+		faces.append_array([at[0], at[1], at[2], at[0], at[2], at[3]])
+	var source := NavigationMeshSourceGeometryData3D.new()
+	source.add_faces(faces, Transform3D.IDENTITY)
+	for outline in no_room:
+		var piece := PackedVector3Array()
+		for p in outline:
+			piece.append(Vector3(p.x, 0.0, p.y))
+		source.add_projected_obstruction(piece, map.water - 1.0, 2.0, true)
+	NavigationServer3D.bake_from_source_geometry_data(mesh, source)
+	return mesh
 
 
 func has_water() -> bool:
@@ -187,7 +223,7 @@ static func bake(map: Node3D, team: int) -> NavigationMesh:
 	mesh.agent_max_climb = 0.4
 	mesh.agent_max_slope = 45.0
 	mesh.region_min_size = 12.0
-	mesh.filter_baking_aabb = AABB(Vector3(-200, -4, -200), Vector3(400, 13, 400)) # down to the bed of a creek
+	mesh.filter_baking_aabb = BAKE_BOX
 	var source := NavigationMeshSourceGeometryData3D.new()
 	NavigationServer3D.parse_source_geometry_data(mesh, source, map)
 	# Things that can break stand in the way like everything else.
