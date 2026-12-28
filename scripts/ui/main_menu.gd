@@ -679,7 +679,7 @@ func _draw_lan() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
-		if _page in ["host", "join", "name"]:
+		if _page in ["host", "join", "name", "practice"]:
 			get_viewport().set_input_as_handled()
 			show_home()
 		elif _page == "news":

@@ -335,10 +335,10 @@ PUTTING OUT A BETA
   get it. For the finished version, merge "beta" into "main", and replace the pages of the betas in
   whats_new.json with one for that version. What makes a version a beta is in scripts/shared/about.gd.
 
-CHANGING THE MAP (no code)
-  Open maps/city.tscn. Spawn points, first aid kits and doors can be moved, copied and
-  deleted there. The buildings themselves come from separate tools, so ask Claude when you
-  want those changed. After changing the map, your friend does need a new copy.
+CHANGING A MAP (no code)
+  Open maps/city.tscn or maps/creekside.tscn. Spawn points, first aid kits and doors can be moved,
+  copied and deleted there. The buildings themselves come from separate tools, so ask Claude when you
+  want those changed. After changing a map, your friend does need a new copy.
 
 MAKING A NEW COPY FOR A FRIEND
   The first time: Editor > Manage Export Templates > Download and Install.
@@ -355,7 +355,7 @@ IF SOMETHING GOES WRONG
 
 WHAT'S IN HERE
   classes/, weapons/  the numbers for classes and guns
-  maps/               the city
+  maps/               the city and Creekside
   models/, textures/, shaders/   how everything looks
   scripts/shared/     rules both sides run: movement, weapons, abilities
   scripts/server/     the match itself, bots, and getting friends through the router
@@ -366,10 +366,10 @@ WHAT'S IN HERE
   scripts/ui/         menus and the on-screen display
   audio/              sounds made from scratch for this game (nothing to license)
   fonts/              free for commercial use (license included)
-  extras/             tests, and the tools that made the city. Not part of finished copies of the game
+  extras/             tests, and the tools that made the maps. Not part of finished copies of the game
 
 WHERE THINGS COME FROM
   The bodies of the five characters start from MakeHuman's free base body (public domain,
-  CC0). Clothes, guns, the city, pictures and sounds were made for this game.
+  CC0). Clothes, guns, the maps, pictures and sounds were made for this game.
   Games find each other through free public services: PeerJS, EMQX and HiveMQ. The match itself goes directly between the players' computers.
   The game runs on the free Godot Engine (license: godotengine.org/license).

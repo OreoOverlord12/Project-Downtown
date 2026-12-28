@@ -1,6 +1,6 @@
 # Project Downtown
 
-A class-based shooter for Windows and Linux: two teams, five classes, one city block. Play online with friends, or practice against bots. *Working title, still in testing.*
+A class-based shooter for Windows and Linux: two teams, five classes, and two maps: a city block and a suburb with a creek. Play online with friends, or practice against bots. *Working title, still in testing.*
 
 ## Download
 
@@ -41,4 +41,4 @@ The match runs on one of the players' computers, and the players' games connect 
 
 ## Looking inside
 
-This is a [Godot 4.8](https://godotengine.org) project: `project.godot` opens it. `READ ME FIRST.txt` says where things are. The `extras` folder has the tools that built the city and the tests; the game doesn't need them.
+This is a [Godot 4.8](https://godotengine.org) project: `project.godot` opens it. `READ ME FIRST.txt` says where things are. The `extras` folder has the tools that built the maps, and the tests; the game doesn't need them.

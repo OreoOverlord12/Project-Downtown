@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="MapPlan" format=3]
+
+[ext_resource type="Script" path="res://scripts/shared/map_plan.gd" id="1_hxs3e"]
+
+[resource]
+script = ExtResource("1_hxs3e")
+title = "Creekside"
+floor_names = PackedStringArray("Ground floor", "Upstairs")
+floor_heights = PackedFloat32Array(0, 3.35)
+picture_paths = PackedStringArray("res://maps/creekside/floor_0.webp", "res://maps/creekside/floor_1.webp")
+area = Rect2(-120, -75, 240, 150)
