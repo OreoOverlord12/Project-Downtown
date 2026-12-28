@@ -7,7 +7,7 @@
 | **Version this describes** | 0.9.2 on `main`, released 28 December 2026, and the beta 0.9.91 on `beta` |
 | **Last updated** | 28 December 2026 |
 | **Protocol** | 21 on `main`, 23 on `beta` |
-| **Newest beta** | 0.9.91 is ready on `beta`. It's out once the owner has pressed Run workflow: look under Releases. 0.9.90 was never released |
+| **Newest beta** | 0.9.90 is out since 28 December 2026. 0.9.91 is ready on `beta` and out once the owner has pressed Run workflow: look under Releases |
 | **Being worked on** | 0.10.0, the second map, "Creekside". Stages 1 to 3 are done, and parts of 5 and 6. Next, the owner plays 0.9.91 |
 | **Engine** | Godot 4.8-stable, GDScript only |
 
@@ -274,7 +274,7 @@ A file that starts with the name of another test, like `t_090`, runs the same wa
 | Version | Protocol | In short |
 |---|---|---|
 | 0.9.91 (beta) | 23 | Creekside: one finished corner, everything breaks and burns, footbridges fall, up to 16 against 16. Tougher vehicles everywhere |
-| 0.9.90 (beta, never released) | 22 | Creekside, plain version: a second map, water and swimming, up to 12 against 12 |
+| 0.9.90 (beta) | 22 | Creekside, plain version: a second map, water and swimming, up to 12 against 12 |
 | 0.9.2 | 21 | Betas by choice |
 | 0.9.1 | 21 | Cars hurt everybody, wreckage, Stubby and Thumper tuning |
 | 0.9.0 | 20 | Camos, skins, impact grenade, burning vehicles |
