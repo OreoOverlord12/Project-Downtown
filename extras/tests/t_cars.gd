@@ -31,7 +31,7 @@ func run() -> void:
 	sv = Ears.new(); get_root().add_child(sv); var o := GameServer.Options.new(); o.local_only = true; o.bots = false; o.port = 24000 + randi() % 700; o.score_limit = 0; o.time_limit_minutes = 0; await sv.start(o); sv.set_physics_process(false)
 	for i in 6: await physics_frame
 	step(30)
-	for f: Callable in [t_data, t_shots, t_others, t_fire, t_bang, t_reset, t_baton, t_bots]: print(f.get_method().trim_prefix("t_")); clear(); f.call()
+	for f: Callable in [t_data, t_shots, t_others, t_fire, t_bang, t_reset, t_baton, t_bots, t_wreck]: print(f.get_method().trim_prefix("t_")); clear(); f.call()
 	print("%d checks, %d failed" % [checks, fails]); quit(fails)
 
 ## Where somebody can stand "far" meters from a car and see its side. Returns [feet, the point to aim at].
@@ -84,7 +84,7 @@ func t_shots() -> void:
 	while c.state == Protocol.CarState.SMOKING and mags < 6000:
 		br(a).btn = F; step(1); br(a).btn = 0; step(8); mags += 1
 		a.state.ammo = a.kit.primary.magazine
-	ok("at none it catches fire", c.state == Protocol.CarState.BURNING and c.by == 1 and c.team == 0, [c.state, c.by, c.team])
+	ok("at none it catches fire", c.state == Protocol.CarState.BURNING, c.state)
 	step(1); var told := sv.said.filter(func(m: PackedByteArray) -> bool: return m[0] == Protocol.S.VEHICLES)
 	ok("everybody is told about both", told.size() >= 2, told.size())
 	var was := c.since; br(a).btn = F; step(30); br(a).btn = 0
@@ -117,7 +117,7 @@ func t_others() -> void:
 		if cls.ability_throws != null and cls.ability_throws.kind == GrenadeDef.Kind.MOLOTOV: z.def = cls.ability_throws
 	z.middle = near; z.spots = PackedVector3Array([near, near - side.normalized() * 1.0])
 	if z.def != null:
-		for k in 100: sv.car_fires.burn(z, 0.1, a)
+		for k in 100: sv.car_fires.burn(z, 0.1)
 		ok("burning floor under it takes it down", full - c.health > full * 0.3, [full - c.health, full])
 	else:
 		ok("Carl has a bottle that burns", false)
@@ -126,7 +126,7 @@ func t_fire() -> void:
 	var i := first(MapVehicles.Kind.SEDAN)
 	if i < 0: i = first(MapVehicles.Kind.HATCH)
 	var spot := beside(i, 4.0); var a := add(1, 0, 0, spot[0]); var c := sv.car_fires.cars[i]
-	sv.car_fires.hurt(i, 99999.0, a); step(1)
+	sv.car_fires.hurt(i, 99999.0); step(1)
 	var began := c.since
 	step(CarFires.BURN_TICKS - 5); ok("after 40 s it still burns", c.state == Protocol.CarState.BURNING, c.state)
 	step(10); ok("then it flares up", c.state == Protocol.CarState.FLARING and c.since - began == CarFires.BURN_TICKS, c.since - began)
@@ -144,10 +144,10 @@ func t_fire() -> void:
 		if not s.is_empty() and d.distance(i, (s[0] as Vector3) + Vector3.UP * 0.6) < CarFires.TOUCH: near = s; break
 	ok("a place right against it", not near.is_empty())
 	if not near.is_empty():
-		var b := add(1, 1, 0, near[0]); var mate := add(2, 0, 0, near[0]); var own := add(3, 0, 0, spot[0])
-		sv.car_fires.hurt(i, 99999.0, own); var h := b.health; step(120)
-		ok("an enemy of whoever set it on fire gets hot", h - b.health >= 3 * CarFires.SCORCH, h - b.health)
-		ok("their own side doesn't", mate.health == mate.kit.health, mate.health)
+		var b := add(1, 1, 0, near[0]); var mate := add(2, 0, 0, near[0])
+		sv.car_fires.hurt(i, 99999.0); var h := b.health; var h2 := mate.health; step(120)
+		ok("somebody right against it gets hot", h - b.health >= 3 * CarFires.SCORCH, h - b.health)
+		ok("whichever team they're on", h2 - mate.health == h - b.health, [h - b.health, h2 - mate.health])
 
 func t_bang() -> void:
 	var i := first(MapVehicles.Kind.SEDAN)
@@ -157,28 +157,33 @@ func t_bang() -> void:
 	var c := sv.car_fires.cars[i]
 	var owner := add(1, 0, 0, spot[0]); var enemy := add(2, 1, 0, near[0]); var mate := add(3, 0, 0, near[0])
 	var far := add(4, 1, 0, (spot[0] as Vector3) + Vector3(30, 0, 30))
-	sv.car_fires.hurt(i, 99999.0, owner)
+	sv.car_fires.hurt(i, 99999.0)
 	owner.health = 1000; enemy.health = 1000; mate.health = 1000; far.health = 1000
 	step(CarFires.BURN_TICKS + CarFires.FLARE_TICKS - 3)
 	enemy.health = 1000; owner.health = 1000; mate.health = 1000
 	owner.state.reset(spot[0], owner.kit, 0); enemy.state.reset(near[0], enemy.kit, 1); mate.state.reset(near[0], mate.kit, 0)
 	enemy.protect_until = 0; owner.protect_until = 0; mate.protect_until = 0
 	step(5)
-	var took_e := 1000 - enemy.health; var took_o := 1000 - owner.health
-	ok("the bang hurts an enemy next to it badly", took_e > 90, took_e)
-	ok("whoever set it on fire gets half of it", took_o > 0 and took_o < took_e, took_o)
-	ok("their side gets none", mate.health == 1000, mate.health)
+	var took_e := 1000 - enemy.health; var took_o := 1000 - owner.health; var took_m := 1000 - mate.health
+	ok("the bang hurts somebody next to it badly", took_e > 140, took_e)
+	ok("both teams alike", took_m == took_e, [took_e, took_m])
+	ok("further off it's less, but it still hurts", took_o > 0 and took_o < took_e, took_o)
 	ok("somebody far away gets none", far.health == 1000)
 	ok("the blast pushes", enemy.state.vel.length() > 1.0, enemy.state.vel)
-	# Kills count for who set it on fire.
+	ok("half again as big and as strong as before", CarFires.RADIUS[0] == 9.75 and CarFires.POWER == 285.0)
+	# Nobody gets anything for it, not even somebody who had just shot them.
 	clear(); c = sv.car_fires.cars[i]
-	owner = add(1, 0, 0, spot[0]); enemy = add(2, 1, 0, near[0])
-	owner.state.reset((spot[0] as Vector3) + Vector3(0, 0, 0), owner.kit, 0)
-	sv.car_fires.hurt(i, 99999.0, owner); step(CarFires.BURN_TICKS + CarFires.FLARE_TICKS - 3)
-	enemy.health = 20; enemy.state.reset(near[0], enemy.kit, 1); enemy.protect_until = 0
-	var kills := owner.kills; var score: int = sv.scores[0]
+	owner = add(1, 0, 0, (spot[0] as Vector3) + Vector3(40, 0, 40)); enemy = add(2, 1, 0, near[0]); mate = add(3, 0, 0, near[0])
+	sv.car_fires.hurt(i, 99999.0); step(CarFires.BURN_TICKS + CarFires.FLARE_TICKS - 3)
+	for p: GameServer.Player in [enemy, mate]:
+		p.health = 20; p.state.reset(near[0], p.kit, p.team); p.protect_until = 0
+	enemy.last_attacker = owner.id; enemy.last_attacker_tick = sv.tick; enemy.hurt_by[owner.id] = sv.tick
+	var kills := owner.kills; var score: Array = sv.scores.duplicate(); var drops := sv.drops.size(); var cd: float = owner.state.ability_cd
 	step(5)
-	ok("a kill by the bang counts for them", not enemy.alive and owner.kills == kills + 1 and sv.scores[0] == score + 1 and sv.kill_log[-1] == Protocol.Kill.VEHICLE, [enemy.alive, owner.kills])
+	ok("both die, and each death is on the board", not enemy.alive and not mate.alive and enemy.deaths == 1 and mate.deaths == 1, [enemy.deaths, mate.deaths])
+	ok("no kill, no team point, no assist", owner.kills == kills and sv.scores == score and owner.assists == 0, [owner.kills, sv.scores, owner.assists])
+	ok("no heal drop either", sv.drops.size() == drops)
+	ok("nobody's special gets charged by it", owner.state.ability_cd >= cd - 10, [cd, owner.state.ability_cd])
 	# A second car right next to the first one gets its share.
 	var pair: Array = []
 	for x in d.count():
@@ -186,7 +191,7 @@ func t_bang() -> void:
 			if x != y and d.distance(y, d.middle(x)) < CarFires.RADIUS[d.kinds[x]] * 0.6 and pair.is_empty(): pair = [x, y]
 	if not pair.is_empty():
 		clear(); owner = add(1, 0, 0, spot[0]); c = sv.car_fires.cars[pair[1]]; var full := c.health
-		sv.car_fires.hurt(pair[0], 99999.0, owner); step(CarFires.BURN_TICKS + CarFires.FLARE_TICKS + 3)
+		sv.car_fires.hurt(pair[0], 99999.0); step(CarFires.BURN_TICKS + CarFires.FLARE_TICKS + 3)
 		ok("the one next to it takes damage from the bang", c.health < full, [full, c.health, c.state])
 	else:
 		print("     no two that close")
@@ -195,7 +200,7 @@ func t_reset() -> void:
 	var i := first(MapVehicles.Kind.SEDAN)
 	if i < 0: i = first(MapVehicles.Kind.HATCH)
 	var spot := beside(i, 4.0); var a := add(1, 0, 0, spot[0]); var c := sv.car_fires.cars[i]
-	sv.car_fires.hurt(i, 99999.0, a); step(2)
+	sv.car_fires.hurt(i, 99999.0); step(2)
 	sv.said.clear(); sv._new_match(); step(2)
 	ok("a new match makes all of them new", sv.car_fires.cars.all(func(x: CarFires.Car) -> bool: return x.state == Protocol.CarState.WHOLE and x.health > 0))
 	var told := sv.said.filter(func(m: PackedByteArray) -> bool: return m[0] == Protocol.S.VEHICLES)
@@ -206,21 +211,21 @@ func t_baton() -> void:
 	if i < 0: i = first(MapVehicles.Kind.HATCH)
 	var spot := beside(i, 4.0); var a := add(1, 0, 0, spot[0]); var c := sv.car_fires.cars[i]
 	var other := (i + 1) % sv.map.vehicles.count()
-	sv.car_fires.hurt(i, 99999.0, a); step(600)
+	sv.car_fires.hurt(i, 99999.0); step(600)
 	var o := sv.car_fires.cars[other]; o.health = sv.car_fires.full(other) - 301.4
 	var raw := sv.car_fires.save()
 	var age := sv.tick - c.since
-	ok("what goes to the next host: a few bytes", raw.size() == 2 * 8, raw.size())
+	ok("what goes to the next host: a few bytes", raw.size() == 2 * 6, raw.size())
 	# Through the whole note to the next host and back, also with every vehicle hurt or burning.
 	var note := Baton.from_bytes(sv._make_baton().to_bytes())
 	ok("it comes through the note to the next host unchanged", note != null and note.cars == raw, [note != null, raw.size()])
 	var before := raw
-	for k in sv.car_fires.cars.size(): sv.car_fires.hurt(k, 99999.0 if k % 2 == 0 else 100.0, a)
+	for k in sv.car_fires.cars.size(): sv.car_fires.hurt(k, 99999.0 if k % 2 == 0 else 100.0)
 	var full_note := sv._make_baton().to_bytes()
 	note = Baton.from_bytes(full_note)
-	ok("all %d hurt at once: the note still fits, %d of at most %d bytes" % [sv.car_fires.cars.size(), full_note.size(), Baton.LONGEST], note != null and note.cars.size() == sv.car_fires.cars.size() * 8 and full_note.size() <= Baton.LONGEST, [note != null, full_note.size()])
+	ok("all %d hurt at once: the note still fits, %d of at most %d bytes" % [sv.car_fires.cars.size(), full_note.size(), Baton.LONGEST], note != null and note.cars.size() == sv.car_fires.cars.size() * 6 and full_note.size() <= Baton.LONGEST, [note != null, full_note.size()])
 	sv.car_fires.reset(); sv.car_fires.take_over(before)
-	ok("the burning one still burns, as long as it did", c.state == Protocol.CarState.BURNING and sv.tick - c.since == age and c.by == 1 and c.team == 0, [sv.tick - c.since, age])
+	ok("the burning one still burns, as long as it did", c.state == Protocol.CarState.BURNING and sv.tick - c.since == age, [sv.tick - c.since, age])
 	ok("the hurt one is still as hurt", absf((sv.car_fires.full(other) - o.health) - 302.0) < 1.1 and o.state == Protocol.CarState.WHOLE, sv.car_fires.full(other) - o.health)
 	step(CarFires.BURN_TICKS - age + 3)
 	ok("and goes on from there", c.state == Protocol.CarState.FLARING, c.state)
@@ -235,9 +240,53 @@ func t_bots() -> void:
 		clear()
 		var owner := add(1, 0, 0, (spot[0] as Vector3) + Vector3(40, 0, 40))
 		var bot := add(2, 1, k % 5, spot[0]); bot.brain = BotBrain.new(sv, bot, 2)
-		sv.car_fires.hurt(i, 99999.0, owner); step(CarFires.BURN_TICKS - 2)
+		sv.car_fires.hurt(i, 99999.0); step(CarFires.BURN_TICKS - 2)
 		bot.health = bot.kit.health; bot.state.reset(spot[0], bot.kit, 1); bot.protect_until = 0
 		step(CarFires.FLARE_TICKS)
 		var far := Vector2(bot.state.pos.x - d.middle(i).x, bot.state.pos.z - d.middle(i).z).length()
 		if bot.alive and far > 5.5: away += 1
 	ok("bots get away before it blows up", away >= tries - 2, "%d of %d" % [away, tries])
+
+## What's left is a low pile, and the hit boxes say the same.
+func t_wreck() -> void:
+	var d := sv.map.vehicles
+	var low := 0; var over := 0; var back := 0; var tries := 0
+	for i in d.count():
+		clear()
+		var xf := d.place(i); var room := d.room(i)
+		# A line across its width, just above where the pile ends, and one through the pile.
+		var side := func(y: float, way: float) -> Vector3: return xf * Vector3((room.size.x * 0.5 + 0.25) * way, y, room.get_center().z)
+		var hits := func(y: float) -> bool: return sv.world.ray_world(side.call(y, 1.0), side.call(y, -1.0)) and sv.map.vehicle_at(sv.world.ray_body, sv.world.ray_part) == i
+		var high := MapVehicles.WRECK_HIGH[d.kinds[i]]
+		var was_high: bool = hits.call(high + 0.35)
+		sv.car_fires.hurt(i, 99999.0); step(CarFires.BURN_TICKS + CarFires.FLARE_TICKS + 2)
+		await_physics()
+		tries += 1
+		if hits.call(high - 0.2): low += 1
+		if was_high and not hits.call(high + 0.35): over += 1
+		sv._new_match(); step(2)
+		if hits.call(high + 0.35) == was_high: back += 1
+	ok("the pile stops bullets", low == tries, "%d of %d" % [low, tries])
+	ok("above it they now go over", over >= tries - 1, "%d of %d" % [over, tries])
+	ok("a new match puts the whole box back", back == tries, "%d of %d" % [back, tries])
+	# Somebody can get up onto a car's pile and walk across it.
+	clear()
+	var i := first(MapVehicles.Kind.SEDAN)
+	if i < 0: i = first(MapVehicles.Kind.HATCH)
+	var spot := beside(i, 3.0)
+	if spot.is_empty(): spot = beside(i, 4.0)
+	sv.car_fires.hurt(i, 99999.0); step(CarFires.BURN_TICKS + CarFires.FLARE_TICKS + 2)
+	var p := add(1, 0, 0, spot[0]); var middle := d.middle(i)
+	aim(p, Vector3(middle.x, p.state.eye().y, middle.z)); br(p).pitch = 0.0
+	br(p).fwd = 127
+	var highest := 0.0
+	for k in 90:
+		br(p).btn = PlayerCmd.JUMP if k % 40 == 10 else 0
+		step(1)
+		if d.distance(i, p.state.pos + Vector3.UP * 0.1) < 0.05: highest = maxf(highest, p.state.pos.y - d.place(i).origin.y)
+	br(p).fwd = 0; br(p).btn = 0
+	ok("somebody can get up on it", highest > 0.4 and highest < 1.2, highest)
+
+
+func await_physics() -> void:
+	PhysicsServer3D.space_get_direct_state(sv.world._space)

@@ -3,10 +3,13 @@ extends Node
 # match: xvfb-run godot --path . --fixed-fps 30 --script res://extras/tests/boot.gd -- --node=res://extras/tests/vehicle_shots.gd --out=/tmp/vs [--only=sedan]
 var map: GameMap; var world := SimWorld.new(); var effects: Effects; var cars: VehicleViews; var cam := Camera3D.new(); var out := "/tmp/vs"; var view := 100000.0; var only := ""
 func ticks(n: int) -> void:
-	for i in n: view += 2.0; await get_tree().process_frame; cars.update(1.0 / 30, view)
+	for i in n:
+		view += 2.0; await get_tree().process_frame; cars.update(1.0 / 30, view)
+		while cars._cars.any(func(c: VehicleViews.Car) -> bool: return c.job >= 0): OS.delay_msec(10); cars.update(0.0, view)
 func say(i: int, state: int, since: float) -> void:
 	var b := StreamPeerBuffer.new(); b.put_u8(0); b.put_u8(1); b.put_u8(i); b.put_u8(state); b.put_u32(int(since)); b.seek(0); cars.on_message(b)
 func snap(name_: String) -> void:
+	while cars._cars.any(func(c: VehicleViews.Car) -> bool: return c.job >= 0): OS.delay_msec(10); cars.update(0.0, view) # the shapes are worked out on a thread; game time stands still
 	RenderingServer.render_loop_enabled = true; await get_tree().process_frame; await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg("%s_%s.jpg" % [out, name_], 0.85); RenderingServer.render_loop_enabled = false
 func _ready() -> void:
 	RenderingServer.render_loop_enabled = false
@@ -38,6 +41,8 @@ func _ready() -> void:
 		say(i, Protocol.CarState.FLARING, view - 3.0 * 60); await ticks(45); await snap(n + "_4flaring")
 		say(i, Protocol.CarState.WRECK, view); effects.vehicle_explosion(mid, CarFires.RADIUS[kind]); await ticks(3); await snap(n + "_5bang"); await ticks(10); await snap(n + "_6bang2")
 		await ticks(150); await snap(n + "_7wreck")
+		var there := cam.global_transform
+		cam.look_at_from_position(mid + (eye - mid) * Vector3(0.6, 1.0, 0.6), mid + Vector3(0, -0.5, 0)); await snap(n + "_7close"); cam.global_transform = there
 		say(i, Protocol.CarState.WRECK, view - 20.0 * 60); await ticks(90); await snap(n + "_8out")
 		say(i, Protocol.CarState.WHOLE, view); effects.clear_all_marks(); await ticks(160); await snap(n + "_9back")
 	get_tree().quit()

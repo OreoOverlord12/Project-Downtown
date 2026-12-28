@@ -186,10 +186,10 @@ func vehicles() -> void:
 	await wait(0.4)
 	check("bullets hurt it", fires.cars[car].health < before and fires.cars[car].health > 0.0, [before, fires.cars[car].health])
 	me().state.ability_cd = 0
-	fires.hurt(car, fires.full(car) * 0.45, me())
+	fires.hurt(car, fires.full(car) * 0.45)
 	await wait(0.5)
 	check("damaged: it smokes, here and on the host", fires.cars[car].state == Protocol.CarState.SMOKING and c.vehicle_views.state_of(car) == Protocol.CarState.SMOKING, [fires.cars[car].state, c.vehicle_views.state_of(car)])
-	fires.hurt(car, fires.full(car), me())
+	fires.hurt(car, fires.full(car))
 	await wait(0.5)
 	check("finished off: it burns", fires.cars[car].state == Protocol.CarState.BURNING and c.vehicle_views.state_of(car) == Protocol.CarState.BURNING)
 	var since := fires.cars[car].since
@@ -208,11 +208,12 @@ func vehicles() -> void:
 	fires.cars[car].since = main.server.tick - CarFires.FLARE_TICKS + 10
 	await wait(1.2)
 	check("and it blows up", fires.cars[car].state == Protocol.CarState.WRECK and c.vehicle_views.state_of(car) == Protocol.CarState.WRECK, [fires.cars[car].state, c.vehicle_views.state_of(car)])
+	check("it lies as rubble, here and on the host", c.map.is_wreck(car) and main.server.map.is_wreck(car), [c.map.is_wreck(car), main.server.map.is_wreck(car)])
 	check("who stood next to it is gone", not victim.alive or victim.health < 250, victim.health)
 	if not victim.alive:
 		check("the list says it was an explosion", heard.any(func(h: Array) -> bool: return h[0] == victim.id and h[1] == Protocol.Kill.VEHICLE), heard)
 	check("a wreck can't be hurt again", true)
-	fires.hurt(car, 9999.0, me())
+	fires.hurt(car, 9999.0)
 	check("nothing changes", fires.cars[car].state == Protocol.CarState.WRECK)
 	# The next host gets to know.
 	var saved := fires.save()
@@ -222,7 +223,7 @@ func vehicles() -> void:
 	var same := true
 	for i in fires.cars.size():
 		same = same and theirs.cars[i].state == fires.cars[i].state and absf(theirs.cars[i].health - fires.cars[i].health) < 1.0
-	check("the next host is told: %d cars hurt or gone, all the same there" % (saved.size() / 8), saved.size() % 8 == 0 and saved.size() > 0 and same, saved.size())
+	check("the next host is told: %d cars hurt or gone, all the same there" % (saved.size() / 6), saved.size() % 6 == 0 and saved.size() > 0 and same, saved.size())
 	check("we're still alive", me().alive)
 	me().health = 250
 

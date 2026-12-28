@@ -1,15 +1,17 @@
 class_name CarFires
 extends RefCounted
 ## The server's side of the parked cars, the truck and the bus: what hurts them, when they catch fire, burn and blow
-## up, and telling everybody. Their hit boxes stay where they are, also as wrecks, so getting around stays the same.
+## up, and telling everybody. A burning or exploding one is nobody's: it hurts everybody alike, and nobody gets
+## a kill for it. What's left of one is a low pile of rubble, see GameMap.set_wreck.
 
 const HEALTH: Array[float] = [1000.0, 1000.0, 1200.0, 1200.0, 1700.0, 2400.0] ## for each kind, in damage of a gun
 const BLASTS := 3.0 ## explosions count this much against them
 const SMOKES := 0.5 ## below this part of their health they smoke
 const BURN_TICKS := 40 * GameConst.TICK_RATE ## burning...
 const FLARE_TICKS := 5 * GameConst.TICK_RATE ## ...then flaring up, and then they blow up
-const RADIUS: Array[float] = [6.5, 6.5, 7.0, 7.0, 8.0, 8.5] ## of their explosion, in meters
-const POWER := 190.0 ## damage right next to it
+const RADIUS: Array[float] = [9.75, 9.75, 10.5, 10.5, 12.0, 12.75] ## of their explosion, in meters
+const POWER := 285.0 ## damage right next to it
+const CHAIN := 0.45 ## how much of BLASTS another one's explosion counts, so that they rarely set each other off
 const PUSH := 11.0
 const SCORCH := 5 ## damage, twice a second, to somebody right against a burning one
 const TOUCH := 0.55 ## meters
@@ -20,11 +22,10 @@ class Car:
 	var health := 0.0
 	var state := Protocol.CarState.WHOLE
 	var since := 0 ## the tick its state began
-	var by := 0 ## who set it on fire
-	var team := -1 ## and their team, which its fire and explosion spare
 
 var cars: Array[Car] = []
 var exploded := 0 ## in this match, for tests and the log
+var set_off := 0 ## and how many of those explosions set another one on fire
 var burning := 0 ## how many are on fire right now
 
 var _server: GameServer
@@ -54,50 +55,48 @@ func reset() -> void:
 		c.health = full(i)
 		c.state = Protocol.CarState.WHOLE
 		c.since = 0
-		c.by = 0
-		c.team = -1
+		_data_changed(i)
 	exploded = 0
+	set_off = 0
 	burning = 0
 	_changed.clear()
 
 
 ## Bullets, bats and everything else that hits one of them. "amount" is the damage.
-func hurt(i: int, amount: float, by: GameServer.Player) -> void:
-	if i < 0 or i >= cars.size() or amount <= 0.0 or by == null or _server.phase != Protocol.Phase.PLAYING:
+func hurt(i: int, amount: float) -> void:
+	if i < 0 or i >= cars.size() or amount <= 0.0 or _server.phase != Protocol.Phase.PLAYING:
 		return
 	var c := cars[i]
 	if c.state >= Protocol.CarState.BURNING:
 		return
 	c.health -= amount
 	if c.health <= 0.0:
-		var owner: GameServer.Player = by if by.decoy_of == 0 else _server.players.get(by.decoy_of)
 		c.health = 0.0
-		c.by = owner.id if owner != null else 0
-		c.team = by.team
 		_become(i, Protocol.CarState.BURNING)
 	elif c.state == Protocol.CarState.WHOLE and c.health < full(i) * SMOKES:
 		_become(i, Protocol.CarState.SMOKING)
 
 
 ## An explosion: the closer, the more it does. Something solid in between shields, like for people.
-func blast(center: Vector3, radius: float, power: float, by: GameServer.Player, spared := -1) -> void:
+## "spared" is the one that just blew up itself.
+func blast(center: Vector3, radius: float, power: float, spared := -1) -> void:
 	for i in cars.size():
 		if i == spared or cars[i].state >= Protocol.CarState.BURNING:
 			continue
 		var far := _data.distance(i, center)
 		if far >= radius or not _reaches(center, i):
 			continue
-		hurt(i, power * BLASTS * (1.0 - 0.7 * far / radius), by)
+		hurt(i, power * BLASTS * (1.0 - 0.7 * far / radius) * (CHAIN if spared >= 0 else 1.0))
 
 
 ## Burning floor under them does them in too.
-func burn(z: GameServer.Blaze, seconds: float, by: GameServer.Player) -> void:
+func burn(z: GameServer.Blaze, seconds: float) -> void:
 	for i in cars.size():
 		if cars[i].state >= Protocol.CarState.BURNING or _data.distance(i, z.middle) > 4.0:
 			continue
 		for spot in z.spots:
 			if _data.distance(i, spot + Vector3.UP * 0.2) < 0.3:
-				hurt(i, z.def.damage * 2.0 * seconds, by)
+				hurt(i, z.def.damage * 2.0 * seconds)
 				break
 
 
@@ -120,42 +119,54 @@ func update() -> void:
 		if c.state == Protocol.CarState.BURNING and now - c.since >= BURN_TICKS:
 			_become(i, Protocol.CarState.FLARING)
 		elif c.state == Protocol.CarState.FLARING and now - c.since >= FLARE_TICKS:
-			_become(i, Protocol.CarState.WRECK)
-			exploded += 1
-			var by: GameServer.Player = _server.players.get(c.by)
-			if by != null and by.team != c.team:
-				by = null # they changed sides since
-			tell()
-			_server.vehicle_blows_up(_data.middle(i), RADIUS[_data.kinds[i]], POWER, PUSH, by, c.team)
-			blast(_data.middle(i), RADIUS[_data.kinds[i]], POWER, by, i)
+			_blow_up(i)
 	if now % EVERY == 0 and _server.phase == Protocol.Phase.PLAYING:
 		_scorch()
 	tell()
 
 
-## Right against a burning one it's hot.
+func _blow_up(i: int) -> void:
+	_become(i, Protocol.CarState.WRECK)
+	exploded += 1
+	tell()
+	var radius := RADIUS[_data.kinds[i]]
+	_server.vehicle_blows_up(_data.middle(i), radius, POWER, PUSH)
+	var before := burning
+	blast(_data.middle(i), radius, POWER, i)
+	if burning > before:
+		set_off += 1
+
+
+## Right against a burning one it's hot, for anybody.
 func _scorch() -> void:
 	for i in cars.size():
 		var c := cars[i]
 		if c.state != Protocol.CarState.BURNING and c.state != Protocol.CarState.FLARING:
 			continue
-		var by: GameServer.Player = _server.players.get(c.by)
-		if by != null and by.team != c.team:
-			by = null
 		var middle := _data.middle(i)
 		for o: GameServer.Player in _server.players.values():
-			if not o.alive or (o.team == c.team and o != by) or _data.distance(i, o.state.pos + Vector3.UP * 0.6) > TOUCH:
-				continue
-			_server.scorch(o, SCORCH if o != by else ceili(SCORCH * 0.5), by, middle)
+			if o.alive and _data.distance(i, o.state.pos + Vector3.UP * 0.6) <= TOUCH:
+				_server.scorch(o, SCORCH, middle)
 
 
 func _become(i: int, state: Protocol.CarState) -> void:
 	var c := cars[i]
 	c.state = state
 	c.since = _server.tick
+	_data_changed(i)
 	_count()
 	if not i in _changed:
 		_changed.append(i)
+
+
+## A wreck is lower than the car was, for whoever walks and shoots here.
+func _data_changed(i: int) -> void:
+	var was := _server.map.is_wreck(i)
+	var now := cars[i].state == Protocol.CarState.WRECK
+	if was != now:
+		_server.map.set_wreck(i, now)
+		if now:
+			_server.sink_onto_wreck(i)
 
 
 func _count() -> void:
@@ -199,7 +210,7 @@ func _message(list: Array[int], whole: bool) -> StreamPeerBuffer:
 # --- For the next host --------------------------------------------------------------------------
 
 
-## Eight bytes for each one that's hurt: which, state, damage, ticks in that state, who and their team.
+## Six bytes for each one that's hurt: which, state, damage and ticks in that state.
 func save() -> PackedByteArray:
 	var b := StreamPeerBuffer.new()
 	for i in cars.size():
@@ -210,28 +221,23 @@ func save() -> PackedByteArray:
 		b.put_u8(c.state)
 		b.put_u16(clampi(ceili(full(i) - c.health), 0, 65535)) # rounded up, so that nothing gets repaired
 		b.put_u16(clampi(_server.tick - c.since, 0, 65535) if c.state >= Protocol.CarState.BURNING else 0)
-		b.put_u8(c.by)
-		b.put_u8(c.team + 1)
 	return b.data_array
 
 
 func take_over(raw: PackedByteArray) -> void:
 	reset()
 	var b := Wire.reader(raw)
-	while b.get_available_bytes() >= 8:
+	while b.get_available_bytes() >= 6:
 		var i := b.get_u8()
 		var state := b.get_u8()
 		var damage := b.get_u16()
 		var age := b.get_u16()
-		var by := b.get_u8()
-		var team := b.get_u8() - 1
 		if i >= cars.size() or state > Protocol.CarState.WRECK:
 			continue
 		var c := cars[i]
 		c.health = maxf(full(i) - damage, 0.0)
 		c.state = state as Protocol.CarState
 		c.since = _server.tick - age
-		c.by = by
-		c.team = clampi(team, -1, 1)
+		_data_changed(i)
 		_changed.append(i)
 	_count()

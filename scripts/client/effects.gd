@@ -240,6 +240,15 @@ func clear_marks(pane: int) -> void:
 			_marks.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
 
 
+## A car bent out of shape or fell apart: the holes in it would hang in the air.
+func clear_marks_in(place: Transform3D, room: AABB) -> void:
+	var back := place.affine_inverse()
+	for i in _mark_count:
+		var at := back * _marks.get_instance_transform(i).origin
+		if room.has_point(at) and at.y > 0.15:
+			_marks.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
+
+
 func _mark(at: Transform3D, size: float, kind: int, strength: float, pane := 0) -> void:
 	_mark_pane[_mark_next] = pane
 	_marks.set_instance_transform(_mark_next, Transform3D(at.basis.scaled_local(Vector3(size, size, 1.0)), at.origin))

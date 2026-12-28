@@ -172,5 +172,14 @@
   "Controller aim assist is rebuilt: near an enemy your aim slows down and follows them a little. Never with a mouse.",
   "Your special's bar sits under your health, and flashes and chimes when it's ready.",
   "Double-click a character to deploy at once (controller: press A twice). The color wheel closes with its new checkmark.",
-  "Camos, skins and the Impact grenade are bought by everybody, also by those who got everything for free before. Nobody loses anything."]}
+  "Camos, skins and the Impact grenade are bought by everybody, also by those who got everything for free before. Nobody loses anything."]},
+ {"version": "0.9.1", "title": "Stand clear", "news": [
+     "A burning car and its explosion now hurt everybody: both teams and whoever set it on fire. Nobody gets the kill.",
+     "The explosion reaches 50% further and does 50% more damage.",
+     "Cars visibly get worse while they burn, and end up as a low pile of wreckage you can climb on and shoot over.",
+     "One car rarely sets off the next.",
+     "Stubby: a little less spread, and full damage to 10 meters, two thirds at 20, a third from 30.",
+     "Stubby: the lever that hid the sight is out of the way.",
+     "Thumper: from the hip its rounds stray a few degrees. Aimed down the sight it's as exact as before.",
+     "Controller aim assist is about 15% weaker."]}
 ]

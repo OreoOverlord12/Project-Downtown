@@ -71,8 +71,8 @@ const QUICK_FOLLOW := 10 ## ticks: a quick melee stays out this long after it la
 const QUICK_GIVE_UP := 150 ## ticks: whatever got in the way of it, it's over by then
 const PAD_MEANT := 0.25 ## a controller's stick pushed this far is somebody using it, not drift
 const ASSIST_REACH := 80.0 ## meters
-const ASSIST_SLOW := 0.55 ## how much slower the stick turns with the crosshair on somebody
-const ASSIST_FOLLOW := 0.6 ## how much of their movement the view goes along with
+const ASSIST_SLOW := 0.47 ## how much slower the stick turns with the crosshair on somebody
+const ASSIST_FOLLOW := 0.51 ## how much of their movement the view goes along with
 const ASSIST_MOST := 1.6 ## radians a second it follows at the most
 const TAP := 0.2 ## seconds: a controller's grenade button that is held longer than this isn't a tap
 

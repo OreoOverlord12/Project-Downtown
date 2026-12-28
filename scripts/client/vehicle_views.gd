@@ -4,13 +4,15 @@ extends Node3D
 ## after the bang. The server decides all of it.
 ##
 ## As long as nothing burns, they're part of the big meshes of the city and cost nothing. A burning one gets its
-## corners collapsed in there and is drawn by itself instead, so it can char and jump when it blows up. A new match
-## puts everything back.
+## corners collapsed in there and is drawn by itself instead, so it can char, get bent out of shape (once when it
+## catches fire and again halfway through) and be a heap of rubble after the bang, see WreckMesh. A new match puts
+## everything back.
 
 const BURN := CarFires.BURN_TICKS * GameConst.DT ## seconds
 const HOP := 0.9 ## seconds the wreck is in the air after the bang
 const DIE := 12.0 ## seconds the flames of a wreck take to go out
 const SMOKE := 35.0 ## and its smoke
+const RUBBLE := 3 ## the shape after the bang; 0 is like new, 1 and 2 are dented
 
 class Car:
 	var state := Protocol.CarState.WHOLE ## what's on screen
@@ -25,7 +27,13 @@ class Car:
 	var smoke := 0.0 ## until the next puff
 	var boom := -100.0 ## when it blew up in front of us, or long ago
 	var spots := PackedVector3Array() ## where flames and smoke come from
+	var shape := 0 ## see RUBBLE
+	var parts: Array = [] ## its corners as they were, one WreckMesh.Part for each mesh it's in
+	var surfaces := PackedInt32Array() ## and which of the meshes that is
+	var job := -1 ## the thread that's working out the next shape, or -1
+	var done := {} ## and what it came up with
 
+var _map: GameMap
 var _data: MapVehicles
 var _effects: Effects
 var _cars: Array[Car] = []
@@ -36,6 +44,7 @@ var _visible := false ## nothing to draw on a server without a screen
 
 
 func setup(map: GameMap, effects: Effects) -> void:
+	_map = map
 	_data = map.vehicles
 	_effects = effects
 	if _data == null:
@@ -63,6 +72,14 @@ func setup(map: GameMap, effects: Effects) -> void:
 	_visible = true
 
 
+## Waits for a shape that's still being worked out, and forgets it.
+func _drop_job(c: Car) -> void:
+	if c.job >= 0:
+		WorkerThreadPool.wait_for_task_completion(c.job)
+		c.job = -1
+		c.done = {}
+
+
 func _exit_tree() -> void:
 	# The meshes may be used again for the next match.
 	for i in _cars.size():
@@ -85,9 +102,12 @@ func on_message(b: StreamPeerBuffer) -> void:
 			said[i] = true
 			_cars[i].next = state as Protocol.CarState
 			_cars[i].since = since
+			# What stops people changes at once; the picture follows with the rest of the view.
+			_map.set_wreck(i, state == Protocol.CarState.WRECK)
 	if whole:
 		for i in _cars.size():
 			if not said.has(i):
+				_map.set_wreck(i, false)
 				_cars[i].next = Protocol.CarState.WHOLE
 				_change(i, Protocol.CarState.WHOLE, 0.0)
 
@@ -101,6 +121,8 @@ func update(dt: float, view: float) -> void:
 			_change(i, c.next, (view - c.since) * GameConst.DT)
 		if c.state == Protocol.CarState.WHOLE or not _visible:
 			continue
+		if c.job >= 0 and WorkerThreadPool.is_task_completed(c.job):
+			_take(i)
 		_animate(i, dt, maxf((view - c.since) * GameConst.DT, 0.0), now)
 
 
@@ -118,7 +140,15 @@ func _change(i: int, to: Protocol.CarState, age: float) -> void:
 	if to >= Protocol.CarState.BURNING and c.body == null:
 		_carve(i)
 		_light_up(i)
+		_shape(i, 1 if to < Protocol.CarState.FLARING else 2)
 	var middle := _data.middle(i)
+	if to == Protocol.CarState.BURNING:
+		if age >= BURN * 0.5:
+			_shape(i, 2)
+	elif to == Protocol.CarState.FLARING:
+		_shape(i, 2)
+	elif to == Protocol.CarState.WRECK:
+		_shape(i, RUBBLE)
 	if to == Protocol.CarState.BURNING and age < 2.0:
 		Sfx.play_at("car_ignite", middle, 2.0)
 	elif to == Protocol.CarState.FLARING and age < 1.5:
@@ -141,6 +171,11 @@ func _animate(i: int, dt: float, age: float, now: float) -> void:
 			return
 		Protocol.CarState.BURNING:
 			var part := clampf(age / BURN, 0.0, 1.0)
+			if c.shape == 1 and part >= 0.5: # halfway through it gives way
+				_shape(i, 2)
+				Sfx.play_at("crash", middle, 0.0, 0.7)
+				for k in 3:
+					_effects.sparks(c.spots[randi() % c.spots.size()], 14)
 			_look_of(c, 0.12 + part * 0.55, 0.7, 1.0 + part * 0.25, 9.0, age)
 			if c.smoke <= 0.0:
 				c.smoke = lerpf(0.11, 0.07, part)
@@ -163,10 +198,10 @@ func _animate(i: int, dt: float, age: float, now: float) -> void:
 			if c.smoke <= 0.0 and age < SMOKE:
 				c.smoke = 0.08 if age < DIE else 0.2 + (age - DIE) * 0.015
 				_effects.black_smoke(c.spots[randi() % c.spots.size()], 1.2 if age < 3.0 else 0.8)
-			# The bang lifts it off the ground for a moment.
+			# The bang throws the pile up for a moment.
 			var t := (now - c.boom) / HOP
 			if t >= 0.0 and t < 1.0 and c.body != null:
-				var lift := sin(PI * t) * (1.0 if _data.kinds[i] < MapVehicles.Kind.TRUCK else 0.45)
+				var lift := sin(PI * t) * (0.6 if _data.kinds[i] < MapVehicles.Kind.TRUCK else 0.3)
 				var side := _data.place(i).basis.z
 				var turn := Basis(side.normalized(), sin(PI * t) * 0.16 * (1.0 if i % 2 == 0 else -1.0))
 				c.body.transform = Transform3D(turn, middle - turn * middle + Vector3(0, lift, 0))
@@ -203,55 +238,119 @@ func _look_of(c: Car, scorch: float, strength: float, size: float, left: float, 
 ## Takes it out of the city's meshes and gives it a picture of its own.
 func _carve(i: int) -> void:
 	var c := _cars[i]
-	var mesh := ArrayMesh.new()
-	c.paint.clear()
+	c.parts.clear()
+	c.surfaces.clear()
 	var hide := _data.place(i).origin + Vector3(0, 0.05, 0)
+	var back := _data.place(i).affine_inverse()
+	var turned := Transform3D(back.basis, Vector3.ZERO)
 	for part in _data.parts:
 		if part.car != i:
 			continue
 		var s: Array = _surfaces[part.surface]
 		var arrays: Array = s[2]
-		var own := []
-		own.resize(Mesh.ARRAY_MAX)
-		var points := PackedVector3Array()
-		var normals := PackedVector3Array()
-		var tangents := PackedFloat32Array()
-		var colors := PackedColorArray()
-		var uvs := PackedVector2Array()
-		var custom0 := PackedByteArray()
-		var custom1 := PackedByteArray()
+		var own := WreckMesh.Part.new()
 		var runs: PackedInt32Array = part.runs
 		for r in range(0, runs.size(), 2):
 			var a := runs[r]
 			var b := a + runs[r + 1]
-			points.append_array((arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).slice(a, b))
-			normals.append_array((arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array).slice(a, b))
-			tangents.append_array((arrays[Mesh.ARRAY_TANGENT] as PackedFloat32Array).slice(a * 4, b * 4))
-			colors.append_array((arrays[Mesh.ARRAY_COLOR] as PackedColorArray).slice(a, b))
-			uvs.append_array((arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array).slice(a, b))
-			custom0.append_array((arrays[Mesh.ARRAY_CUSTOM0] as PackedByteArray).slice(a * 4, b * 4))
-			custom1.append_array((arrays[Mesh.ARRAY_CUSTOM1] as PackedByteArray).slice(a * 4, b * 4))
+			own.points.append_array((arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).slice(a, b))
+			own.normals.append_array((arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array).slice(a, b))
+			own.colors.append_array((arrays[Mesh.ARRAY_COLOR] as PackedColorArray).slice(a, b))
+			own.uvs.append_array((arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array).slice(a, b))
+			own.custom0.append_array((arrays[Mesh.ARRAY_CUSTOM0] as PackedByteArray).slice(a * 4, b * 4))
+			own.custom1.append_array((arrays[Mesh.ARRAY_CUSTOM1] as PackedByteArray).slice(a * 4, b * 4))
 			var gone := PackedVector3Array()
 			gone.resize(b - a)
 			gone.fill(hide)
 			RenderingServer.mesh_surface_update_vertex_region(s[0], s[1], a * 12, gone.to_byte_array())
-		own[Mesh.ARRAY_VERTEX] = points
-		own[Mesh.ARRAY_NORMAL] = normals
-		own[Mesh.ARRAY_TANGENT] = tangents
-		own[Mesh.ARRAY_COLOR] = colors
-		own[Mesh.ARRAY_TEX_UV] = uvs
-		own[Mesh.ARRAY_CUSTOM0] = custom0
-		own[Mesh.ARRAY_CUSTOM1] = custom1
-		own[Mesh.ARRAY_INDEX] = part.index
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, own)
-		var mat := ShaderMaterial.new()
-		mat.shader = _shader
-		mat.set_shader_parameter("surfaces", s[3])
-		mesh.surface_set_material(mesh.get_surface_count() - 1, mat)
-		c.paint.append(mat)
+		own.points = back * own.points
+		own.normals = turned * own.normals
+		own.index = (part.index as PackedInt32Array).duplicate()
+		c.parts.append(own)
+		c.surfaces.append(part.surface)
+	# As it was, until the first dented shape is ready a few frames later.
+	var mesh := ArrayMesh.new()
+	c.paint.clear()
+	for k in c.parts.size():
+		_add(mesh, c, (c.parts[k] as WreckMesh.Part).arrays(_data.place(i)), _surfaces[c.surfaces[k]][3], 0.0, 0.0)
 	c.body = MeshInstance3D.new()
 	c.body.mesh = mesh
 	add_child(c.body)
+
+
+## Gives it the picture of one stage of damage. That's worked out on a thread, so the game doesn't stutter.
+func _shape(i: int, to: int) -> void:
+	var c := _cars[i]
+	if c.body == null or c.shape == to:
+		return
+	_drop_job(c)
+	c.shape = to
+	var work := WreckMesh.build.bind(c.parts, _data.room(i), _data.wreck_room(i), _data.kinds[i], i * 977 + 5, mini(to, 2), to == RUBBLE) # the same on every computer
+	var done := {}
+	c.done = done
+	c.job = WorkerThreadPool.add_task(func() -> void: done.merge(work.call()))
+
+
+func _take(i: int) -> void:
+	var c := _cars[i]
+	WorkerThreadPool.wait_for_task_completion(c.job)
+	c.job = -1
+	var made := c.done
+	c.done = {}
+	var to := c.shape
+	var mesh := ArrayMesh.new()
+	c.paint.clear()
+	var place := _data.place(i)
+	var bent: Array = made.parts
+	for k in bent.size():
+		var part := bent[k] as WreckMesh.Part
+		if not part.index.is_empty():
+			_add(mesh, c, part.arrays(place), _surfaces[c.surfaces[k]][3], float(mini(to, 2)), 0.74 if to == RUBBLE else 0.0)
+	if to == RUBBLE:
+		_add(mesh, c, (made.mound as WreckMesh.Part).arrays(place), _surfaces[c.surfaces[0]][3], 0.0, 0.45)
+	c.body.mesh = mesh
+	# Flames and smoke come from where it is now.
+	var how: WreckMesh.Bend = made.how
+	var pile := _data.wreck_room(i)
+	var back := place.affine_inverse()
+	var spots := _find_spots(i)
+	for k in spots.size():
+		var at := back * spots[k]
+		if to == RUBBLE:
+			at = Vector3(clampf(at.x * 0.85, pile.position.x * 0.85, pile.end.x * 0.85), pile.size.y * (0.45 + 0.4 * fposmod(at.y * 3.7, 1.0)), clampf(at.z, pile.position.z * 0.9, pile.end.z * 0.9))
+		else:
+			at = how.move(at)
+		spots[k] = place * at
+	c.spots = spots
+	_move_flames(i)
+	_effects.clear_marks_in(place, _data.room(i).grow(0.1))
+
+
+## One more surface with its own paint. "glass": 0 whole, 1 cracked, 2 burnt out. "burnt" above 0 keeps it at that
+## much charred, whatever the fire does.
+func _add(mesh: ArrayMesh, c: Car, arrays: Array, textures: Variant, glass: float, burnt: float) -> void:
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var mat := ShaderMaterial.new()
+	mat.shader = _shader
+	mat.set_shader_parameter("surfaces", textures)
+	mat.set_shader_parameter("glass", glass)
+	mat.set_shader_parameter("least", burnt)
+	mesh.surface_set_material(mesh.get_surface_count() - 1, mat)
+	c.paint.append(mat)
+
+
+func _move_flames(i: int) -> void:
+	var c := _cars[i]
+	if c.flames == null:
+		return
+	var mm := c.flames.multimesh
+	var middle := _data.middle(i)
+	var each := mm.instance_count / maxi(c.spots.size(), 1)
+	for k in mm.instance_count:
+		var xf := mm.get_instance_transform(k)
+		var off := Vector3(sin(k * 12.9) * 0.18, -0.12, cos(k * 7.3) * 0.18)
+		xf.origin = c.spots[mini(k / maxi(each, 1), c.spots.size() - 1)] - middle + off
+		mm.set_instance_transform(k, xf)
 
 
 ## Flames on the hood, the roof and whatever else faces up, a light and the crackle.
@@ -334,8 +433,12 @@ func _find_spots(i: int) -> PackedVector3Array:
 
 func _restore(i: int) -> void:
 	var c := _cars[i]
+	_drop_job(c)
 	c.state = Protocol.CarState.WHOLE
 	c.boom = -100.0
+	c.shape = 0
+	c.spots = PackedVector3Array()
+	c.parts.clear()
 	if c.body == null:
 		return
 	for part in _data.parts:

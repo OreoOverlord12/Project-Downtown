@@ -82,6 +82,7 @@ func run() -> void:
 	var fr := hell(0, 0.6, -1.0, false, false, 0); ok("teammates are safe: %d" % fr[0], fr[0] == 150)
 	var se := hell(0, 20.0, -2.0); ok("your own blast at your feet: %d of 110 left, thrown %.1f m/s" % [se[2], se[3]], se[2] < 110 and se[2] > 0 and se[3] > 4.0)
 	printerr("charging after a spawn")
+	sv.car_fires.reset() # burning cars hurt everybody now, so one left alight would kill whoever is waiting
 	for cls in 5:
 		sv.players.clear(); var fresh := add(1, 0, cls, spot); sv._wait_anew(fresh); fresh.alive = false; sv._spawn(fresh); plain(fresh); fresh.state.pos = spot; var fb: Still = fresh.brain; var tries := 0; var used := -1; var before := fresh.state.ability_cd
 		while used < 0 and tries < 2400:

@@ -33,6 +33,8 @@ const CHUNK := 24.0
 var _built := false
 var _surfaces: Dictionary[RID, PackedInt32Array] = {} ## which boxes each body is made of
 var _vehicle_of := {} ## number of a box in "solids" -> the vehicle it's part of
+var _shape_of := {} ## and -> its shape, for those that belong to vehicles
+var _wrecks := {} ## vehicle -> [transform, size] of its first box as it was, while it's a wreck
 
 
 func _ready() -> void:
@@ -125,6 +127,7 @@ func _build_solids(parent: Node3D) -> void:
 		shape.transform = xf
 		body.add_child(shape)
 		_surfaces[body.get_rid()].append(i)
+		_shape_of[i] = shape
 
 
 ## The vehicle that box of that body is part of, or -1.
@@ -137,6 +140,34 @@ func vehicle_at(body: RID, part: int) -> int:
 				_vehicle_of[k] = i
 	var list: PackedInt32Array = _surfaces[body]
 	return _vehicle_of.get(list[part], -1) if part >= 0 and part < list.size() else -1
+
+
+func is_wreck(i: int) -> bool:
+	return _wrecks.has(i)
+
+
+## A vehicle that blew up is only a low pile: one box for that instead of all of its own. Or back again, for a new
+## match. The server and every player's game do this each for their own copy of the map.
+func set_wreck(i: int, wrecked: bool) -> void:
+	if vehicles == null or wrecked == _wrecks.has(i) or i < 0 or i >= vehicles.count():
+		return
+	var list := vehicles.solids[i]
+	var first: CollisionShape3D = _shape_of.get(list[0])
+	if first == null:
+		return
+	var box := first.shape as BoxShape3D
+	if wrecked:
+		_wrecks[i] = [first.transform, box.size]
+		var pile := vehicles.wreck_room(i)
+		var xf := vehicles.place(i)
+		first.transform = Transform3D(xf.basis, xf * pile.get_center())
+		box.size = pile.size
+	else:
+		first.transform = _wrecks[i][0]
+		box.size = _wrecks[i][1]
+		_wrecks.erase(i)
+	for k in range(1, list.size()):
+		(_shape_of[list[k]] as CollisionShape3D).disabled = wrecked
 
 
 ## What a hit box is made of, for sounds and bullet marks.

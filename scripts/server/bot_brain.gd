@@ -462,8 +462,6 @@ func _away_from_cars(tick: int) -> Vector3:
 		var car := fires.cars[i]
 		if car.state != Protocol.CarState.BURNING and car.state != Protocol.CarState.FLARING:
 			continue
-		if car.team == me.team and car.by != me.id: # it can't hurt us
-			continue
 		var gap := me.state.pos - server.map.vehicles.middle(i)
 		if absf(gap.y) > 3.0:
 			continue
@@ -842,7 +840,7 @@ func _fight(c: PlayerCmd, d: ClassDef, enemy: GameServer.Player) -> Vector3:
 	var tolerance := 0.05 + 0.5 / maxf(dist, 1.0)
 	if decoy:
 		tolerance *= 2.5
-	var in_range := dist < (minf(24.0, g.falloff_full * 0.8) if g.pellets > 1 else 75.0)
+	var in_range := dist < (minf(24.0, minf(g.falloff_full * 0.8, 100.0 / maxf(g.hip_spread, 0.1))) if g.pellets > 1 else 75.0) # no use spraying a wide one from far off
 	if g.kind == WeaponDef.Kind.SWING:
 		in_range = dist < g.max_range + 0.2
 		tolerance = 0.5

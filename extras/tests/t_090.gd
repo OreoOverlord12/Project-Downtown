@@ -75,8 +75,9 @@ func run() -> void:
 	printerr("the Stubby")
 	var stubby: WeaponDef = sv.defs[0].secondaries[2]
 	ok("is the Stubby", stubby.model == "sawedoff")
-	ok("full damage up to 8 m: %.2f at 8, %.2f at 12, %.2f at 40" % [stubby.strength_at(8), stubby.strength_at(12), stubby.strength_at(40)],
-		is_equal_approx(stubby.strength_at(8), 1.0) and stubby.strength_at(12) < 1.0 and stubby.strength_at(12) > 0.8 and stubby.strength_at(40) > 0.66 and stubby.strength_at(40) < 0.68)
+	ok("drop-off: %.2f at 10 m, %.2f at 20, %.2f at 30" % [stubby.strength_at(10), stubby.strength_at(20), stubby.strength_at(30)],
+		is_equal_approx(stubby.strength_at(10), 1.0) and absf(stubby.strength_at(20) - 0.667) < 0.01 and absf(stubby.strength_at(30) - 0.333) < 0.01 and is_equal_approx(stubby.strength_at(40), stubby.strength_at(30)))
+	ok("a little tighter than it was", is_equal_approx(stubby.hip_spread, 6.3) and is_equal_approx(stubby.aim_spread, 5.0))
 	var seen := 0
 	for far: float in [4.0, 8.0, 14.0, 20.0]:
 		var most := 0

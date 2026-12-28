@@ -1278,7 +1278,7 @@ func _fire_bullets(p: Player, c: PlayerCmd, d: ClassDef, view: float, spread: fl
 			_wear_door(world.get_door(-id), wood[id], Breakable.Cause.BULLET, p.state.pos)
 	wreck.tell(p)
 	for id: int in metal:
-		car_fires.hurt(id, metal[id], p)
+		car_fires.hurt(id, metal[id])
 	for m in tripped:
 		m.trips_at = tick
 	if bang != Vector3.INF:
@@ -1291,7 +1291,7 @@ func _hit_car(o: Player, by: Player, amount: float, seq: int) -> void:
 		return
 	o.car_hp -= amount
 	var gone := o.car_hp < 0.001
-	if not by.is_bot:
+	if by != null and not by.is_bot:
 		_send_hit(by, 0, 0, Protocol.HIT_CAR | (Protocol.HIT_KILL if gone else 0), RcCar.middle(o.state.car_pos), seq)
 	if gone:
 		# Shooting it sets the bomb off, right where it is.
@@ -1339,7 +1339,7 @@ func _swing(p: Player, c: PlayerCmd, d: ClassDef, view: float) -> void:
 			var vehicle := map.vehicle_at(world.ray_body, world.ray_part)
 			if vehicle >= 0 and dented < 0: # fists hardly leave a mark on metal
 				dented = vehicle
-				car_fires.hurt(vehicle, g.damage * (1.5 if g.damage >= 90.0 else (1.0 if g.damage >= 40.0 else 0.25)), p)
+				car_fires.hurt(vehicle, g.damage * (1.5 if g.damage >= 90.0 else (1.0 if g.damage >= 40.0 else 0.25)))
 			var what := world.ray_prop if world.ray_prop != 0 else -world.ray_door
 			if world.ray_prop != 0 and what not in swung:
 				wreck.hit(world.get_prop(what), g.damage * g.against_things, Breakable.Cause.BAT, aim, p)
@@ -1526,7 +1526,7 @@ func _boom(p: Player, center: Vector3, radius: float, power: float, push: float,
 	if not gentle:
 		wreck.blast(center, radius, power, p)
 		wreck.tell(p)
-		car_fires.blast(center, radius, power, p)
+		car_fires.blast(center, radius, power)
 	for m in mines:
 		if m.team != p.team and m.trips_at == 0 and not gentle and m.at.origin.distance_to(center) < radius * 0.8 and not world.ray_fixed(center, Claymore.middle(m.at)):
 			m.trips_at = tick + 3
@@ -1551,11 +1551,10 @@ func _boom(p: Player, center: Vector3, radius: float, power: float, push: float,
 	_boom_cars(p, center, view, seq)
 
 
-## A parked car, the truck or the bus blows up. "by" set it on fire and "team" is theirs: their side is spared,
-## they get half. Without them it still spares their side, but counts for nobody.
-func vehicle_blows_up(center: Vector3, radius: float, power: float, push: float, by: Player, team: int) -> void:
+## A parked car, the truck or the bus blows up. That's nobody's doing: it hurts everybody alike and counts for nobody.
+func vehicle_blows_up(center: Vector3, radius: float, power: float, push: float) -> void:
 	var b := Wire.message(Protocol.S.BLAST)
-	b.put_u8(by.id if by != null else 0)
+	b.put_u8(0)
 	b.put_u32(0)
 	b.put_u8(Protocol.Bang.VEHICLE)
 	b.put_u32(tick)
@@ -1570,17 +1569,17 @@ func vehicle_blows_up(center: Vector3, radius: float, power: float, push: float,
 		if far < radius * 0.6:
 			_smash_door(door, from)
 		elif door.glass and not door.glass_gone:
-			_break_door_glass(door, from, by)
+			_break_door_glass(door, from, null)
 	for pane in world.panes:
 		if not pane.broken and pane.distance_to(from) < radius * 0.9 and not wreck.hides(from, pane.to_local, pane.width, pane.height, -pane.height * 0.5):
-			_break_pane(pane, from, by)
-	wreck.blast(from, radius, power, by)
-	wreck.tell(by)
+			_break_pane(pane, from, null)
+	wreck.blast(from, radius, power, null)
+	wreck.tell(null)
 	for m in mines:
 		if m.trips_at == 0 and m.at.origin.distance_to(from) < radius * 0.8 and not world.ray_fixed(from, Claymore.middle(m.at)):
 			m.trips_at = tick + 3
 	for o: Player in players.values():
-		if not o.alive or (o.team == team and o != by):
+		if not o.alive:
 			continue
 		var strength := Ballistics.blast_strength(from, o.state.pos, GameConst.crouch_amount(o.state.crouch), radius)
 		if strength <= 0.0 or not Ballistics.blast_reaches(from, o.state.pos, world, tick):
@@ -1588,24 +1587,43 @@ func vehicle_blows_up(center: Vector3, radius: float, power: float, push: float,
 		var shove := Ballistics.blast_push(from, o.state.pos, strength, push)
 		if o.protect_until <= tick:
 			o.state.vel += shove
-		_damage(o, roundi(power * strength * (0.5 if o == by else 1.0)), by, Protocol.Kill.VEHICLE, o.state.pos + Vector3(0.0, 1.0, 0.0), 0, shove, true)
-	if by != null:
-		_boom_cars(by, from, tick, 0)
+		_damage(o, roundi(power * strength), null, Protocol.Kill.VEHICLE, o.state.pos + Vector3(0.0, 1.0, 0.0), 0, shove, true)
+	_boom_cars(null, from, tick, 0)
 	for g in grenades:
 		if g.resting and g.pos.distance_to(from) < radius * 0.5:
 			g.resting = false
 
 
 ## Right against a burning car: "from" is where the heat comes from.
-func scorch(o: Player, amount: int, by: Player, from: Vector3) -> void:
-	_damage(o, amount, by, Protocol.Kill.VEHICLE, o.state.pos + Vector3(0.0, 0.9, 0.0), 0, (o.state.pos - from) * Vector3(0.6, 0.0, 0.6), true)
+func scorch(o: Player, amount: int, from: Vector3) -> void:
+	_damage(o, amount, null, Protocol.Kill.VEHICLE, o.state.pos + Vector3(0.0, 0.9, 0.0), 0, (o.state.pos - from) * Vector3(0.6, 0.0, 0.6), true)
+
+
+## A car just became a low pile: what lay on top of it comes down.
+func sink_onto_wreck(i: int) -> void:
+	var xf := map.vehicles.place(i)
+	var room := map.vehicles.room(i).grow(0.2)
+	var down := func(at: Vector3) -> Vector3:
+		var q := xf.affine_inverse() * at
+		if not room.has_point(q) or q.y < 0.4:
+			return at
+		return world.ray_pos if world.ray_floor(at + Vector3(0.0, 0.1, 0.0), at - Vector3(0.0, 9.0, 0.0)) else at
+	for drop in drops:
+		drop.pos = down.call(drop.pos)
+	for z in blazes:
+		for k in z.spots.size():
+			z.spots[k] = down.call(z.spots[k])
+	for g in grenades:
+		if g.resting and room.has_point(xf.affine_inverse() * g.pos):
+			g.resting = false
 
 
 ## Every explosion also destroys enemy RC cars close to it, unless there is something solid in between.
+## Without a "p" (a parked car blowing up) it destroys everybody's.
 func _boom_cars(p: Player, center: Vector3, view: float, seq: int) -> void:
 	var gone: Array[Player] = []
 	for o: Player in players.values():
-		if o.team == p.team or not o.state.car_on:
+		if (p != null and o.team == p.team) or not o.state.car_on:
 			continue
 		var at := RcCar.middle(o.state.car_pos)
 		if rewind(o, view) and _rewound_car != Vector3.INF:
@@ -1893,7 +1911,7 @@ func _update_blazes() -> void:
 		return
 	for z in blazes:
 		wreck.burn(z, BURN_EVERY * GameConst.DT, players.get(z.owner))
-		car_fires.burn(z, BURN_EVERY * GameConst.DT, players.get(z.owner))
+		car_fires.burn(z, BURN_EVERY * GameConst.DT)
 	wreck.tell(null)
 	for o: Player in players.values():
 		if not o.alive or tick < o.protect_until:
@@ -1960,7 +1978,7 @@ func _charge_hits(p: Player, d: ClassDef, view: float, c: PlayerCmd) -> void:
 		if car_fires.cars.size() > 0:
 			for i in map.vehicles.count():
 				if map.vehicles.distance(i, s.pos + ahead * 0.6 + Vector3.UP * 0.6) < 0.35:
-					car_fires.hurt(i, CarFires.RAM, p)
+					car_fires.hurt(i, CarFires.RAM)
 					break
 	wreck.tell(p)
 	for o: Player in players.values():
@@ -2283,7 +2301,7 @@ func _damage(o: Player, amount: int, by: Player, cause: Protocol.Kill, spot: Vec
 		b.put_u16(amount)
 		b.put_u8(cause)
 		var source := by.state.pos if by != null and cause != Protocol.Kill.FIRE else o.state.pos
-		if cause == Protocol.Kill.VEHICLE: # it comes from the vehicle, not from whoever set it on fire
+		if cause == Protocol.Kill.VEHICLE: # it comes from the vehicle
 			source = o.state.pos - Vector3(push.x, 0.0, push.z).normalized() * 3.0
 		Wire.put_vec3(b, source)
 		_send(o, GameConst.CH_EVENTS, b)
@@ -2335,7 +2353,7 @@ func _kill(o: Player, by: Player, cause: Protocol.Kill, push: Vector3) -> void:
 		by = players.get(by.decoy_of) # a decoy's kills count for its owner
 		how |= Protocol.HOW_DECOY
 	# Falling or blowing yourself up while running from someone counts for them.
-	if (by == null or by == o) and cause != Protocol.Kill.SWITCHED and o.last_attacker != 0 and tick - o.last_attacker_tick < 300:
+	if (by == null or by == o) and cause != Protocol.Kill.SWITCHED and cause != Protocol.Kill.VEHICLE and o.last_attacker != 0 and tick - o.last_attacker_tick < 300:
 		by = players.get(o.last_attacker)
 		if by != null:
 			how |= Protocol.HOW_LATE

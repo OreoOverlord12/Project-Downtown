@@ -144,10 +144,11 @@ THINGS THAT BREAK
 VEHICLES
   Parked cars, the truck and the bus can be destroyed. Bullets, melee weapons, explosions, Molotov
   fire and Bob's dash all damage them, and explosions count triple. A badly hurt one smokes. A
-  finished one catches fire, burns for 40 seconds, flares up for 5 more, and explodes. The blast
-  reaches 6.5 to 8.5 meters, the bigger the vehicle the further. Standing right against a burning
-  one hurts too. Whoever set it on fire gets the kills. It can't hurt their team, but it can
-  hurt them. Wrecks stay until the next match.
+  finished one catches fire, burns for 40 seconds, flares up for 5 more, and explodes, looking
+  worse the longer it burns. The blast reaches about 10 to 13 meters, the bigger the vehicle the
+  further. The fire and the blast hurt everybody, both teams and whoever started it, and nobody
+  gets the kill. What's left is a low pile of wreckage that you can climb on and shoot over. It
+  stays until the next match.
 
 THE CLASSES
   Jim    Assault rifles. RC car: for 10 seconds you drive a little car with a bomb on it. The
@@ -165,7 +166,8 @@ THE CLASSES
          hit with the heavy sniper kills anybody but Bob; the lighter rifles make weaker
          explosions. While you look through the scope, a bullet that misses somebody by a hand's
          width still curves onto them.
-  Carl   A grenade launcher with one round, and a weak SMG as his secondary. His rounds drop on
+  Carl   A grenade launcher with one round, and a weak SMG as his secondary. From the hip its
+         rounds stray a few degrees, so aim down the sight to be exact. They drop on
          the way: the lines on its sight are for 20, 35 and 50 meters. Molotov: the floor burns
          for 6 seconds, 7 meters wide. Standing in it costs 40 health per second, and people burn
          for 3 more seconds after they get out. It hurts Carl half as much, and never his team.
@@ -204,7 +206,8 @@ WEAPONS
   Secondaries: Klock (pistol), Magnum (revolver: stronger, 6 rounds), Stubby (sawed-off shotgun).
   Carl can also take the Grease Gun, his old SMG, which is his usual one.
   Stubby has two shells. Up close two shots take down anybody but Bob. Its shot spreads wide, so the
-  further away, the fewer pellets hit, and past 16 meters each does a third of the damage. One shot
+  further away, the fewer pellets hit. Each pellet does full damage up to 10 meters, two thirds at
+  20 meters and a third from 30 meters on. One shot
   never takes down somebody with full health.
   What's in your hands changes how fast you move. Fists are quickest (10% faster than a rifle), the
   sledgehammer and the Thumper slowest (10% slower), and lighter guns beat heavier ones.

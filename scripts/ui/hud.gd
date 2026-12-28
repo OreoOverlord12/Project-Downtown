@@ -379,7 +379,7 @@ func _on_feed(killer: GameClient.Entry, victim: GameClient.Entry, cause: int, ki
 		items.append(Kit.label(killer.name, 14, GameConst.team_color(killer.team).lightened(0.35), Kit.semi))
 		items.append(Kit.label(_how(cause, killer_class), 13, Kit.DIM))
 	else:
-		items.append(Kit.label("own mistake", 13, Kit.DIM))
+		items.append(Kit.label("car explosion" if cause == Protocol.Kill.VEHICLE else "own mistake", 13, Kit.DIM))
 	items.append(Kit.label(victim.name, 14, GameConst.team_color(victim.team).lightened(0.35), Kit.semi))
 	row.add_child(Kit.line_of(items, 6))
 	_feed.add_child(row)
@@ -396,6 +396,8 @@ func _on_died(killer: String, cause: int, killer_class: int) -> void:
 		_death_title.text = "Respawning"
 	elif killer != "":
 		_death_title.text = "%s got you with %s" % [killer, _with(cause, killer_class)]
+	elif cause == Protocol.Kill.VEHICLE:
+		_death_title.text = "A burning car got you"
 	elif _death_title.text == "" or not _death_box.visible:
 		_death_title.text = "You're down"
 	_death_box.visible = true

@@ -9,6 +9,12 @@ enum Kind { SEDAN, HATCH, SUV, PICKUP, TRUCK, BUS }
 const LOW: Array[Vector3] = [Vector3(-1.08, 0, -2.34), Vector3(-1.06, 0, -2.02), Vector3(-1.14, 0, -2.34), Vector3(-1.14, 0, -2.73), Vector3(-1.2, 0, -3.3), Vector3(-1.6, 0, -5.65)]
 const HIGH: Array[Vector3] = [Vector3(1.08, 1.75, 2.34), Vector3(1.06, 1.68, 2.07), Vector3(1.14, 1.82, 2.40), Vector3(1.14, 1.82, 2.68), Vector3(1.2, 3.1, 3.18), Vector3(1.6, 3.2, 5.65)]
 
+## How high the pile of rubble is that's left of each kind, and how much of its width and length that covers. The same
+## numbers for what you see and for what stops you and your bullets.
+const WRECK_HIGH: Array[float] = [0.55, 0.55, 0.6, 0.6, 1.05, 1.1]
+const WRECK_WIDE := 0.88
+const WRECK_LONG := 0.8
+
 @export var kinds := PackedByteArray()
 @export var places := PackedFloat32Array() ## for each: x, y, z and which way it looks
 @export var solids: Array[PackedInt32Array] = [] ## for each: its boxes, as numbers in MapSolids
@@ -29,6 +35,13 @@ func place(i: int) -> Transform3D:
 ## In the vehicle's own measures.
 func room(i: int) -> AABB:
 	return AABB(LOW[kinds[i]], HIGH[kinds[i]] - LOW[kinds[i]])
+
+
+## The room a wreck of it takes, in the vehicle's own measures.
+func wreck_room(i: int) -> AABB:
+	var box := room(i)
+	var size := Vector3(box.size.x * WRECK_WIDE, WRECK_HIGH[kinds[i]], box.size.z * WRECK_LONG)
+	return AABB(Vector3(-size.x * 0.5, 0.0, box.get_center().z - size.z * 0.5), size)
 
 
 ## The middle of it, about where its engine or seats are.
