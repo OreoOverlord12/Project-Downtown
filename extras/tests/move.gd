@@ -16,6 +16,7 @@ func go() -> void:
 	main = load("res://main.tscn").instantiate(); add_child(main)
 	Settings.put("host_port", int(arg("port", "24777"))); Settings.put("player_name", arg("name", "Host")); Settings.put("class_index", int(arg("class", "0")))
 	Settings.put("host_bot_fill", int(arg("fill", "4"))); Settings.put("host_minutes", int(arg("minutes", "15"))); Settings.put("host_score", int(arg("goal", "50"))); Settings.put("host_open", arg("open", "0") == "1")
+	if arg("map", "") != "": Settings.put("host_map", arg("map", "")); Settings.put("host_bot_fill_creekside", int(arg("fill", "4")));
 	Progress.earned.connect(func(r: Progress.Report) -> void: say("PAID %s fresh %d total %d facts %s purse %d first %d" % [r.key, r.fresh, r.pay.total(), str(r.facts.to_list()).replace(" ", ""), r.after, int(r.first_match)]))
 	await wait(0.2 + float(arg("wait", "0"))); t0 = now(); purse("START")
 	# --gun=rifle_heavy --second=bat --sight=2 : what they pick, as far as it's unlocked
@@ -65,7 +66,7 @@ func state() -> String:
 		if e.is_bot: bots += 1
 		else: people.append("%s#%d %s %d/%d" % [e.name, e.id, "RB"[e.team], e.kills, e.deaths])
 	people.sort()
-	return "gen %d host %s | %d:%d left %ds no %d | %s + %d bots | %s ping %d" % [c.gen, host, c.scores[0], c.scores[1], c.seconds_left(), c.match_no, ", ".join(people), bots, "alive" if c.alive else "dead", c.ping_ms]
+	return "gen %d host %s | %s %d:%d left %ds no %d | %s + %d bots | %s ping %d" % [c.gen, host, c.map.display_name if c.map != null else "no map", c.scores[0], c.scores[1], c.seconds_left(), c.match_no, ", ".join(people), bots, "alive" if c.alive else "dead", c.ping_ms]
 func texts() -> String:
 	var out := ""
 	if main.menu != null:

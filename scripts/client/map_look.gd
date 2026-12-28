@@ -22,7 +22,8 @@ var _settings: Node ## missing when a tool shows the map without the game
 
 
 func _ready() -> void:
-	light_the_air()
+	if is_visible_in_tree(): # otherwise the menu is still showing, and there it's the city's light
+		light_the_air()
 	for n in get_children():
 		if n is WorldEnvironment:
 			_environment = (n as WorldEnvironment).environment
@@ -30,6 +31,11 @@ func _ready() -> void:
 	if _settings != null:
 		_settings.changed.connect(apply_settings)
 	apply_settings()
+
+
+## How far away rooms can be before they aren't drawn any more, measured to the middle of the building.
+static func inside_far(quality: int) -> float:
+	return INSIDE_FAR[quality] + 13.0
 
 
 func apply_settings() -> void:
@@ -46,7 +52,7 @@ func apply_settings() -> void:
 			# Measured to the middle of the building, so add half its size. From one balcony you
 			# can look through a broken window of the house at the other end of the street.
 			var across := quality == 2 and String(n.name) in ACROSS
-			(n as MeshInstance3D).visibility_range_end = 115.0 if across else far + 13.0
+			(n as MeshInstance3D).visibility_range_end = 115.0 if across else inside_far(quality)
 		elif n is DirectionalLight3D:
 			(n as DirectionalLight3D).shadow_enabled = shadows
 			(n as DirectionalLight3D).directional_shadow_max_distance = [30.0, 38.0, 48.0][quality]

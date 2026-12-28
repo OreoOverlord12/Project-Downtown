@@ -18,6 +18,7 @@ class View:
 const SWING := deg_to_rad(98.0)
 
 var _views: Array[View] = []
+var _inside: Array[GeometryInstance3D] = [] ## doors between rooms: nobody sees them from far away
 var _world: SimWorld
 var _effects: Effects
 
@@ -37,7 +38,21 @@ func setup(map: GameMap, world: SimWorld, effects: Effects) -> void:
 		for h in v.hinge:
 			for n in h.find_children("Glass", "", true, false):
 				v.panes.append(n as Node3D)
+		if nodes[i].style == MapDoor.Style.WOOD:
+			for n in frame.find_children("*", "GeometryInstance3D", true, false):
+				_inside.append(n as GeometryInstance3D)
 		_views.append(v)
+	var settings := get_node_or_null("/root/Settings")
+	if settings != null:
+		settings.changed.connect(_fit_far.bind(settings))
+		_fit_far(settings)
+
+
+## They go together with the rooms they lead to, see MapLook.
+func _fit_far(settings: Node) -> void:
+	var far := MapLook.inside_far(clampi(int(settings.num("quality")), 0, 2))
+	for n in _inside:
+		n.visibility_range_end = far
 
 
 func is_open(id: int) -> bool:

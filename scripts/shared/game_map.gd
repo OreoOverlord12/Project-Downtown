@@ -57,6 +57,13 @@ func load_look() -> void:
 		MapLook.plain_air()
 
 
+## People and doors take their light from this map from now on.
+func light() -> void:
+	for n in get_children():
+		if n is MapLook:
+			(n as MapLook).light_the_air()
+
+
 ## The OpenGL fallback (for PCs without Vulkan) shows light brighter, so tone it down there.
 func match_brightness() -> void:
 	if RenderingServer.get_current_rendering_method() != "gl_compatibility":

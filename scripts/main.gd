@@ -523,6 +523,7 @@ func _new_client(token: String, map_path := "") -> void:
 	client = GameClient.new()
 	client.map_path = map_path
 	client.mode = ["practice", "host", "quick", "quick", "join", "join"][_mode]
+	client.visible = stage == null
 	add_child(client)
 	client.joined.connect(_on_joined)
 	client.closed.connect(_on_closed)
@@ -551,6 +552,7 @@ func _on_joined() -> void:
 		menu.queue_free()
 		menu = null
 	client.visible = true
+	client.map.light()
 	client.camera.make_current()
 	if _move != null:
 		_after_move()
