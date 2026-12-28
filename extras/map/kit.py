@@ -4,7 +4,7 @@ import numpy as np, json, math, contextlib
 META=json.load(open('/home/claude/art/tex/meta.json'))
 LAYER={l['name']:i for i,l in enumerate(META['layers'])}
 METERS=[l['meters'] for l in META['layers']]; GLOSS=[l['gloss'] for l in META['layers']]; AVG=np.array([l['avg'] for l in META['layers']])
-SURF=dict(concrete=0,wood=1,tile=2,carpet=3,grass=4,metal=5,glass=6,dirt=7,soft=8)
+SURF=dict(concrete=0,wood=1,tile=2,carpet=3,grass=4,metal=5,glass=6,dirt=7,soft=8,water=9)
 def lin(c): c=np.asarray(c,float); return np.where(c<=.04045,c/12.92,((c+.055)/1.055)**2.4)
 def hexc(h): return np.array([int(h[i:i+2],16)/255 for i in (0,2,4)])
 def rot(yaw=0,pitch=0,roll=0):
@@ -30,7 +30,7 @@ class Bucket:
         s.l2.append(np.zeros((k,3),np.float32)-1 if l2 is None else np.asarray(l2,np.float32)); s.idx.append(np.asarray(tris,np.int32).reshape(-1,3)+s.count); s.count+=k
 class Scene:
     def __init__(s):
-        s.chunks={}; s.chunk='main'; s.T=[np.eye(4)]; s.solids=[]; s.rails=[]; s.doors=[]; s.panes=[]; s.openings=[]; s.lamps=[]; s.charts=[]; s.leafcards=[]; s.spots={}; s.density=12.0; s.rng=np.random.default_rng(1); s.solid_on=True; s.sheet=META['signs']
+        s.chunks={}; s.chunk='main'; s.T=[np.eye(4)]; s.solids=[]; s.rails=[]; s.doors=[]; s.panes=[]; s.openings=[]; s.lamps=[]; s.charts=[]; s.leafcards=[]; s.spots={}; s.density=12.0; s.rng=np.random.default_rng(1); s.solid_on=True; s.sheet=META['signs']; s.hulls=[]; s.plain=False
     # --- where things go
     @contextlib.contextmanager
     def at(s,x=0,y=0,z=0,yaw=0,pitch=0,roll=0,scale=1.0):
@@ -90,9 +90,12 @@ class Scene:
     def solid(s,c,size,yaw=0,pitch=0,layer=1,surf='concrete'):
         if not s.solid_on: return
         p=s.tp(c); s.solids.append([*p,size[0]/2,size[1]/2,size[2]/2,s.yaw()+math.radians(yaw),math.radians(pitch),layer,SURF[surf]])
+    def hull(s,pts,layer=1,surf='concrete'):
+        """a solid piece of any shape without dents, from its corners: ground with bends, roofs"""
+        if s.solid_on: s.hulls.append((layer,SURF[surf],s.tp(np.asarray(pts,float).reshape(-1,3))))
     # --- rounded box with soft edges; long sides are split so light can change along them
     def box(s,size,c=(0,0,0),mat=None,bevel=.012,yaw=0,pitch=0,roll=0,solid=None,faces='xXyYzZ',cell=1.0):
-        if min(size)<.021 or max(size)<.10: bevel=0
+        if s.plain or min(size)<.021 or max(size)<.10: bevel=0   # "plain": sharp edges, a fraction of the triangles
         H=[q/2 for q in size]; b=min(bevel,H[0]*.49,H[1]*.49,H[2]*.49); P=[];N=[];UV=[];TR=[]; key={}; m=mat.m; full=faces=='xXyYzZ' and b>1e-4
         I=[]
         for h in H: n=max(1,int(math.ceil((h-b)*2/cell-1e-6))); I.append(np.linspace(-(h-b),h-b,n+1))

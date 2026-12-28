@@ -137,7 +137,7 @@ func _run_dedicated(args: PackedStringArray) -> void:
 			"--bot-skill": o.bot_skill = clampi(int(value), 0, 2)
 			"--score": o.score_limit = maxi(int(value), 0)
 			"--minutes": o.time_limit_minutes = maxi(int(value), 0)
-			"--map": o.map_path = value if value.begins_with("res://maps/") else o.map_path
+			"--map": o.map_path = value if value.begins_with("res://maps/") else MapList.of(value).path
 			"--local": o.local_only = true
 			"--open": o.open_to_all = true
 			"--broker": o.broker = value.uri_decode()
@@ -170,11 +170,13 @@ func _options() -> GameServer.Options:
 	var quick := _mode == Mode.QUICK_HOST
 	o.port = _practice_port if practice else int(Settings.num("host_port"))
 	o.server_name = Wire.clean_name(Settings.text("player_name") + "'s game")
-	o.team_size = GameConst.MAX_TEAM if practice or quick else int(Settings.num("host_team_size"))
-	o.bot_fill = 6 if practice or quick else int(Settings.num("host_bot_fill"))
+	var place := MapList.all()[0] if quick else MapList.of(Settings.text("host_map"))
+	o.map_path = place.path
+	o.team_size = place.most if practice or quick else clampi(int(Settings.num(place.setting("host_team_size"))), 1, place.most)
+	o.bot_fill = place.usual if quick else clampi(int(Settings.num(place.setting("practice_bots" if practice else "host_bot_fill"))), 0, place.most)
 	o.bots = o.bot_fill > 0
 	o.bot_skill = int(Settings.num("host_bot_skill")) if not quick else 1
-	o.score_limit = 50 if practice or quick else int(Settings.num("host_score"))
+	o.score_limit = place.goal if practice or quick else int(Settings.num("host_score"))
 	o.time_limit_minutes = (0 if practice else 15) if practice or quick else int(Settings.num("host_minutes"))
 	o.local_only = practice
 	o.open_to_all = quick or (_mode == Mode.HOST and Settings.flag("host_open"))
@@ -205,6 +207,7 @@ func _server_args(o: GameServer.Options) -> PackedStringArray:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://logs"))
 	args.append_array(["--log-file", ProjectSettings.globalize_path("user://logs/server.log"), "--", "--server"])
 	args.append("--port=%d" % o.port)
+	args.append("--map=%s" % o.map_path)
 	args.append("--name=%s" % o.server_name.uri_encode())
 	args.append("--team-size=%d" % o.team_size)
 	args.append("--bots=%d" % (1 if o.bots else 0))
@@ -225,7 +228,7 @@ func _server_args(o: GameServer.Options) -> PackedStringArray:
 	if not o.stun_servers.is_empty():
 		args.append("--stun=%s" % ",".join(o.stun_servers))
 	if o.resume:
-		args.append_array(["--resume", "--gen=%d" % o.gen, "--code=%s" % o.code, "--game=%s" % o.game_id, "--map=%s" % o.map_path])
+		args.append_array(["--resume", "--gen=%d" % o.gen, "--code=%s" % o.code, "--game=%s" % o.game_id])
 		if o.external != "":
 			args.append("--external=%s" % o.external)
 		if o.external_six != "":
@@ -331,6 +334,7 @@ func _start_game(mode: Mode) -> void:
 	_token = Crypto.new().generate_random_bytes(12).hex_encode()
 	menu.show_connecting("Starting the match...")
 	_practice_port = randi_range(41000, 48999)
+	var started := _token
 	var o := _options()
 	if mode == Mode.HOST:
 		# The match we just left may still be on its way to its next host, from the same port.
@@ -346,7 +350,13 @@ func _start_game(mode: Mode) -> void:
 		# Another game on this PC uses the usual port. Nobody has to type this one, so any will do.
 		o.port = randi_range(25000, 29999)
 	_start_server(o)
-	_connect_to("127.0.0.1", o.port, _token)
+	if MapList.of(o.map_path) != MapList.all()[0]:
+		menu.show_connecting("Loading %s..." % MapList.of(o.map_path).title)
+		for i in 2:
+			await get_tree().process_frame
+		if _token != started or _quitting:
+			return
+	_connect_to("127.0.0.1", o.port, _token, o.map_path)
 
 
 ## The match runs in a program of its own, so it doesn't slow down the picture.
@@ -404,7 +414,7 @@ func _quick_search(message := "Looking for a match...", code := "", again := fal
 	_quick.code = code
 	add_child(_quick)
 	_quick.finished.connect(_on_quick_found)
-	_quick.start(stage.map.fingerprint(), _test_option("--broker=").uri_decode(), _stun())
+	_quick.start(_test_option("--broker=").uri_decode(), _stun())
 
 
 func _on_quick_found(games: Array[Dictionary], reached: bool) -> void:
@@ -496,8 +506,8 @@ func _join(address: String) -> void:
 
 # --- Playing ----------------------------------------------------------------------------------------------
 
-func _connect_to(address: String, port: int, token: String) -> void:
-	_new_client(token)
+func _connect_to(address: String, port: int, token: String, map_path := "") -> void:
+	_new_client(token, map_path)
 	client.join(address, port, Settings.text("player_name"), _my_class(), token)
 	_keep_stage()
 
@@ -507,15 +517,20 @@ func _my_class() -> int:
 	return Progress.class_or_first(ClassDef.load_all(), int(Settings.num("class_index")))
 
 
-func _new_client(token: String) -> void:
+## "map_path": if we know already which map it is.
+func _new_client(token: String, map_path := "") -> void:
 	_local = token != ""
 	client = GameClient.new()
+	client.map_path = map_path
 	client.mode = ["practice", "host", "quick", "quick", "join", "join"][_mode]
 	add_child(client)
 	client.joined.connect(_on_joined)
 	client.closed.connect(_on_closed)
 	client.moving.connect(_on_moving)
 	client.host_lost.connect(_on_host_lost)
+	client.place_known.connect(func(title: String) -> void:
+		if menu != null:
+			menu.show_connecting("Loading %s..." % title))
 	client.need_code.connect(func(code: String, varies: bool) -> void:
 		if menu != null:
 			menu.show_code(code, varies))
@@ -965,7 +980,7 @@ func _change_over() -> void:
 	elif _mode == Mode.QUICK_HOST:
 		_mode = Mode.QUICK_JOIN
 	_token = m.token if m.is_me else ""
-	_new_client(_token)
+	_new_client(_token, m.map_path)
 	client.log = m.log
 	m.log = null
 	client.tally = m.tally

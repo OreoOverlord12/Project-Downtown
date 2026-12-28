@@ -61,8 +61,13 @@ const DEFAULTS := {
 	"tags": true,
 	"name_size": 1.0,
 	"host_port": GameConst.DEFAULT_PORT,
-	"host_team_size": GameConst.MAX_TEAM,
+	"host_map": "city", ## see MapList; for practice too
+	"host_team_size": 8,
 	"host_bot_fill": 6, ## bots fill each team up to this many, 0 = no bots
+	"practice_bots": 6,
+	"host_team_size_creekside": 12, ## the same for the other maps, see MapList.Entry.setting()
+	"host_bot_fill_creekside": 12,
+	"practice_bots_creekside": 12,
 	"host_bot_skill": 1,
 	"host_score": 50,
 	"host_minutes": 15,

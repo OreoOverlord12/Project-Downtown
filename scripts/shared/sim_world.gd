@@ -154,6 +154,7 @@ var _holes: Array[Pane] = [] ## broken windows big enough to get through
 var _door_of: Dictionary[RID, int] = {}
 var _pane_of: Dictionary[RID, int] = {}
 var _prop_of: Dictionary[RID, int] = {}
+var water := -1000.0 ## how high it stands, see GameMap.water
 var viewer := 0 ## whose shot it is, for things that broke a moment ago, see Prop.broken_by
 var _fading: Array[Prop] = [] ## see LAYER_GONE
 

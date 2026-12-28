@@ -155,7 +155,7 @@ func show_home(message := "") -> void:
 		["Quick Match", func() -> void: quick.emit(), true],
 		["Host a game", show_host, false],
 		["Join a friend", func() -> void: show_join(), false],
-		["Practice against bots", func() -> void: practice.emit(), false],
+		["Practice against bots", show_practice, false],
 		["Weapons", show_weapons, false],
 		["Stats", show_stats, false],
 		["Settings", show_settings, false],
@@ -316,9 +316,11 @@ func show_host() -> void:
 	col.add_child(_header("Host a game", go))
 	var page := Kit.column(6)
 	page.add_child(_name_row())
+	var map := MapList.of(Settings.text("host_map"))
+	page.add_child(_map_row(show_host))
 	page.add_child(Kit.setting_row("Who can join", Kit.choice(["Friends only", "Anyone"], 1 if Settings.flag("host_open") else 0, func(i: int) -> void: Settings.put("host_open", i == 1)), "Friends join with the game code. Anyone also opens it to Quick Match. Players can find out the host's internet address."))
-	page.add_child(Kit.setting_row("Match size", Kit.slider(Settings.num("host_team_size"), 1, GameConst.MAX_TEAM, 1, func(v: float) -> String: return "%d v %d" % [int(v), int(v)], func(v: float) -> void: Settings.put("host_team_size", int(v)))))
-	page.add_child(Kit.setting_row("Bots fill up to", Kit.slider(Settings.num("host_bot_fill"), 0, GameConst.MAX_TEAM, 1, func(v: float) -> String: return "%d v %d" % [int(v), int(v)] if v > 0.0 else "No bots", func(v: float) -> void: Settings.put("host_bot_fill", int(v))), "Players replace bots."))
+	page.add_child(Kit.setting_row("Match size", _per_team(map, "host_team_size", 1)))
+	page.add_child(Kit.setting_row("Bots fill up to", _per_team(map, "host_bot_fill", 0), "Players replace bots."))
 	page.add_child(Kit.setting_row("Bot skill", Kit.choice(["Easy", "Normal", "Hard"], int(Settings.num("host_bot_skill")), func(i: int) -> void: Settings.put("host_bot_skill", i))))
 	var goals := [25, 50, 75, 100, 0]
 	page.add_child(Kit.setting_row("Kills to win", Kit.choice(["25", "50", "75", "100", "No limit"], maxi(0, goals.find(int(Settings.num("host_score")))), func(i: int) -> void: Settings.put("host_score", goals[i]))))
@@ -337,6 +339,39 @@ func show_host() -> void:
 	col.add_child(Kit.scroller(page))
 	_holder.add_child(col)
 	go.grab_focus.call_deferred(not InputSetup.using_pad)
+
+
+func show_practice() -> void:
+	_clear("practice")
+	var col := Kit.column(12)
+	var go := Kit.button("Start", func() -> void:
+		Settings.save_file()
+		practice.emit(), true)
+	go.custom_minimum_size.x = 110
+	col.add_child(_header("Practice against bots", go))
+	var page := Kit.column(6)
+	page.add_child(_map_row(show_practice))
+	page.add_child(Kit.setting_row("Match size", _per_team(MapList.of(Settings.text("host_map")), "practice_bots", 1)))
+	page.add_child(Kit.setting_row("Bot skill", Kit.choice(["Easy", "Normal", "Hard"], int(Settings.num("host_bot_skill")), func(i: int) -> void: Settings.put("host_bot_skill", i))))
+	col.add_child(Kit.scroller(page))
+	_holder.add_child(col)
+	go.grab_focus.call_deferred(not InputSetup.using_pad)
+
+
+## Draws the page again after picking another map, because how many people fit depends on it.
+func _map_row(again: Callable) -> Control:
+	var maps := MapList.all()
+	var map := MapList.of(Settings.text("host_map"))
+	return Kit.setting_row("Map", Kit.choice(maps.map(func(m: MapList.Entry) -> String: return m.title), maps.find(map), func(i: int) -> void:
+		Settings.put("host_map", maps[i].id)
+		again.call_deferred()), map.about)
+
+
+func _per_team(map: MapList.Entry, setting: String, least: int) -> Control:
+	var key := map.setting(setting)
+	return Kit.slider(mini(int(Settings.num(key)), map.most), least, map.most, 1,
+		func(v: float) -> String: return "%d v %d" % [int(v), int(v)] if v > 0.0 else "No bots",
+		func(v: float) -> void: Settings.put(key, int(v)))
 
 
 func show_join(message := "") -> void:
@@ -617,7 +652,8 @@ func _process(dt: float) -> void:
 			var is_new := not _lan_games.has(key)
 			# The same game may answer on several addresses; prefer a real one.
 			if is_new or String(_lan_games[key].ip).begins_with("127."):
-				_lan_games[key] = {"ip": ip, "port": int(parts[2]), "name": Wire.clean_name(parts[1]), "people": int(parts[3]), "seen": 0}
+				_lan_games[key] = {"ip": ip, "port": int(parts[2]), "name": Wire.clean_name(parts[1]), "people": int(parts[3]), "seen": 0,
+					"map": MapList.of(parts[11]).title if parts.size() > 11 and MapList.has(parts[11]) else ""}
 			_lan_games[key].people = int(parts[3])
 			_lan_games[key].seen = Time.get_ticks_msec()
 			if is_new:
@@ -634,7 +670,7 @@ func _draw_lan() -> void:
 	if _lan_games.is_empty():
 		_lan_list.add_child(Kit.note("None found. Searching..."))
 	for g: Dictionary in _lan_games.values():
-		var b := Kit.button("%s   ·   %d playing" % [g.name, g.people], func() -> void:
+		var b := Kit.button("%s   ·   %s%d playing" % [g.name, g.map + "   ·   " if g.map != "" else "", g.people], func() -> void:
 			Settings.save_file()
 			join.emit("%s:%d" % [g.ip, g.port]))
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT

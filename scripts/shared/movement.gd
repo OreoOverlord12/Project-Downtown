@@ -19,6 +19,19 @@ static func step(s: PlayerState, c: PlayerCmd, d: ClassDef, w: SimWorld, _tick: 
 	# While driving the RC car, the player just stands there.
 	var driving := s.car_on or s.stow_t > 0
 
+	# How far up the water is, measured from the feet. Where it's too deep to stand, it carries them.
+	var deep := w.water - s.pos.y
+	if m.on_ground and deep > GameConst.FLOAT + 0.03:
+		m.on_ground = false
+		s.coyote = 0
+	var swimming := not m.on_ground and deep > GameConst.FLOAT - 0.2
+	if s.charging and swimming:
+		s.charging = false
+		s.ability_t = 0
+		s.charge_blocked = 0
+		ev.charge_ended = true
+	var wade := lerpf(1.0, GameConst.WADE_SPEED, clampf((deep - GameConst.WADE_FROM) / (GameConst.FLOAT - GameConst.WADE_FROM), 0.0, 1.0))
+
 	# Which way does the player want to go?
 	var wish := Vector3.ZERO
 	var amount := 0.0
@@ -31,14 +44,14 @@ static func step(s: PlayerState, c: PlayerCmd, d: ClassDef, w: SimWorld, _tick: 
 		elif amount > 0.001:
 			wish /= amount
 		wish = wish.rotated(Vector3.UP, c.yaw())
-	_slide(s, c, pressed, d, m, wish, driving, ev)
-	_crouch(s, c, w, wish)
+	_slide(s, c, pressed, d, m, wish, driving, deep > GameConst.WADE_FROM, ev)
+	_crouch(s, c, w, wish, deep)
 
 	# Sprinting only works forwards, standing up, and not while aiming.
 	var gun := d.weapon(s.slot)
 	var aiming := (c.buttons & PlayerCmd.AIM) != 0 and s.reload_t == 0 and s.draw_t == 0 and not s.holding and gun.kind != WeaponDef.Kind.SWING
 	s.sprinting = (c.buttons & PlayerCmd.SPRINT) != 0 and c.move_y > 40 and absi(c.move_x) <= c.move_y + 10 \
-		and not aiming and s.crouch == 0 and not driving and not s.charging
+		and not aiming and s.crouch == 0 and not driving and not s.charging and deep < 0.7
 
 	# Letting go of sprint slows down bit by bit. A slide can still begin for a while.
 	if s.sprinting:
@@ -50,6 +63,9 @@ static func step(s: PlayerState, c: PlayerCmd, d: ClassDef, w: SimWorld, _tick: 
 	var speed := lerpf(d.walk_speed, d.sprint_speed, float(s.taper) / GameConst.TAPER_TICKS) * carry_speed(s, d)
 	speed *= lerpf(1.0, GameConst.CROUCH_SPEED, GameConst.crouch_amount(s.crouch))
 	speed *= lerpf(1.0, gun.aim_speed, s.aim_amount(gun))
+	speed *= wade
+	if swimming:
+		speed = d.walk_speed * GameConst.SWIM_SPEED
 	speed *= amount
 
 	# A blast threw us upwards: we're airborne now.
@@ -58,8 +74,8 @@ static func step(s: PlayerState, c: PlayerCmd, d: ClassDef, w: SimWorld, _tick: 
 		s.coyote = 0
 
 	# Jumping. Pressing slightly early, or just after running off an edge, still counts.
-	if s.charging:
-		s.jump_buffer = 0 # no jumping while charging
+	if s.charging or deep > 1.0:
+		s.jump_buffer = 0 # no jumping while charging, or up to the chest in water
 	elif (pressed & PlayerCmd.JUMP) and not driving:
 		s.jump_buffer = GameConst.JUMP_BUFFER_TICKS
 	elif s.jump_buffer > 0:
@@ -69,7 +85,7 @@ static func step(s: PlayerState, c: PlayerCmd, d: ClassDef, w: SimWorld, _tick: 
 	elif s.coyote > 0:
 		s.coyote -= 1
 	if s.jump_buffer > 0 and s.coyote > 0:
-		m.vel.y = GameConst.JUMP_SPEED
+		m.vel.y = GameConst.JUMP_SPEED * (1.0 - 0.4 * clampf(deep, 0.0, 1.0))
 		m.on_ground = false
 		s.coyote = 0
 		s.jump_buffer = 0
@@ -80,7 +96,7 @@ static func step(s: PlayerState, c: PlayerCmd, d: ClassDef, w: SimWorld, _tick: 
 		# Straight ahead, wherever the player looks.
 		var off := wrapi(c.yaw_q - s.charge_yaw, -32768, 32768)
 		s.charge_yaw = (s.charge_yaw + clampi(off, -d.turn_step(), d.turn_step())) & 0xFFFF
-		var ahead := charge_ahead(s) * d.ability_speed
+		var ahead := charge_ahead(s) * d.ability_speed * wade
 		var flat := Vector3(m.vel.x, 0.0, m.vel.z).move_toward(ahead, 100.0 * GameConst.DT)
 		m.vel = Vector3(flat.x, m.vel.y, flat.z)
 	elif m.on_ground and s.slide_t > 0:
@@ -100,9 +116,15 @@ static func step(s: PlayerState, c: PlayerCmd, d: ClassDef, w: SimWorld, _tick: 
 			var drop := maxf(now, GameConst.STOP_SPEED) * GameConst.GROUND_FRICTION * GameConst.DT
 			flat *= maxf(now - drop, 0.0) / now
 		m.vel = Mover.accelerate(flat, wish, speed, GameConst.GROUND_ACCEL)
+	elif swimming:
+		var flat := Vector3(m.vel.x, 0.0, m.vel.z) * (1.0 - 4.0 * GameConst.DT)
+		m.vel = Mover.accelerate(flat, wish, speed, 5.0) + Vector3(0.0, m.vel.y, 0.0)
 	else:
 		m.vel = Mover.accelerate(m.vel, wish, speed, GameConst.AIR_ACCEL)
-	if not m.on_ground:
+	if not m.on_ground and deep > 0.4:
+		# Up to where they float, or down to it, but slowly.
+		m.vel.y = move_toward(m.vel.y, clampf((w.water - GameConst.FLOAT - m.pos.y) * 5.0, -2.6, 1.8), 34.0 * GameConst.DT)
+	elif not m.on_ground:
 		m.vel.y = maxf(m.vel.y - GameConst.GRAVITY * GameConst.DT, -GameConst.MAX_FALL_SPEED)
 		if amount > 0.3 and not driving:
 			_climb_through(m, w, wish)
@@ -133,6 +155,11 @@ static func step(s: PlayerState, c: PlayerCmd, d: ClassDef, w: SimWorld, _tick: 
 		RcCar.step(s, c, pressed, d, w, ev)
 
 
+## In water that's too deep to stand, with both hands busy.
+static func swims(s: PlayerState, w: SimWorld) -> bool:
+	return not s.on_ground and w.water - s.pos.y > GameConst.FLOAT - 0.2
+
+
 ## What is in the hands weighs something: light things make you a bit faster, heavy ones slower.
 static func carry_speed(s: PlayerState, d: ClassDef) -> float:
 	return 1.0 if s.holding else d.weapon(s.slot).move_speed
@@ -146,9 +173,13 @@ static func charge_ahead(s: PlayerState) -> Vector3:
 
 ## Crouching while sprinting, or right after it, starts a slide. So does landing from a jump with
 ## both held down.
-static func _slide(s: PlayerState, c: PlayerCmd, pressed: int, d: ClassDef, m: Mover, wish: Vector3, driving: bool, ev: SimEvents) -> void:
+static func _slide(s: PlayerState, c: PlayerCmd, pressed: int, d: ClassDef, m: Mover, wish: Vector3, driving: bool, in_water: bool, ev: SimEvents) -> void:
 	if s.slide_wait > 0:
 		s.slide_wait -= 1
+	if in_water:
+		s.slide_t = 0
+		s.slide_left = 0
+		return
 	var flat := Vector3(m.vel.x, 0.0, m.vel.z)
 	var speed := flat.length()
 	if s.slide_t > 0:
@@ -178,8 +209,8 @@ static func _slide(s: PlayerState, c: PlayerCmd, pressed: int, d: ClassDef, m: M
 		ev.slid = true
 
 
-static func _crouch(s: PlayerState, c: PlayerCmd, w: SimWorld, wish: Vector3) -> void:
-	if ((c.buttons & PlayerCmd.CROUCH) and not s.charging) or s.slide_t > 0 or _duck_through(s, w, wish):
+static func _crouch(s: PlayerState, c: PlayerCmd, w: SimWorld, wish: Vector3, deep: float) -> void:
+	if ((c.buttons & PlayerCmd.CROUCH) and not s.charging and deep < GameConst.WET) or s.slide_t > 0 or (deep < 0.4 and _duck_through(s, w, wish)):
 		s.crouch = mini(s.crouch + 1, GameConst.CROUCH_TICKS)
 	elif s.crouch > 0:
 		# Only stand up if there's room above.

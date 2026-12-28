@@ -37,6 +37,8 @@ var hellfire := false
 var car_started := false
 var car_boom := false
 var car_bump := 0.0
+var car_drowned := false ## it drove into deep water
+var car_at := Vector3.ZERO ## there
 
 
 func clear() -> void:
@@ -70,3 +72,4 @@ func clear() -> void:
 	car_started = false
 	car_boom = false
 	car_bump = 0.0
+	car_drowned = false

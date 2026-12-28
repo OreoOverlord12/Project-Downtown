@@ -107,6 +107,11 @@ func _ground(team: int, p: Vector3) -> Vector3:
 	return Vector3.INF
 
 
+## The same for others: is this somewhere people of that team can stand? Then exactly where, otherwise INF.
+func ground(team: int, p: Vector3) -> Vector3:
+	return _ground(team, p)
+
+
 static func bake(map: Node3D, team: int) -> NavigationMesh:
 	var mesh := NavigationMesh.new()
 	mesh.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
@@ -118,7 +123,7 @@ static func bake(map: Node3D, team: int) -> NavigationMesh:
 	mesh.agent_max_climb = 0.4
 	mesh.agent_max_slope = 45.0
 	mesh.region_min_size = 12.0
-	mesh.filter_baking_aabb = AABB(Vector3(-200, -2, -200), Vector3(400, 11, 400))
+	mesh.filter_baking_aabb = AABB(Vector3(-200, -4, -200), Vector3(400, 13, 400)) # down to the bed of a creek
 	var source := NavigationMeshSourceGeometryData3D.new()
 	NavigationServer3D.parse_source_geometry_data(mesh, source, map)
 	# Things that can break stand in the way like everything else.
@@ -246,6 +251,11 @@ func random_point(team: int) -> Vector3:
 	return corners[i] + (corners[i + 1] - corners[i]) * u + (corners[i + 2] - corners[i]) * w
 
 
+## How many square meters people can walk on, upper floors included.
+func walkable() -> float:
+	return _areas[0][-1] if not _areas[0].is_empty() else 0.0
+
+
 ## How far the walkable ground reaches from a line through "from", to the side.
 func reach(from: Vector3, across: Vector3) -> float:
 	var most := 1.0
@@ -255,6 +265,8 @@ func reach(from: Vector3, across: Vector3) -> float:
 	return most
 
 
+## Takes about as long as everything else a bot does in ten ticks, on a big map even longer. For "is this
+## walkable at all?" ground() is a lot faster.
 func closest(team: int, p: Vector3) -> Vector3:
 	if not is_ready():
 		return p

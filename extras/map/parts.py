@@ -17,10 +17,10 @@ def around(x0,x1,H,holes):
             else: now[q]=[a,b,*q]; out.append(now[q])
         live=now
     return out
-def wall(s,a,b,y0,y1,t,out,inn,ops=(),surf='concrete',ext=None,inx=None,trim=None,trim_in=None,density=None,capm=None,base=None,base_in=None,inner=None):
+def wall(s,a,b,y0,y1,t,out,inn,ops=(),surf='concrete',ext=None,inx=None,trim=None,trim_in=None,density=None,capm=None,base=None,base_in=None,inner=None,sx=None):
     """a->b with the outside on the left (walk around a building clockwise seen from above).
     ops: dicts with at (middle, distance from a), w, y (bottom above y0), h, kind.
-    out/inn: a material, None, or a list of (from,to,material) along the wall."""
+    out/inn: a material, None, or a list of (from,to,material) along the wall. sx: how far its hit box goes past both ends, if not as far as the outside."""
     ax,az=a; bx,bz=b; L=math.hypot(bx-ax,bz-az); e=np.array([(bx-ax)/L,0,(bz-az)/L]); n=np.cross([0,1,0],e); up=np.array([0,1.,0]); H=y1-y0; ext=(t/2,t/2) if ext is None else ext; inx=(-t/2,-t/2) if inx is None else inx
     O=np.array([ax,0,az]); R=[(o['at']-o['w']/2,o.get('y',0),o['at']+o['w']/2,o.get('y',0)+o['h']) for o in ops]
     seg=lambda m,x0,x1:[(x0,x1,m)] if not isinstance(m,list) else m
@@ -35,7 +35,7 @@ def wall(s,a,b,y0,y1,t,out,inn,ops=(),surf='concrete',ext=None,inx=None,trim=Non
             with s.into(inner or s.chunk): s.face(O+e*x0-n*t/2+up*y0,e,up,x1-x0,H,m,[(r[0]-x0,r[1],r[2]-x0,r[3]) for r in R],density,(x0,y0))
     yaw=math.degrees(math.atan2(-e[2],e[0])); mid=lambda x,y: tuple(O+e*x+up*(y0+y))
     # solid parts
-    for x0,x1,h0,h1 in around(-ext[0],L+ext[1],H,R): s.solid(mid((x0+x1)/2,(h0+h1)/2),(x1-x0,h1-h0,t),yaw,surf=surf)
+    for x0,x1,h0,h1 in around(-(sx or ext)[0],L+(sx or ext)[1],H,R): s.solid(mid((x0+x1)/2,(h0+h1)/2),(x1-x0,h1-h0,t),yaw,surf=surf)
     if capm is not None: s.face(O-e*ext[0]+n*(-t/2)+up*y1,e,n,L+ext[0]+ext[1],t,capm)
     tr=trim or M('paint','f3efe6'); ti=trim_in or tr
     for o,r in zip(ops,R):

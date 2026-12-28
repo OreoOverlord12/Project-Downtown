@@ -186,6 +186,6 @@ static func from_bytes(raw: PackedByteArray) -> Baton:
 	var worn := b.get_u16() if b.get_available_bytes() >= 2 else 0
 	if worn > 0 and b.get_available_bytes() >= worn:
 		t.hurt = Wear.unpack(b.get_data(worn)[1])
-	if t.map_path != GameConst.CITY and not t.map_path.begins_with("res://maps/"):
+	if not MapList.has(t.map_path):
 		return null
 	return t if t.game_id.length() == 16 and t.game_id.is_valid_hex_number() else null

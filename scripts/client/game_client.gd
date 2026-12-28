@@ -6,6 +6,7 @@ extends Node3D
 signal joined
 signal closed(reason: String)
 signal need_code(code: String, varies: bool)
+signal place_known(title: String) ## the host told us which map it is; loading it takes a moment
 signal roster_changed
 signal match_changed
 signal host_info_changed
@@ -66,7 +67,7 @@ const SWINGS := {"bat": ["bat_swing", "bat_hit", "bat_wall"], "fists": ["punch_s
 const RING := 256
 const MASK := RING - 1
 const SIGNAL_CLEAR := 8.0 ## the RC car's picture is perfect up to here (meters from us)
-const SIGNAL_GONE := 55.0 ## and gone from here on; the map is 116 m long
+const SIGNAL_GONE := 55.0 ## and gone from here on; the city is 116 m long
 const QUICK_FOLLOW := 10 ## ticks: a quick melee stays out this long after it lands, then the gun comes back
 const QUICK_GIVE_UP := 150 ## ticks: whatever got in the way of it, it's over by then
 const PAD_MEANT := 0.25 ## a controller's stick pushed this far is somebody using it, not drift
@@ -106,7 +107,7 @@ var mines: MineViews
 var fires: FireViews
 var vehicle_views: VehicleViews
 var voice := VoiceChat.new()
-var map_path := GameConst.CITY
+var map_path := "" ## empty = the host tells us
 
 var phase := Protocol.Phase.PLAYING
 var scores: Array[int] = [0, 0]
@@ -336,7 +337,8 @@ func join(address: String, port: int, player_name: String, wanted_class: int, to
 	_is_local = is_local_address(address)
 	status = Status.CONNECTING
 	_began_at = Time.get_ticks_msec()
-	_build_view()
+	if map_path != "":
+		_build_view()
 	if _ways.is_empty():
 		_ways = [address if ":" not in address else "[%s]" % address]
 		_ways[0] += ":%d" % port
@@ -459,7 +461,11 @@ func _connect_step() -> void:
 			_peer = caller.peer
 			_address = caller.address
 			caller.host = null
-			_greet()
+			if map != null:
+				_greet()
+			else: # wait for the host to say which map it is, see _on_place()
+				status = Status.GREETING
+				_attempt_at = Time.get_ticks_msec()
 			return
 		if caller.is_hopeless():
 			_close("\"%s\" is not a valid address." % _address)
@@ -516,6 +522,24 @@ func leave() -> void:
 func _close_log() -> void:
 	_save_log()
 	log = null
+
+
+## The first word from the host. If we've only just learned which map it is, load that before saying hello.
+func _on_place(b: StreamPeerBuffer) -> void:
+	if map != null or status != Status.GREETING:
+		return
+	var path := Wire.get_text(b)
+	if not MapList.has(path):
+		_close("This match is on a map that you don't have. Restart the game on both PCs to update.")
+		return
+	map_path = path
+	place_known.emit(MapList.of(path).title)
+	for i in 2: # so that it's on the screen before everything stands still for a moment
+		await get_tree().process_frame
+	if status != Status.GREETING or map != null:
+		return
+	_build_view()
+	_greet()
 
 
 ## Tells the host who we are.
@@ -695,6 +719,7 @@ func _on_message(data: PackedByteArray) -> void:
 	var b := Wire.reader(data)
 	match b.get_u8():
 		Protocol.S.WELCOME: _on_welcome(b)
+		Protocol.S.PLACE: _on_place(b)
 		Protocol.S.REJECT: _close(Wire.get_text(b))
 		Protocol.S.BYE: _close(Wire.get_text(b))
 		Protocol.S.ROSTER: _on_roster(b)

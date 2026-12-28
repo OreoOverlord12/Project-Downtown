@@ -15,9 +15,14 @@ class Spot:
 
 const INSIDE_GAP := 4.2 ## how close together places are, in rooms and outside
 const OUTSIDE_GAP := 8.0
-const TRIES := 2200
+const TRIES := 0.32 ## per square meter that people can walk on
+const SQUARE := 11.0 ## meters; nothing here looks further than this, so nine squares are always enough
+const SLICES := 20
 
 var spots: Array[Spot] = []
+var _by: Dictionary[Vector2i, Array] = {} ## the same, by where they are on the ground
+var _across_map: Array[Array] = [] ## and by how far it is from red's house to there
+var _tries := 0
 var _nav: BotNav
 var _world: SimWorld
 var _homes: Array[Vector3] = []
@@ -49,10 +54,13 @@ func setup(map: GameMap, nav: BotNav, world: SimWorld) -> void:
 	_way /= _length
 	_across = _way.cross(Vector3.UP)
 	_widest = nav.reach(_homes[0], _across)
+	_tries = roundi(nav.walkable() * TRIES)
+	for i in SLICES:
+		_across_map.append([])
 
 
 func is_done() -> bool:
-	return _tried >= TRIES
+	return _tried >= _tries
 
 
 ## Goes on finding places for a moment. Bots can start as soon as there are some.
@@ -60,7 +68,7 @@ func work(microseconds: int) -> void:
 	if _homes.is_empty() or not _nav.is_ready():
 		return
 	var until := Time.get_ticks_usec() + microseconds
-	while _tried < TRIES and Time.get_ticks_usec() < until:
+	while _tried < _tries and Time.get_ticks_usec() < until:
 		_try(_nav.random_point(_tried & 1))
 		_tried += 1
 
@@ -70,10 +78,10 @@ func _try(p: Vector3) -> void:
 		if p.distance_to(house) < 9.0:
 			return # too close to where people start
 	for team in 2:
-		if _nav.closest(team, p).distance_squared_to(p) > 0.4:
+		if _nav.ground(team, p) == Vector3.INF:
 			return # out of bounds for this team
 	var near: Array[Spot] = []
-	for s in spots:
+	for s: Spot in around(p):
 		var far := s.pos.distance_squared_to(p)
 		if far < 4.8:
 			return
@@ -101,6 +109,32 @@ func _try(p: Vector3) -> void:
 			s.view = far
 			s.view_yaw = yaw
 	spots.append(s)
+	var square := Vector2i(floori(p.x / SQUARE), floori(p.z / SQUARE))
+	if not _by.has(square):
+		_by[square] = []
+	_by[square].append(s)
+	_across_map[mini(int(s.ahead[0] * SLICES), SLICES - 1)].append(s)
+
+
+## All places within SQUARE meters, and some more.
+func around(at: Vector3) -> Array:
+	var out := []
+	var middle := Vector2i(floori(at.x / SQUARE), floori(at.z / SQUARE))
+	for x in range(-1, 2):
+		for z in range(-1, 2):
+			var some: Variant = _by.get(middle + Vector2i(x, z))
+			if some != null:
+				out.append_array(some)
+	return out
+
+
+## All places about "t" of the way across the map, from that team's house.
+func at_line(team: int, t: float) -> Array:
+	var out := []
+	var from := t if team == 0 else 1.0 - t
+	for i in range(maxi(int((from - 0.14) * SLICES), 0), mini(int((from + 0.14) * SLICES), SLICES - 1) + 1):
+		out.append_array(_across_map[i])
+	return out
 
 
 ## How far somebody has come: 0 at their own house, 1 at the other one.
@@ -111,6 +145,6 @@ func progress(team: int, at: Vector3) -> float:
 
 ## Somebody walked by: that part of the map is known to be clear for now.
 func look_around(team: int, at: Vector3, tick: int) -> void:
-	for s in spots:
+	for s: Spot in around(at):
 		if absf(s.pos.y - at.y) < 1.6 and s.pos.distance_squared_to(at) < (10.0 if s.inside else 26.0):
 			s.checked[team] = tick

@@ -29,7 +29,6 @@ var _broker := Broker.new()
 var _claim := Broker.new()
 var _boards: Array[RelayPoint] = []
 var _claim_slot := 0
-var _map_print := 0
 var _answers := {}
 var _asked := {} ## meeting point -> when we last asked there
 var _failed := {}
@@ -44,8 +43,7 @@ var _done := false
 var _holding := false
 
 
-func start(map_print: int, broker_address := "", stun: Array[String] = []) -> void:
-	_map_print = map_print
+func start(broker_address := "", stun: Array[String] = []) -> void:
 	_began = Time.get_ticks_msec()
 	_round_at = _began
 	NetLog.add("Looking for %s" % ("the game with that code" if code != "" else "an open game"))
@@ -75,7 +73,7 @@ func start(map_print: int, broker_address := "", stun: Array[String] = []) -> vo
 		_boards.append(r)
 		var topics: Array[String] = [RelayPoint.reply_topic(_id)]
 		if code == "":
-			topics.append(RelayPoint.open_topic(_map_print))
+			topics.append(RelayPoint.open_topic())
 		r.open(address, topics)
 	var lan := LanFinder.new()
 	lan.code = code
@@ -122,7 +120,7 @@ func _on_lost(p: RefCounted, title: String) -> void:
 
 
 func _question() -> Dictionary:
-	return {"t": "ask", "from": _id, "version": GameConst.NET_VERSION, "map": _map_print, "address": seen_as, "six": seen_six, "varies": varies, "strict": strict}
+	return {"t": "ask", "from": _id, "version": GameConst.NET_VERSION, "map": MapList.check(), "address": seen_as, "six": seen_six, "varies": varies, "strict": strict}
 
 
 func _ask(p: RefCounted) -> void:
@@ -135,7 +133,7 @@ func _ask(p: RefCounted) -> void:
 			for slot in range(1, OpenListing.SLOTS + 1):
 				_broker.send("OFFER", Broker.lobby_name(slot), _question())
 	else:
-		(p as RelayPoint).send(RelayPoint.code_topic(code) if code != "" else RelayPoint.open_topic(_map_print), _question())
+		(p as RelayPoint).send(RelayPoint.code_topic(code) if code != "" else RelayPoint.open_topic(), _question())
 
 
 func _process(_dt: float) -> void:
@@ -206,7 +204,7 @@ func _want_to_host() -> void:
 
 func _say_starting() -> void:
 	for r in _boards:
-		r.send(RelayPoint.open_topic(_map_print), {"t": "starting", "from": _id})
+		r.send(RelayPoint.open_topic(), {"t": "starting", "from": _id})
 
 
 func _hold(where: String) -> void:
@@ -249,7 +247,7 @@ func _on_lan(g: Dictionary) -> void:
 	var right := bool(g.code_ok) if code != "" else bool(g.open)
 	if not right:
 		return
-	if g.version != GameConst.NET_VERSION or g.map != _map_print:
+	if g.version != GameConst.NET_VERSION or g.map != MapList.check():
 		refusal = "version"
 		return
 	if g.people >= g.seats:

@@ -50,7 +50,7 @@ static func find_from(eye: Vector3, yaw: float, dir: Vector3, w: SimWorld, tick:
 
 
 static func _has_room(p: Vector3, w: SimWorld, tick: float) -> bool:
-	return not w.ray(p, p + Vector3.UP * 0.12, tick)
+	return p.y > w.water and not w.ray(p, p + Vector3.UP * 0.12, tick)
 
 
 ## Would somebody whose feet are here set off a mine that stands at "xf"? "reach" is in meters.

@@ -33,7 +33,7 @@ func _process(_dt: float) -> void:
 		if parts.size() >= 10 and parts[0] == "CSHOOT!" and ip != "":
 			found.emit({"ip": ip, "port": int(parts[2]), "people": int(parts[3]), "version": int(parts[4]), "map": int(parts[5]),
 				"open": parts[6] == "1", "seats": int(parts[7]), "game": parts[8], "code_ok": parts[9] == "1",
-				"gen": int(parts[10]) if parts.size() > 10 else 0})
+				"gen": int(parts[10]) if parts.size() > 10 else 0, "place": parts[11] if parts.size() > 11 else ""})
 
 
 func _exit_tree() -> void:

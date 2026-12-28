@@ -159,6 +159,7 @@ var tick := 0
 var running := false
 var defs: Array[ClassDef] = []
 var players: Dictionary[int, Player] = {}
+var sides: Array[Array] = [[], []] ## the same people by team, copies included, as of the start of this tick
 var world := SimWorld.new()
 var map: GameMap
 var wreck := Wreckage.new() ## everything that breaks, except for doors and windows
@@ -266,6 +267,7 @@ func start(options: Options) -> void:
 	_map_print = map.fingerprint()
 	world.setup(_viewport.find_world_3d())
 	map.add_doors(world)
+	_map_doors()
 	map.add_windows(world)
 	map.add_props(world)
 	for t in map.get_health_packs():
@@ -446,6 +448,10 @@ func _physics_process(_delta: float) -> void:
 	if gathering_until > 0:
 		_update_gathering()
 	_shots_expire()
+	for side in sides:
+		side.clear()
+	for p: Player in players.values():
+		sides[p.team].append(p)
 	for p: Player in players.values():
 		_run_player(p)
 	_update_decoys()
@@ -524,7 +530,7 @@ func _every_second() -> void:
 	stat_bytes_in = lerpf(stat_bytes_in, _host.pop_statistic(ENetConnection.HOST_TOTAL_RECEIVED_DATA), 0.5)
 	var now := Time.get_ticks_msec()
 	for peer: ENetPacketPeer in _pending.keys():
-		if now - int(_pending[peer]) > (60000 if waiting_for_baton else 15000):
+		if now - int(_pending[peer]) > (60000 if waiting_for_baton else 40000): # a slow PC loads the map first
 			_pending.erase(peer)
 			peer.peer_disconnect()
 	_count_time()
@@ -570,8 +576,8 @@ func _poll() -> void:
 			var q := _lan.get_packet().get_string_from_ascii()
 			if q.left(7) == "CSHOOT?" and _lan.get_packet_ip() != "":
 				_lan.set_dest_address(_lan.get_packet_ip(), _lan.get_packet_port())
-				_lan.put_packet(("CSHOOT!\n%s\n%d\n%d\n%d\n%d\n%d\n%d\n%s\n%d\n%d" % [opts.server_name, opts.port, human_count(), GameConst.NET_VERSION, _map_print,
-					int(opts.open_to_all), seats(), game_id, int(code != "" and q.substr(7) == code), gen]).to_utf8_buffer())
+				_lan.put_packet(("CSHOOT!\n%s\n%d\n%d\n%d\n%d\n%d\n%d\n%s\n%d\n%d\n%s" % [opts.server_name, opts.port, human_count(), GameConst.NET_VERSION, MapList.check(),
+					int(opts.open_to_all), seats(), game_id, int(code != "" and q.substr(7) == code), gen, opts.map_path]).to_utf8_buffer())
 
 
 func _poll_host(from: ENetConnection) -> void:
@@ -584,6 +590,7 @@ func _poll_host(from: ENetConnection) -> void:
 		match type:
 			ENetConnection.EVENT_CONNECT:
 				_pending[peer] = Time.get_ticks_msec()
+				_tell_place(peer)
 				_stop_knocking(peer.get_remote_address())
 				# ENet normally throws away packets when ping gets jumpy. On a long-distance
 				# connection that makes things worse, so turn it off.
@@ -732,6 +739,13 @@ func _has_ear_for(o: Player, p: Player, far: float, now: int) -> bool:
 		elif o.voices_near[id].x < cm:
 			closer += 1
 	return closer < GameConst.MOST_VOICES
+
+
+## They have to know which map to load before they can join.
+func _tell_place(peer: ENetPacketPeer) -> void:
+	var b := Wire.message(Protocol.S.PLACE)
+	Wire.put_text(b, opts.map_path)
+	peer.send(GameConst.CH_CONTROL, b.data_array, ENetPacketPeer.FLAG_RELIABLE)
 
 
 func _reject(peer: ENetPacketPeer, why: String) -> void:
@@ -1077,6 +1091,10 @@ func _execute(p: Player, c: PlayerCmd, view: float) -> void:
 		_car_blast(p, d, view, c.seq)
 	elif s.car_on and s.car_pos.y < -15.0:
 		_end_car(p)
+	elif ev.car_drowned:
+		_blast_message(p, ev.car_at, 0.0, 0, Protocol.Bang.CAR_BROKE)
+	if p.burn_until > tick and world.water - s.pos.y > GameConst.WET:
+		p.burn_until = 0 # water helps
 	if ev.charge_started:
 		p.protect_until = 0
 		p.slammed.clear()
@@ -1830,7 +1848,7 @@ const BURN_EVERY := 15 ## ticks
 
 ## It spreads over the floor from where the bottle broke, but not through walls or closed doors.
 func _start_blaze(p: Player, from: Vector3, d: GrenadeDef) -> void:
-	if not world.ray_floor(from + Vector3(0.0, 0.1, 0.0), from - Vector3(0.0, 7.0, 0.0)):
+	if not world.ray_floor(from + Vector3(0.0, 0.1, 0.0), from - Vector3(0.0, 7.0, 0.0)) or world.ray_pos.y < world.water:
 		return
 	var z := Blaze.new()
 	z.id = _next_grenade
@@ -1864,6 +1882,8 @@ func _spread_fire(middle: Vector3, radius: float) -> PackedVector3Array:
 			if world.ray(from, to, tick) or not world.ray_floor(to, to - Vector3(0.0, 1.1, 0.0)):
 				continue # maybe there's a way around from another side
 			seen[cell] = true
+			if world.ray_pos.y < world.water:
+				continue
 			cells.append(cell)
 			out.append(world.ray_pos)
 		i += 1
@@ -2099,30 +2119,52 @@ func _update_decoys() -> void:
 # --- Doors ---------------------------------------------------------------------------
 
 
-func _update_doors() -> void:
+const DOOR_SQUARE := 4.5 ## meters; see _map_doors()
+
+var _doors_by: Dictionary[Vector2i, Array] = {} ## for every square of the ground: the doors that somebody there could be about to open
+var _ajar: Dictionary[int, SimWorld.Door] = {} ## the ones that are open or broken
+
+
+## A big map has hundreds of doors, and nobody is close to most of them.
+func _map_doors() -> void:
 	for d in world.doors:
-		if (d.id + tick) & 1:
-			continue
-		var who := Vector3.INF
-		for p: Player in players.values():
-			if not p.alive or p.team == d.keeps_out:
-				continue
-			if absf(p.state.pos.x - d.pos.x) < 4.5 and absf(p.state.pos.z - d.pos.z) < 4.5 and SimWorld.at_door(d, p.state.pos, p.state.vel):
-				who = p.state.pos
-				break
-			if p.state.car_on and absf(p.state.car_pos.x - d.pos.x) < 4.5 and absf(p.state.car_pos.z - d.pos.z) < 4.5 and SimWorld.at_door(d, p.state.car_pos, p.state.car_vel):
-				who = p.state.car_pos
-				break
-		if who != Vector3.INF:
-			if d.broken:
-				d.hold_until = maxi(d.hold_until, tick + 120)
-				continue
-			d.hold_until = tick + GameConst.DOOR_STAY_OPEN_TICKS
-			if not d.open:
-				d.side = 1.0 if (d.to_local * who).z > 0.0 else -1.0
-				_set_door(d, Protocol.DoorState.OPEN)
-		elif (d.open or d.broken) and tick >= d.hold_until:
+		var middle := Vector2i(floori(d.pos.x / DOOR_SQUARE), floori(d.pos.z / DOOR_SQUARE))
+		for x in range(-1, 2):
+			for z in range(-1, 2):
+				var square := middle + Vector2i(x, z)
+				if not _doors_by.has(square):
+					_doors_by[square] = []
+				_doors_by[square].append(d)
+
+
+## Every door gets a look every other tick.
+func _update_doors() -> void:
+	var at: Dictionary[int, bool] = {}
+	for p: Player in players.values():
+		if p.alive:
+			_push_doors(p, p.state.pos, p.state.vel, at)
+			if p.state.car_on:
+				_push_doors(p, p.state.car_pos, p.state.car_vel, at)
+	for d: SimWorld.Door in _ajar.values():
+		if (d.id + tick) & 1 == 0 and tick >= d.hold_until and not at.has(d.id):
 			_set_door(d, Protocol.DoorState.CLOSED)
+
+
+func _push_doors(p: Player, pos: Vector3, vel: Vector3, at: Dictionary[int, bool]) -> void:
+	var near: Variant = _doors_by.get(Vector2i(floori(pos.x / DOOR_SQUARE), floori(pos.z / DOOR_SQUARE)))
+	if near == null:
+		return
+	for d: SimWorld.Door in near:
+		if (d.id + tick) & 1 or p.team == d.keeps_out or at.has(d.id) or not SimWorld.at_door(d, pos, vel):
+			continue
+		at[d.id] = true
+		if d.broken:
+			d.hold_until = maxi(d.hold_until, tick + 120)
+			continue
+		d.hold_until = tick + GameConst.DOOR_STAY_OPEN_TICKS
+		if not d.open:
+			d.side = 1.0 if (d.to_local * pos).z > 0.0 else -1.0
+			_set_door(d, Protocol.DoorState.OPEN)
 
 
 func _set_door(d: SimWorld.Door, state: Protocol.DoorState) -> void:
@@ -2141,6 +2183,10 @@ func _set_door(d: SimWorld.Door, state: Protocol.DoorState) -> void:
 			d.opened_at = tick
 		d.open = state == Protocol.DoorState.OPEN
 		d.broken = state == Protocol.DoorState.BROKEN
+	if d.open or d.broken:
+		_ajar[d.id] = d
+	else:
+		_ajar.erase(d.id)
 	world.doors_changed()
 	_broadcast(GameConst.CH_EVENTS, _door_message(d))
 
@@ -2488,6 +2534,8 @@ func _update_packs() -> void:
 				pack.ready_at = 0
 				_broadcast(GameConst.CH_EVENTS, _pack_message(i))
 			continue
+		if (i + tick) % 3 != 0:
+			continue
 		for p: Player in players.values():
 			if not p.alive or p.decoy_of != 0:
 				continue
@@ -2515,6 +2563,7 @@ func _drop_heal(from: Vector3) -> void:
 	d.id = _next_drop
 	_next_drop = _next_drop % 60000 + 1
 	d.pos = world.ray_pos
+	d.pos.y = maxf(d.pos.y, world.water - 0.08) # it floats
 	d.gone_at = tick + GameConst.DROP_TICKS
 	drops.append(d)
 	var b := Wire.message(Protocol.S.DROP)

@@ -2,3 +2,4 @@
 *.tmp
 maps/testroom*
 maps/showroom*
+__pycache__/

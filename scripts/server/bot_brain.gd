@@ -269,8 +269,8 @@ func think() -> PlayerCmd:
 			c.buttons &= ~PlayerCmd.CROUCH
 
 	# Give teammates some room.
-	for o: GameServer.Player in server.players.values():
-		if o != me and o.alive and o.team == me.team:
+	for o: GameServer.Player in server.sides[me.team]:
+		if o != me and o.alive:
 			var gap := s.pos - o.state.pos
 			gap.y = 0.0
 			var near := gap.length_squared()
@@ -543,7 +543,7 @@ func _plan() -> void:
 	var step := -1.0 if _coming_back else 1.0
 	var t := clampf(here + step * 0.10, 0.25, 0.83)
 	var last := me.state.pos
-	while t > 0.24 and t < 0.84 and _route.size() < 9:
+	while t > 0.24 and t < 0.84 and _route.size() < 3: # the rest of the way when we get there
 		var next := _best_near(t, last, sniper)
 		if next == null:
 			break
@@ -572,7 +572,11 @@ func _best_near(t: float, last: Vector3, sniper: bool) -> BotMap.Spot:
 		Way.INSIDE: want = 0.48 * _inside_side
 	var best: BotMap.Spot = null
 	var best_score := -INF
-	for q in server.bot_map.spots:
+	var taken: Array[Vector3] = [] # where the others are going
+	for o: GameServer.Player in server.players.values():
+		if o != me and o.is_bot and o.team == team and o.decoy_of == 0 and o.brain._spot != null:
+			taken.append(o.brain._spot.pos)
+	for q: BotMap.Spot in server.bot_map.at_line(team, t):
 		if q in _route or q == _spot:
 			continue
 		var score := _rng.randf() * 0.5 - 5.0 * absf(q.ahead[team] - t) - 1.9 * absf(q.side[team] - want) - q.pos.distance_to(last) / 60.0
@@ -583,8 +587,10 @@ func _best_near(t: float, last: Vector3, sniper: bool) -> BotMap.Spot:
 			score -= 0.35 if q.inside else 0.0
 		if sniper:
 			score += (1.1 if q.pos.y > 2.0 else (0.7 if q.inside else 0.2)) if q.view > 24.0 else -1.0
-		for o: GameServer.Player in server.players.values():
-			if o != me and o.is_bot and o.team == team and o.decoy_of == 0 and o.brain._spot != null and o.brain._spot.pos.distance_squared_to(q.pos) < 110.0:
+		if score <= best_score:
+			continue
+		for p in taken:
+			if p.distance_squared_to(q.pos) < 110.0:
 				score -= 0.6
 		if score > best_score:
 			best_score = score
@@ -596,7 +602,7 @@ func _best_near(t: float, last: Vector3, sniper: bool) -> BotMap.Spot:
 func _next_room(from: Vector3) -> BotMap.Spot:
 	var best: BotMap.Spot = null
 	var best_score := -INF
-	for q in server.bot_map.spots:
+	for q: BotMap.Spot in server.bot_map.around(from):
 		if not q.inside or q in _route:
 			continue
 		var far := q.pos.distance_to(from)
@@ -930,8 +936,10 @@ func _find_cover(from_eye: Vector3) -> Vector3:
 	away = away.normalized() if away.length_squared() > 0.01 else Vector3.FORWARD
 	var best := Vector3.INF
 	var best_far := INF
-	for i in 12:
-		var p := server.nav.closest(me.team, pos + away.rotated(Vector3.UP, _rng.randf_range(-1.9, 1.9)) * _rng.randf_range(3.0, 10.0))
+	for i in 20:
+		var p := server.nav.ground(me.team, pos + away.rotated(Vector3.UP, _rng.randf_range(-1.9, 1.9)) * _rng.randf_range(3.0, 10.0))
+		if p == Vector3.INF:
+			continue # not walkable
 		var far := p.distance_to(pos)
 		if far < best_far and far > 1.5 and server.world.ray_sight(from_eye, p + Vector3(0, 1.5, 0), server.tick) and server.world.ray_sight(from_eye, p + Vector3(0, 0.6, 0), server.tick):
 			best = p

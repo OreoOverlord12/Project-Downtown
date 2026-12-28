@@ -73,6 +73,14 @@ func step(w: SimWorld, tick: float) -> void:
 	if resting or burst: # one that went off stays where it is, and its time keeps running
 		return
 	vel.y -= gravity * GameConst.DT
+	if pos.y < w.water:
+		if bursts:
+			pos.y = w.water
+			wall = Vector3.UP
+			burst = true
+			age = fuse
+			return
+		vel *= 0.92 # it sinks
 	var time := GameConst.DT
 	for i in 3:
 		var motion := vel * time

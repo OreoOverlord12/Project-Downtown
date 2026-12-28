@@ -61,6 +61,7 @@ enum S { ## sent by the server
 	PROP, ## fences, lamps, crates and so on got hit, or broke
 	PROPS, ## all of those that aren't like new, for someone who just joined or a new match
 	VEHICLES, ## parked cars, the truck and the bus: what state each is in, see CarState
+	PLACE, ## the very first message, before anybody says hello: which map this is
 }
 
 ## A host says this to somebody who wants in at the wrong moment. The game looks again by itself then.

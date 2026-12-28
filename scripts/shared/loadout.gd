@@ -42,14 +42,28 @@ static func step(s: PlayerState, c: PlayerCmd, d: ClassDef, w: SimWorld, tick: i
 			s.grenade_t = d.grenade.again_ticks() if s.grenades < d.grenade.count else 0
 			ev.grenade_back = true
 
+	# Nobody swims with a gun in the hands. It comes out again on the other side.
+	var swims := Movement.swims(s, w)
+	if swims:
+		if s.holding and s.throw_t == 0:
+			_put_away(s, d)
+		_stop_reload(s)
+		s.draw_t = d.weapon(s.slot).draw_ticks()
+
 	# Switching between the weapons. That also puts a grenade away.
 	var want := c.want()
 	var to_grenade := want == GameConst.Slot.GRENADE
 	if s.holding and s.throw_t == 0 and not to_grenade and (want != s.slot or s.picked):
 		_put_away(s, d)
-	_ability(s, c, pressed, d, w, ev)
-	_grenade(s, c, pressed, d, w, tick, ev)
-	var hands_full := s.car_on or s.stow_t > 0 or s.throw_t > 0 or s.holding
+	if not swims or s.car_on or s.charging:
+		_ability(s, c, pressed, d, w, ev)
+	elif pressed & PlayerCmd.ABILITY:
+		ev.ability_denied = true
+	if not swims or s.throw_t > 0:
+		_grenade(s, c, pressed, d, w, tick, ev)
+	elif pressed & PlayerCmd.GRENADE:
+		ev.no_grenade = true
+	var hands_full := s.car_on or s.stow_t > 0 or s.throw_t > 0 or s.holding or swims
 	if want != s.slot and not to_grenade and not hands_full:
 		s.slot = want
 		s.draw_t = d.weapon(want).draw_ticks()

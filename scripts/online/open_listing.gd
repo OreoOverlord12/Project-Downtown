@@ -112,7 +112,7 @@ func _begin(p: RefCounted) -> void:
 	else:
 		var topics: Array[String] = [RelayPoint.code_topic(code)]
 		if server.opts.open_to_all:
-			topics.append(RelayPoint.open_topic(server.map_print()))
+			topics.append(RelayPoint.open_topic())
 		(p as RelayPoint).open(_addresses[_boards.find(p)], topics)
 
 
@@ -180,7 +180,7 @@ func _answer(data: Dictionary, by_code: bool) -> Dictionary:
 	if _answered > 40.0:
 		return {} # somebody is flooding us
 	var full := server.human_count() + server.missing() >= server.seats() and not server.has_empty_seats()
-	var same: bool = Wire.whole(data, "version") == GameConst.NET_VERSION and Wire.whole(data, "map") == server.map_print()
+	var same: bool = Wire.whole(data, "version") == GameConst.NET_VERSION and Wire.whole(data, "map") == MapList.check()
 	if same and not full:
 		for key: String in ["address", "six"]:
 			var theirs := QuickMatch.clean_address(data.get(key, ""), false)
@@ -208,6 +208,7 @@ func _answer(data: Dictionary, by_code: bool) -> Dictionary:
 		"seats": server.seats(),
 		"varies": server.is_strict(),
 		"by_code": by_code,
+		"place": server.opts.map_path,
 	}
 
 

@@ -10,23 +10,23 @@ def pack(charts,scale,W):
         if x+tw>W: y+=row; x=0; row=0
         c.update(x=x,y=y,tw=tw,th=th,dd=d); x+=tw; row=max(row,th)
     return y+row
-def build(s,name,W=2048,H=2048,spp=196,passes=3,bounds=None,probe=(1.0,1.25)):
+def build(s,name,W=2048,H=2048,spp=196,passes=3,bounds=None,probe=(1.0,1.25),low=-.5):
     t0=time.time(); scale=1.0
     while pack(s.charts,scale,W)>H: scale*=.97
     print('charts',len(s.charts),'light map scale %.2f'%scale,'area %.0f m2'%sum(c['w']*c['h'] for c in s.charts))
-    kinds={'wall':0,'prop':1,'sign':1,'leaf':2,'glass':3}; P=[];N=[];L2=[];UV=[];VK=[];T=[];TA=[]; base=0; ref=[]; OB=[]
+    kinds={'wall':0,'prop':1,'sign':1,'leaf':2,'glass':3,'water':4}; P=[];N=[];L2=[];UV=[];VK=[];T=[];TA=[]; base=0; ref=[]; OB=[]
     for cn,ch in s.chunks.items():
         for k,b in ch.items():
             p=np.concatenate(b.p); n=np.concatenate(b.n); u=np.concatenate(b.uv); l=np.concatenate(b.l2); d=np.concatenate(b.data); ti=np.concatenate(b.tint); t=np.concatenate(b.idx); ref.append((cn,k,base,len(p),p,n,u,l,d,ti,t)); OB.append(np.concatenate(b.obj)); kd=kinds[k]
-            P.append(p);N.append(n);L2.append(l);UV.append(u); VK.append(np.full(len(p),{0:-2,1:0,2:2,3:-2}[kd],np.float32))
-            if kd!=3:
+            P.append(p);N.append(n);L2.append(l);UV.append(u); VK.append(np.full(len(p),{0:-2,1:0,2:2,3:-2,4:0}[kd],np.float32))
+            if kd<3:   # light goes through glass and water
                 keep=(d[t[:,0],3]<.5) if kd==0 else np.ones(len(t),bool); tt=t[keep]; lay=d[tt[:,0],0].astype(int)
                 a=(AVG[lay] if k!='sign' else np.full((len(tt),3),.35))*ti[tt[:,0]]; a=np.clip(a,0,.86); gl=a*d[tt[:,0],2:3]*2.0
                 if kd==2: a=np.tile([.10,.19,.05],(len(tt),1))*np.clip(ti[tt[:,0]]*1.0,0,2)
                 T.append(tt+base); TA.append(np.concatenate([a,gl*0+gl,np.full((len(tt),1),kd)],1).astype(np.float32))
             base+=len(p)
     P=np.concatenate(P).astype(np.float32);N=np.concatenate(N).astype(np.float32);L2=np.concatenate(L2).astype(np.float32);UV=np.concatenate(UV).astype(np.float32);VK=np.concatenate(VK);T=np.concatenate(T).astype(np.uint32);TA=np.concatenate(TA)
-    x0,z0,x1,z1,y1=bounds or (P[:,0].min()-1,P[:,2].min()-1,P[:,0].max()+1,P[:,2].max()+1,min(P[:,1].max()+1,9)); y0=-.5; gx=int(math.ceil((x1-x0)/probe[0])); gz=int(math.ceil((z1-z0)/probe[0])); gy=int(math.ceil((y1-y0)/probe[1]))
+    x0,z0,x1,z1,y1=bounds or (P[:,0].min()-1,P[:,2].min()-1,P[:,0].max()+1,P[:,2].max()+1,min(P[:,1].max()+1,9)); y0=low; gx=int(math.ceil((x1-x0)/probe[0])); gz=int(math.ceil((z1-z0)/probe[0])); gy=int(math.ceil((y1-y0)/probe[1]))
     leaf=np.zeros((256,256),np.uint8)+255
     if os.path.exists('/home/claude/art/tex/leaf.png'):
         import cv2; leaf=cv2.resize(cv2.imread('/home/claude/art/tex/leaf.png',cv2.IMREAD_UNCHANGED)[...,3],(256,256),interpolation=cv2.INTER_AREA)
@@ -47,7 +47,7 @@ def build(s,name,W=2048,H=2048,spp=196,passes=3,bounds=None,probe=(1.0,1.25)):
     fix_corners(P,N,vl,ref,kinds,OB); fix_probes(pr); rg=np.random.default_rng(0); SC=4.0
     enc=lambda a,dith=0: np.clip(np.sqrt(np.clip(a,0,None)/SC)*255+.5+(rg.random(a.shape)-.5)*dith,0,255).astype(np.uint8)
     img=np.concatenate([enc(lm[...,:3],.9),np.clip(lm[...,3:]*255+.5,0,255).astype(np.uint8)],2); used=max(c['y']+c['th'] for c in s.charts)
-    img.tofile(OUT+name+'.lightmap'); meta={'W':W,'H':H,'chunks':[],'sun':SUN.tolist(),'sunc':SUNC.tolist(),'probe':{'n':[gx,gy,gz],'min':[x0,y0,z0],'size':[gx*probe[0],gy*probe[1],gz*probe[0]]},'doors':s.doors,'spots':s.spots,'panes':s.panes,'openings':s.openings,'rails':s.rails}
+    img.tofile(OUT+name+'.lightmap'); meta={'W':W,'H':H,'chunks':[],'sun':SUN.tolist(),'sunc':SUNC.tolist(),'probe':{'n':[gx,gy,gz],'min':[x0,y0,z0],'size':[gx*probe[0],gy*probe[1],gz*probe[0]]},'doors':s.doors,'spots':s.spots,'panes':s.panes,'openings':s.openings,'rails':s.rails,'hulls':[[a,b,[round(float(q),4) for q in p.reshape(-1)]] for a,b,p in s.hulls]}
     np.concatenate([enc(pr[...,:3]),np.clip(pr[...,3:4]*255,0,255).astype(np.uint8)],3).tofile(OUT+name+'.probe_up'); np.concatenate([enc(pr[...,4:7]),np.full(pr.shape[:3]+(1,),255,np.uint8)],3).tofile(OUT+name+'.probe_down')
     np.array(s.solids,np.float32).tofile(OUT+name+'.solids'); off=0
     with open(OUT+name+'.geo','wb') as f:
@@ -60,7 +60,7 @@ def build(s,name,W=2048,H=2048,spp=196,passes=3,bounds=None,probe=(1.0,1.25)):
                 ci=l[:,0].astype(int); cx=np.array([[c['x'],c['y'],c['dd']] for c in s.charts]); e['uv2']=put(np.stack([(cx[ci,0]+1+l[:,1]*cx[ci,2])/W,(cx[ci,1]+1+l[:,2]*cx[ci,2])/H],1).astype(np.float32))
             elif k!='glass': v=vl[b0:b0+cnt]; e['light']=put(np.concatenate([enc(v[:,:3]),np.clip(v[:,3:4]*255+.5,0,255).astype(np.uint8)],1))
             e['idx']=put(t[:,[0,2,1]].astype(np.int32)); meta['chunks'].append(e)
-    json.dump(meta,open(OUT+name+'.json','w'),default=float); print('light map used to row',used,'of',H,'| solids',len(s.solids),'doors',len(s.doors),'panes',len(s.panes),'| written')
+    json.dump(meta,open(OUT+name+'.json','w'),default=float); print('light map used to row',used,'of',H,'| solids',len(s.solids),'+',len(s.hulls),'doors',len(s.doors),'panes',len(s.panes),'| written')
 def fix_corners(P,N,vl,ref,kinds,OB):
     """corners buried inside something take the light of the nearest visible corner of the same object"""
     from scipy.spatial import cKDTree
