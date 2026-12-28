@@ -176,7 +176,7 @@ func _options() -> GameServer.Options:
 	o.bot_fill = place.usual if quick else clampi(int(Settings.num(place.setting("practice_bots" if practice else "host_bot_fill"))), 0, place.most)
 	o.bots = o.bot_fill > 0
 	o.bot_skill = int(Settings.num("host_bot_skill")) if not quick else 1
-	o.score_limit = place.goal if practice or quick else int(Settings.num("host_score"))
+	o.score_limit = place.goal if practice or quick else int(Settings.num(place.setting("host_score")))
 	o.time_limit_minutes = (0 if practice else 15) if practice or quick else int(Settings.num("host_minutes"))
 	o.local_only = practice
 	o.open_to_all = quick or (_mode == Mode.HOST and Settings.flag("host_open"))

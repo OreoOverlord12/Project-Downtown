@@ -2475,6 +2475,11 @@ func daze_white() -> float:
 	return smoothstep(0.35, 2.2, dazed) * _dazed_in if alive else 0.0
 
 
+## Is the picture taken below the surface? After a jump off a bridge it is, for a moment. 0..1
+func under_water() -> float:
+	return smoothstep(0.0, 0.10, world.water - camera.global_position.y) if world.water > -999.0 else 0.0
+
+
 ## Footsteps sound like whatever is underfoot, and a stroke while swimming like water.
 func _step_name(at: Vector3, swims := false) -> String:
 	if swims:

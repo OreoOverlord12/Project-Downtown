@@ -52,7 +52,7 @@ func go() -> void:
 	main = load("res://main.tscn").instantiate(); add_child(main); await frames(5); main.updater = u; u.wanted.connect(main._get_version); u.beta_checked.connect(main._note_beta)
 	u.busy = true # it must not ask the real page now
 	var page := func() -> void: SettingsPage._tab = 5; main.menu.show_settings(); await frames(4)
-	u.beta = null; await page.call(); ok("checking", has("Checking...")); u.beta_state = S.NONE; u.beta_checked.emit(); await frames(3); ok("none right now", has("None right now") and btn("Download beta") == null and btn("Back to normal version") == null); await shot("none")
+	be("0.9.2"); u.beta = null; await page.call(); ok("checking", has("Checking...")); u.beta_state = S.NONE; u.beta_checked.emit(); await frames(3); ok("none right now", has("None right now") and btn("Download beta") == null and btn("Back to normal version") == null); await shot("none")
 	u.beta_state = S.NO_ANSWER; u.beta_checked.emit(); await frames(3); ok("no answer: try again", btn("Try again") != null)
 	be("0.9.2"); u.latest = offer("0.9.2"); u.beta = offer("0.9.90"); u.beta_state = S.THERE; u.beta_checked.emit(); await frames(3); ok("there is one", btn("Download beta") != null and has("Beta 0.9.90")); await shot("there")
 	btn("Download beta").pressed.emit(); await frames(3); ok("asks first", btn("Download") != null and has("unfinished")); await shot("ask"); var got := []; u.wanted.connect(func(w: int) -> void: got.append(w)); await get_tree().create_timer(0.5).timeout

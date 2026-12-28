@@ -323,7 +323,7 @@ func show_host() -> void:
 	page.add_child(Kit.setting_row("Bots fill up to", _per_team(map, "host_bot_fill", 0), "Players replace bots."))
 	page.add_child(Kit.setting_row("Bot skill", Kit.choice(["Easy", "Normal", "Hard"], int(Settings.num("host_bot_skill")), func(i: int) -> void: Settings.put("host_bot_skill", i))))
 	var goals := [25, 50, 75, 100, 0]
-	page.add_child(Kit.setting_row("Kills to win", Kit.choice(["25", "50", "75", "100", "No limit"], maxi(0, goals.find(int(Settings.num("host_score")))), func(i: int) -> void: Settings.put("host_score", goals[i]))))
+	page.add_child(Kit.setting_row("Kills to win", Kit.choice(["25", "50", "75", "100", "No limit"], maxi(0, goals.find(int(Settings.num(map.setting("host_score"))))), func(i: int) -> void: Settings.put(map.setting("host_score"), goals[i]))))
 	var times := [5, 10, 15, 30, 0]
 	page.add_child(Kit.setting_row("Minutes per match", Kit.choice(["5", "10", "15", "30", "No limit"], maxi(0, times.find(int(Settings.num("host_minutes")))), func(i: int) -> void: Settings.put("host_minutes", times[i]))))
 	page.add_child(Kit.setting_row("Port", Kit.text_field(str(int(Settings.num("host_port"))), str(GameConst.DEFAULT_PORT), func(s: String) -> void:

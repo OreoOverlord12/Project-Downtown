@@ -17,7 +17,17 @@ WAYS TO PLAY
   Bots fill both teams up to 6 players. Real players take a bot's place, up to 8 on a team.
   Your own team is always blue on your screen, and the others are red.
   First team to 50 kills wins. When you host you can change all of that.
+  Practice and hosting let you pick the map. Quick Match finds games on all of them.
   Everybody needs the same version of the game. Your name is at the bottom of the start page.
+
+MAPS
+  City                   Main Street and the houses at both ends. Up to 8 against 8.
+  Creekside              A suburb on both sides of a creek, about five times as big. Up to 12 against
+                         12, first team to 100 kills. Every team has three houses, and you start in
+                         any of them that's safe. Not finished yet, so it still looks simple.
+  Water                  You can wade through the shallow spots of the creek, where the rocks are.
+                         Everywhere else you swim: slowly, and with both hands, so without a gun.
+                         Water puts out fire. An RC car doesn't float.
 
 TOKENZ AND UNLOCKS
   You start with Jim. Your first finished match unlocks all the other characters. It can be any

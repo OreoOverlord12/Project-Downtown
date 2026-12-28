@@ -68,6 +68,7 @@ const DEFAULTS := {
 	"host_team_size_creekside": 12, ## the same for the other maps, see MapList.Entry.setting()
 	"host_bot_fill_creekside": 12,
 	"practice_bots_creekside": 12,
+	"host_score_creekside": 100,
 	"host_bot_skill": 1,
 	"host_score": 50,
 	"host_minutes": 15,

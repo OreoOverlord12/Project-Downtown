@@ -90,6 +90,9 @@ func _draw() -> void:
 	var blind := client.daze_strength() > 0.5 # then these don't help either
 	if not blind:
 		_marks()
+	var under := client.under_water()
+	if under > 0.0:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.21, 0.23, 0.80 * under))
 	if not client.alive:
 		return
 	var d := client.kit

@@ -1,7 +1,7 @@
 """Creekside: a suburb on both sides of a creek, 240 x 150 m. The layout (roads, houses, fences, trees) is in creekside.json, the
 houses are built by homes.py and the ground by land.py. This puts them together and adds everything in between.
 
-  python3 creekside.py [draft|final]     then  extras/tests/import_map.sh --name=creekside
+  python3 creekside.py [draft|beta|final]     then  extras/tests/import_map.sh --name=creekside
   python3 creekside.py plan              only a picture of the hit boxes from above, /tmp/creekside.png, and how far people can see
 
 PLAIN = the first, simple version: sharp edges and only rough shapes for whatever isn't finished yet."""
@@ -348,7 +348,7 @@ def picture(path,S=10,top=2.0):
     cv2.imwrite(path,im)
 def main(q='draft',only=None):
     global ROADS,WALKS
-    s.density={'draft':7,'final':12}[q]; read_homes(); planks(); road,walk,creek=build_ground(); ROADS,WALKS=road,walk
+    s.density={'draft':7,'beta':9,'final':12}[q]; read_homes(); planks(); road,walk,creek=build_ground(); ROADS,WALKS=road,walk
     houses(only); blocks(); dress(); edges(); packs(); return s
 from kit import tidy as kit_tidy
 if __name__=='__main__':
@@ -360,4 +360,4 @@ if __name__=='__main__':
     if q=='plan':
         import sight,cv2; picture('/tmp/creekside.png'); im=cv2.imread('/tmp/creekside.png'); sight.report(s,W2,D2,im[30:-30,30:-30],'/tmp/creekside_sight.png')
     else:
-        kit_tidy(s); W,H,spp,ps={'draft':(4096,4096,48,2),'final':(4096,4096,196,4)}[q]; build.build(s,'creekside',W,H,spp=spp,passes=ps,bounds=(-W2-2,-D2-2,W2+2,D2+2,8.0),probe=(1.25,1.25),low=-2.75)
+        kit_tidy(s); W,H,spp,ps={'draft':(4096,4096,48,2),'beta':(4096,4096,96,3),'final':(4096,4096,196,4)}[q]; build.build(s,'creekside',W,H,spp=spp,passes=ps,bounds=(-W2-2,-D2-2,W2+2,D2+2,8.0),probe=(1.25,1.25),low=-2.75)

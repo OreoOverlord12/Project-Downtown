@@ -188,5 +188,14 @@
   "\"Back to normal version\", in the same place, ends the beta.",
   "Tokenz, unlocks, settings and stats get a backup before a beta. Settings > Updates can restore it.",
   "Beta players only meet other beta players online.",
-  "The start page shows a BETA sign when you have one."]}
+  "The start page shows a BETA sign when you have one."]},
+
+ {"version": "0.9.90", "title": "Creekside, first test", "news": [
+  "New map to test: Creekside, a suburb on both sides of a creek. Five times as big as the city, for up to 12 v 12.",
+  "It's still the plain version: everything stands in its place, but looks simple. The details come later.",
+  "Water: wade through where the rocks are, swim everywhere else. Swimming is slow, and your hands are busy, so no shooting.",
+  "Every team has three houses on Creekside. You start in any of them that's safe.",
+  "Practice against bots has its own page now: map, match size and how good the bots are.",
+  "Hosting lets you pick the map too. Quick Match finds games on both.",
+  "Trucks and furniture on Creekside don't break yet, windows and doors do."]}
 ]
