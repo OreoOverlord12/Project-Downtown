@@ -7,7 +7,7 @@
 | **Version this describes** | 0.9.2 on `main`, released 28 December 2026, and the beta 0.9.90 on `beta` |
 | **Last updated** | 28 December 2026 |
 | **Protocol** | 21 on `main`, 22 on `beta` |
-| **Beta out right now** | None yet. 0.9.90 is ready on `beta` and waits for the owner to press Run workflow |
+| **Newest beta** | 0.9.90 is ready on `beta`. It's out once the owner has pressed Run workflow: look under Releases |
 | **Being worked on** | 0.10.0, the second map, "Creekside". Stages 1 and 2 are done. Next, the owner plays them |
 | **Engine** | Godot 4.8-stable, GDScript only |
 

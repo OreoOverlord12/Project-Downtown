@@ -19,7 +19,7 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		args[a.get_slice("=", 0).trim_prefix("--")] = a.substr(a.find("=") + 1)
 	out = args.get("out", "/tmp/r100")
-	for pair: Array in [["window_mode", 0], ["shadows", 1], ["quality", 1], ["antialiasing", 1], ["player_name", "Mason"], ["news_seen", ProjectSettings.get_setting("application/config/version")], ["host_map", "creekside"], ["volume", 0.0]]:
+	for pair: Array in [["window_mode", 0], ["shadows", 1], ["quality", 1], ["antialiasing", 1], ["player_name", "Tester"], ["news_seen", ProjectSettings.get_setting("application/config/version")], ["host_map", "creekside"], ["volume", 0.0]]:
 		Settings.values[pair[0]] = pair[1]
 	Settings.apply()
 	DirAccess.make_dir_recursive_absolute(out)
