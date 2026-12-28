@@ -40,7 +40,7 @@ func person(i: int) -> void: await click(button(page(), ["Jim", "Bob", "Tucker",
 func place(i: int) -> void: await click(page()._list.get_child(i))
 func gear() -> String: var c := ConfigFile.new(); c.load(Settings.FILE); return str(c.get_value("settings", "gear", "nothing"))
 func _ready() -> void:
-	get_tree().root.size = Vector2i(1280, 720); Settings.values["sights"] = {}; Settings.values["gear"] = {}; Settings.values["player_name"] = "Mason"; Settings.values["class_index"] = 0; Settings.values["host_bot_fill"] = 0; Settings.values["ui_scale"] = 1.0; Settings.values["news_seen"] = "99"; Settings.save_file()
+	get_tree().root.size = Vector2i(1280, 720); Settings.values["sights"] = {}; Settings.values["gear"] = {}; Settings.values["player_name"] = "Tester"; Settings.values["class_index"] = 0; Settings.values["host_bot_fill"] = 0; Settings.values["ui_scale"] = 1.0; Settings.values["news_seen"] = "99"; Settings.save_file()
 	for g in Sights.GUNS: ok("%s: every sight has its model" % g, range(Sights.list(g).size()).all(func(i: int) -> bool: return Sights.model(g, i) == "" or ResourceLoader.exists("res://models/%s.res" % Sights.model(g, i))))
 	main = load("res://main.tscn").instantiate(); add_child(main); await wait(0.5); var defs := ClassDef.load_all(); var DOT := Sights.Kind.DOT; var SCOPE := Sights.Kind.SCOPE
 	for d in defs: for g: WeaponDef in d.primaries + d.secondaries + d.melees: ok("%s has a model and a sound" % g.display_name, WeaponModel.KINDS.has(g.model) and (g.kind == WeaponDef.Kind.SWING or ResourceLoader.exists("res://audio/shot_%s.wav" % g.model)))
@@ -81,7 +81,7 @@ func _ready() -> void:
 			ok("fits at %s, text x%.1f %s" % [size, z, bad], bad == "" or size.x == 800); main.menu.show_home(); await frames(2)
 	Settings.load_file(); get_window().content_scale_factor = 1.0; get_window().size = Vector2i(1280, 720); await frames(4)
 	print("controller"); await click(button(main.menu, "Weapons")); InputSetup.using_pad = true; button(page(), "Red dot").grab_focus(); await pad(JOY_BUTTON_A); var f := get_viewport().gui_get_focus_owner() as Button; ok("the focus stays where it was: %s" % (words(f) if f else "nowhere"), f != null and words(f) == "Red dot"); await click(button(page(), "Cancel")); InputSetup.using_pad = false
-	print("in a match"); await click(button(main.menu, "Practice")); while main.client == null or main.client.status != GameClient.Status.PLAYING or main.overlay == null: await wait(0.1)
+	print("in a match"); await click(button(main.menu, "Practice")); await click(button(main.menu, "Start")); while main.client == null or main.client.status != GameClient.Status.PLAYING or main.overlay == null: await wait(0.1)
 	await wait(0.5); var c: GameClient = main.client; var pk: ClassPicker = main.overlay; var sv: GameServer = main.server; if sv == null: for q in get_tree().root.find_children("*", "GameServer", true, false): sv = q
 	other = GameClient.new(); add_child(other); GameClient._secret = "somebody else"; other.join("127.0.0.1", c.host_port if c.host_port > 0 else main._practice_port, "Ben", 0); other.input_override = func(_g: GameClient, k: PlayerCmd) -> void: k.buttons = 0
 	for i in 100: await wait(0.1); if other.status == GameClient.Status.PLAYING: break

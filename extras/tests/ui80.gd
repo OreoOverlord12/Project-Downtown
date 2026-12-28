@@ -21,7 +21,7 @@ func wait_guard() -> void: await get_tree().create_timer(0.4).timeout
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args(): args[a.get_slice("=", 0).trim_prefix("--")] = a.substr(a.find("=") + 1)
 	out = args.get("out", out)
-	Settings.values["window_mode"] = 0; Settings.values["shadows"] = 1; Settings.values["quality"] = 1; Settings.values["antialiasing"] = 1; Settings.values["player_name"] = "Mason"; Settings.values["ui_scale"] = float(args.get("z", "1.0")); Settings.values["news_seen"] = ProjectSettings.get_setting("application/config/version"); Settings.values["sights"] = {}; Settings.values["gear"] = {}; Settings.values["volume"] = 0.0
+	Settings.values["window_mode"] = 0; Settings.values["shadows"] = 1; Settings.values["quality"] = 1; Settings.values["antialiasing"] = 1; Settings.values["player_name"] = "Tester"; Settings.values["ui_scale"] = float(args.get("z", "1.0")); Settings.values["news_seen"] = ProjectSettings.get_setting("application/config/version"); Settings.values["sights"] = {}; Settings.values["gear"] = {}; Settings.values["volume"] = 0.0
 	Settings.apply(); DirAccess.make_dir_recursive_absolute(out); ProgressLab.somebody_new(); RenderingServer.render_loop_enabled = false; main = load("res://main.tscn").instantiate(); add_child(main); await frames(20)
 	var what := String(args.get("what", "home,shop,buy,settings,stats")).split(","); get_viewport().disable_3d = not "back" in what
 	if "home" in what:

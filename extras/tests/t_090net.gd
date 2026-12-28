@@ -64,7 +64,7 @@ func put(b: GameServer.Player, at: Vector3) -> void:
 
 
 func _ready() -> void:
-	for pair: Array in [["window_mode", 0], ["shadows", 0], ["player_name", "Mason"], ["news_seen", "99"], ["gear", {}], ["cosmetics", {}], ["sights", {}], ["volume", 0]]:
+	for pair: Array in [["window_mode", 0], ["shadows", 0], ["player_name", "Tester"], ["news_seen", "99"], ["gear", {}], ["cosmetics", {}], ["sights", {}], ["volume", 0]]:
 		Settings.values[pair[0]] = pair[1]
 	ProgressLab.somebody_new()
 	ProgressLab.everything()

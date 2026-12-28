@@ -9,7 +9,7 @@ func drive(c: GameClient, cmd: PlayerCmd) -> void:
 	c.yaw = want_yaw; c.pitch = want_pitch; cmd.buttons = btn
 func _ready() -> void:
 	main = load("res://main.tscn").instantiate(); add_child(main)
-	Settings.values["shadows"] = 1; Settings.values["class_index"] = 0; Settings.values["player_name"] = "Mason"; Settings.values["show_net"] = false
+	Settings.values["shadows"] = 1; Settings.values["class_index"] = 0; Settings.values["player_name"] = "Tester"; Settings.values["show_net"] = false
 	await wait(0.5)
 	main._practice_port = 45555; main._token = "x"; main.menu.show_connecting("Starting the match...")
 	var sv := GameServer.new(); main.server = sv; main.add_child(sv)

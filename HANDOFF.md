@@ -34,6 +34,10 @@ Player-facing rules and controls are in `READ ME FIRST.txt` and `HOW TO PLAY.txt
 - In 0.9.90: 37 buildings with doors, stairs and upper floors, windows that break, 7 bridges, 4 shallow spots, swimming, 3 houses per team to start from, up to 12 against 12, and pages to pick the map for practice and hosting.
 - Not in it yet: details, breakable furniture, vehicles that burn, sounds of its own. Trucks and hedges are only cover.
 - His wishes so far: start houses have to look like they belong where they stand (the middle ones close a dead-end street now), and the creek should be deep: people wade in shallow places and swim slowly everywhere else.
+- **He wants these in 0.10.0. Not built yet, he hasn't said "go":**
+  - What breaks in the city should break on Creekside too: furniture, fences, lamps, and vehicles that burn.
+  - The four wooden footbridges can be destroyed, but only with a very large amount of damage.
+  - On every map, vehicles take twice as much damage before they start burning (`HEALTH` in `car_fires.gd`). They catch fire a bit too easily now.
 - Decided without him. Ask him about these after he has played: no shooting while swimming, 100 kills to win, 12 against 12 as the usual size, and Quick Match still hosts in the city (it does find games on both maps).
 
 **Ideas nobody has approved yet.** Ask before building any of them.
@@ -56,6 +60,7 @@ Player-facing rules and controls are in `READ ME FIRST.txt` and `HOW TO PLAY.txt
 - Say plainly what wasn't tested.
 - He doesn't use the terminal. Give him steps he can click.
 - Every file he downloads has the version in its name.
+- His name stays out of everything here, tests included. The test player is called Tester.
 
 **Design**
 

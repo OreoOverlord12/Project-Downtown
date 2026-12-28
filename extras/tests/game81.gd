@@ -35,7 +35,7 @@ func _ready() -> void:
 		if a.begins_with("--only="): only = a.trim_prefix("--only=")
 		if a.begins_with("--out="): out = a.trim_prefix("--out=")
 	DirAccess.make_dir_recursive_absolute(out)
-	for pair: Array in [["window_mode", 0], ["shadows", 0], ["quality", 1], ["antialiasing", 1], ["player_name", "Mason"], ["resolution", 0], ["news_seen", "99"], ["gear", {}], ["volume", 0]]: Settings.values[pair[0]] = pair[1]
+	for pair: Array in [["window_mode", 0], ["shadows", 0], ["quality", 1], ["antialiasing", 1], ["player_name", "Tester"], ["resolution", 0], ["news_seen", "99"], ["gear", {}], ["volume", 0]]: Settings.values[pair[0]] = pair[1]
 	ProgressLab.somebody_new(); main = load("res://main.tscn").instantiate(); add_child(main); await wait(0.4)
 	var d: Dictionary = Progress.data.duplicate(true); d.characters = true
 	for i in Catalog.all(): d.owned[i.id] = {"how": "gift", "price": 0, "when": 1}

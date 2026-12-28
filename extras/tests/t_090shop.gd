@@ -16,7 +16,7 @@ func _ready() -> void:
 	Settings.values["window_mode"] = 0
 	Settings.values["ui_scale"] = 1.0
 	Settings.values["news_seen"] = ProjectSettings.get_setting("application/config/version")
-	Settings.values["player_name"] = "Mason"
+	Settings.values["player_name"] = "Tester"
 	Settings.values["volume"] = 0.0
 	Settings.apply()
 	main = load("res://main.tscn").instantiate()

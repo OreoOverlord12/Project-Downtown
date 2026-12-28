@@ -11,7 +11,7 @@ func press(root: Node, t: String) -> void:
 	var b := button(root, t); if b != null: b.pressed.emit()
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args(): args[a.get_slice("=", 0).trim_prefix("--")] = a.substr(a.find("=") + 1)
-	Settings.values["window_mode"] = 0; Settings.values["shadows"] = 1; Settings.values["quality"] = 1; Settings.values["antialiasing"] = 1; Settings.values["player_name"] = "Mason"; Settings.values["ui_scale"] = float(args.get("z", "1.0")); Settings.values["news_seen"] = str(ProjectSettings.get_setting("application/config/version")); Settings.values["sights"] = {}
+	Settings.values["window_mode"] = 0; Settings.values["shadows"] = 1; Settings.values["quality"] = 1; Settings.values["antialiasing"] = 1; Settings.values["player_name"] = "Tester"; Settings.values["ui_scale"] = float(args.get("z", "1.0")); Settings.values["news_seen"] = str(ProjectSettings.get_setting("application/config/version")); Settings.values["sights"] = {}
 	DirAccess.make_dir_recursive_absolute("/tmp/u61"); main = load("res://main.tscn").instantiate(); add_child(main); await frames(6)
 	var what := String(args.get("what", "home,weapons,picker")).split(",")
 	if "home" in what: await shot("home")

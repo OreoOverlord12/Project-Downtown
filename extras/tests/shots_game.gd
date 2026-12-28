@@ -22,7 +22,7 @@ func _ready() -> void:
 	var cls := int(arg("class", "0"))
 	main = load("res://main.tscn").instantiate()
 	add_child(main)
-	Settings.values["shadows"] = int(arg("shadows", "1")); Settings.values["class_index"] = cls; Settings.values["player_name"] = "Mason"
+	Settings.values["shadows"] = int(arg("shadows", "1")); Settings.values["class_index"] = cls; Settings.values["player_name"] = "Tester"
 	await wait(0.5)
 	# run the server inside this process so the test can move people around
 	main._practice_port = 45555; main._token = "x"

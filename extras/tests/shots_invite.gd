@@ -6,7 +6,7 @@ func shot(n: String) -> void:
 func wait(s: float) -> void: await get_tree().create_timer(s).timeout
 func _ready() -> void:
 	main = load("res://main.tscn").instantiate(); add_child(main)
-	Settings.values["shadows"] = 1; Settings.values["class_index"] = 0; Settings.values["render_scale"] = 0.7; Settings.values["player_name"] = "Mason"; Settings.values["host_bots"] = false; Settings.values["host_port"] = 24790
+	Settings.values["shadows"] = 1; Settings.values["class_index"] = 0; Settings.values["render_scale"] = 0.7; Settings.values["player_name"] = "Tester"; Settings.values["host_bots"] = false; Settings.values["host_port"] = 24790
 	await wait(0.5); main._start_game(false)
 	while main.client == null or main.client.status != GameClient.Status.PLAYING or not main.client.alive or main.hud == null: await wait(0.2)
 	main._close_overlay()

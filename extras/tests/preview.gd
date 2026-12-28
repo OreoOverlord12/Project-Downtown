@@ -20,7 +20,7 @@ class Dummy extends BotBrain:
 	func on_spawn(_y: float) -> void: pass
 func _ready() -> void:
 	main = load("res://main.tscn").instantiate(); add_child(main)
-	Settings.values["class_index"] = 0; Settings.values["player_name"] = "Mason"; Settings.values["show_net"] = false; look(false)
+	Settings.values["class_index"] = 0; Settings.values["player_name"] = "Tester"; Settings.values["show_net"] = false; look(false)
 	await wait(0.3)
 	main._mode = main.Mode.PRACTICE; main._practice_port = 45555; main._token = "x"
 	main.menu.show_connecting("Starting the match...")

@@ -15,7 +15,7 @@ var hits := {}; var shots := 0; var want := []
 func _ready() -> void:
 	InputSetup.apply(); var sv := GameServer.new(); add_child(sv); var o := GameServer.Options.new(); o.port = int(arg("port", "24555")); o.use_internet = false; o.score_limit = 0; o.time_limit_minutes = 0; o.bot_fill = 1; sv.start(o)
 	while not sv.running: await get_tree().process_frame
-	var c := GameClient.new(); c.mode = "practice"; add_child(c); c.join("127.0.0.1", int(arg("via", str(o.port))), "Mason", 3); while c.status != GameClient.Status.PLAYING or c.roster.size() < 2: await get_tree().process_frame
+	var c := GameClient.new(); c.mode = "practice"; add_child(c); c.join("127.0.0.1", int(arg("via", str(o.port))), "Tester", 3); while c.status != GameClient.Status.PLAYING or c.roster.size() < 2: await get_tree().process_frame
 	c.deploy(3); while not c.alive: await get_tree().process_frame
 	var me: GameServer.Player; var foe: GameServer.Player
 	for p: GameServer.Player in sv.players.values():

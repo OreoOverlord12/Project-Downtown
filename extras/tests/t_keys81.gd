@@ -22,7 +22,7 @@ func fresh(nade := 0, melee := 2) -> void:
 	me().protect_until = 0; await wait(0.5)
 func _ready() -> void:
 	t_binds()
-	for pair: Array in [["window_mode", 0], ["shadows", 0], ["quality", 0], ["antialiasing", 0], ["resolution", 180], ["player_name", "Mason"], ["news_seen", "99"], ["gear", {}], ["volume", 0], ["vibration", false]]: Settings.values[pair[0]] = pair[1]
+	for pair: Array in [["window_mode", 0], ["shadows", 0], ["quality", 0], ["antialiasing", 0], ["resolution", 180], ["player_name", "Tester"], ["news_seen", "99"], ["gear", {}], ["volume", 0], ["vibration", false]]: Settings.values[pair[0]] = pair[1]
 	ProgressLab.somebody_new(); main = load("res://main.tscn").instantiate(); add_child(main); await wait(0.4)
 	var d: Dictionary = Progress.data.duplicate(true); d.characters = true
 	for i in Catalog.all(): d.owned[i.id] = {"how": "gift", "price": 0, "when": 1}
