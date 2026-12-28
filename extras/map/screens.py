@@ -1,13 +1,15 @@
 """Finds good places for tall hedges and walls: wherever they cut the most views that are too long. Works out one after the other and
 prints them for creekside.json ("screens"). Only a helper for the layout; the map script just reads the list.
-  python3 screens.py [how many]          hedges, for "screens" in creekside.json
+  python3 screens.py [how many]          hedges, for "screens" in creekside.json, all of them
+  python3 screens.py [how many] keep     more of them, next to those that are there
   python3 screens.py [how many] roads    large vehicles on the roads, for BLOCKS in creekside.py. Keeps the hedges"""
-import sys,json; N=int(sys.argv[1]) if len(sys.argv)>1 else 40; ON_ROADS='roads' in sys.argv; sys.argv=['x','plan']
+import sys,json; N=int(sys.argv[1]) if len(sys.argv)>1 else 40; ARGS=sys.argv[1:]; ON_ROADS='roads' in ARGS; sys.argv=['x','plan']
 import creekside as c, sight, numpy as np, ctypes, math, shapely
 from shapely.geometry import box,Point,LineString,Polygon
 from shapely.ops import unary_union
 from shapely import affinity
-if not ON_ROADS: c.J['screens']=[]   # start over
+KEEP='keep' in ARGS or ON_ROADS
+if not KEEP: c.J['screens']=[]   # start over
 c.main('draft'); s=c.s; S=10; W2,D2=c.W2,c.D2; m=sight.blockers(s,W2,D2,S=S); L0=70.0
 SRC='#include <math.h>\nvoid rays(const unsigned char*m,int w,int h,const float*p,int n,int dirs,float*out){for(int i=0;i<n;i++){float x0=p[i*2],y0=p[i*2+1];for(int k=0;k<dirs;k++){float a=6.2831853f*k/dirs,dx=cosf(a),dy=sinf(a),x=x0,y=y0,t=0;if(!m[(int)y0*w+(int)x0])while(1){x+=dx;y+=dy;t+=1;int ix=(int)x,iy=(int)y;if(ix<0||iy<0||ix>=w||iy>=h||m[iy*w+ix])break;}out[i*dirs+k]=t;}}}'
 import subprocess; open('/tmp/rays.c','w').write(SRC); subprocess.run(['gcc','-O3','-march=native','-shared','-fPIC','/tmp/rays.c','-o','/tmp/rays.so','-lm'],check=True); lib=ctypes.CDLL('/tmp/rays.so')
@@ -15,7 +17,7 @@ xs=np.arange(-W2+1.5,W2,3.0); zs=np.arange(-D2+1.5,D2,3.0); P=np.array([(x,z) fo
 inside=[h['area'] for h in c.HOMES]; tree=shapely.STRtree([c.place(h,c.area(h['plan'])) for h in c.HOMES]); out=np.array([len(tree.query(Point(*p),predicate='within'))==0 for p in P]); q=q[out].copy(); P=P[out]; o=o[out].copy()
 lib.rays(m.ctypes.data_as(ctypes.c_void_p),m.shape[1],m.shape[0],q.ctypes.data_as(ctypes.c_void_p),len(q),dirs,o.ctypes.data_as(ctypes.c_void_p)); R=o/S; i,k=np.nonzero(R>L0); a=k*2*np.pi/dirs; O=P[i].astype(float); D=np.stack([np.cos(a),np.sin(a)],1); LEN=R[i,k].astype(float); print('long views',len(LEN),'over 100 m',int((LEN>100).sum()))
 # where a hedge may stand
-road=c.ROADS; hard=[c.WALKS.buffer(.5),c.land.creek.buffer(.7),unary_union([h['area'].buffer(1.9) for h in c.HOMES])]; hard+=[k['area'].buffer(.9) for k in c.land.kinds[7:] if k['surf']!='grass']
+road=c.ROADS; hard=[c.WALKS.buffer(.5),c.land.creek.buffer(.7),unary_union([h['area'].buffer(1.9) for h in c.HOMES])]; hard+=[k['area'].buffer(.9) for k in c.land.kinds if k['way']]
 for b in s.solids:
     if b[8] in(1,4) and b[1]-b[4]<1.5 and b[1]+b[4]>.3 and max(b[3],b[5])<20: hard.append(affinity.translate(affinity.rotate(box(-b[3],-b[5],b[3],b[5]),-math.degrees(b[6]),origin=(0,0)),b[0],b[2]).buffer(1.25))
 for h in s.hulls:
@@ -33,8 +35,8 @@ for x in np.arange(-W2+1,W2,1.5):
                 if pf.contains(affinity.translate(affinity.rotate(box(-L/2,-.48,L/2,.48),-yaw,origin=(0,0)),x,z)): C.append((x,z,yaw,L)); break
 INFO=[]
 if ON_ROADS:
-    C=[]; old=[c.at_road(b[1],b[2],b[3])[:2] for b in c.BLOCKS]; drive=unary_union([k['area'] for k in c.land.kinds[7:] if k['surf']=='concrete']).buffer(1.5)
-    for r,span in (('upper',(-108,108)),('lower',(-108,108)),('middle',(-54,54)),('left',(-22,28)),('right',(-26,22))):
+    C=[]; old=[c.at_road(b[1],b[2],b[3])[:2] for b in c.BLOCKS]; drive=unary_union([k['area'] for k in c.land.kinds if k['way'] and k['surf']=='concrete']).buffer(1.5)
+    for r,span in (('upper',(-108,108)),('lower',(-108,108)),('middle',(-54,54)),('left',(-22,28)),('right',(-26,22)),('west',(-80,-72)),('east',(72,80))):
         for v in np.arange(*span,2.5):
             for side in (-2.5,-1.2,0,1.2,2.5):
                 x,z,yaw=c.at_road(r,v,side)

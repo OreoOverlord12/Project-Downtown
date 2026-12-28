@@ -102,6 +102,7 @@ var _late_shell := 0.0 ## pump and bolt guns throw out the empty shell a bit lat
 var doors: DoorViews
 var panes: PaneViews
 var props: PropViews
+var water: WaterViews
 var grenades: GrenadeViews
 var mines: MineViews
 var fires: FireViews
@@ -263,6 +264,9 @@ var _nade_key := -1.0 ## controller: for how long the grenade button is down, in
 var _stick_hold := 0.0
 var _look_speed := Vector2.ZERO
 var _step_distance := 0.0
+var _stroke_was := 0.0 ## see ViewModel.stroke
+var _afloat := 0.0 ## 1 while swimming: the picture goes up and down a bit
+var _dry := 0 ## ticks since we last swam
 var _death_pos := Vector3.ZERO
 var _killer := 0
 var _loss_window := 0
@@ -284,7 +288,7 @@ func _ready() -> void:
 	add_child(effects)
 	add_child(camera)
 	camera.near = 0.04
-	camera.far = 250.0
+	camera.far = 420.0
 	camera.add_child(view_model)
 	view_model.case_out.connect(effects.casing)
 	view_model.visible = false
@@ -421,6 +425,10 @@ func _build_view() -> void:
 	grenades = GrenadeViews.new()
 	add_child(grenades)
 	grenades.setup(world, effects)
+	water = WaterViews.new()
+	add_child(water)
+	water.setup(effects, map.water)
+	grenades.water = water
 	props.grenades = grenades
 	grenades.burst_here.connect(_on_burst_here)
 	mines = MineViews.new()
@@ -875,6 +883,8 @@ func _show_gun(slot := state.slot) -> void:
 		view_model.set_weapon(class_index, kit, g, my_team(), my_look(), MySights.of(g.model), MyCosmetics.all())
 		if state.holding:
 			view_model.set_thing(kit.grenade.model)
+		elif view_model.swims:
+			view_model.set_thing("fists")
 
 
 ## Our own team is always the blue one on this screen, and the others are red.
@@ -905,6 +915,7 @@ func _remote(id: int) -> RemotePlayer:
 	if not remotes.has(id):
 		var r := RemotePlayer.new()
 		r.case_out.connect(_case_out)
+		r.water = world.water
 		add_child(r)
 		r.setup(id, defs)
 		if roster.has(id):
@@ -1443,8 +1454,11 @@ func _showed_boom() -> void:
 
 
 func _show_explosion(pos: Vector3, radius: float) -> void:
-	effects.explosion(pos, radius)
-	Sfx.play_at("explosion", pos, 5.0, 1.0, 0.08)
+	if pos.y < world.water - 0.2:
+		water.burst(pos, radius)
+	else:
+		effects.explosion(pos, radius)
+		Sfx.play_at("explosion", pos, 5.0, 1.0, 0.08)
 	var gap := camera.global_position.distance_to(pos)
 	if gap < radius * 4.0:
 		_shake = minf(_shake + 0.55 * (1.0 - gap / (radius * 4.0)), 1.0)
@@ -1457,6 +1471,10 @@ func _on_blast(b: StreamPeerBuffer) -> void:
 	var at := b.get_u32()
 	var pos := Wire.get_vec3(b)
 	var radius := b.get_float()
+	if kind == Protocol.Bang.CAR_BROKE and water.is_wet(pos):
+		if owner != my_id: # we saw it already
+			water.splash(Vector3(pos.x, world.water, pos.z), 0.45)
+		return
 	if kind == Protocol.Bang.CAR_BROKE:
 		effects.fizzle(pos)
 		Sfx.play_at("car_break", pos, 0.0, 1.0, 0.08)
@@ -1486,6 +1504,9 @@ func _show_bang(kind: int, pos: Vector3, radius: float, owner: int) -> void:
 		Protocol.Bang.PING:
 			effects.ping(pos, radius, GameConst.team_color(roster[owner].team) if roster.has(owner) else Color.WHITE)
 			Sfx.play_at("ping", pos, 4.0, 1.0, 0.0)
+		Protocol.Bang.BOTTLE when pos.y < world.water + 0.03: # out before it could burn
+			water.splash(Vector3(pos.x, world.water, pos.z), 0.35)
+			Sfx.play_at("bottle", pos, -4.0, 1.0, 0.06)
 		Protocol.Bang.BOTTLE:
 			effects.bottle(pos)
 			Sfx.play_at("bottle", pos, 2.0, 1.0, 0.06)
@@ -1819,6 +1840,15 @@ func _react(c: PlayerCmd, d: ClassDef) -> void:
 		Sfx.play("hellfire", -3.0)
 	if ev.car_started:
 		Sfx.play("car_down", -4.0)
+	if ev.car_drowned:
+		water.splash(Vector3(ev.car_at.x, world.water, ev.car_at.z), 0.45)
+	var swims := Movement.swims(state, world)
+	_dry = 0 if swims else _dry + 1
+	if swims != view_model.swims and (swims or _dry > 8):
+		view_model.swims = swims
+		_aim_on = false
+		_show_gun()
+		view_model.raise(0.35 if swims else maxf(state.draw_t * GameConst.DT, 0.2))
 	if ev.car_bump > 2.5:
 		Sfx.play_at("car_bump", state.car_pos, clampf(-20.0 + ev.car_bump * 2.0, -16.0, -2.0), 1.0, 0.15)
 	if ev.car_boom:
@@ -1942,6 +1972,9 @@ func _draw_bullets(shooter: int, shooter_team: int, eye: Vector3, p_yaw: float, 
 				_show_hole(h, dir, not many)
 		if not many or n % 4 == 0:
 			effects.tracer(muzzle, end, g.scope, many, fire)
+		var wet := eye.y > world.water and end.y < world.water - 0.15 # it hits the water first, and that's what everybody sees
+		if wet and (not many or n % 3 == 0):
+			water.plop(eye + dir * ((world.water - eye.y) / dir.y), -9.0 if not many else -14.0, 0.14 if not g.scope else 0.24)
 		if fire and shooter == my_id and (solid or who != null or car_spot != Vector3.INF):
 			_showed_boom()
 			_show_explosion(end - dir * 0.08, kit.ability_range)
@@ -1955,6 +1988,8 @@ func _draw_bullets(shooter: int, shooter_team: int, eye: Vector3, p_yaw: float, 
 				to_body[who.id] = int(to_body.get(who.id, 0)) + 1
 				if head and g.headshot_multiplier > 1.0:
 					to_head[who.id] = int(to_head.get(who.id, 0)) + 1
+		elif wet:
+			pass
 		elif solid and prop != 0 and world.get_prop(prop).def.sheer and end.is_equal_approx(stop):
 			_hit_wires(end, not many or n % 5 == 0)
 		elif solid and end.is_equal_approx(stop):
@@ -2105,6 +2140,8 @@ func _on_spawn(spawn_yaw: float) -> void:
 	if _my_car != null:
 		_my_car.visible = false
 		_my_car.silence()
+	view_model.swims = false
+	_afloat = 0.0
 	_show_gun(0)
 	view_model.raise(0.35)
 	Sfx.play("spawn", -8.0)
@@ -2154,6 +2191,7 @@ func _show_my_body(dt: float, f: float) -> void:
 	_my_body.rotation.y = facing.x
 	_my_pose.vel = state.vel.rotated(Vector3.UP, -facing.x)
 	_my_pose.on_ground = state.on_ground
+	_my_pose.swims = view_model.swims
 	_my_pose.pitch = facing.y
 	_my_pose.crouch = GameConst.crouch_amount(state.crouch)
 	_my_pose.flags = state.shown_flags()
@@ -2359,12 +2397,14 @@ func _process(dt: float) -> void:
 			elif r.shown_flags & (Protocol.F_SPRINT | Protocol.F_CHARGE):
 				loud += 3.0
 			if r.shown_pos.distance_squared_to(camera.global_position) < 2500.0:
-				Sfx.play_at(_step_name(r.shown_pos), r.shown_pos, loud, 1.0 if r.class_index != 1 else 0.78, 0.08)
+				Sfx.play_at(_step_name(r.shown_pos, r.swims()), r.shown_pos, loud, 1.0 if r.class_index != 1 else 0.78, 0.08)
 				if r.shown_flags & Protocol.F_CHARGE:
 					Sfx.play_at("stomp", r.shown_pos, 2.0, 1.0, 0.08)
 		if r.slid:
 			r.slid = false
 			Sfx.play_at("slide", r.shown_pos, -3.0, 1.0, 0.08)
+		if r.shown:
+			water.follow(r.id, r.shown_pos, r.shown_vel, dt)
 		if r.take_spawn_effect() and r.decoy_of_someone == false:
 			effects.sparkle(r.shown_pos, GameConst.team_color(r.team).lightened(0.3), 6)
 	while not _shots.is_empty() and _shots[0].tick <= view:
@@ -2387,6 +2427,9 @@ func _process(dt: float) -> void:
 	grenades.update(dt, view, f)
 	mines.update(dt, view, seq + tick_offset)
 	fires.update(dt, view)
+	if alive:
+		water.follow(-1, _prev_pos.lerp(state.pos, f), state.vel, dt)
+	water.update(dt)
 	vehicle_views.update(dt, view)
 	_show_outline(f)
 	_feel_dazed(dt)
@@ -2432,8 +2475,12 @@ func daze_white() -> float:
 	return smoothstep(0.35, 2.2, dazed) * _dazed_in if alive else 0.0
 
 
-## Footsteps sound like whatever is underfoot.
-func _step_name(at: Vector3) -> String:
+## Footsteps sound like whatever is underfoot, and a stroke while swimming like water.
+func _step_name(at: Vector3, swims := false) -> String:
+	if swims:
+		return "swim%d" % randi_range(1, 3)
+	if world.water - at.y > 0.10:
+		return "wade%d" % randi_range(1, 3)
 	if world.ray_floor(at + Vector3(0, 0.3, 0), at - Vector3(0, 0.5, 0)):
 		match map.surface_at(world.ray_body, world.ray_part):
 			MapSolids.Surface.WOOD: return "step_wood%d" % randi_range(1, 3)
@@ -2714,13 +2761,21 @@ func _update_camera(dt: float, f: float) -> void:
 			return
 		_lean = lerpf(_lean, 0.045 * (1.0 - up) if state.slide_t > 0 and Settings.flag("camera_shake") else 0.0, 1.0 - exp(-9.0 * dt))
 		_eye = lerpf(_eye, GameConst.eye_height(state.crouch), 1.0 - exp(-28.0 * dt))
-		camera.position = _prev_pos.lerp(state.pos, f) + _smooth + Vector3(0, _eye + _step_smooth, 0)
+		_afloat = lerpf(_afloat, 1.0 if view_model.swims else 0.0, 1.0 - exp(-5.0 * dt))
+		var float_up := sin(ViewClock.now() * 1.7) * 0.022 + sin(view_model.stroke * TAU) * 0.018
+		var roll := sin(ViewClock.now() * 1.1 + 0.7) * 0.010 if Settings.flag("camera_shake") else 0.0
+		camera.position = _prev_pos.lerp(state.pos, f) + _smooth + Vector3(0, _eye + _step_smooth + float_up * _afloat, 0)
 		var aim := _aim_angles()
-		camera.basis = Basis(Vector3.UP, aim.x + _punch.y + jolt.y) * Basis(Vector3.RIGHT, aim.y + _punch.x + jolt.x) * Basis(Vector3.BACK, jolt.z + _lean)
+		camera.basis = Basis(Vector3.UP, aim.x + _punch.y + jolt.y) * Basis(Vector3.RIGHT, aim.y + _punch.x + jolt.x) * Basis(Vector3.BACK, jolt.z + _lean + roll * _afloat)
 		view_model.visible = not scoped()
 		view_model.update(dt, state, g, _look_speed / maxf(dt, 0.001) * 0.05)
 		var speed := Vector2(state.vel.x, state.vel.z).length()
-		if state.on_ground and speed > 2.0:
+		if view_model.swims:
+			_step_distance = 0.0
+			if view_model.stroke < _stroke_was:
+				Sfx.play(_step_name(state.pos, true), -15.0 if speed > 0.8 else -21.0, 1.0, 0.08)
+			_stroke_was = view_model.stroke
+		elif state.on_ground and speed > (2.0 if world.water < state.pos.y else 1.0):
 			_step_distance += speed * dt
 			if state.slide_t > 0:
 				_step_distance = 0.0

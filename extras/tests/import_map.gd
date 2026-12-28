@@ -43,7 +43,7 @@ func textures() -> void:
 	var lm := ShaderMaterial.new(); lm.shader = load("res://shaders/leaves.gdshader")
 	if ResourceLoader.exists("res://textures/leaves.res"): lm.set_shader_parameter("leaves", load("res://textures/leaves.res"))
 	ResourceSaver.save(lm, "res://textures/leaves.tres")
-	for q: String in ["glass", "water"]: var gm := ShaderMaterial.new(); gm.shader = load("res://shaders/%s.gdshader" % q); ResourceSaver.save(gm, "res://textures/%s.tres" % q)
+	for q: String in ["glass", "water"]: var gm := ShaderMaterial.new(); gm.shader = load("res://shaders/%s.gdshader" % q); gm.render_priority = -1 if q == "water" else 0; ResourceSaver.save(gm, "res://textures/%s.tres" % q)
 func light() -> void:
 	var raw := FileAccess.get_file_as_bytes(A + "out/" + name_ + ".lightmap")
 	var img := Image.create_from_data(int(meta.W), int(meta.H), false, Image.FORMAT_RGBA8, raw)
@@ -119,7 +119,10 @@ func solids() -> void:
 		s.pieces.append_array(PackedInt32Array([first, v.size() / 3, int(q[0]), int(q[1])]))
 	print("solid boxes ", s.count(), " pieces ", s.piece_count(), " windows ", s.pane_count(), " save ", ResourceSaver.save(s, "res://maps/%s/solids.res" % name_, ResourceSaver.FLAG_COMPRESS))
 func extras() -> void:
-	var root := GameMap.new(); root.name = name_.capitalize().replace(" ", ""); root.display_name = title if title != "" else name_.capitalize(); root.solids = load("res://maps/%s/solids.res" % name_)
+	var root := GameMap.new(); root.name = name_.capitalize().replace(" ", ""); root.display_name = title if title != "" else name_.capitalize(); root.solids = load("res://maps/%s/solids.res" % name_); root.water = meta.get("water", -1000.0); root.homes_alike = meta.get("alike", false)
+	for q: Array in meta.get("wet", []):
+		for k in 4: root.wet.append(Vector2(q[k * 2], q[k * 2 + 1]))
+		root.wet_deep.append(int(q[8]))
 	var own := func(n: Node, p: Node) -> void: p.add_child(n); n.owner = root
 	var look := MapLook.new(); look.name = "Look"; var lown := func(n: Node, p: Node) -> void: p.add_child(n); n.owner = look
 	var done := {}

@@ -12,6 +12,7 @@ class Pose:
 	var pitch := 0.0
 	var crouch := 0.0
 	var flags := 0 ## the F_ flags in Protocol
+	var swims := false
 
 const SKINS: Array[Color] = [Color(0.86, 0.66, 0.53), Color(0.60, 0.40, 0.28), Color(0.76, 0.55, 0.41), Color(0.42, 0.27, 0.19), Color(0.82, 0.60, 0.45), Color(0.68, 0.47, 0.33)]
 const EYE := Vector3(0.0, 0.047, -0.128) ## from the head joint
@@ -41,6 +42,10 @@ const NADE_BACK := Vector3(0.20, 0.15, 0.16)
 ## Throwing it: when the hand is where, and how far it's tipped. It leaves the hand at the second place.
 const TOSS: Array[Array] = [[0.0, Vector3.ZERO, 0.0], [0.100, Vector3(-0.03, 0.28, -0.42), -0.2], [0.190, Vector3(-0.12, -0.02, -0.52), -1.0], [0.333, Vector3(-0.08, -0.30, -0.34), -1.1]]
 const TOSS_LEAVES := 0.100
+## Swimming: when the left fist is where, measured from the chest, and how it's turned. The right one does the
+## same on its side.
+const STROKE: Array[Array] = [[0.0, Vector3(-0.07, 0.02, -0.58), Vector3(0.05, -0.10, -1.25)], [0.16, Vector3(-0.10, 0.03, -0.62), Vector3(0.05, 0.05, -1.25)], [0.42, Vector3(-0.44, -0.03, -0.36), Vector3(-0.10, 0.75, -1.0)],
+	[0.60, Vector3(-0.36, -0.15, -0.16), Vector3(-0.35, 0.70, -0.8)], [0.78, Vector3(-0.12, -0.15, -0.24), Vector3(0.10, -0.35, -1.0)], [1.0, Vector3(-0.07, 0.02, -0.58), Vector3(0.05, -0.10, -1.25)]]
 
 signal case_out(at: Vector3, vel: Vector3, model: String)
 
@@ -92,6 +97,8 @@ var _pull := 0.0 ## how far a grenade in the hand is pulled back
 var _toss := 9.0 ## seconds since it was thrown; below 0 it's about to be
 var _slot := 0
 var _breath := randf() * TAU
+var _swim := 0.0
+var _stroke := randf() ## how far along a stroke is, 0..1
 
 
 ## A look is a number: which of the six skin colors, plus six for the older face.
@@ -176,6 +183,11 @@ func _advance(dt: float, pose: Pose) -> void:
 	var before := _phase
 	_phase = fposmod(_phase + dt * _cadence() * (1.0 if _moving > 0.0 else 0.0), 1.0)
 	last_step = pose.on_ground and speed > 1.0 and (flags & Protocol.F_SLIDE) == 0 and (floorf(before * 2.0) != floorf(_phase * 2.0))
+	_swim = move_toward(_swim, 1.0 if pose.swims else 0.0, dt * 5.0)
+	if _swim > 0.0:
+		var from := _stroke
+		_stroke = fposmod(_stroke + dt * stroke_rate(speed), 1.0)
+		last_step = last_step or (pose.swims and _stroke < from) # a stroke makes a sound like a step does
 	# Hips turn towards the way they run; walking backwards they turn the other way.
 	var want := 0.0
 	if speed > 0.6:
@@ -232,12 +244,28 @@ func _advance(dt: float, pose: Pose) -> void:
 		_reload_t = 0.0
 		_reload_k = 0.0
 		_reload = move_toward(_reload, 0.0, dt * 7.0)
-	_hold("controller" if _car > 0.5 else holds)
+	_hold("controller" if _car > 0.5 else ("fists" if pose.swims else holds))
 	weapon.gone = weapon.kind() == "grenade" and _toss >= TOSS_LEAVES and _toss < 1.0
 	if weapon.model == gun.model and weapon.tilt != null:
 		_show_loading(gun)
 	weapon.animate(dt)
 	_breath = fposmod(_breath + dt * 1.6, TAU)
+
+
+## Strokes per second while swimming.
+static func stroke_rate(speed: float) -> float:
+	return 0.45 + 0.20 * speed
+
+
+## Where a fist is, at that point of a stroke. "side" is -1 for the left one.
+static func stroke_at(plan: Array[Array], t: float, side: float) -> Transform3D:
+	var i := 0
+	while i < plan.size() - 2 and t > float(plan[i + 1][0]):
+		i += 1
+	var k := smoothstep(0.0, 1.0, clampf((t - float(plan[i][0])) / (float(plan[i + 1][0]) - float(plan[i][0])), 0.0, 1.0))
+	var at := (plan[i][1] as Vector3).lerp(plan[i + 1][1], k)
+	var turned := (plan[i][2] as Vector3).lerp(plan[i + 1][2], k)
+	return Transform3D(Basis(Vector3.UP, turned.y * -side) * Basis(Vector3.RIGHT, turned.x) * Basis(Vector3.BACK, turned.z * -side), Vector3(at.x * -side, at.y, at.z))
 
 
 ## Double steps per second.
@@ -258,7 +286,7 @@ func _set_pose(pose: Pose) -> void:
 	var feet := angle_difference(rotation.y, _feet_yaw)
 	var hips_yaw := feet * 0.55 + _hip_yaw * _moving * 0.8 + step * 0.10 * run
 	var lean := (0.05 + 0.13 * run * maxf(ahead, -0.3) + 0.12 * _sprint) * (1.0 - crouch) + crouch * 0.42 + _land * 0.18 - _air * 0.04
-	lean = lerpf(lerpf(lean, -0.30, slide), 0.74, charge)
+	lean = lerpf(lerpf(lean, -0.30, slide), 0.74, charge) + 0.22 * _swim
 	var side := -_dir.x * run * 0.07
 	var chest_yaw := lerpf(lerpf(-0.42 * two_hands, -0.10, _car), -0.10, _sprint) - step * 0.16 * run * (0.35 + 0.65 * _sprint)
 	# Charging: the left shoulder goes first, and the whole body rocks with every step.
@@ -345,6 +373,9 @@ func _legs(pose: Pose, crouch: float, run: float, hips_yaw: float, feet: float) 
 		# In the air: one knee up, the other leg trailing.
 		if _air > 0.0:
 			var hang := _p[thigh] + turn * (Vector3(sg * 0.03, -0.60, -0.20) if s == 0 else Vector3(sg * 0.03, -0.72, 0.22))
+			if _swim > 0.0: # kicking, one leg and then the other
+				var kick := sin(_stroke * TAU * 2.0 + s * PI)
+				hang = hang.lerp(_p[thigh] + turn * Vector3(sg * 0.06, -0.70 + 0.05 * absf(kick), 0.10 + 0.24 * kick), _swim)
 			at = at.lerp(Vector3(hang.x, 0.0, hang.z), _air)
 			height = lerpf(height, maxf(hang.y - ankle, 0.0), _air)
 			heel = lerpf(heel, 0.35 if s == 0 else 0.8, _air)
@@ -497,6 +528,8 @@ func _put_up_fists(gun: Transform3D, shoulder: Vector3, step: float, run: float)
 		var f := Transform3D(Basis(Vector3.UP, turned.y) * Basis(Vector3.RIGHT, turned.x) * Basis(Vector3.BACK, turned.z), at)
 		if _charge > 0.0 and i == 1: # low at the side
 			f = f.interpolate_with(gun.affine_inverse() * Transform3D(Basis(Vector3.RIGHT, -0.5), shoulder + Vector3(0.14, -0.40 + step * 0.04, -0.10)), smoothstep(0.0, 1.0, _charge))
+		if _swim > 0.0:
+			f = f.interpolate_with(gun.affine_inverse() * Transform3D(Basis.IDENTITY, gun.origin) * stroke_at(STROKE, _stroke, -1.0 if i == 0 else 1.0), smoothstep(0.0, 1.0, _swim))
 		weapon.fists[i] = f
 
 

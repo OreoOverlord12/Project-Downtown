@@ -140,53 +140,72 @@ class Land:
 def _faces(a,b,n):
     g=np.cross([b[0]-a[0],0,b[1]-a[1]],[b[0]-a[0],G,b[1]-a[1]]); return float(np.dot(g,n))>0
 class Creek:
-    """a creek with sloping banks, as deep as a bridge needs to be walked under. Ankle-deep water, no swimming"""
-    BED=-2.25; WATER=-2.08; TOP=6.3; FLOOR=3.1
-    def __init__(c,line,seed=5,step=.75):
+    """a creek with sloping banks, too deep to stand in. Where the bed comes up ("fords") people can wade through"""
+    WATER=-.95     # GameMap.water in the game. Swimmers have to fit under the bridges, which end at -.25
+    SHORE=-1.10    # below this the banks are steeper
+    BED=-2.85; FORD=-1.45; TOP=6.3; EDGE=4.7; FLOOR=2.75
+    def __init__(c,line,fords=(),seed=5,step=.75):
         c.line=line; n=int(line.length/step)+1; d=np.linspace(0,line.length,n); g=np.random.default_rng(seed)
         P=np.array([line.interpolate(q).coords[0] for q in d]); t=np.gradient(P,axis=0); t/=np.linalg.norm(t,axis=1,keepdims=True); c.P,c.t,c.d=P,t,d; c.n=np.stack([-t[:,1],t[:,0]],1)   # n = to the right, looking down the creek with x to the right and z towards you
         wave=lambda amp,k: sum(amp/(i+1)*np.sin(d/line.length*2*np.pi*q+g.uniform(0,6.28)) for i,q in enumerate(k))
-        c.top=[c.TOP+wave(.30,(3,7,13)) for _ in range(2)]; c.floor=[c.FLOOR+wave(.35,(4,9,15)) for _ in range(2)]; c.edge=[np.clip(.46+wave(.10,(11,23,41)),.2,.8) for _ in range(2)]
+        c.top=[c.TOP+wave(.30,(3,7,13)) for _ in range(2)]; c.edge=[q+c.EDGE-c.TOP+wave(.10,(9,17)) for q in c.top]; c.floor=[q+c.FLOOR-c.EDGE+wave(.08,(5,11)) for q in c.edge]; c.grass=[np.clip(.70+wave(.07,(11,23,41)),.5,.86) for _ in range(2)]
+        c.fords=[line.project(Point(*q)) for q in fords]; up=np.zeros(n)
+        for q in c.fords: k=np.clip(1-(np.abs(d-q)-1.9)/4.2,0,1); up=np.maximum(up,k*k*(3-2*k))
+        c.bed=c.BED+(c.FORD-c.BED)*up; c.up=up
+        # so far the slope goes down before the bed begins
+        c.foot=[c.edge[k]+(c.floor[k]-c.edge[k])*(c.SHORE-c.bed)/(c.SHORE-c.BED) for k in (0,1)]
         c.area=Polygon([tuple(q) for q in P+c.n*c.top[0][:,None]]+[tuple(q) for q in (P-c.n*c.top[1][:,None])[::-1]])
-    def side(c,k,f):
-        """a line along the creek: f=0 at the top of bank k, f=1 where the bed begins"""
-        w=c.top[k]+(c.floor[k]-c.top[k])*f; return c.P+c.n*(w if k==0 else -w)[:,None]
+    def at(c,k,w,y):
+        """points at this distance from the middle on side k (0 = right), at these heights"""
+        q=c.P+c.n*np.broadcast_to(w if k==0 else -np.asarray(w),(len(c.P),))[:,None]; return np.stack([q[:,0],np.broadcast_to(y,(len(q),)),q[:,1]],1)
+    def deep(c,limit=1.3):
+        """where the water is deeper than that, as an area"""
+        w=[c.edge[k]+(c.floor[k]-c.edge[k])*np.clip((c.SHORE-(c.WATER-limit))/(c.SHORE-c.BED),0,1) for k in (0,1)]; out=[]; ok=c.WATER-c.bed>limit
+        for i in range(len(c.P)-1):
+            if ok[i] and ok[i+1]: out.append(Polygon([tuple(c.P[i]+c.n[i]*w[0][i]),tuple(c.P[i+1]+c.n[i+1]*w[0][i+1]),tuple(c.P[i+1]-c.n[i+1]*w[1][i+1]),tuple(c.P[i]-c.n[i]*w[1][i])]))
+        return unary_union(out)
     def build(c,s,chunk,clip,under,solid_step=3):
         """clip: hit boxes only between these two distances along the creek. under: where a road goes over it; the banks end lower there"""
-        hid=shapely.prepared.prep(under.buffer(-.45)); yt=[np.array([-.30 if hid.contains(Point(*q)) else G for q in c.side(k,0)]) for k in (0,1)]
-        n=len(c.P); grass=M('grass'); dirt=M('dirt','b9ab93'); mud=M('dirt','8f8877')
-        def strip(A,B,mat,up):
+        side=lambda k: c.at(k,c.top[k],0)[:,[0,2]]
+        hid=shapely.prepared.prep(under.buffer(-.45)); yt=[np.array([-.30 if hid.contains(Point(*q)) else G for q in side(k)]) for k in (0,1)]
+        n=len(c.P); grass=M('grass'); dirt=M('dirt','b4bcc0'); mud=M('dirt','a9afae')
+        dark=lambda y: np.clip(np.exp(-.42*np.maximum(c.WATER-y,0)),.3,1)*np.where((y<c.WATER+.12)&(y>c.WATER-.5),.80,1)   # wet, and less and less light further down
+        def strip(a,b,mat,up=(0,1,0)):
             """between two lines of points; "up" = roughly where it faces"""
-            a=np.asarray(A); b=np.asarray(B); seg=np.cross(b[:-1]-a[:-1],a[1:]-a[:-1]); fn=np.zeros_like(a); fn[:-1]+=seg; fn[1:]+=seg; fn/=np.maximum(np.linalg.norm(fn,axis=1,keepdims=True),1e-9); sg=1 if (fn@np.array(up)).mean()>0 else -1; fn*=sg
+            seg=np.cross(b[:-1]-a[:-1],a[1:]-a[:-1]); fn=np.zeros_like(a); fn[:-1]+=seg; fn[1:]+=seg; fn/=np.maximum(np.linalg.norm(fn,axis=1,keepdims=True),1e-9); sg=1 if (fn@np.array(up)).mean()>0 else -1; fn*=sg
             for i0 in range(0,n-1,24):
                 i1=min(i0+24,n-1); q=np.concatenate([a[i0:i1+1],b[i0:i1+1]]); nn=np.concatenate([fn[i0:i1+1]]*2); k=i1-i0+1; T=[]
                 for i in range(k-1): T+=[(i,k+i,k+i+1),(i,k+i+1,i+1)] if sg>0 else [(i,k+i+1,k+i),(i,i+1,k+i+1)]
-                with s.into(chunk(*q[:,[0,2]].mean(0))): s.tris(q,nn,q[:,[0,2]]/mat.m,T,mat)
-        at=lambda k,f,y: np.concatenate([c.side(k,f)[:,:1],np.full((n,1),0.0)+np.reshape(y,(-1,1)),c.side(k,f)[:,1:]],1)
+                with s.into(chunk(*q[:,[0,2]].mean(0))): s.tris(q,nn,q[:,[0,2]]/mat.m,T,mat,tint=mat.tint*((dark(q[:,1])*np.tile(1+.75*c.up[i0:i1+1],2)*np.where(q[:,1]<c.SHORE+.01,1,1/np.tile(1+.75*c.up[i0:i1+1],2)))[:,None] if mat is not grass else 1))
         for k in (0,1):
-            e=c.edge[k]
-            def at_f(f,k=k): f=np.broadcast_to(np.asarray(f,float),(n,)); w=c.top[k]+(c.floor[k]-c.top[k])*f; p=c.P+c.n*(w if k==0 else -w)[:,None]; return np.stack([p[:,0],yt[k]+(c.BED-yt[k])*f,p[:,1]],1)
-            lip=at_f(np.full(n,-.03)); lip[:,1]=yt[k]-.012
-            rows=[(lip,at_f(0.0),grass),(at_f(0.0),at_f(e*.5),grass),(at_f(e*.5),at_f(e),grass),(at_f(e),at_f(e+(1-e)*.5),dirt),(at_f(e+(1-e)*.5),at_f(1.0),dirt)]
-            for a,b,m in rows: strip(a,b,m,(0,1,0))
-        L=at(0,1.0,c.BED); R=at(1,1.0,c.BED); cols=7
-        for i in range(cols): strip(L+(R-L)*i/cols,L+(R-L)*(i+1)/cols,mud,(0,1,0))
-        # water: a flat ribbon that ends in the banks. Its pattern runs along the creek
-        w=[c.floor[k]+(c.top[k]-c.floor[k])*(c.WATER-c.BED)/(G-c.BED)+.05 for k in (0,1)]; a=c.P+c.n*w[0][:,None]; b=c.P-c.n*w[1][:,None]; mid=(a+b)/2
+            on=lambda f,k=k: c.at(k,c.top[k]+(c.edge[k]-c.top[k])*f,yt[k]+(c.SHORE-yt[k])*f); e=c.grass[k]
+            low=lambda f,k=k: c.at(k,c.edge[k]+(c.foot[k]-c.edge[k])*f,c.SHORE+(c.bed-c.SHORE)*f); lip=c.at(k,c.top[k]+.10,yt[k]-.012)
+            for a,b,m in [(lip,on(0.0),grass),(on(0.0),on(e*.5),grass),(on(e*.5),on(e),grass),(on(e),on(1.0),dirt),(low(0.0),low(.33),dirt),(low(.33),low(.67),dirt),(low(.67),low(1.0),mud)]: strip(a,b,m)
+        L=c.at(0,c.foot[0],c.bed); R=c.at(1,c.foot[1],c.bed); cols=5
+        for i in range(cols): strip(L+(R-L)*i/cols,L+(R-L)*(i+1)/cols,mud)
+        # water: a flat ribbon that ends in the banks. Its pattern runs along the creek; how deep it is goes along as a color (0..2 m)
+        wl=[c.top[k]+(c.edge[k]-c.top[k])*(yt[k]-c.WATER)/(yt[k]-c.SHORE) for k in (0,1)]; rows=[]
+        for k in (0,1): rows.append([(wl[k]+.05,np.zeros(n)),(c.edge[k],np.full(n,c.WATER-c.SHORE)),((c.edge[k]+c.foot[k])/2,c.WATER-(c.SHORE+c.bed)/2),(c.foot[k],c.WATER-c.bed)])
+        cols=[(c.at(0,w,c.WATER),q,-w) for w,q in rows[0]]+[(c.at(0,0,c.WATER),c.WATER-c.bed,np.zeros(n))]+[(c.at(1,w,c.WATER),q,w) for w,q in rows[1][::-1]]
         for i0 in range(0,n-1,24):
-            i1=min(i0+24,n-1); r=slice(i0,i1+1); k=i1-i0+1; q=np.concatenate([np.stack([p[r][:,0],np.full(k,c.WATER),p[r][:,1]],1) for p in (a,mid,b)]); uv=np.concatenate([np.stack([c.d[r],np.full(k,v)],1) for v in (-3.4,0,3.4)]); T=[]
-            for j in (0,1):
+            i1=min(i0+24,n-1); r=slice(i0,i1+1); k=i1-i0+1; q=np.concatenate([a[r] for a,_,_ in cols]); uv=np.concatenate([np.stack([c.d[r],v[r]],1) for _,_,v in cols]); de=np.clip(np.concatenate([b[r] for _,b,_ in cols])/2,0,1); T=[]
+            for j in range(len(cols)-1):
                 for i in range(k-1): o=j*k; T+=[(o+i,o+k+i,o+k+i+1),(o+i,o+k+i+1,o+i+1)]
             t=np.array(T); g=np.cross(q[t[:,1]]-q[t[:,0]],q[t[:,2]]-q[t[:,0]])[:,1]; t[g<0]=t[g<0][:,::-1]
-            with s.into(chunk(*q[:,[0,2]].mean(0))): s.bucket('water').add(q,np.tile([0,1.,0],(len(q),1)),uv,(1,1,1),0,1,0,t)
-        # what people stand on
-        I=[i for i in range(0,n-1,solid_step)]+[n-1]
+            with s.into(chunk(*q[:,[0,2]].mean(0))): s.bucket('water').add(q,np.tile([0,1.,0],(len(q),1)),uv,np.stack([de,np.ones(len(q)),np.ones(len(q))],1),0,1,0,t)
+        # what people stand on, and swim above
+        I=[i for i in range(0,n-1,solid_step)]+[n-1]; lines_=[]
+        for k in (0,1): lines_.append([c.at(k,c.top[k],yt[k]),c.at(k,c.edge[k],c.SHORE),c.at(k,c.foot[k],c.bed)])
         for i,j in zip(I[:-1],I[1:]):
             if c.d[j]<clip[0] or c.d[i]>clip[1]: continue
-            f=lambda k,q,m: c.side(k,q)[m]
-            for k in (0,1):
-                q=[(*f(k,0,i),yt[k][i]),(*f(k,0,j),yt[k][j]),(*f(k,1,j),c.BED),(*f(k,1,i),c.BED)]; s.hull([(x,y-o,z) for o in (0,DEEP) for x,z,y in q],surf='grass')
-            q=[f(0,1,i),f(0,1,j),f(1,1,j),f(1,1,i)]; s.hull([(x,c.BED-o,z) for o in (0,DEEP) for x,z in q],surf='water')
+            for a,b,surf in [(lines_[k][m],lines_[k][m+1],('grass','dirt')[m]) for k in (0,1) for m in (0,1)]+[(lines_[0][2],lines_[1][2],'dirt')]: s.hull([(p[0],p[1]-o,p[2]) for o in (0,DEEP) for p in (a[i],a[j],b[j],b[i])],surf=surf)
+        s.water=c.WATER
+        # the same water for bots: pieces from bank to bank, and whether people have to swim there
+        for i in range(0,n-1,2):
+            j=min(i+2,n-1)
+            if c.d[j]<clip[0] or c.d[i]>clip[1]: continue
+            w=[c.edge[k]+(c.foot[k]-c.edge[k])*.03 for k in (0,1)]; q=[c.P[i]+c.n[i]*w[0][i],c.P[j]+c.n[j]*w[0][j],c.P[j]-c.n[j]*w[1][j],c.P[i]-c.n[i]*w[1][i]]
+            s.wet.append([round(float(v),3) for p in q for v in p]+[int(c.WATER-min(c.bed[i],c.bed[j])>1.3)])
 def bridge(s,decks,creek,edges,chunk):
     """road bridges: the road itself is laid by Land.cut; this adds what's below it and a low wall on both sides"""
     CO=M('concrete','cfcac0'); D=M('concrete','a9a499')
@@ -205,7 +224,7 @@ def bridge(s,decks,creek,edges,chunk):
                 with s.into(chunk(*a)): s.box((.42,1.25,.42),(a[0],G+.60,a[1]),CO,.03,solid='concrete'); s.box((.50,.10,.50),(a[0],G+1.27,a[1]),CO,.03)
 def footbridge(s,a,b,creek,chunk,w=2.0,wood=None,rails=True):
     """planks from bank to bank"""
-    wd=wood or M('wood','b08a62'); l=LineString([a,b]); q=max(lines(l.intersection(creek.area)),key=lambda q:q.length); k=math.dist(*[q.coords[0],q.coords[-1]]); u=(np.array(q.coords[-1])-np.array(q.coords[0]))/k; L=k+1.5; m=(np.array(q.coords[0])+np.array(q.coords[-1]))/2; yaw=math.degrees(math.atan2(-u[1],u[0])); y=G+.12
+    wd=wood or M('wood','a39688'); l=LineString([a,b]); q=max(lines(l.intersection(creek.area)),key=lambda q:q.length); k=math.dist(*[q.coords[0],q.coords[-1]]); u=(np.array(q.coords[-1])-np.array(q.coords[0]))/k; L=k+1.5; m=(np.array(q.coords[0])+np.array(q.coords[-1]))/2; yaw=math.degrees(math.atan2(-u[1],u[0])); y=G+.12
     with s.into(chunk(*m)), s.at(m[0],0,m[1],yaw):
         n=int(L/.24); [s.box((L/n-.02,.06,w),(-L/2+L*(i+.5)/n,y-.03,0),wd.but(tint=wd.tint*(.86+.14*((i*7)%5)/4)),.006) for i in range(n)]
         [s.box((L,.20,.12),(0,y-.16,z),M('wood','8a6a48'),.01) for z in (-w/2+.18,w/2-.18)]; s.solid((0,y-.07,0),(L,.14,w),surf='wood')

@@ -7,7 +7,7 @@ extends Resource
 const STRIDE := 10
 
 ## What a box sounds and looks like when it's walked on or shot.
-enum Surface { CONCRETE, WOOD, TILE, CARPET, GRASS, METAL, GLASS, DIRT, SOFT, WATER }
+enum Surface { CONCRETE, WOOD, TILE, CARPET, GRASS, METAL, GLASS, DIRT, SOFT }
 
 @export var boxes := PackedFloat32Array()
 

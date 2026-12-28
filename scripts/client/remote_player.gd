@@ -39,6 +39,7 @@ var look := 0 ## skin color and age; a decoy copies its owner
 var number := Protocol.NO_NUMBER ## on the shirt
 var sights := PackedByteArray() ## on their guns, see Sights
 var worn := PackedByteArray() ## camos and skins, see Cosmetics
+var water := -1000.0 ## how high it stands on this map
 
 var model: CharacterModel
 var _samples: Array[Sample] = []
@@ -238,6 +239,7 @@ func show_at(view_tick: float, dt: float, eye_pos: Vector3) -> void:
 		model.rotation.y = shown_yaw
 		_pose.vel = shown_vel.rotated(Vector3.UP, -shown_yaw)
 		_pose.on_ground = (shown_flags & Protocol.F_GROUND) != 0
+		_pose.swims = swims()
 		_pose.pitch = shown_pitch
 		_pose.crouch = shown_crouch
 		_pose.flags = shown_flags
@@ -271,6 +273,10 @@ func _show_fire(on: bool) -> void:
 			_flames.append(f)
 	for f in _flames:
 		f.visible = on
+
+
+func swims() -> bool:
+	return Movement.swims_at(shown_pos, (shown_flags & Protocol.F_GROUND) != 0, water)
 
 
 func take_spawn_effect() -> bool:

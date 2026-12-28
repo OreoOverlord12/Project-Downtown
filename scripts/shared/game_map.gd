@@ -16,8 +16,14 @@ const CHUNK := 24.0
 @export var props: MapProps
 ## Parked cars and the like. Their hit boxes are among the solids.
 @export var vehicles: MapVehicles
+## No house is the main one: people start from any of theirs that's safe right now, see HomePicker.
+@export var homes_alike := false
 ## How high the water stands. Everything that lies lower is under it: people wade, and swim where it's deep.
 @export var water := -1000.0
+## Where the water is, for bots: four corners (x and z) for every piece of it, from bank to bank, and whether it's too
+## deep to stand there.
+@export var wet := PackedVector2Array()
+@export var wet_deep := PackedByteArray()
 ## Where bots can walk, worked out in advance (red, then blue). Leave empty to have the
 ## game work it out when the match starts.
 @export var walk_maps: Array[NavigationMesh] = []

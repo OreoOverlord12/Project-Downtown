@@ -47,7 +47,7 @@ def build(s,name,W=2048,H=2048,spp=196,passes=3,bounds=None,probe=(1.0,1.25),low
     fix_corners(P,N,vl,ref,kinds,OB); fix_probes(pr); rg=np.random.default_rng(0); SC=4.0
     enc=lambda a,dith=0: np.clip(np.sqrt(np.clip(a,0,None)/SC)*255+.5+(rg.random(a.shape)-.5)*dith,0,255).astype(np.uint8)
     img=np.concatenate([enc(lm[...,:3],.9),np.clip(lm[...,3:]*255+.5,0,255).astype(np.uint8)],2); used=max(c['y']+c['th'] for c in s.charts)
-    img.tofile(OUT+name+'.lightmap'); meta={'W':W,'H':H,'chunks':[],'sun':SUN.tolist(),'sunc':SUNC.tolist(),'probe':{'n':[gx,gy,gz],'min':[x0,y0,z0],'size':[gx*probe[0],gy*probe[1],gz*probe[0]]},'doors':s.doors,'spots':s.spots,'panes':s.panes,'openings':s.openings,'rails':s.rails,'hulls':[[a,b,[round(float(q),4) for q in p.reshape(-1)]] for a,b,p in s.hulls]}
+    img.tofile(OUT+name+'.lightmap'); meta={'W':W,'H':H,'chunks':[],'sun':SUN.tolist(),'sunc':SUNC.tolist(),'probe':{'n':[gx,gy,gz],'min':[x0,y0,z0],'size':[gx*probe[0],gy*probe[1],gz*probe[0]]},'doors':s.doors,'spots':s.spots,'alike':s.alike,'panes':s.panes,'openings':s.openings,'rails':s.rails,**({} if s.water is None else {'water':s.water,'wet':s.wet}),'hulls':[[a,b,[round(float(q),4) for q in p.reshape(-1)]] for a,b,p in s.hulls]}
     np.concatenate([enc(pr[...,:3]),np.clip(pr[...,3:4]*255,0,255).astype(np.uint8)],3).tofile(OUT+name+'.probe_up'); np.concatenate([enc(pr[...,4:7]),np.full(pr.shape[:3]+(1,),255,np.uint8)],3).tofile(OUT+name+'.probe_down')
     np.array(s.solids,np.float32).tofile(OUT+name+'.solids'); off=0
     with open(OUT+name+'.geo','wb') as f:

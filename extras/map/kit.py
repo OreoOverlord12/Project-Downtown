@@ -4,7 +4,7 @@ import numpy as np, json, math, contextlib
 META=json.load(open('/home/claude/art/tex/meta.json'))
 LAYER={l['name']:i for i,l in enumerate(META['layers'])}
 METERS=[l['meters'] for l in META['layers']]; GLOSS=[l['gloss'] for l in META['layers']]; AVG=np.array([l['avg'] for l in META['layers']])
-SURF=dict(concrete=0,wood=1,tile=2,carpet=3,grass=4,metal=5,glass=6,dirt=7,soft=8,water=9)
+SURF=dict(concrete=0,wood=1,tile=2,carpet=3,grass=4,metal=5,glass=6,dirt=7,soft=8)
 def lin(c): c=np.asarray(c,float); return np.where(c<=.04045,c/12.92,((c+.055)/1.055)**2.4)
 def hexc(h): return np.array([int(h[i:i+2],16)/255 for i in (0,2,4)])
 def rot(yaw=0,pitch=0,roll=0):
@@ -30,7 +30,7 @@ class Bucket:
         s.l2.append(np.zeros((k,3),np.float32)-1 if l2 is None else np.asarray(l2,np.float32)); s.idx.append(np.asarray(tris,np.int32).reshape(-1,3)+s.count); s.count+=k
 class Scene:
     def __init__(s):
-        s.chunks={}; s.chunk='main'; s.T=[np.eye(4)]; s.solids=[]; s.rails=[]; s.doors=[]; s.panes=[]; s.openings=[]; s.lamps=[]; s.charts=[]; s.leafcards=[]; s.spots={}; s.density=12.0; s.rng=np.random.default_rng(1); s.solid_on=True; s.sheet=META['signs']; s.hulls=[]; s.plain=False
+        s.chunks={}; s.chunk='main'; s.T=[np.eye(4)]; s.solids=[]; s.rails=[]; s.doors=[]; s.panes=[]; s.openings=[]; s.lamps=[]; s.charts=[]; s.leafcards=[]; s.spots={}; s.density=12.0; s.rng=np.random.default_rng(1); s.solid_on=True; s.sheet=META['signs']; s.hulls=[]; s.plain=False; s.water=None; s.wet=[]; s.alike=False
     # --- where things go
     @contextlib.contextmanager
     def at(s,x=0,y=0,z=0,yaw=0,pitch=0,roll=0,scale=1.0):

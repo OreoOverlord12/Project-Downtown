@@ -29,7 +29,7 @@ func setup(world: SimWorld) -> void:
 	mm.mesh = plane
 	mm.instance_count = MOST
 	mm.visible_instance_count = 0
-	mm.custom_aabb = AABB(Vector3(-90, -20, -60), Vector3(180, 80, 120))
+	mm.custom_aabb = Effects.EVERYWHERE
 	multimesh = mm
 	material_override = load("res://shaders/ready/ground_shade.tres")
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -50,6 +50,8 @@ func person(id: int, feet: Vector3, on_ground: bool, left: Vector3, right: Vecto
 	var far := feet.distance_to(_eye)
 	if far > FAR:
 		return
+	if feet.y < _world.water - 0.1:
+		return # nobody sees the bed of a creek that well
 	var floor_y := feet.y
 	if not on_ground:
 		if not _world.ray_floor(feet + Vector3(0, 0.3, 0), feet - Vector3(0, 2.6, 0)):
@@ -77,7 +79,7 @@ func thing(spot: Vector3, size: float, part: float, drop := 0.0) -> void:
 
 
 func _put(spot: Vector3, size: float, part: float, feet: Color, edge: Color) -> void:
-	if _count >= MOST or part < 0.02:
+	if _count >= MOST or part < 0.02 or spot.y < _world.water - 0.1:
 		return
 	part *= 1.0 - smoothstep(FAR * 0.75, FAR, spot.distance_to(_eye))
 	multimesh.set_instance_transform(_count, Transform3D(Basis(Vector3(size, 0, 0), Vector3(0, maxf(part, 0.01), 0), Vector3(0, 0, size)), spot + Vector3(0, LIFT, 0)))

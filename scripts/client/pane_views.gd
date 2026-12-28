@@ -72,7 +72,7 @@ func _add(mm: MultiMesh, mesh: Mesh, mat: Material, count: int, colors: bool) ->
 	mm.use_custom_data = not colors
 	mm.mesh = mesh
 	mm.instance_count = count
-	mm.custom_aabb = AABB(Vector3(-90, -20, -60), Vector3(180, 80, 120))
+	mm.custom_aabb = Effects.EVERYWHERE
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = mm
 	node.material_override = mat

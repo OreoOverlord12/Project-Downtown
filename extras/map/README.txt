@@ -1,9 +1,29 @@
-THE TOOLS THAT MADE THE CITY
+THE TOOLS THAT MADE THE MAPS
 ============================
 
 They only write files into maps/, models/ and textures/. The game itself never needs them. The Python ones
-run in /home/claude/art: copy this folder there first, then run textures.py and tex_extra.py once.
+run in /home/claude/art. setup.sh makes that folder.
 
+
+CREEKSIDE
+---------
+   creekside.json     where everything stands: roads, houses, fences, trees, hedges, the shallow spots of the creek.
+                      layout.py reads and writes it
+   homes.py           the houses: a plan with rooms, doors, stairs and furniture is enough, the rest follows
+   land.py            the ground: roads with bends, sidewalks, lawns, the creek, bridges
+   creekside.py       puts it all together
+
+   1. python3 creekside.py plan      a picture from above, /tmp/creekside.png, and how far people can see
+   2. python3 creekside.py final     builds it and traces the light. "draft" is a lot faster and good enough for a look
+   3. extras/tests/import_map.sh --name=creekside --title=Creekside --view=-34,24,58,4,0,-6
+
+   screens.py finds places for hedges, walls and trucks that cut the longest views, see its top.
+   Pictures: extras/tests/map_shots.gd. Swimming, and how bots cross the creek: extras/tests/t_swim.gd.
+   A match with bots only, as fast as the PC can: extras/tests/t_mapbots.gd, then map_report.py for pictures and numbers.
+
+
+THE CITY
+--------
 After changing the buildings (city.py), everything below has to run again, in this order:
    1. city.py, then extras/tests/import_map.sh      the meshes, the light and the hit boxes
    2. breakables.py ... extras/tests/import_bare.gd   what can break, see the top of breakables.py

@@ -157,7 +157,11 @@ static func step(s: PlayerState, c: PlayerCmd, d: ClassDef, w: SimWorld, _tick: 
 
 ## In water that's too deep to stand, with both hands busy.
 static func swims(s: PlayerState, w: SimWorld) -> bool:
-	return not s.on_ground and w.water - s.pos.y > GameConst.FLOAT - 0.2
+	return swims_at(s.pos, s.on_ground, w.water)
+
+
+static func swims_at(feet: Vector3, standing: bool, water: float) -> bool:
+	return not standing and water - feet.y > GameConst.FLOAT - 0.2
 
 
 ## What is in the hands weighs something: light things make you a bit faster, heavy ones slower.

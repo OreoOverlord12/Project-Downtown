@@ -72,6 +72,8 @@ var _pause_until := 0
 var _hide_until := 0
 var _hide_at := Vector3.INF
 var _hid_this_life := 0
+var _bank := Vector3.INF ## out of the water there
+var _bank_check := 0
 var _press_ability := false
 var _next_ability := 0
 # Things that break
@@ -203,7 +205,10 @@ func think() -> PlayerCmd:
 	var move := Vector3.ZERO
 	var sprint := false
 	_dodging = false
-	if tick < _hide_until:
+	var swims := Movement.swims(s, server.world)
+	if swims and (enemy != null or tick < _hide_until):
+		move = _out_of_the_water(enemy, tick)
+	elif tick < _hide_until:
 		move = _take_cover(c, d, enemy)
 		sprint = move.length_squared() > 0.01
 	elif enemy != null and tick >= _run_until - 30:
@@ -267,6 +272,9 @@ func think() -> PlayerCmd:
 			if enemy == null:
 				_turn_to(_look_ahead(off), 0.0)
 			c.buttons &= ~PlayerCmd.CROUCH
+
+	if _dodging and server.nav.has_water():
+		move = _stay_dry(move)
 
 	# Give teammates some room.
 	for o: GameServer.Player in server.sides[me.team]:
@@ -947,6 +955,51 @@ func _find_cover(from_eye: Vector3) -> Vector3:
 	return best
 
 
+## Nobody can shoot back in there. Head for the nearest bank, and rather not for the one they are on.
+func _out_of_the_water(enemy: GameServer.Player, tick: int) -> Vector3:
+	var pos := me.state.pos
+	if tick >= _bank_check:
+		_bank_check = tick + 30
+		_bank = Vector3.INF
+		var best := INF
+		for k in 16:
+			var yaw := TAU * k / 16.0
+			var dir := Vector3(-sin(yaw), 0.0, -cos(yaw))
+			for i in range(1, 9):
+				var p := server.nav.ground(me.team, Vector3(pos.x, server.world.water, pos.z) + dir * i * 1.2)
+				if p == Vector3.INF:
+					continue
+				var score := i * 1.2
+				if enemy != null:
+					score += maxf(9.0 - p.distance_to(enemy.state.pos), 0.0)
+				if score < best:
+					best = score
+					_bank = p
+				break
+	if _bank == Vector3.INF:
+		return _going
+	var way := _bank - pos
+	way.y = 0.0
+	_turn_to(atan2(-way.x, -way.z), 0.0, 0.6)
+	if way.length_squared() < 0.6: # and on, up the bank
+		_bank += way.normalized() * 1.5
+	return way.normalized()
+
+
+## In a fight on the edge of the creek: don't dodge into it.
+func _stay_dry(move: Vector3) -> Vector3:
+	if move.length_squared() < 0.02 or server.nav.wet_at(me.state.pos) > 0:
+		return move
+	var ahead := move.normalized() * 1.5
+	for turn: float in [0.0, 0.8, -0.8, 1.6, -1.6]:
+		var p := me.state.pos + ahead.rotated(Vector3.UP, turn)
+		if server.nav.wet_at(Vector3(p.x, server.world.water - 0.5, p.z)) == 0 or server.nav.ground(me.team, p) != Vector3.INF: # or on a bridge
+			if turn != 0.0 and signf(turn) != signf(_strafe):
+				_strafe = -_strafe
+			return move.rotated(Vector3.UP, turn)
+	return Vector3.ZERO
+
+
 ## Runs for cover, reloads there, and comes back out.
 func _take_cover(c: PlayerCmd, d: ClassDef, enemy: GameServer.Player) -> Vector3:
 	var tick := server.tick
@@ -1134,7 +1187,7 @@ func _drive(c: PlayerCmd, _d: ClassDef) -> PlayerCmd:
 		_last_seen = server.nav.closest(me.team, goal)
 	if tick >= _repath:
 		_repath = tick + 25
-		_path = server.nav.path(me.team, from, goal)
+		_path = server.nav.path(me.team, from, goal, true)
 		_path_at = 0
 	var way := _next_step(from)
 	if way == Vector3.ZERO:

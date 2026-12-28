@@ -1,7 +1,7 @@
 class_name HomePicker
 extends RefCounted
 ## Decides which of a team's houses somebody starts from: the one with the least danger around
-## it. The main house still wins when it's about as safe as the others.
+## it. The main house still wins when it's about as safe as the others, unless the map says they are all alike.
 ##
 ## What makes a house dangerous: enemies close to it, enemies who can see its doors (snipers
 ## from much further away), an enemy RC car, and teammates who just died next to it.
@@ -57,6 +57,13 @@ func pick(team: int) -> Array[Transform3D]:
 	var homes := _homes[team]
 	if homes.is_empty():
 		return none
+	if _server.map.homes_alike:
+		var safe: Array[Home] = []
+		for h: Home in homes:
+			if danger(h, team) <= MAIN_LEAD:
+				safe.append(h)
+		if not safe.is_empty():
+			return safe[randi() % safe.size()].spots
 	var best: Home = homes[0]
 	var least := danger(best, team)
 	if homes.size() == 1 or least <= MAIN_LEAD:

@@ -11,10 +11,20 @@ const LOOK_STEP := 0.15 ## meters between two looks for walkable ground: some ai
 const FAR_STEPS := 20
 const STEP := 0.25 ## people walk over edges this high
 const TRY := 3 ## new ways to work out for one path
+# Water is there for people, but not for the toy car, and it takes longer: so bots mostly look for a bridge.
+const DRY := 1 ## navigation layers
+const WET := 2
+const WADE_COST := 1.5
+const SWIM_COST := 2.4
+const SHORE := 0.2 ## meters of water at the edge of those pieces
 
 var _maps: Array[RID] = []
 var _regions: Array[RID] = []
 var _meshes: Array[NavigationMesh] = []
+var _water := -1000.0
+var _wet := PackedVector2Array() ## see GameMap.wet
+var _wet_deep := PackedByteArray()
+var _wet_at: Dictionary[Vector2i, PackedInt32Array] = {} ## the pieces in every square of the ground
 # For picking random places: all walkable triangles, and their areas added up.
 var _corners: Array[PackedVector3Array] = []
 var _areas: Array[PackedFloat32Array] = []
@@ -29,6 +39,17 @@ var _rng := RandomNumberGenerator.new()
 
 func build(map: GameMap, world: SimWorld = null) -> void:
 	_world = world
+	_water = map.water
+	_wet = map.wet
+	_wet_deep = map.wet_deep
+	for i in _wet_deep.size():
+		var low := (_wet[i * 4].min(_wet[i * 4 + 1]).min(_wet[i * 4 + 2]).min(_wet[i * 4 + 3]) / SQUARE).floor()
+		var high := (_wet[i * 4].max(_wet[i * 4 + 1]).max(_wet[i * 4 + 2]).max(_wet[i * 4 + 3]) / SQUARE).floor()
+		for x in range(int(low.x), int(high.x) + 1):
+			for z in range(int(low.y), int(high.y) + 1):
+				var list: PackedInt32Array = _wet_at.get(Vector2i(x, z), PackedInt32Array())
+				list.append(i)
+				_wet_at[Vector2i(x, z)] = list
 	for team in 2:
 		var mesh: NavigationMesh = map.walk_maps[team] if team < map.walk_maps.size() else null
 		if mesh == null:
@@ -44,9 +65,52 @@ func build(map: GameMap, world: SimWorld = null) -> void:
 		NavigationServer3D.region_set_use_async_iterations(region, false)
 		NavigationServer3D.region_set_map(region, m)
 		NavigationServer3D.region_set_navigation_mesh(region, mesh)
+		NavigationServer3D.region_set_navigation_layers(region, DRY)
 		_maps.append(m)
 		_regions.append(region)
 		_measure(mesh)
+		if not _wet_deep.is_empty():
+			NavigationServer3D.map_set_edge_connection_margin(m, 0.6)
+			_add_water(m, 0, WADE_COST)
+			_add_water(m, 1, SWIM_COST)
+
+
+## The pieces of water that are deep, or those that are not, as a walkable area of their own.
+func _add_water(m: RID, deep: int, cost: float) -> void:
+	var mesh := NavigationMesh.new()
+	mesh.cell_size = _meshes[0].cell_size
+	mesh.cell_height = _meshes[0].cell_height
+	var v := PackedVector3Array()
+	for i in _wet_deep.size():
+		if _wet_deep[i] == deep:
+			var first := v.size()
+			for k in 4:
+				v.append(Vector3(_wet[i * 4 + k].x, _water - SHORE, _wet[i * 4 + k].y))
+			mesh.add_polygon(PackedInt32Array([first, first + 1, first + 2, first + 3]))
+	mesh.vertices = v
+	var region := NavigationServer3D.region_create()
+	NavigationServer3D.region_set_use_async_iterations(region, false)
+	NavigationServer3D.region_set_map(region, m)
+	NavigationServer3D.region_set_navigation_layers(region, WET)
+	NavigationServer3D.region_set_travel_cost(region, cost)
+	NavigationServer3D.region_set_navigation_mesh(region, mesh)
+	_regions.append(region)
+
+
+func has_water() -> bool:
+	return not _wet_deep.is_empty()
+
+
+## Would somebody who stands or swims there be in the water? 0 = no, 1 = yes, 2 = it's too deep to stand.
+func wet_at(p: Vector3) -> int:
+	if p.y > _water:
+		return 0
+	var list: PackedInt32Array = _wet_at.get(Vector2i(floori(p.x / SQUARE), floori(p.z / SQUARE)), PackedInt32Array())
+	var at := Vector2(p.x, p.z)
+	for i in list:
+		if Geometry2D.is_point_in_polygon(at, _wet.slice(i * 4, i * 4 + 4)):
+			return 1 + _wet_deep[i]
+	return 0
 
 
 func _measure(mesh: NavigationMesh) -> void:
@@ -137,6 +201,13 @@ static func bake(map: Node3D, team: int) -> NavigationMesh:
 				var box := BoxMesh.new()
 				box.size = props.box_half(k) * 2.0
 				source.add_mesh_array(box.get_mesh_arrays(), props.box_transform(k))
+	# The water is no ground, see _add_water(). Bridges over it are.
+	var wet := (map as GameMap).wet
+	for i in range(0, wet.size(), 4):
+		var piece := PackedVector3Array()
+		for k in 4:
+			piece.append(Vector3(wet[i + k].x, 0.0, wet[i + k].y))
+		source.add_projected_obstruction(piece, -6.0, 6.0 + (map as GameMap).water - 0.05, true)
 	NavigationServer3D.bake_from_source_geometry_data(mesh, source)
 	var starts := PackedVector3Array()
 	for t in (map as GameMap).get_spawns(team):
@@ -206,11 +277,11 @@ func polygon_count() -> int:
 	return _meshes[0].get_polygon_count()
 
 
-func path(team: int, from: Vector3, to: Vector3) -> PackedVector3Array:
+func path(team: int, from: Vector3, to: Vector3, dry := false) -> PackedVector3Array:
 	if not is_ready():
 		return PackedVector3Array()
-	var way := NavigationServer3D.map_get_path(_maps[team], from, to, true)
-	if _gaps[team].is_empty():
+	var way := NavigationServer3D.map_get_path(_maps[team], from, to, true, DRY if dry else DRY | WET)
+	if _gaps[team].is_empty() or dry:
 		return way
 	# Is it shorter through one of the gaps? Only the most promising ones get worked out.
 	var best := _length(way) - 1.0 if not way.is_empty() and way[-1].distance_to(to) < 1.0 else 60.0
