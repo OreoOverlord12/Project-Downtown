@@ -1,0 +1,257 @@
+# Project Downtown: handoff
+
+**Read this before changing anything. Update it with every version.** The rules for updating are [at the end](#keeping-this-file-up-to-date).
+
+| | |
+|---|---|
+| **Version this describes** | 0.9.2 (commit `11073d4`), released 28 December 2026 |
+| **Last updated** | 28 December 2026 |
+| **Protocol** | 21 |
+| **Beta out right now** | None |
+| **Being worked on** | 0.10.0, the second map, "Creekside" |
+| **Engine** | Godot 4.8-stable, GDScript only |
+
+Player-facing rules and controls are in `READ ME FIRST.txt` and `HOW TO PLAY.txt`. The history of every version is in `whats_new.json`. This file has what those don't say.
+
+---
+
+## 1. Where things stand
+
+**Just finished**
+
+- **0.9.2:** betas by choice in Settings > Updates, with a way back, a backup and their own release button. Beta and normal players never meet online.
+- **0.9.1:** burning cars hurt everybody and nobody gets the kill, damage stages and wreckage, Stubby and Thumper tuning, controller aim assist about 15% weaker.
+- **0.9.0:** camos, weapon skins, impact grenade, burning vehicles, movement speed by weapon.
+
+**In progress: 0.10.0, Creekside**
+
+- Larger suburban map with a creek through the middle and bridges, about 5 times the ground of the city, with many two-story houses. It needs the same level of detail as the city.
+- Built in stages, in a separate chat. **Nothing of it is on GitHub yet as of this update.**
+- Stages: (1) tools, and a game that can handle more than one map, (2) plain block version, (3) one finished corner, (4) all houses, (5) light, breakables, cars and sounds, (6) bots, bigger teams and Quick Match. The owner plays it after stages 2, 3, 4 and 6.
+- Goes out as betas from 0.9.90 on, from the branch `beta`. That branch doesn't exist yet.
+- What it runs into:
+  - `GameConst.CITY` is used directly in `main.gd`, `menu_stage.gd`, `game_client.gd` and `game_server.gd`.
+  - `MAX_TEAM` is 8 and `MAX_HUMANS` is 16. 12 against 12 is the size being tried.
+  - `Wire.put_place` reaches 255 m from the middle of the map.
+  - Quick Match and the heat map were written with one map in mind.
+
+**Ideas nobody has approved yet.** Ask before building any of them.
+
+- Toilets that teleport to other bathrooms
+- A sixth class
+- A dedicated server on a spare PC
+- Another boost for Stubby, which is still the weakest secondary in bot matches. Wait for how it feels to real players.
+- Taking out the "Reset progress" button. It stays until the owner says so.
+
+---
+
+## 2. Rules from the owner
+
+**Working together**
+
+- Agree on a plan first. **Build nothing until he says "go".**
+- Always start from the newest version on GitHub, not from a copy an older chat still has. More than one chat may be working on the game.
+- **Only he releases.** Push, wait for the green check, then tell him to press Run workflow.
+- Say plainly what wasn't tested.
+- He doesn't use the terminal. Give him steps he can click.
+- Every file he downloads has the version in its name.
+
+**Design**
+
+- Fast, readable and fun with a handful of friends. Bots fill the rest.
+- Best class at most 1.5 times the worst in bot matches. How it plays with real people counts more.
+- To fix a class, change the class. All bots keep the same logic.
+- He dislikes damage drop-off. Only add it where he asks for it.
+- Own team is always blue and on the left. Camos must never make a team hard to tell.
+- The scoreboard never shows which classes the enemies play.
+- He likes the city's lighting as it is. Don't change it.
+- It has to run on weak PCs, including laptops with integrated graphics.
+
+**Unlocking**
+
+- **Everything new is bought with Tokenz by everybody.** Never add to `OLD_GIFTS` or `ALSO_FREE` in `catalog.gd`.
+- Nobody ever loses something they own.
+
+**Interface and texts**
+
+- The mouse wheel always scrolls the page and never changes a value under it. Controls from `Kit` do this already.
+- Save buttons go at the top of settings pages.
+- Texts are short and factual, with details behind Info buttons.
+- Weapon names hint at the real gun without using its real name or a trademark.
+
+**Turned down. Don't suggest again:** a Trapper class, a grappling hook, a construction theme, the old name "Class Shooter".
+
+---
+
+## 3. Mistakes that cost the most
+
+1. **"Run workflow" ships to every player.** A push to `main` only makes a test build. There is no undo: players on a new version don't go back, so fix problems with a higher number.
+2. **Update zips keep the old file names inside, forever** (`Class Shooter.exe`, `ClassShooter.x86_64`). Versions 0.5.5 and 0.5.6 accept nothing else, and people can skip versions.
+3. **Raise `PROTOCOL_VERSION`** in `game_const.gd` when a message, `PlayerState`, the map or a shared rule changes. Otherwise old and new versions meet online and disagree.
+4. **Raise `Baton.FORMAT`** when what the next host gets changes. It has to fit in 3600 bytes.
+5. **A new field in `PlayerState`** needs all five of `reset`, `copy_from`, `write`, `read` and `matches`.
+6. **`scripts/shared/` runs on both sides and has to give the same result.** No clock, no `randf()`, nothing that only one side knows.
+7. **The bullet loop exists twice:** `GameServer._fire_bullets` and `GameClient._draw_bullets`. Change both.
+8. **Never reuse an `ENetConnection`** for a second dial. It crashes release builds. See `Caller._dial`.
+9. **Never rename a shop id** like `weapon/dmr`. Progress is saved by those. If it has to be, use `RENAMED` in `catalog.gd`.
+10. **Never number a beta like 0.10.0.1.** The finished 0.10.0 would look older, and testers would be stuck.
+
+---
+
+## 4. How the game is built
+
+| Where | What |
+|---|---|
+| `scripts/main.gd` | Start page, starting a match, Quick Match, updates, moving between hosts |
+| `scripts/server/` | `game_server.gd` is the whole match. Also bots, spawns, vehicles (`car_fires.gd`), breaking things (`wreckage.gd`) |
+| `scripts/shared/` | The rules both sides run |
+| `scripts/client/` | `game_client.gd`, drawing, sound, voice, settings |
+| `scripts/online/` | Finding and reaching other players, changing hosts |
+| `scripts/progress/` | Tokenz. All prices and rewards are in `catalog.gd` |
+| `scripts/stats/` | The logbook and the Stats page |
+| `scripts/update/` | Updates, betas, What's new |
+| `scripts/ui/` | Menus and HUD. `kit.gd` is the shared look |
+| `classes/`, `weapons/` | Balance numbers (`.tres`) |
+| `extras/` | Map tools and tests. Not in finished copies |
+
+`main.tscn` is nearly empty. Almost everything is made in code.
+
+**A match**
+
+- Whoever hosts runs a second, invisible copy of the game as the server. Their own game joins it like everybody else's.
+- 60 ticks per second. Every player and bot makes a `PlayerCmd` per tick, and `Sim.step` runs `Loadout.step` and `Movement.step` on it, the same on both sides.
+- The client goes ahead by itself. `_reconcile` corrects it when the server disagrees.
+- The server rewinds other players by up to 0.6 s to check shots.
+- Snapshots go out 30 times per second. The network is raw `ENetConnection`, without Godot's RPCs.
+
+**Things that surprise people**
+
+- `SimWorld.ray()` leaves its details in fields like `ray_pos`. The next call overwrites them.
+- Players aren't physics bodies. The map is.
+- Decoys are in `players`, with `decoy_of != 0`. Every loop over players has to decide about them.
+- Red and blue are swapped per viewer. Never show an internal team name.
+- What somebody sees and what stops them are separate on the map: `look.tscn` against `solids.res`.
+- Leftovers of the old name, like `classshooter-`, `clshoot/`, `CSHOOT` and "class shooter seat", are needed to stay compatible.
+
+**Online**
+
+- Players connect directly. They find each other by LAN, PeerJS, two public MQTT brokers and game codes. These are free services of others and could go away.
+- Two players who both have strict routers can't connect.
+- When the host leaves, `Baton` carries the score, clock, seats, broken things, damage and vehicles to the next one. Positions, mines, fire and grenades are lost.
+
+**Breaking things and vehicles**
+
+- What a thing can take is in `Breakable.KINDS`.
+- Vehicle health, burning time and blast are at the top of `car_fires.gd`. One car should set off another at most 10% of the time (`t_chain.gd` checks it).
+
+**The city**
+
+- `extras/map/README.txt` says which tools run in which order.
+- Some files those tools need were never put on GitHub, so the city can't be fully rebuilt from here. **Save the sources of every new map in this repository.**
+
+---
+
+## 5. Testing
+
+Import once with `godot --headless --path . --import`. Set `HOME` and `XDG_DATA_HOME` to an empty folder first, a separate one for each run at the same time.
+
+```bash
+# The file starts with "extends SceneTree"
+godot --headless --path . --script res://extras/tests/t_rules.gd
+# The first way complains about missing autoloads, or the file starts with "extends Node"
+godot --headless --path . --script res://extras/tests/boot.gd -- --node=res://extras/tests/t_090.gd
+```
+
+| For | Run |
+|---|---|
+| Rules and guns | `t_rules`, `t_070`, `t_073`, `t_074`, `t_081`, `t_090` |
+| Breaking things, vehicles | `t_075`, `t_cars`, `t_chain`, `t_sync75` |
+| Tokenz and shop | `t_progress`, `t_shop`, `t_economy`, `t_090shop` |
+| Betas | `t_beta` |
+| After a map change | `check`, `t_doors`, `t_windows`, `t_homes`, `t_keepout`, `t_ways`, `t_leftover` |
+| Balance | `t_balance` with `bal81.py`, `t_compare` for two versions, `t_secondaries` |
+
+- Balance runs need at least 1500 seconds of match time. Short ones say nothing.
+- Bots don't slide or control recoil, and they barely work together, so they miss a lot of what people do.
+- `t_outbots` and `t_rails` run into their time limit. They did in 0.9.0 too, so it isn't new.
+- `t_server` was already outdated in 0.7.4: it looks for a map that no longer exists. Always use a time limit.
+- Many `.sh` tests have fixed paths in them.
+
+**Never tested during development:** a real Windows PC (only Wine), two real PCs over the internet, a real controller, frame rates on a real graphics card. For those, reports from players are all there is.
+
+---
+
+## 6. Putting out a version
+
+1. Set the version in `project.godot`, and twice in `export_presets.cfg` with four numbers (`0.9.3.0`).
+2. Add the version to the end of `whats_new.json`. That's both the page in the game and the text on GitHub.
+3. Update `README.md`, `READ ME FIRST.txt` and `HOW TO PLAY.txt` if something in them changed.
+4. Raise `PROTOCOL_VERSION` if needed.
+5. **Update this file.**
+6. Push to `main` and wait for the green check.
+7. The owner opens Actions > "Release the game" > Run workflow.
+
+`build.sh` stops if the version or name doesn't match everywhere. A red X with "already out" only means that the button was pressed twice.
+
+**Betas** go on the branch `beta`, with a third number of 90 or more, and out through "Release a beta". The steps are in `READ ME FIRST.txt` under "PUTTING OUT A BETA".
+
+**Never change these, or installed games stop updating or lose their saves:** the address and layout of `update.json`, the `--are-you=` check that answers with 42, the save folder "Project Downtown", and `project_settings_override`. Never create a new repository called `Class-Shooter`: the oldest versions rely on GitHub forwarding that name.
+
+---
+
+## 7. Known problems
+
+- Two players with strict routers can't connect to each other.
+- Stubby is last among the secondaries in bot matches: 0.67 kills per death, against 1.50 for the Klock (0.9.1).
+- Somebody who joins late doesn't see grenades in the air or dropped first aid kits.
+- With a high ping, a shot can hit glass that already looked broken. Windows aren't rewound.
+- The programs aren't signed, so Windows warns about an unknown publisher.
+- `game_server.gd` (3,400 lines) and `game_client.gd` (2,900) are very big.
+
+## 8. Tried and dropped
+
+| Tried | Why it went | Now |
+|---|---|---|
+| Grappling hook, cover wall, sticky bombs | Not fun, or easy to abuse | Hellfire, dash, decoys |
+| Infrared alone for James | Too weak | Hellfire |
+| Turning limit on Bob's charge | Felt bad | He turns freely |
+| Launcher as Carl's second weapon | Didn't suit him | It's his primary |
+| Bushes that block | Annoying | They only slow RC cars |
+| Gun smoke | Hid the sights | Gone |
+| Vulkan for everybody | Black screen on old graphics cards | The game picks by itself |
+| One matchmaking service | Down at the wrong moment | Several |
+| Full damage between cars | Chain reactions | 45% |
+
+## 9. Versions
+
+| Version | Protocol | In short |
+|---|---|---|
+| 0.9.2 | 21 | Betas by choice |
+| 0.9.1 | 21 | Cars hurt everybody, wreckage, Stubby and Thumper tuning |
+| 0.9.0 | 20 | Camos, skins, impact grenade, burning vehicles |
+| 0.8.2 | 19 | Quick melee |
+| 0.8.1 | 19 | Weapon names, melee slot, grenade in the hand, Stubby |
+| 0.8.0 | 18 | Tokenz and unlocks |
+| 0.7.5 | 17 | Over 500 things can break, bullets go through thin things |
+| 0.7.4 | 16 | Bigger blasts, open bushes, longer slide window |
+| 0.7.3 | 15 | New reloads |
+| 0.7.2 | 14 | Weapons per character |
+| 0.7.1 | 13 | Freeze after a match fixed |
+| 0.7.0 | 13 | Carl, new guns and grenades |
+| 0.6.1 | 12 | Sliding, sights, noise filter |
+| 0.6.0 | 11 | The match goes on when the host leaves |
+| 0.5.5 to 0.5.7 | 10 | First release on GitHub, automatic updates, new name |
+
+---
+
+## Keeping this file up to date
+
+Do this for every version and beta, in the same push as the version itself:
+
+1. Change the table at the top.
+2. Rewrite section 1. It always shows only the current state: move finished things out, and keep just the last three versions under "Just finished".
+3. Add a line to section 9.
+4. Add new rules from the owner, new known problems, and anything that was tried and dropped. Take out problems that are fixed.
+5. When work stops halfway, write down in section 1 what's done, what's left and which branch it's on.
+
+Keep it short enough to read in one go. **This repository is public:** no real names, private details, passwords, keys, or plans the owner hasn't made public.
