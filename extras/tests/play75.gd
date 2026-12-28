@@ -7,7 +7,7 @@ func _ready() -> void:
 	for q in OS.get_cmdline_user_args(): if q.begins_with("--out="): out = q.trim_prefix("--out=")
 	RenderingServer.render_loop_enabled = false; InputSetup.apply(); Settings.values["voice"] = 0
 	sv = GameServer.new(); add_child(sv); var o := GameServer.Options.new(); o.use_internet = false; o.bots = true; o.bot_fill = 6; o.port = 25990; o.score_limit = 0; o.time_limit_minutes = 0; sv.start(o); await ticks(20)
-	c = GameClient.new(); add_child(c); c.join("127.0.0.1", 25990, "Mason", 0); while c.status != GameClient.Status.PLAYING: await ticks(1)
+	c = GameClient.new(); add_child(c); c.join("127.0.0.1", 25990, "Tester", 0); while c.status != GameClient.Status.PLAYING: await ticks(1)
 	RenderingServer.render_loop_enabled = true; var t := Time.get_ticks_msec(); await c.warm_up(); print("warm up ", Time.get_ticks_msec() - t, " ms"); RenderingServer.render_loop_enabled = false
 	c.deploy(0); while not c.alive: await ticks(5)
 	var me: GameServer.Player = sv.players[c.my_id]; me.protect_until = 1 << 29; var worst := 0; var broke := 0

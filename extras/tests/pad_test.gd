@@ -22,7 +22,7 @@ func wheel(at: Vector2, n: int) -> void:
 		await wait(0.03)
 func _ready() -> void:
 	main = load("res://main.tscn").instantiate(); add_child(main)
-	Settings.values["shadows"] = 0; Settings.values["antialiasing"] = 0; Settings.values["resolution"] = 180; Settings.values["quality"] = 0; Settings.values["vibration"] = false; Settings.values["class_index"] = 0; Settings.values["player_name"] = "Mason"; Settings.apply()
+	Settings.values["shadows"] = 0; Settings.values["antialiasing"] = 0; Settings.values["resolution"] = 180; Settings.values["quality"] = 0; Settings.values["vibration"] = false; Settings.values["class_index"] = 0; Settings.values["player_name"] = "Tester"; Settings.apply()
 	await wait(1.0); st("title")
 	# --- controller only from here
 	await btn(JOY_BUTTON_DPAD_DOWN); st("dpad down"); await btn(JOY_BUTTON_DPAD_UP); st("dpad up")

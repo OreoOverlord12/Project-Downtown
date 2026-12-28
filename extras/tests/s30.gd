@@ -38,13 +38,13 @@ func start(cls: int, fill := 4) -> void:
 func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute("/tmp/shots")
 	main = load("res://main.tscn").instantiate(); add_child(main)
-	Settings.values["shadows"] = int(arg("shadows", "0")); Settings.values["quality"] = int(arg("quality", "1")); Settings.values["antialiasing"] = int(arg("aa", "0")); Settings.values["player_name"] = arg("name", "Mason"); Settings.values["show_net"] = false; Settings.values["resolution"] = int(arg("res", "0")); Settings.values["look"] = int(arg("look", "2")); Settings.apply()
+	Settings.values["shadows"] = int(arg("shadows", "0")); Settings.values["quality"] = int(arg("quality", "1")); Settings.values["antialiasing"] = int(arg("aa", "0")); Settings.values["player_name"] = arg("name", "Tester"); Settings.values["show_net"] = false; Settings.values["resolution"] = int(arg("res", "0")); Settings.values["look"] = int(arg("look", "2")); Settings.apply()
 	await wait(0.4)
 	for act in arg("acts", "menu").split(","): await call("act_" + act)
 	main._quit()
 func act_menu() -> void:
 	Settings.values["player_name"] = "Player"; main._open_menu(); await wait(0.6); await shot("menu")
-	main.menu.quick.emit(); await wait(0.5); await shot("askname"); Settings.values["player_name"] = "Mason"
+	main.menu.quick.emit(); await wait(0.5); await shot("askname"); Settings.values["player_name"] = "Tester"
 	main.menu.show_home(); await wait(0.2)
 	main.menu.show_host() if main.menu.has_method("show_host") else null; await wait(0.4); await shot("host")
 func act_picker() -> void:

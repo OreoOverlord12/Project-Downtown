@@ -6,7 +6,7 @@ func snap(n: String) -> void:
 func _ready() -> void:
 	main = load("res://main.tscn").instantiate(); add_child(main)
 	for k in ["quality", "shadows", "antialiasing"]: Settings.values[k] = 0
-	Settings.values["resolution"] = 360; Settings.values["look"] = 8; Settings.values["show_net"] = false; Settings.values["player_name"] = "Mason"; Settings.apply(); await wait(0.3)
+	Settings.values["resolution"] = 360; Settings.values["look"] = 8; Settings.values["show_net"] = false; Settings.values["player_name"] = "Tester"; Settings.apply(); await wait(0.3)
 	main.menu.show_join("I found the game, but couldn't get through to it. Try it the other way round: you host, and they join you."); await wait(0.5); await snap("join")
 	Settings.put("host_bots", true); main._start_game(main.Mode.HOST)
 	while main.client == null or main.client.status != GameClient.Status.PLAYING or main.overlay == null: await wait(0.2)

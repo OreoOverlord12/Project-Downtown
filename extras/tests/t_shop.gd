@@ -44,7 +44,7 @@ func start(tokenz: int, characters := true) -> void:
 	await frames(); ProgressLab.somebody_new(); ProgressLab.give(tokenz); Progress.data.characters = characters; Settings.values.gear = {}; Settings.values.sights = {}; main.menu.show_home(); await frames(3); await click(find(main.menu, "Weapons")); await frames(3)
 
 func _ready() -> void:
-	RenderingServer.render_loop_enabled = false; Settings.values["window_mode"] = 0; Settings.values["ui_scale"] = 1.0; Settings.values["news_seen"] = ProjectSettings.get_setting("application/config/version"); Settings.values["player_name"] = "Mason"; Settings.values["volume"] = 0.0
+	RenderingServer.render_loop_enabled = false; Settings.values["window_mode"] = 0; Settings.values["ui_scale"] = 1.0; Settings.values["news_seen"] = ProjectSettings.get_setting("application/config/version"); Settings.values["player_name"] = "Tester"; Settings.values["volume"] = 0.0
 	Settings.apply(); main = load("res://main.tscn").instantiate(); add_child(main); await frames(20); get_viewport().disable_3d = true
 	await mouse(); await keyboard(); await controller(); await trouble(); await starting_over(); await characters()
 	print("%d checks, %d failed" % [n, bad]); ProgressLab.wipe(); get_tree().quit(bad)

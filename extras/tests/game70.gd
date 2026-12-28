@@ -24,7 +24,7 @@ func spawn(cls: int, at := Vector3(-29.4, 0.1, -26), yaw := -PI / 2) -> void:
 	await wait(0.3); me().state.ability_cd = 0; me().state.pos = at; main.client.yaw = yaw; main.client.pitch = 0.0; me().protect_until = 0; await wait(0.4); main.client.dazed = 0.0
 func press(k: int, s := 0.08) -> void: keys = [keys[0] | k, 0]; await wait(s); keys = [keys[0] & ~k, 0]
 func _ready() -> void:
-	DirAccess.make_dir_recursive_absolute("/tmp/g70"); Settings.values["window_mode"] = 0; Settings.values["shadows"] = 0; Settings.values["quality"] = 1; Settings.values["antialiasing"] = 0; Settings.values["player_name"] = "Mason"; Settings.values["resolution"] = 0; Settings.values["news_seen"] = "99"; Settings.values["gear"] = {}
+	DirAccess.make_dir_recursive_absolute("/tmp/g70"); Settings.values["window_mode"] = 0; Settings.values["shadows"] = 0; Settings.values["quality"] = 1; Settings.values["antialiasing"] = 0; Settings.values["player_name"] = "Tester"; Settings.values["resolution"] = 0; Settings.values["news_seen"] = "99"; Settings.values["gear"] = {}
 	main = load("res://main.tscn").instantiate(); add_child(main); await wait(0.4)
 	main._practice_port = 45555 + randi() % 300; main._token = "x"; main._mode = main.Mode.PRACTICE; main.server = GameServer.new(); main.add_child(main.server); var o: GameServer.Options = main._options(); o.bot_fill = 1; main.server.start(o); main._connect_to("127.0.0.1", o.port, "x")
 	while main.client.status != GameClient.Status.PLAYING or main.overlay == null: await wait(0.2)

@@ -24,10 +24,10 @@ func _ready() -> void:
 	get_tree().root.size = Vector2i(1280, 720); main = load("res://main.tscn").instantiate(); add_child(main)
 	Settings.values["player_name"] = "Player"; Settings.values["number"] = 17; Settings.values["class_index"] = 0; Settings.values["host_bot_skill"] = 0; await wait(0.6)
 	print("name"); await click(button(main.menu, "Practice")); ok("still called Player: asks for a name first (%s)" % main.menu._page, main.client == null and button(main.menu, "Skip") != null)
-	await type("Mason"); await click(button(main.menu, "Continue")); await frames(4); ok("typed name is used: " + Settings.text("player_name"), Settings.text("player_name") == "Mason")
+	await type("Tester"); await click(button(main.menu, "Continue")); await frames(4); ok("typed name is used: " + Settings.text("player_name"), Settings.text("player_name") == "Tester")
 	while main.client == null or main.client.status != GameClient.Status.PLAYING or main.overlay == null: await wait(0.1)
 	await wait(0.6); var c: GameClient = main.client; var mine: GameClient.Entry = c.roster[c.my_id]
-	print("class screen"); ok("not in the match yet, bots play %s" % team_list(), not c.alive and not mine.deployed and team_list() == "6 v 6"); ok("name arrived: " + mine.name, mine.name == "Mason")
+	print("class screen"); ok("not in the match yet, bots play %s" % team_list(), not c.alive and not mine.deployed and team_list() == "6 v 6"); ok("name arrived: " + mine.name, mine.name == "Tester")
 	await click(picker()._cards[2]); await wait(0.5); ok("clicking Tucker only selects him: " + picker()._deploy.text, not c.alive and picker()._current == 2)
 	await key(KEY_4); ok("4 selects James", picker()._current == 3 and not c.alive); await key(KEY_1); ok("1 selects Jim", picker()._current == 0)
 	await key(KEY_ESCAPE); await wait(0.2); ok("Esc before deploying opens the menu", main.overlay is PauseMenu); await key(KEY_ESCAPE); await wait(0.3); ok("and Esc again goes back to the classes", main.overlay is ClassPicker)

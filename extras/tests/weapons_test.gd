@@ -40,7 +40,7 @@ func person(i: int) -> void: await click(button(page(), ["Jim", "Bob", "Tucker",
 func place(i: int) -> void: await click(page()._list.get_child(i))
 func gear() -> String: var c := ConfigFile.new(); c.load(Settings.FILE); return str(c.get_value("settings", "gear", "nothing"))
 func _ready() -> void:
-	get_tree().root.size = Vector2i(1280, 720); Settings.values["sights"] = {}; Settings.values["gear"] = {}; Settings.values["player_name"] = "Mason"; Settings.values["class_index"] = 0; Settings.values["host_bot_fill"] = 0; Settings.values["ui_scale"] = 1.0; Settings.values["news_seen"] = "99"; Settings.save_file()
+	get_tree().root.size = Vector2i(1280, 720); Settings.values["sights"] = {}; Settings.values["gear"] = {}; Settings.values["player_name"] = "Tester"; Settings.values["class_index"] = 0; Settings.values["host_bot_fill"] = 0; Settings.values["ui_scale"] = 1.0; Settings.values["news_seen"] = "99"; Settings.save_file()
 	for g in Sights.GUNS: ok("%s: every sight has its model" % g, range(Sights.list(g).size()).all(func(i: int) -> bool: return Sights.model(g, i) == "" or ResourceLoader.exists("res://models/%s.res" % Sights.model(g, i))))
 	main = load("res://main.tscn").instantiate(); add_child(main); await wait(0.5); var defs := ClassDef.load_all(); var DOT := Sights.Kind.DOT; var SCOPE := Sights.Kind.SCOPE
 	for d in defs: for g: WeaponDef in d.primaries + d.secondaries + d.melees: ok("%s has a model and a sound" % g.display_name, WeaponModel.KINDS.has(g.model) and (g.kind == WeaponDef.Kind.SWING or ResourceLoader.exists("res://audio/shot_%s.wav" % g.model)))

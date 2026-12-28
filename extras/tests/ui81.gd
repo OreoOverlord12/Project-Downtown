@@ -18,7 +18,7 @@ func page() -> WeaponsPage: return main.menu.find_children("*", "WeaponsPage", t
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args(): args[a.get_slice("=", 0).trim_prefix("--")] = a.substr(a.find("=") + 1)
 	out = args.get("out", out); var who := int(args.get("who", "0"))
-	for pair: Array in [["window_mode", 0], ["shadows", 1], ["quality", 1], ["antialiasing", 1], ["player_name", "Mason"], ["ui_scale", float(args.get("z", "1.0"))], ["news_seen", ProjectSettings.get_setting("application/config/version")], ["sights", {}], ["gear", {}], ["cosmetics", {}], ["volume", 0]]: Settings.values[pair[0]] = pair[1]
+	for pair: Array in [["window_mode", 0], ["shadows", 1], ["quality", 1], ["antialiasing", 1], ["player_name", "Tester"], ["ui_scale", float(args.get("z", "1.0"))], ["news_seen", ProjectSettings.get_setting("application/config/version")], ["sights", {}], ["gear", {}], ["cosmetics", {}], ["volume", 0]]: Settings.values[pair[0]] = pair[1]
 	Settings.apply(); DirAccess.make_dir_recursive_absolute(out); ProgressLab.somebody_new(); RenderingServer.render_loop_enabled = false; main = load("res://main.tscn").instantiate(); add_child(main); await frames(20)
 	var own := String(args.get("own", "all")); var d: Dictionary = Progress.data.duplicate(true); d.characters = true
 	if own == "all": for i in Catalog.all(): d.owned[i.id] = {"how": "gift", "price": 0, "when": 1}

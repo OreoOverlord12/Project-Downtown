@@ -15,7 +15,7 @@ func settle() -> void:
 	while page._step != StatsPage.Step.READY or (page._heat != null and page._heat_at < page._chosen.size()): await get_tree().process_frame
 	for i in 3: await get_tree().process_frame
 func _ready() -> void:
-	DirAccess.make_dir_recursive_absolute("/tmp/shots"); Settings.values["window_mode"] = 0; Settings.values["shadows"] = 0; Settings.values["quality"] = 0; Settings.values["resolution"] = 240; Settings.values["antialiasing"] = 0; Settings.values["ui_scale"] = float(arg("scale", "1.0")); Settings.values["player_name"] = "Mason"
+	DirAccess.make_dir_recursive_absolute("/tmp/shots"); Settings.values["window_mode"] = 0; Settings.values["shadows"] = 0; Settings.values["quality"] = 0; Settings.values["resolution"] = 240; Settings.values["antialiasing"] = 0; Settings.values["ui_scale"] = float(arg("scale", "1.0")); Settings.values["player_name"] = "Tester"
 	main = load("res://main.tscn").instantiate(); add_child(main); await wait(0.5)
 	if "home" in arg("acts", ""): await shot("home")
 	main.menu.show_stats(); page = main.menu._holder.get_child(0); var t := Time.get_ticks_msec(); await settle(); print("open after ", Time.get_ticks_msec() - t, " ms, pages ", page._pages.size())

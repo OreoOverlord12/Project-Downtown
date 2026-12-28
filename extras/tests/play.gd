@@ -21,7 +21,7 @@ func put_me(p: Vector3) -> void:
 func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute("/tmp/shots")
 	main = load("res://main.tscn").instantiate(); add_child(main)
-	Settings.values["class_index"] = int(arg("class", "0")); Settings.values["player_name"] = "Mason"; Settings.values["quality"] = int(arg("quality", "2")); Settings.values["shadows"] = int(arg("quality", "2")); Settings.values["antialiasing"] = int(arg("aa", "1")); Settings.apply()
+	Settings.values["class_index"] = int(arg("class", "0")); Settings.values["player_name"] = "Tester"; Settings.values["quality"] = int(arg("quality", "2")); Settings.values["shadows"] = int(arg("quality", "2")); Settings.values["antialiasing"] = int(arg("aa", "1")); Settings.apply()
 	await wait(0.3)
 	main._mode = main.Mode.PRACTICE; main._practice_port = 45555; main._token = "x"
 	main.menu.show_connecting("Starting the match...")

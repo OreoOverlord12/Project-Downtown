@@ -17,7 +17,7 @@ func spawn(cls: int) -> void:
 	while not main.client.alive or main.client.class_index != cls: await wait(0.1)
 	await wait(0.3); me().state.ability_cd = 0; me().state.pos = Vector3(-29.4, 0.1, -26); main.client.yaw = -PI / 2; me().protect_until = 1 << 30; await wait(0.5)
 func _ready() -> void:
-	DirAccess.make_dir_recursive_absolute("/tmp/g61"); Settings.values["window_mode"] = 0; Settings.values["shadows"] = 1; Settings.values["quality"] = 1; Settings.values["antialiasing"] = 1; Settings.values["player_name"] = "Mason"; Settings.values["resolution"] = 0; Settings.values["news_seen"] = "99"
+	DirAccess.make_dir_recursive_absolute("/tmp/g61"); Settings.values["window_mode"] = 0; Settings.values["shadows"] = 1; Settings.values["quality"] = 1; Settings.values["antialiasing"] = 1; Settings.values["player_name"] = "Tester"; Settings.values["resolution"] = 0; Settings.values["news_seen"] = "99"
 	Settings.values["sights"] = {"sniper": {"sight": "dot", "shape": 1, "color": 1}, "rifle": {"sight": "zoom", "shape": 3, "color": 3}}
 	main = load("res://main.tscn").instantiate(); add_child(main); await wait(0.4)
 	main._practice_port = 45555 + randi() % 300; main._token = "x"; main._mode = main.Mode.PRACTICE; main.server = GameServer.new(); main.add_child(main.server); var o: GameServer.Options = main._options(); o.bot_fill = 1; main.server.start(o); main._connect_to("127.0.0.1", o.port, "x")

@@ -28,7 +28,7 @@ func _ready() -> void:
 	for f in LogBook.files(): DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
 	var sv := Spy.new(); sv.plan = MapPlan.of(GameConst.CITY); add_child(sv); var o := GameServer.Options.new(); o.port = 24400 + randi() % 90; o.use_internet = false; o.score_limit = int(arg("goal", "0")); o.time_limit_minutes = 0; o.bot_fill = 6
 	sv.start(o); while not sv.running: await get_tree().process_frame
-	var c := GameClient.new(); c.mode = "practice"; add_child(c); c.join("127.0.0.1", o.port, "Mason", 2); while c.status != GameClient.Status.PLAYING or c.log == null or c.log.first < 0: await get_tree().process_frame
+	var c := GameClient.new(); c.mode = "practice"; add_child(c); c.join("127.0.0.1", o.port, "Tester", 2); while c.status != GameClient.Status.PLAYING or c.log == null or c.log.first < 0: await get_tree().process_frame
 	c.input_override = func(me: GameClient, cmd: PlayerCmd) -> void: cmd.move_y = 127; me.yaw += 0.01; cmd.buttons = PlayerCmd.FIRE if randf() < 0.3 else (PlayerCmd.ABILITY if randf() < 0.02 else 0)
 	sv.on = true; c.deploy(2); var secs := int(arg("secs", "60")); print("recording, first update at ", c.log.first)
 	await get_tree().create_timer(secs).timeout
@@ -66,7 +66,7 @@ func _ready() -> void:
 	print("ground s server ", _sorted(T.ground, 60.0), "  logbook ", _sorted(gr, 60.0), "; squares used %d, time in a different square %.2f%%" % [sq.size(), 50.0 * off / maxf(all, 1)])
 	print("people ", page.players); print("first lives ", page.lives.slice(0, 5)); print("first deaths ", page.deaths.slice(0, 3)); print("rest ", {"game": page.game, "numbers": page.numbers, "own": page.own_numbers, "mode": page.mode, "seconds": page.seconds, "over": page.over, "winner": page.winner, "floors": page.floors, "match": page.match})
 	if o.score_limit > 0: print("winner on the server ", sv.winner, " scores ", sv.scores)
-	c.leave(); print("files ", LogBook.files()); print("mason in it: ", FileAccess.get_file_as_string(LogBook.files()[0]).to_lower().contains("mason")); var path := LogBook.export(); print("exported to ", path, " ", FileAccess.get_file_as_string(path).length(), " ", JSON.parse_string(FileAccess.get_file_as_string(path)).matches.size())
+	c.leave(); print("files ", LogBook.files()); print("tester in it: ", FileAccess.get_file_as_string(LogBook.files()[0]).to_lower().contains("tester")); var path := LogBook.export(); print("exported to ", path, " ", FileAccess.get_file_as_string(path).length(), " ", JSON.parse_string(FileAccess.get_file_as_string(path)).matches.size())
 	c.queue_free(); sv.stop(); await get_tree().create_timer(0.3).timeout; get_tree().quit()
 func _sorted(d: Dictionary, by := 1.0) -> String:
 	var out := []; for k in 5: out.append(("%.1f" % (d.get(k, 0) / by)) if by != 1.0 else str(d.get(k, 0)))

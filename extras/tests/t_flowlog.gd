@@ -16,7 +16,7 @@ func play(goal: int) -> void:
 	while not main.client.alive: await wait(0.1)
 func _ready() -> void:
 	for f in LogBook.files(): DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
-	Settings.values["window_mode"] = 0; Settings.values["shadows"] = 0; Settings.values["quality"] = 0; Settings.values["antialiasing"] = 0; Settings.values["player_name"] = "Mason"
+	Settings.values["window_mode"] = 0; Settings.values["shadows"] = 0; Settings.values["quality"] = 0; Settings.values["antialiasing"] = 0; Settings.values["player_name"] = "Tester"
 	main = load("res://main.tscn").instantiate(); add_child(main); await wait(0.5)
 	print("the usual way: Practice in the menu, with the server as its own program"); main.menu.practice.emit(); while main.client == null or main.client.status != GameClient.Status.PLAYING or main.overlay == null: await wait(0.1)
 	main.client.input_override = drive; main.overlay.deployed.emit(0); await wait(26.0); ok("nothing saved while it goes on, or only the page of this match: %d" % pages().size(), pages().size() <= 1); main._end_match(""); await wait(0.5); var p := pages()
@@ -31,4 +31,4 @@ func _ready() -> void:
 	ok("saved on the way out: %d pages, %.0f s" % [p.size(), last.seconds], p.size() == 4); ok("my side at the end: %d" % team, last.players.filter(func(q: Array) -> bool: return q[0] != "")[0][1] == team)
 	ok("every match has another key", p.map(func(q: Dictionary) -> String: return q.match).size() == 4 and {p[0].match: 1, p[1].match: 1, p[2].match: 1, p[3].match: 1}.size() == 4)
 	var all := ""; for f in LogBook.files(): all += FileAccess.get_file_as_string(f)
-	ok("no names in any of them", not all.contains("Mason") and not all.contains("[bot]")); print("failed: ", fails); main._stop_server(); await wait(0.3); get_tree().quit()
+	ok("no names in any of them", not all.contains("Tester") and not all.contains("[bot]")); print("failed: ", fails); main._stop_server(); await wait(0.3); get_tree().quit()

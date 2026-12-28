@@ -14,7 +14,7 @@ func _process(dt: float) -> void: frames += 1; spent += dt; worst = maxf(worst, 
 func _ready() -> void:
 	Engine.max_fps = 90
 	for k: String in ["quality", "shadows", "antialiasing"]: Settings.values[k] = 2
-	Settings.values["window_mode"] = 0; Settings.values["resolution"] = 0; Settings.values["player_name"] = "Mason"; Settings.values["ui_scale"] = 1.0; Settings.apply()
+	Settings.values["window_mode"] = 0; Settings.values["resolution"] = 0; Settings.values["player_name"] = "Tester"; Settings.values["ui_scale"] = 1.0; Settings.apply()
 	main = load("res://main.tscn").instantiate(); add_child(main); await wait(0.5)
 	main._practice_port = 45555 + randi() % 300; main._token = "x"; main._mode = main.Mode.PRACTICE; main.server = GameServer.new(); main.add_child(main.server); var o: GameServer.Options = main._options(); o.bot_fill = int(arg("size", "6")); o.score_limit = 25; main.server.start(o); main._connect_to("127.0.0.1", o.port, "x")
 	while main.client.status != GameClient.Status.PLAYING or main.overlay == null: await wait(0.1)
