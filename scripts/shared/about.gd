@@ -20,6 +20,13 @@ static func version() -> String:
 	return str(ProjectSettings.get_setting("application/config/version"))
 
 
+## Betas are versions somebody picks in Settings to try out unfinished things. Their third number is 90
+## or more: 0.9.90 is a beta on the way to 0.10.0. That way every game sees a beta as newer than any
+## normal 0.9.x, and older than the finished 0.10.0. The buttons on GitHub check the number too.
+static func is_beta(v := version()) -> bool:
+	return int(v.get_slice(".", 2)) >= 90 if v.count(".") >= 2 else false
+
+
 ## For file names: "Project Downtown" -> "ProjectDowntown".
 static func short() -> String:
 	return title().replace(" ", "")

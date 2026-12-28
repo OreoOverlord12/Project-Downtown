@@ -21,6 +21,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           V=$(sed -n 's/^config\/version="\(.*\)"/\1/p' project.godot)
+          P=$(echo "$V" | cut -s -d. -f3)
+          if [ "${P:-0}" -ge 90 ]; then echo "::error::$V is a beta. Use \"Release a beta\" for it."; exit 1; fi
           if gh release view "v$V" > /dev/null 2>&1; then echo "::error::Version $V is already out."; exit 1; fi
       - name: Get Godot
         run: |

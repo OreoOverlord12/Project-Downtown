@@ -55,6 +55,14 @@ UPDATES
   After an update the game shows what's new. "What's new" on the start page opens that again,
   back to the very first version.
 
+BETAS
+  A beta is an unfinished version for testing. Settings > Updates > "Download beta" gets the newest
+  one. It never comes by itself. The start page shows a BETA sign, and tells you when there's a newer
+  beta. The finished version comes by itself, like every update.
+  "Back to normal version" on the same page ends the beta. Tokenz, unlocks, settings and stats stay.
+  Before a beta they also get a backup, and "Restore backup" brings that back if something broke.
+  Beta players only meet other beta players online.
+
 WHEN THE HOST LEAVES
   The match goes on. The game picks the player with the best connection to everybody else, and
   their PC takes over: lowest average ping, fewest lost packets, and a PC that's fast enough. The
@@ -316,6 +324,16 @@ THE RESET BUTTON
     - reset(), can_undo_reset(), before_reset() and undo_reset() in scripts/progress/progress.gd
     - the checks for it in extras/tests/t_progress.gd and extras/tests/t_shop.gd
   What everybody has unlocked by then stays the way it is.
+
+PUTTING OUT A BETA
+  Betas live on their own branch on GitHub, called "beta", so normal updates can go on on "main".
+  1. Give it a version whose third number is 90 or more: 0.9.90, 0.9.91 and so on lead to 0.10.0. It
+     goes into project.godot, export_presets.cfg and whats_new.json, like for every version.
+  2. Push to "beta". GitHub builds it as a test.
+  3. GitHub > Actions > "Release a beta" > Run workflow. It always takes the branch "beta".
+  Never use a number like 0.10.0.1 for one: the finished 0.10.0 would look older, and nobody would
+  get it. For the finished version, merge "beta" into "main", and replace the pages of the betas in
+  whats_new.json with one for that version. What makes a version a beta is in scripts/shared/about.gd.
 
 CHANGING THE MAP (no code)
   Open maps/city.tscn. Spawn points, first aid kits and doors can be moved, copied and

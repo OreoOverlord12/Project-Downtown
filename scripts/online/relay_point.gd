@@ -28,7 +28,7 @@ var _packet := 1
 
 
 static func open_topic(map_print: int) -> String:
-	return "clshoot/o/" + ("v%d-%d" % [GameConst.PROTOCOL_VERSION, map_print]).sha256_text().left(16)
+	return "clshoot/o/" + ("v%d-%d" % [GameConst.NET_VERSION, map_print]).sha256_text().left(16)
 
 
 static func code_topic(code: String) -> String:

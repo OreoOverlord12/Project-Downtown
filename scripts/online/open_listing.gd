@@ -180,7 +180,7 @@ func _answer(data: Dictionary, by_code: bool) -> Dictionary:
 	if _answered > 40.0:
 		return {} # somebody is flooding us
 	var full := server.human_count() + server.missing() >= server.seats() and not server.has_empty_seats()
-	var same: bool = Wire.whole(data, "version") == GameConst.PROTOCOL_VERSION and Wire.whole(data, "map") == server.map_print()
+	var same: bool = Wire.whole(data, "version") == GameConst.NET_VERSION and Wire.whole(data, "map") == server.map_print()
 	if same and not full:
 		for key: String in ["address", "six"]:
 			var theirs := QuickMatch.clean_address(data.get(key, ""), false)

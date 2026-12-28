@@ -51,6 +51,14 @@ UPDATES
   After an update the game shows what's new. "What's new" on the start page opens that again,
   back to the very first version.
 
+BETAS
+  A beta is an unfinished version for testing. Settings > Updates > "Download beta" gets the newest
+  one. It never comes by itself. The start page shows a BETA sign, and tells you when there's a newer
+  beta. The finished version comes by itself, like every update.
+  "Back to normal version" on the same page ends the beta. Tokenz, unlocks, settings and stats stay.
+  Before a beta they also get a backup, and "Restore backup" brings that back if something broke.
+  Beta players only meet other beta players online.
+
 WHEN THE HOST LEAVES
   The match goes on. The game picks the player with the best connection to everybody else, and
   their PC takes over: lowest average ping, fewest lost packets, and a PC that's fast enough. The

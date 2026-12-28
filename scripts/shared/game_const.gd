@@ -5,6 +5,9 @@ extends RefCounted
 
 ## Bump this whenever the network messages change, so old and new versions refuse to mix.
 const PROTOCOL_VERSION := 21
+## What the game tells others. A beta and a normal version never play together, even if nothing about
+## the messages has changed.
+static var NET_VERSION := PROTOCOL_VERSION + (30000 if About.is_beta() else 0)
 const LOOKS := 12 ## six skin colors, younger and older
 
 ## What somebody can have in their hands, with the keys 1 to 4.

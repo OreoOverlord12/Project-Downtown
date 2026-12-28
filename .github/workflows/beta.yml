@@ -1,0 +1,66 @@
+# Puts out a beta: a version for testing that players only get with the button in Settings > Updates.
+# Nobody gets it by itself, and the normal version stays the newest one on the front page.
+#
+# "Run workflow" always takes what's on the branch "beta", whatever the menu there says. Its version
+# number has to be one for betas (the third number is 90 or more, like 0.9.90). See READ ME FIRST.txt.
+name: Release a beta
+on:
+  push:
+    branches: [beta]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: release-beta
+jobs:
+  build:
+    name: Build and check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Is there anything to put out?
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/beta" > /dev/null 2>&1; then echo "::error::There's no beta to put out yet."; exit 1; fi
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/heads/beta
+      - name: Is it a beta, and a new one?
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(sed -n 's/^config\/version="\(.*\)"/\1/p' project.godot)
+          P=$(echo "$V" | cut -s -d. -f3)
+          if [ "${P:-0}" -lt 90 ]; then echo "::error::$V isn't a beta. Its third number has to be 90 or more."; exit 1; fi
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && gh release view "v$V" > /dev/null 2>&1; then echo "::error::Beta $V is already out."; exit 1; fi
+      - name: Get Godot
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq xvfb mesa-vulkan-drivers libvulkan1 libasound2t64 libpulse0 zip
+          B=https://github.com/godotengine/godot/releases/download/4.8-stable
+          mkdir -p ~/godot && cd ~/godot
+          curl -fsSLO --retry 5 $B/Godot_v4.8-stable_linux.x86_64.zip
+          curl -fsSLO --retry 5 $B/Godot_v4.8-stable_export_templates.tpz
+          curl -fsSLO --retry 5 $B/SHA512-SUMS.txt
+          sha512sum -c --ignore-missing SHA512-SUMS.txt
+          unzip -q Godot_v4.8-stable_linux.x86_64.zip
+          T=~/.local/share/godot/export_templates/4.8.stable; mkdir -p "$T"
+          unzip -qj Godot_v4.8-stable_export_templates.tpz -d "$T"
+          rm ./*.tpz
+      - name: Build the game
+        env:
+          GODOT: /home/runner/godot/Godot_v4.8-stable_linux.x86_64
+          OUT: /home/runner/dist
+        run: bash extras/release/build.sh
+      - name: Put it out
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(sed -n 's/^config\/version="\(.*\)"/\1/p' project.godot)
+          N=$(sed -n 's/^config\/name="\(.*\)"/\1/p' project.godot)
+          gh release create "v$V" ~/dist/*-$V*.zip ~/dist/update.json --target "$(git rev-parse HEAD)" --prerelease --latest=false --title "$N $V (beta)" --notes-file "extras/release/notes.md"
+          # The games look here for the newest beta. It comes last, when the files are all there.
+          gh release view beta-latest > /dev/null 2>&1 || gh release create beta-latest --target "$(git rev-parse HEAD)" --prerelease --latest=false --title "For the game: which beta is the newest" --notes "The button in Settings > Updates looks here. Nothing to download."
+          gh release upload beta-latest ~/dist/update.json --clobber

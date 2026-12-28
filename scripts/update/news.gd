@@ -22,6 +22,10 @@ static func first_unseen() -> int:
 	var seen := Settings.text("news_seen")
 	if seen == "":
 		return -1
+	if Updater.is_newer(seen, Updater.mine()):
+		# They went back from a beta. What comes after this version is new to them again.
+		mark_seen()
+		return -1
 	var list := all()
 	for i in list.size():
 		if Updater.is_newer(str(list[i].version), seen):

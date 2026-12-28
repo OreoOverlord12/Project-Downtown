@@ -161,7 +161,7 @@ func _dial(l: Line) -> void:
 	if err != OK:
 		err = l.host.create_host_bound(bind, 0, 1, GameConst.CHANNELS)
 	if err == OK:
-		l.peer = l.host.connect_to_host(l.address, l.port, GameConst.CHANNELS, GameConst.PROTOCOL_VERSION)
+		l.peer = l.host.connect_to_host(l.address, l.port, GameConst.CHANNELS, GameConst.NET_VERSION)
 	if l.peer == null:
 		l.host = null
 

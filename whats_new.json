@@ -181,5 +181,12 @@
      "Stubby: a little less spread, and full damage to 10 meters, two thirds at 20, a third from 30.",
      "Stubby: the lever that hid the sight is out of the way.",
      "Thumper: from the hip its rounds stray a few degrees. Aimed down the sight it's as exact as before.",
-     "Controller aim assist is about 15% weaker."]}
+     "Controller aim assist is about 15% weaker."]},
+ {"version": "0.9.2", "title": "Beta button", "news": [
+  "New: Settings > Updates > Download beta. It gets an unfinished version early, for testing.",
+  "Betas never install by themselves. Without that button you only get normal versions.",
+  "\"Back to normal version\", in the same place, ends the beta.",
+  "Tokenz, unlocks, settings and stats get a backup before a beta. Settings > Updates can restore it.",
+  "Beta players only meet other beta players online.",
+  "The start page shows a BETA sign when you have one."]}
 ]

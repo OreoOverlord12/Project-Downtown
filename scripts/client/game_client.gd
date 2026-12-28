@@ -525,7 +525,7 @@ func _greet() -> void:
 	status = Status.GREETING
 	_attempt_at = Time.get_ticks_msec()
 	var b := Wire.message(Protocol.C.HELLO)
-	b.put_u16(GameConst.PROTOCOL_VERSION)
+	b.put_u16(GameConst.NET_VERSION)
 	_map_check = map.fingerprint()
 	b.put_u32(_map_check)
 	Wire.put_text(b, _player_name)

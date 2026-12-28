@@ -122,7 +122,7 @@ func _on_lost(p: RefCounted, title: String) -> void:
 
 
 func _question() -> Dictionary:
-	return {"t": "ask", "from": _id, "version": GameConst.PROTOCOL_VERSION, "map": _map_print, "address": seen_as, "six": seen_six, "varies": varies, "strict": strict}
+	return {"t": "ask", "from": _id, "version": GameConst.NET_VERSION, "map": _map_print, "address": seen_as, "six": seen_six, "varies": varies, "strict": strict}
 
 
 func _ask(p: RefCounted) -> void:
@@ -249,7 +249,7 @@ func _on_lan(g: Dictionary) -> void:
 	var right := bool(g.code_ok) if code != "" else bool(g.open)
 	if not right:
 		return
-	if g.version != GameConst.PROTOCOL_VERSION or g.map != _map_print:
+	if g.version != GameConst.NET_VERSION or g.map != _map_print:
 		refusal = "version"
 		return
 	if g.people >= g.seats:

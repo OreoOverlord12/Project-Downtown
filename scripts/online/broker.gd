@@ -22,7 +22,7 @@ var _began := 0
 
 ## The names games use at the meeting point. Different versions of the game never meet.
 static func lobby_name(slot: int) -> String:
-	return "classshooter-v%d-open-%d" % [GameConst.PROTOCOL_VERSION, slot]
+	return "classshooter-v%d-open-%d" % [GameConst.NET_VERSION, slot]
 
 
 static func code_name(code: String) -> String:

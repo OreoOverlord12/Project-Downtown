@@ -7,7 +7,7 @@ signal finished
 
 var in_match := false
 
-const TABS: Array[String] = ["Picture", "Mouse and keys", "Controller", "Sound and more", "Progress"]
+const TABS: Array[String] = ["Picture", "Mouse and keys", "Controller", "Sound and more", "Progress", "Updates"]
 
 static var _tab := 0 ## opens where you left it
 
@@ -37,7 +37,7 @@ func _ready() -> void:
 	var back := Kit.button("Cancel", _on_cancel)
 	back.custom_minimum_size.x = 100
 	add_child(Kit.line_of([Kit.label("Settings", 34, Kit.TEXT, Kit.bold), Kit.spacer(), back, _save]))
-	_tab_row.add_theme_constant_override("separation", 6)
+	_tab_row.add_theme_constant_override("separation", 5)
 	add_child(_tab_row)
 	_notice = Kit.note("", Kit.ACCENT, 19)
 	_notice.visible = false
@@ -57,9 +57,12 @@ func _show_tab(i: int) -> void:
 	for k in TABS.size():
 		var b := Kit.button(TABS[k], _show_tab.bind(k))
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		if k == i:
-			for state: String in ["normal", "hover", "pressed"]:
-				b.add_theme_stylebox_override(state, Kit.box(Kit.FIELD_HOVER, 6, 10, 8, Kit.ACCENT))
+		b.add_theme_font_size_override("font_size", 19) # six of them have to fit next to each other
+		for state: String in ["normal", "hover", "pressed"]:
+			if k == i:
+				b.add_theme_stylebox_override(state, Kit.box(Kit.FIELD_HOVER, 6, 6, 8, Kit.ACCENT))
+			else:
+				b.add_theme_stylebox_override(state, Kit.box(Kit.FIELD if state == "normal" else Kit.FIELD_HOVER, 6, 6, 8))
 		_tab_row.add_child(b)
 	_fill()
 
@@ -78,6 +81,7 @@ func _fill() -> void:
 		2: _controller(page)
 		3: _sound(page)
 		4: _progress(page)
+		5: _updates(page)
 	_holder.add_child(Kit.scroller(page))
 	Kit.focus_again(_holder, focus)
 
@@ -298,6 +302,75 @@ func _ask(title: String, text: String, answer: String, action: Callable) -> void
 	d.answers([["Cancel", d.close, false], [answer, func() -> void:
 		d.close()
 		action.call(), true]])
+
+
+# --- Updates and betas --------------------------------------------------------------------------------
+
+
+## Like on the page before, these buttons do it right away.
+func _updates(page: Control) -> void:
+	page.add_child(Kit.setting_row("Installed version", Kit.label(About.version() + (" (beta)" if About.is_beta() else ""), 21, Kit.TEXT, Kit.semi), "Normal versions install by themselves."))
+	_section(page, "Beta")
+	if in_match:
+		page.add_child(Kit.note("Betas are only available from the start page.", Kit.DIM, 19))
+		return
+	var u := Updater.live
+	if u == null:
+		page.add_child(Kit.note("Only in finished copies of the game.", Kit.DIM, 19))
+		return
+	if not u.beta_checked.is_connected(_on_beta_checked):
+		u.beta_checked.connect(_on_beta_checked)
+		u.check(true)
+	page.add_child(Kit.note("Unfinished versions for testing. Beta players only meet other beta players online.", Kit.DIM, 19))
+	match u.beta_state:
+		Updater.BetaState.THERE:
+			page.add_child(Kit.setting_row("Beta %s" % u.beta.version, Kit.button("Download beta", _ask_for_beta, true), "%d MB." % (u.beta.size / 1000000)))
+		Updater.BetaState.NONE:
+			page.add_child(Kit.setting_row("Newest beta", Kit.label("Installed" if About.is_beta() else "None right now", 21, Kit.DIM)))
+		Updater.BetaState.NO_ANSWER:
+			page.add_child(Kit.setting_row("Couldn't check for a beta", Kit.button("Try again", _look_for_beta)))
+		_:
+			page.add_child(Kit.setting_row("Newest beta", Kit.label("Checking...", 21, Kit.DIM)))
+	if About.is_beta() and u.latest != null:
+		page.add_child(Kit.setting_row("Normal version %s" % u.latest.version, Kit.button("Back to normal version", _ask_to_go_back), "Tokenz, unlocks, settings and stats stay."))
+	if BetaBackup.is_there():
+		var there := BetaBackup.progress()
+		page.add_child(Kit.setting_row("Backup from before the beta", Kit.button("Restore backup", _ask_to_restore_backup), "%s%s" % [Progress._date(BetaBackup.when()), ": %s." % Progress.describe(there) if not there.is_empty() else "."]))
+
+
+func _look_for_beta() -> void:
+	Updater.live.check(true)
+	_fill()
+
+
+func _on_beta_checked() -> void:
+	if _tab == TABS.find("Updates"):
+		_fill()
+
+
+func _ask_for_beta() -> void:
+	var u := Updater.live
+	if u.beta == null:
+		return
+	_ask("Download beta %s?" % u.beta.version, "A beta is unfinished: things can be broken or missing.%s\nThe game restarts. You can go back to the normal version here." % ("" if About.is_beta() else "\nTokenz, unlocks, settings and stats get a backup first."), "Download", func() -> void:
+		u.wanted.emit(Updater.Get.BETA))
+
+
+func _ask_to_go_back() -> void:
+	var u := Updater.live
+	_ask("Back to version %s?" % u.latest.version, "The game downloads the normal version and restarts.\nTokenz, unlocks, settings and stats stay.", "Go back", func() -> void:
+		u.wanted.emit(Updater.Get.NORMAL))
+
+
+func _ask_to_restore_backup() -> void:
+	var there := BetaBackup.progress()
+	_ask("Restore the backup?", "Progress and settings go back to %s.%s\nThe stats keep every match." % [Progress._date(BetaBackup.when()), "\nBrings back: %s.\nWhat you have now goes away: %s." % [Progress.describe(there), Progress.describe(Progress.data)] if not there.is_empty() else ""], "Restore", func() -> void:
+		var good := BetaBackup.restore()
+		# Cancel must not bring back the settings from a moment ago.
+		_before = Settings.values.duplicate()
+		_before_binds = Settings.binds.duplicate(true)
+		_fill()
+		_say("Backup restored." if good else "Restoring failed."))
 
 
 # --- Changing keys and buttons ------------------------------------------------------------------

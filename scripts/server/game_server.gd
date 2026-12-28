@@ -570,7 +570,7 @@ func _poll() -> void:
 			var q := _lan.get_packet().get_string_from_ascii()
 			if q.left(7) == "CSHOOT?" and _lan.get_packet_ip() != "":
 				_lan.set_dest_address(_lan.get_packet_ip(), _lan.get_packet_port())
-				_lan.put_packet(("CSHOOT!\n%s\n%d\n%d\n%d\n%d\n%d\n%d\n%s\n%d\n%d" % [opts.server_name, opts.port, human_count(), GameConst.PROTOCOL_VERSION, _map_print,
+				_lan.put_packet(("CSHOOT!\n%s\n%d\n%d\n%d\n%d\n%d\n%d\n%s\n%d\n%d" % [opts.server_name, opts.port, human_count(), GameConst.NET_VERSION, _map_print,
 					int(opts.open_to_all), seats(), game_id, int(code != "" and q.substr(7) == code), gen]).to_utf8_buffer())
 
 
@@ -755,8 +755,8 @@ func _on_hello(peer: ENetPacketPeer, b: StreamPeerBuffer) -> void:
 	var gear := Gear.read(b)
 	var stat_code := PlayerCode.clean(Wire.get_text(b))
 	var proof := Baton.proof_of(Wire.get_text(b).left(64))
-	if version != GameConst.PROTOCOL_VERSION:
-		_reject(peer, "Your version and the host's are different. Restart the game on both PCs to update.")
+	if version != GameConst.NET_VERSION:
+		_reject(peer, "Your version and the host's are different. Restart the game on both PCs to update. A beta and the normal version can't play together.")
 		return
 	if map_print != _map_print:
 		_reject(peer, "Your map and the host's are different. Restart the game on both PCs to update.")

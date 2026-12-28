@@ -75,9 +75,11 @@ func _ready() -> void:
 			if menu != null:
 				menu.update_progress(part, text))
 		updater.failed.connect(func(why: String) -> void:
-			_not_now = true
+			_not_now = _not_now or updater.getting == Updater.Get.UPDATE
 			if menu != null and menu.on_update_page():
 				menu.update_failed(why))
+		updater.wanted.connect(_get_version)
+		updater.beta_checked.connect(_note_beta)
 		updater.restarting.connect(_quit)
 	_open_menu(Graphics.message)
 	Graphics.menu_shown()
@@ -256,14 +258,12 @@ func _open_menu(message := "") -> void:
 		menu.join.connect(func(address: String) -> void: _named(_join.bind(address)))
 		menu.cancel_connecting.connect(func() -> void: _stop_everything())
 		menu.quit.connect(_quit)
-		menu.start_update.connect(func() -> void:
-			menu.show_update(updater.version)
-			updater.start())
+		menu.start_update.connect(_get_version)
 		menu.look_again.connect(func() -> void:
 			menu.show_no_answer(false)
 			updater.check())
 		menu.stop_update.connect(func() -> void:
-			_not_now = true
+			_not_now = _not_now or updater.getting == Updater.Get.UPDATE
 			updater.cancel()
 			menu.show_home())
 		menu.home_shown.connect(func() -> void:
@@ -272,6 +272,7 @@ func _open_menu(message := "") -> void:
 				_offer_update.call_deferred())
 		add_child(menu)
 	menu.new_version = updater.version if updater != null else ""
+	menu.new_beta = _newer_beta()
 	menu.show_home(message)
 	if updater == null:
 		return
@@ -280,6 +281,27 @@ func _open_menu(message := "") -> void:
 	elif _checked_at < 0 or Time.get_ticks_msec() - _checked_at > 300000:
 		_checked_at = Time.get_ticks_msec()
 		updater.check()
+
+
+## Somebody pressed a button for it: an update, a beta, or the way back from one.
+func _get_version(what: Updater.Get) -> void:
+	var o := updater.offer_for(what)
+	if o == null or client != null or server != null or _quick != null or _quitting:
+		return
+	menu.show_update(o.version, what)
+	updater.start(what)
+
+
+## Somebody with a beta sees on the start page when there's a newer one. It never comes by itself.
+func _newer_beta() -> String:
+	return updater.beta.version if updater != null and About.is_beta() and updater.beta != null else ""
+
+
+func _note_beta() -> void:
+	if menu != null and menu.new_beta != _newer_beta():
+		menu.new_beta = _newer_beta()
+		if menu.on_home():
+			menu.show_home()
 
 
 ## Updates only happen on the start page, never while somebody is playing or joining.
@@ -398,7 +420,7 @@ func _on_quick_found(games: Array[Dictionary], reached: bool) -> void:
 		if why == "full":
 			_no_luck("That game is full.")
 		elif why == "version":
-			_no_luck("Your version and the host's are different. Restart the game on both PCs to update.")
+			_no_luck("Your version and the host's are different. Restart the game on both PCs to update. A beta and the normal version can't play together.")
 		elif not reached:
 			_no_luck("No connection to the game code service. Check your internet, or join with the host's address.")
 		else:

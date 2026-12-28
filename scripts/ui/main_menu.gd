@@ -8,7 +8,7 @@ signal host(server_only: bool)
 signal join(address: String)
 signal cancel_connecting
 signal quit
-signal start_update
+signal start_update(what: Updater.Get)
 signal stop_update
 signal look_again ## for a new version
 signal home_shown
@@ -27,6 +27,8 @@ var _lan_list: VBoxContainer
 var _lan_timer := 0.0
 var _join_field: LineEdit
 var new_version := "" ## set when there is one
+var new_beta := "" ## a newer one than this beta
+var _getting := Updater.Get.UPDATE
 var _no_answer := false ## couldn't find out if there is one
 var _no_answer_row: Control
 var _no_answer_gaps: Array[Control] = [] ## make room for that line
@@ -104,7 +106,8 @@ func _name_row() -> Control:
 func show_home(message := "") -> void:
 	_clear("home")
 	# With large menu text there's less room, so everything moves closer together.
-	var room := get_viewport().get_visible_rect().size.y - (110.0 if message != "" else 0.0) - (70.0 if not Progress.notices.is_empty() else 0.0)
+	var room := get_viewport().get_visible_rect().size.y - (110.0 if message != "" else 0.0) - (70.0 if not Progress.notices.is_empty() else 0.0) \
+			- (66.0 if new_version != "" or new_beta != "" else 0.0)
 	var tight := clampf((room - 500.0) / 260.0, 0.0, 1.0)
 	var col := Kit.column(roundi(lerpf(3, 12, tight)))
 	for side: String in ["top", "bottom"]:
@@ -114,7 +117,10 @@ func show_home(message := "") -> void:
 	var news := Kit.button("What's new", func() -> void: show_news())
 	news.custom_minimum_size.y = 32
 	news.add_theme_font_size_override("font_size", 19)
-	col.add_child(Kit.line_of([Kit.label("Working title  ·  test build %s" % ProjectSettings.get_setting("application/config/version"), 21, Kit.DIM), news, Tokenz.chip()], 14))
+	var line: Array = [Kit.label("Working title  ·  test build %s" % About.version(), 21, Kit.DIM), news, Tokenz.chip()]
+	if About.is_beta():
+		line = [_beta_sign(), Kit.label(About.version(), 21, Kit.TEXT, Kit.semi), news, Tokenz.chip()]
+	col.add_child(Kit.line_of(line, 14))
 	var last := Progress.last
 	if last != null and not last.shown and last.fresh > 0:
 		last.shown = true
@@ -128,9 +134,13 @@ func show_home(message := "") -> void:
 		box.add_child(Kit.note(message, Kit.TEXT, 21))
 		col.add_child(box)
 	if new_version != "":
-		var get_it := Kit.button("Update to version %s" % new_version, func() -> void: start_update.emit())
+		var get_it := Kit.button("Update to version %s" % new_version, func() -> void: start_update.emit(Updater.Get.UPDATE))
 		get_it.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		col.add_child(get_it)
+	elif new_beta != "":
+		var get_beta := Kit.button("Download beta %s" % new_beta, func() -> void: start_update.emit(Updater.Get.BETA))
+		get_beta.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		col.add_child(get_beta)
 	var retry := Kit.button("Try again", func() -> void: look_again.emit())
 	retry.custom_minimum_size.y = 32
 	retry.add_theme_font_size_override("font_size", 19)
@@ -173,6 +183,14 @@ func show_home(message := "") -> void:
 	show_no_answer(_no_answer)
 	Kit.focus_first(buttons)
 	home_shown.emit()
+
+
+func _beta_sign() -> Control:
+	var box := PanelContainer.new()
+	box.add_theme_stylebox_override("panel", Kit.box(Kit.ACCENT, 6, 10, 3))
+	box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	box.add_child(Kit.label("BETA", 19, Kit.INK, Kit.bold))
+	return box
 
 
 ## Something about the progress that the player should know, until they press OK.
@@ -414,11 +432,12 @@ func on_update_page() -> bool:
 	return _page == "update"
 
 
-func show_update(version: String) -> void:
+func show_update(version: String, what := Updater.Get.UPDATE) -> void:
 	_clear("update")
+	_getting = what
 	var col := Kit.column(14)
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
-	col.add_child(Kit.label("New version: %s" % version, 38, Kit.TEXT, Kit.bold))
+	col.add_child(Kit.label(["New version: %s", "Beta %s", "Normal version %s"][what] % version, 38, Kit.TEXT, Kit.bold))
 	col.add_child(Kit.note("The game updates and restarts. Name, settings and stats are kept.", Kit.DIM, 21))
 	_update_bar = ProgressBar.new()
 	_update_bar.max_value = 1.0
@@ -430,7 +449,7 @@ func show_update(version: String) -> void:
 	col.add_child(_update_bar)
 	_update_text = Kit.note("Starting the download...", Kit.TEXT, 21)
 	col.add_child(_update_text)
-	var later := Kit.button("Not now", func() -> void: stop_update.emit())
+	var later := Kit.button("Not now" if what == Updater.Get.UPDATE else "Cancel", func() -> void: stop_update.emit())
 	_update_buttons = Kit.line_of([later])
 	col.add_child(_update_buttons)
 	_holder.add_child(col)
@@ -461,9 +480,9 @@ func update_failed(why: String) -> void:
 	for c in _update_buttons.get_children():
 		c.queue_free()
 	_update_buttons.visible = true
-	var again := Kit.button("Try again", func() -> void: start_update.emit(), true)
+	var again := Kit.button("Try again", func() -> void: start_update.emit(_getting), true)
 	_update_buttons.add_child(again)
-	_update_buttons.add_child(Kit.button("Open the download page", func() -> void: OS.shell_open(Updater.PAGE)))
+	_update_buttons.add_child(Kit.button("Open the download page", func() -> void: OS.shell_open(Updater.PAGE if _getting != Updater.Get.BETA else About.HOME + "/releases")))
 	_update_buttons.add_child(Kit.button("Play this version", func() -> void: stop_update.emit()))
 	again.grab_focus.call_deferred(not InputSetup.using_pad)
 
