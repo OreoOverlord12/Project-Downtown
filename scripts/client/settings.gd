@@ -62,6 +62,8 @@ const DEFAULTS := {
 	"name_size": 1.0,
 	"host_port": GameConst.DEFAULT_PORT,
 	"host_map": "city", ## see MapList; for practice too
+	"quick_map": "", ## the only map they want to play in Quick Match, or empty for any
+	"quick_last": "", ## the last one we hosted there: the maps take turns
 	"host_team_size": 8,
 	"host_bot_fill": 6, ## bots fill each team up to this many, 0 = no bots
 	"practice_bots": 6,

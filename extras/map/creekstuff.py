@@ -121,14 +121,66 @@ def fallen_tree(s,L=9.0,seed=0,far=-1.02):
     """its roots are still up on the bank, the top lies in the water"""
     g=np.random.default_rng(seed); b=M('bark'); y0=.50; an=math.atan2(y0-far,L); p=lambda t:np.array([math.sin(t*5+seed)*.10*t,y0+(far-y0)*t,L*t]); s.tube([p(t) for t in np.linspace(0,1,9)],np.linspace(.37,.17,9),b,9)
     s.solid((0,(y0+far)/2-.04,L/2),(.56,.56,L/math.cos(an)-.1),pitch=math.degrees(an),surf='wood')
-    # the plate of roots with the ground that came up with it
+    root_plate(s,g,b)
+    for i in range(7):
+        t=g.uniform(.45,.97); e=p(t); u=g.uniform(-1.2,1.2)+(0 if i%2 else math.pi); r=g.uniform(1.0,2.1)*(1.25-.5*t); d=np.array([math.cos(u)*r,g.uniform(.25,1.0)*r,g.uniform(.1,.6)*r]); s.tube([e,e+d*.55+np.array([0,.08,0]),e+d],[.07,.045,.018],b,5)
+        for j in range(4): c=e+d*g.uniform(.55,1.05)+g.uniform(-.25,.25,3); s.card(c,g.uniform(.6,.95),g.random()*6.3,g.uniform(-.9,.9),M('plain','c9cf9a').but(tint=lin(hexc('c9cf9a'))*g.uniform(.65,1.0)),.6,e,g.random()*3)
+def root_plate(s,g,b,big=1.0,flip=False):
+    """the roots of a tree that fell over, with the ground that came up with them"""
     k=11; a=np.arange(k)*2*np.pi/k; q=g.uniform(.86,1.18,k); m=M('dirt','8f7a62'); P=[(q[i]*math.cos(a[i])*1.02,.62+q[i]*math.sin(a[i])*1.06,-.10) for i in range(k)]+[(q[i]*.55*math.cos(a[i]),.60+q[i]*.55*math.sin(a[i]),-.44) for i in range(k)]+[(q[i]*.60*math.cos(a[i]),.60+q[i]*.60*math.sin(a[i]),.20) for i in range(k)]+[(0,.6,-.52),(0,.6,.32)]; T=[]
     for i in range(k): j=(i+1)%k; T+=[(i,k+j,k+i),(i,j,k+j),(k+i,k+j,3*k),(i,2*k+i,2*k+j),(i,2*k+j,j),(2*k+i,3*k+1,2*k+j)]
     P=np.array(P); N=P-np.array([0,.6,-.1]); N[:,2]*=2.5; N/=np.linalg.norm(N,axis=1,keepdims=True); s.tris(P,N,P[:,:2]/m.m,T,m,tint=m.tint*np.r_[np.full(k,.8),np.full(k,1.0),np.full(k,.9),1.0,.9][:,None]); s.solid((0,.58,-.10),(1.80,1.95,.50),surf='dirt')
     for i in range(9): u=g.uniform(0,6.283); r0,r1=g.uniform(.3,.6),g.uniform(1.0,1.55); s.tube([(r0*math.cos(u),.6+r0*math.sin(u),-.35),(r1*.8*math.cos(u+.15),.6+r1*.8*math.sin(u+.15),-.52),(r1*math.cos(u+.4),max(.05,.6+r1*math.sin(u+.4)),-.40-g.uniform(0,.3))],[.055,.035,.014],b,5)
-    for i in range(7):
-        t=g.uniform(.45,.97); e=p(t); u=g.uniform(-1.2,1.2)+(0 if i%2 else math.pi); r=g.uniform(1.0,2.1)*(1.25-.5*t); d=np.array([math.cos(u)*r,g.uniform(.25,1.0)*r,g.uniform(.1,.6)*r]); s.tube([e,e+d*.55+np.array([0,.08,0]),e+d],[.07,.045,.018],b,5)
-        for j in range(4): c=e+d*g.uniform(.55,1.05)+g.uniform(-.25,.25,3); s.card(c,g.uniform(.6,.95),g.random()*6.3,g.uniform(-.9,.9),M('plain','c9cf9a').but(tint=lin(hexc('c9cf9a'))*g.uniform(.65,1.0)),.6,e,g.random()*3)
+def storm_tree(s,L=9.4,at=6.1,y=3.14,seed=3):
+    """a storm has thrown it against a house: the roots are at z = 0, it lies on the edge of the roof ("at" away and "y" high), and the
+    top is up on the roof. Wide enough to walk up"""
+    g=np.random.default_rng(seed); b=M('bark'); y0=.30; k_=(y-y0)/at; an=math.atan(k_); p=lambda t:np.array([math.sin(t*4+seed)*.05*t,y0+k_*L*t,L*t]); R=lambda t: .43-.20*t; T=np.linspace(0,1,12); s.tube([p(t) for t in T],[R(t) for t in T],b,11)
+    for i in range(9):      # what people walk on: as wide as the trunk looks, and a bit
+        a,c=p(i/9),p((i+1)/9); m=(a+c)/2; r=R((i+.5)/9); s.solid((m[0],m[1]-.03,m[2]),(max(2*r,.62),2*r+.06,L/9/math.cos(an)+.06),pitch=-math.degrees(an),surf='wood')
+    with s.at(0,-.10,0): root_plate(s,g,b)
+    for sg,r,h,z in ((-1,1.15,.42,.95),(1,.80,.24,.70)):      # the ground that was thrown up beside it, a step up to the trunk
+        d=M('dirt','8f7a62'); k=12; q=np.arange(k)*2*np.pi/k; w=g.uniform(.86,1.10,k)*r; P=[(sg*1.0+w[i]*math.cos(q[i]),-.05,z+w[i]*math.sin(q[i])) for i in range(k)]+[(sg*1.0+w[i]*.66*math.cos(q[i]),h*.80,z+w[i]*.66*math.sin(q[i])) for i in range(k)]+[(sg*1.0,h,z)]; P=np.array(P)
+        N=np.array([(math.cos(q[i])*.6,.8,math.sin(q[i])*.6) for i in range(k)]+[(math.cos(q[i])*.3,.95,math.sin(q[i])*.3) for i in range(k)]+[(0,1,0)]); N/=np.linalg.norm(N,axis=1,keepdims=True); s.tris(P,N,P[:,[0,2]]/d.m,[t for i in range(k) for t in ((i,k+i,(i+1)%k),((i+1)%k,k+i,k+(i+1)%k),(k+i,2*k,k+(i+1)%k))],d,tint=d.tint*np.r_[np.full(k,.75),np.full(k,.95),1.0][:,None]); s.hull(P,surf='dirt')
+    for i in range(18):      # branches, only where they aren't in the way of somebody walking up
+        far=i<13; t=g.uniform(.70,1.0) if far else g.uniform(.14,.52); e=p(t); u=(g.uniform(-.5,.7) if i%2 else math.pi-g.uniform(-.5,.7)); r=g.uniform(1.0,2.1) if far else g.uniform(.5,1.0); d=np.array([math.cos(u)*r,g.uniform(.05,.75)*r*(1 if far else -.3),g.uniform(.2,.9)*r]); s.tube([e,e+d*.55+np.array([0,.10,0]),e+d],[.075,.05,.018],b,6)
+        for j in range(7 if far else 2): c=e+d*g.uniform(.45,1.1)+g.uniform(-.35,.35,3); s.card(c,g.uniform(.65,1.05),g.random()*6.3,g.uniform(-.9,.9),M('plain','b9cf8a').but(tint=lin(hexc('b9cf8a'))*g.uniform(.55,.95)),.6,e,g.random()*3)
+def slope(s,x0,x1,z0,z1,at,m,o,tint=1.0,cell=1.1):
+    """something flat on a roof that rises towards +z: at(z) = how high the roof is there, o = how far above it"""
+    nx,nz=max(1,round((x1-x0)/cell)),max(1,round((z1-z0)/cell)); X,Z=np.linspace(x0,x1,nx+1),np.linspace(z0,z1,nz+1); P=np.array([(x,at(z)+o,z) for z in Z for x in X]); d=(at(z1)-at(z0))/(z1-z0); n=np.array([0,1,-d]); n/=np.linalg.norm(n); k=nx+1; l=math.hypot(1,d)
+    s.tris(P,np.tile(n,(len(P),1)),np.stack([P[:,0],-P[:,2]*l],1)/m.m,[t for j in range(nz) for i in range(nx) for a in (j*k+i,) for t in ((a,a+k,a+1),(a+1,a+k,a+k+1))],m,tint=m.tint*tint)
+def bundles(s,n=3,wide=2,c='3f6a8a',yaw=0,solid=True):
+    """shingles as they come from the shop, "wide" beside each other and n high"""
+    for i in range(n):
+        for j in range(wide): x=(j-(wide-1)/2)*.36; q=(i*7+j*3)%5*.004; s.box((.335,.10,.96),(x+q,.05+i*.102,q),M('plain',c).but(tint=lin(hexc(c))*(.9+.06*((i+j)%3))),.012); s.box((.337,.102,.30),(x+q,.05+i*.102,q),M('plain','e4ddcf'),0,faces='xXyYzZ')
+    if solid: s.solid((0,n*.051,0),(.36*wide,n*.102,.97),surf='wood')
+def scaffold(s,y=2.72,d=1.42):
+    """for the people who put a new roof on: stairs up to planks beside the edge of the roof. The house is at z < 0"""
+    T=M('metal','a9afb2',gloss=.5); P=M('wood','c3a069'); D=M('wood','a5844f'); t=lambda *p: s.tube(list(p),.024,T,7); X=(-2.55,-.45); O=d-.05
+    for x in X:
+        t((x,.04,.06),(x,y-.06,.06)); t((x,.04,O),(x,y+1.0,O)); [t((x,h,.02),(x,h,O+.04)) for h in (.32,y-.09)]; s.box((.26,.04,d+.3),(x,.02,d/2),D,0); [s.box((.14,.012,.14),(x,.046,z),T,0) for z in (.06,O)]
+    for z in (.06,O): [t((X[0]-.05,h,z),(X[1]+.05,h,z)) for h in (.30,y-.12)]
+    t((X[0],.36,O+.02),(X[1],y-.16,O+.02)); t((X[1],.36,.04),(X[0],y-.16,.04)); [t((X[0]-.03,h,O),(X[1]+.03,h,O)) for h in (y+.50,y+1.0)]; [t((X[0],h,.10),(X[0],h,O+.03)) for h in (y+.50,y+1.0)]; t((X[0],y-.06,.06),(X[0],y+1.0,.06))
+    n=5; q=(d-.02)/n; [s.box((2.32,.045,q-.012),(-1.50+(i%2)*.03,y-.0225,.01+q*(i+.5)),P.but(tint=P.tint*(.86+.07*((i*3)%4))),0) for i in range(n)]
+    s.box((2.14,.15,.03),(-1.5,y+.075,O-.04),D,0); s.box((.03,.15,d-.2),(-2.51,y+.075,d/2),D,0); s.solid((-1.50,y-.06,d/2),(2.34,.12,d),surf='wood')
+    for (ax,az),(bx,bz) in (((-.40,O+.02),(-2.58,O+.02)),((-2.58,O+.02),(-2.58,.0))): L=math.hypot(bx-ax,bz-az); s.solid(((ax+bx)/2,y+.5,(az+bz)/2),(L,1.0,.06),math.degrees(math.atan2(-(bz-az),bx-ax)),layer=4); s.rails.append(['rail',*map(float,s.tp((ax,y,az))),*map(float,s.tp((bx,y,bz))),1.0,0.0])
+    stairs(s,2.55,0,d/2,1.26,y,3.0,90,P,D,rail=(T,(-1,1)))
+def new_roof(s,y,rise,D,x0,x1,c='6f5a50'):
+    """half done, on the back of a roof with its ridge along x: the old shingles are off, the new ones go on from the bottom up"""
+    an=math.atan2(rise,D/2); up=lambda z: y+.07+rise*(1+z/(D/2)); e=-D/2-.49; O=M('wood','d2b483'); F=M('plain','2c2d2f',gloss=.12); k=0
+    for j in range(4):      # sheets of wood below everything
+        z1=-j*1.11; z0=max(z1-1.10,-3.95); xs=[x0]+[x for x in np.arange(x0-(j%2)*1.22,x1+3,2.44) if x0+.3<x<x1-.3]+[x1]
+        for a,b in zip(xs[:-1],xs[1:]): k+=1; slope(s,a+.006,b-.006,z0,z1-.01,up,O,.012,.80+.07*((k*5)%4))
+    for j,(z0,z1) in enumerate(((-2.95,-2.02),(-2.10,-1.20))): slope(s,x0+.25*j,x1,z0,z1,up,F,.016+.004*j,1.0+.3*j); [slope(s,x0+.25*j,x1,z0+q,z0+q+.02,up,M('plain','b9b4a6'),.022+.004*j) for q in (.28,.58)]
+    slope(s,x0,x1,e,-2.90,up,M('shingles',c),.028); slope(s,x0,x1-1.1,-2.90,-2.74,up,M('shingles',c),.028)
+    P=math.degrees(-an)
+    for x,z,n,w,yaw in ((x0+.85,-.62,3,2,6),(x1-2.72,-.49,4,2,88),(x1-3.3,-2.55,2,1,82)):      # the second lot lies behind the chimney
+        with s.at(x,up(z)+.012,z,0,P), s.at(0,0,0,yaw): bundles(s,n,w)
+    with s.at((x0+x1)/2-.75,up(-1.78)+.02,-1.78,0,P): s.box((2.7,.045,.24),(0,.12,0),M('wood','b5935c'),0); [s.box((.05,.10,.26),(q,.05,0),IRON,0) for q in (-1.1,0,1.1)]
+    with s.at(x0+2.3,up(-3.5)+.028,-3.5,0,P), s.at(0,0,0,20): s.cyl(.10,.92,(0,.10,-.46),F,12,pitch=90)
+def old_shingles(s,seed=5):
+    """what came off a roof, on a sheet on the ground"""
+    b=M('fabric','4d78a8'); g=np.random.default_rng(seed); s.quad([(-1.0,.022,1.0),(1.1,.022,.9),(1.0,.022,-.90),(-.95,.022,-1.0)],b); m=M('shingles','6b6058')
+    for i in range(34): r=abs(g.normal(0,.40)); a=g.uniform(0,6.283); s.box((g.uniform(.22,.42),.010,g.uniform(.16,.30)),(r*math.cos(a)*1.25,.03+.16*max(0,1-r/.75)*g.uniform(.4,1.0),r*math.sin(a)),m.but(tint=m.tint*g.uniform(.7,1.15)),0,g.uniform(0,180),g.uniform(-14,14),g.uniform(-10,10))
 def reeds(s,seed=0,n=16,r=.75):
     """standing in shallow water; y = 0 is the ground there"""
     g=np.random.default_rng(seed)

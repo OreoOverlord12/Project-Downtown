@@ -141,16 +141,79 @@ def school_bus(s):
     with s.at(-W/2-.03,1.45,1.95,-90): o=[(.23*math.cos(a),.23*math.sin(a)) for a in np.arange(8)*np.pi/4+np.pi/8]; s.poly(o,.03,M('plain','bf2a24',gloss=.3)); block_text(s,'STOP',.115,M('plain','f6f4ee'),(0,0,.018))
     [s.lathe([(0,0),(.10,0),(.12,.02),(.05,.06),(0,.06)],(x*1.02,1.75,5.05),k,10,pitch=0) for x in (-1,1)]; [s.tube([(x*.98,1.62,4.85),(x*1.02,1.76,5.05)],.012,k,5) for x in (-1,1)]; mirrors(s,1.12,1.98,3.62); big_wheels(s,1.16,(4.20,-3.30),.47)
     s.solid((0,1.68,-.95),(W,2.62,9.0),surf='metal'); s.solid((0,.98,4.40),(2.06,1.34,1.95),surf='metal')
+def sheet(s,o,u,v,nu,nv,m,n):
+    """a flat patch in small pieces that share their corners, so that the light on it is smooth. o: a corner, u and v: its two sides, n: where it faces"""
+    o,u,v=(np.array(k,float) for k in (o,u,v)); P=[o+u*i/nu+v*j/nv for j in range(nv+1) for i in range(nu+1)]; lu,lv=np.linalg.norm(u)/m.m,np.linalg.norm(v)/m.m; f=np.cross(u,v)@np.array(n,float)>0; T=[]
+    for j in range(nv):
+        for i in range(nu): a=j*(nu+1)+i; b=a+nu+1; T+=[(a,a+1,b+1),(a,b+1,b)] if f else [(a,b+1,a+1),(a,b,b+1)]
+    s.tris(P,[n]*len(P),[((j/nv*lv,i/nu*lu) if m.turn else (i/nu*lu,-j/nv*lv)) for j in range(nv+1) for i in range(nu+1)],T,m)
+def skin(s,side,at,u0,u1,y0,y1,holes,out,inn,room,th=.06,parts=.85):
+    """a wall of sheet metal with holes in it, for a vehicle that people can get into: seen from both sides, and its hit boxes.
+    side: 'x', '-x' or '-z', the way it faces; at: how far out its outer face is; holes: (u0,y0,u1,y1), u is z, or x for '-z'"""
+    n={'x':(1,0,0),'-x':(-1,0,0),'-z':(0,0,-1)}[side]; P=(lambda u,y,d: (n[0]*(at-d),y,u)) if side!='-z' else (lambda u,y,d: (u,y,-(at-d)))
+    def q(c,m,f):
+        v=np.array(c,float); s.quad(v if np.cross(v[1]-v[0],v[3]-v[0])@np.array(f,float)>0 else v[::-1],m)
+    U=sorted({u0,u1,*[k for h in holes for k in (h[0],h[2])]}); V=sorted({y0,y1,*[k for h in holes for k in (h[1],h[3])]}); hole=lambda u,v: any(a<u<c and b<v<d for a,b,c,d in holes); back=tuple(-k for k in n)
+    for v0,v1 in zip(V[:-1],V[1:]):
+        run=[]
+        for a,b in zip(U[:-1],U[1:]):
+            if hole((a+b)/2,(v0+v1)/2): continue
+            run=run[:-1]+[(run[-1][0],b)] if run and abs(run[-1][1]-a)<1e-6 else run+[(a,b)]
+            k=max(1,round((b-a)/parts)); g=np.linspace(a,b,k+1); [q([P(a_,v0,0),P(b_,v0,0),P(b_,v1,0),P(a_,v1,0)],out,n) for a_,b_ in zip(g[:-1],g[1:])]
+            with s.into(room):     # smaller pieces in there, for the light
+                o=np.array(P(a,v0,th)); sheet(s,o,np.array(P(b,v0,th))-o,np.array(P(a,v1,th))-o,max(1,round((b-a)/.42)),max(1,round((v1-v0)/.42)),inn,back)
+        for a,b in run: m=P((a+b)/2,(v0+v1)/2,th/2); s.solid(m,(th,v1-v0,b-a) if side!='-z' else (b-a,v1-v0,th),surf='metal')
+    for a,b,c,d in holes:     # the edges of the holes
+        for e,f in ((((a,b),(a,d)),1),(((c,b),(c,d)),-1)): q([P(*e[0],0),P(*e[0],th),P(*e[1],th),P(*e[1],0)],inn,(0,0,f) if side!='-z' else (f,0,0))
+        for y,f in ((b,1),(d,-1)): q([P(a,y,0),P(a,y,th),P(c,y,th),P(c,y,0)],inn,(0,f,0))
 def camper(s,c='efeadd',c2='4d7a86'):
-    """a house on wheels, 7.4 m"""
-    W=2.30; b=M('plain',c,gloss=.35); a=M('plain',c2,gloss=.4); k=M('plain','1d2023',gloss=.3); g=GLASSD; s.box((W,2.40,5.5),(0,1.86,-.85),b,.10); s.poly([(-2.55,2.14),(-3.42,2.28),(-3.42,2.72),(-2.98,3.05),(-1.80,3.05),(-1.80,2.14)][::-1],W-.04,b,(0,0,0),yaw=90); s.box((W-.2,.22,6.6),(0,.52,-.1),k,.02)
+    """a house on wheels, 7.4 m. People can walk in through the door on the right: a bed, a kitchen and a table, and windows on three sides"""
+    W=2.30; b=M('plain',c,gloss=.35); a=M('plain',c2,gloss=.4); k=M('plain','1d2023',gloss=.3); g=GLASSD; h=W/2; FL=.70; TOP=2.95; Z0,Z1=-3.60,1.90; room=s.chunk+'_in' if not s.chunk.endswith('_in') else s.chunk
+    inn=M('plain','e6dcc6',gloss=.15); wood=M('wood','a98a62'); dk=M('wood','7d6244'); wl,wh=1.72,2.44
+    left=[(-3.22,wl,-2.28,wh),(-1.42,wl,-.38,wh),(.08,wl,1.24,wh)]; right=[(-3.22,wl,-2.28,wh),(-1.58,wl,-.48,wh)]; rear=[(-.10,wl,.90,wh-.04)]; door=(-.06,FL,.90,2.72)
+    skin(s,'x',h,Z0,Z1,.66,2.96,right+[door],b,inn,room); skin(s,'-x',h,Z0,Z1,.66,2.96,left,b,inn,room); skin(s,'-z',-Z0,-h,h,.66,2.96,rear,b,inn,room)
+    for side,at,H in (('x',h,right),('-x',h,left),('-z',-Z0,rear)):
+        for u0,y0,u1,y1 in H:
+            u,y,w,t=(u0+u1)/2,(y0+y1)/2,u1-u0,y1-y0
+            with s.at(*((at-.03,y,u) if side=='x' else (-at+.03,y,u) if side=='-x' else (u,y,-at+.03)),{'x':90,'-x':-90,'-z':180}[side]):
+                s.pane((0,0,0),w,t,2 if w>.95 else 1,1,2,k)
+                for q in (-1,1): s.box((.05,t+.08,.10),(q*(w/2+.005),0,0),k,0,faces='xXzZ'); s.box((w+.02,.05,.10),(0,q*(t/2+.005),0),k,0,faces='yYzZ')
+    # the roof, with a bend along the sides
+    for q in (-1,1):
+        P=[(q*h,2.96,Z0),(q*h,2.96,Z1),(q*(h-.10),3.06,Z1),(q*(h-.10),3.06,Z0)]; s.quad(P if q<0 else P[::-1],b)
+    for i in range(6): z0,z1=Z0+(Z1-Z0)*i/6,Z0+(Z1-Z0)*(i+1)/6; s.quad([(-h+.10,3.06,z1),(h-.10,3.06,z1),(h-.10,3.06,z0),(-h+.10,3.06,z0)],b)
+    s.quad([(h,2.96,Z0),(-h,2.96,Z0),(-h+.10,3.06,Z0),(h-.10,3.06,Z0)],b); s.solid((0,3.02,-.85),(W,.08,Z1-Z0),surf='metal'); s.quad([(-h,.66,Z0),(h,.66,Z0),(h,.66,Z1),(-h,.66,Z1)],k)
+    # in front: the bed above the driver, and the cab. Nobody gets in there
+    s.poly([(-2.55,2.14),(-3.42,2.28),(-3.42,2.72),(-2.98,3.05),(-1.88,3.05),(-1.88,2.14)][::-1],W-.04,b,(0,0,0),yaw=90); s.box((W-.2,.22,6.6),(0,.52,-.1),k,.02)
     prof=[(1.86,.50),(3.62,.50),(3.70,.86),(3.62,1.16),(3.02,1.32),(2.50,2.16),(1.86,2.16)]; s.poly([(-z,y) for z,y in prof][::-1],2.02,b,(0,0,0),yaw=90); s.quad([(-.88,1.38,2.995),(.88,1.38,2.995),(.84,2.10,2.55),(-.84,2.10,2.55)],g); [s.quad([(x*1.016,1.36,2.86),(x*1.016,1.36,2.02),(x*1.016,2.04,2.02),(x*1.016,2.04,2.46)][::(1 if x>0 else -1)],g) for x in (-1,1)]
+    s.quad([(h,.66,Z1),(1.01,.66,Z1),(1.01,2.14,Z1),(h,2.14,Z1)][::-1],b); s.quad([(-h,.66,Z1),(-1.01,.66,Z1),(-1.01,2.14,Z1),(-h,2.14,Z1)],b)
     for x in (-1,1):
-        s.box((.014,.26,5.3),(x*(W/2+.001),1.22,-.85),a,.004); s.box((.014,.07,5.3),(x*(W/2+.001),1.44,-.85),a,.004); s.box((.014,.10,.90),(x*(W/2-.018),2.52,2.85),a,.004)
-        for z,w in (((-2.75,.95),(-.35,1.25),(1.15,.62)) if x<0 else ((-2.75,.95),(-1.10,1.05))): s.box((.018,.66,w),(x*(W/2+.002),2.14,z),k,.01); s.box((.016,.56,w-.10),(x*(W/2+.006),2.14,z),g,.004)
-        s.box((.03,.12,1.0),(x*1.005,.74,2.9),k,.01)
-    s.box((.022,1.92,.70),(W/2+.004,1.62,.45),b.but(tint=b.tint*.90),.01); s.box((.014,.50,.40),(W/2+.014,2.18,.45),g,.004); s.box((.03,.12,.04),(W/2+.02,1.55,.18),CHROME,.006); s.box((.42,.05,.66),(W/2+.05,.42,.45),STEEL,.008); s.tube([(W/2+.06,2.98,-2.6),(W/2+.06,2.98,1.5)],.055,a,8)
-    s.box((.95,.26,.80),(0,3.17,-1.4),M('plain','d8d4c8'),.05); s.box((.50,.10,.50),(0,3.10,.6),M('plain','d8d4c8'),.02); [s.tube([(x*.20-.62,.70,-3.66),(x*.20-.62,3.02,-3.66)],.016,CHROME,6) for x in (-1,1)]; [s.tube([(-.82,.95+i*.30,-3.66),(-.42,.95+i*.30,-3.66)],.013,CHROME,6) for i in range(7)]; s.box((1.0,.56,.016),(.40,2.12,-3.603),g,.004); [s.box((.14,.26,.04),(x*1.0,1.05,-3.61),M('plain','a81f1c',gloss=.9,glow=.1),.01) for x in (-1,1)]; s.box((W-.06,.22,.14),(0,.60,-3.62),k,.04); s.sign('plate1',.32,(.4,.90,-3.606),yaw=180)
-    with s.at(.5,1.32,-3.72,180): s.lathe([(.20,-.07),(.33,-.07),(.36,0),(.33,.07),(.20,.07)],(0,0,0),M('plain','17181a'),18,pitch=90); s.lathe([(0,0),(.20,0)],(0,0,.03),b,16,pitch=90)
+        for z0,z1 in (((Z0+.05,-.12),(.96,Z1-.05)) if x>0 else ((Z0+.05,Z1-.05),)): s.box((.014,.26,z1-z0),(x*(h+.001),1.22,(z0+z1)/2),a,.004); s.box((.014,.07,z1-z0),(x*(h+.001),1.44,(z0+z1)/2),a,.004)
+        s.box((.014,.10,.90),(x*(h-.018),2.52,2.85),a,.004); s.box((.03,.12,1.0),(x*1.005,.74,2.9),k,.01)
+    # the door stands open, flat against the wall, with a step in front of it
+    s.box((.045,1.98,.90),(h+.05,1.71,1.40),b.but(tint=b.tint*.90),.01,solid='metal'); s.box((.014,.50,.44),(h+.078,2.22,1.44),g,.004); s.box((.03,.12,.04),(h+.09,1.58,1.76),CHROME,.006); [s.box((.05,.05,.06),(h+.02,y,.93),STEEL,.008) for y in (.95,1.7,2.5)]
+    s.box((.40,.05,.86),(h+.20,.335,.42),STEEL,.008,solid=None); [(s.box((.40,.30,.04),(h+.20,.17,.42+q*.40),k,.006),s.box((.34,.05,.05),(h-.04,.40,.42+q*.34),k,.006,yaw=0)) for q in (-1,1)]; s.solid((h+.18,.18,.42),(.40,.36,.88),surf='metal'); [s.box((.08,2.06,.05),(h-.024,1.71,z),k,.006) for z in (-.085,.925)]; s.box((.08,.05,1.06),(h-.024,2.745,.42),k,.006)
+    s.tube([(h+.06,2.98,-2.6),(h+.06,2.98,1.5)],.055,a,8); s.box((.95,.26,.80),(0,3.17,-1.4),M('plain','d8d4c8'),.05); s.box((.50,.10,.50),(0,3.10,.6),M('plain','d8d4c8'),.02); [s.tube([(x*.20-.62,.70,-3.66),(x*.20-.62,3.02,-3.66)],.016,CHROME,6) for x in (-1,1)]; [s.tube([(-.82,.95+i*.30,-3.66),(-.42,.95+i*.30,-3.66)],.013,CHROME,6) for i in range(7)]; [s.box((.14,.26,.04),(x*1.0,1.05,-3.61),M('plain','a81f1c',gloss=.9),.02) for x in (-1,1)]
+    with s.at(.5,1.30,-3.72,180): s.lathe([(.20,-.07),(.33,-.07),(.36,0),(.33,.07),(.20,.07)],(0,0,0),M('plain','17181a'),18,pitch=90); s.lathe([(0,0),(.20,0)],(0,0,.03),b,16,pitch=90)
     [s.box((.32,.17,.06),(x*.74,.96,3.675),M('plain','eef2f3',gloss=1,glow=.12),.03) for x in (-1,1)]; s.box((1.05,.24,.04),(0,.96,3.685),k,.01); s.box((2.08,.22,.16),(0,.60,3.66),k,.04); s.sign('plate2',.32,(0,.60,3.746)); mirrors(s,1.01,1.62,2.70); big_wheels(s,1.10,(2.78,-1.95),.41,.26)
-    s.solid((0,1.78,-.85),(W,2.56,5.5),surf='metal'); s.solid((0,2.60,2.60),(W-.04,.90,1.60),surf='metal'); s.solid((0,.92,2.78),(2.02,.84,1.84),surf='metal'); s.solid((0,1.72,2.25),(2.02,.90,.76),surf='metal')
+    s.solid((0,2.60,2.68),(W-.04,.90,1.44),surf='metal'); s.solid((0,.92,2.82),(2.02,.84,1.76),surf='metal'); s.solid((0,1.72,2.29),(2.02,.90,.68),surf='metal'); s.solid((0,.55,-.85),(W,.30,Z1-Z0),surf='wood'); s.solid((0,1.84,1.88),(W-.12,2.28,.10),surf='wood')
+    # inside
+    with s.into(room):
+        x0=h-.06; E=1.83; w_,l_=2*x0,E-Z0-.06; sheet(s,(-x0,FL,E),(w_,0,0),(0,0,-l_),5,13,M('wood','b08c62'),(0,1,0)); sheet(s,(-x0,TOP,Z0+.06),(w_,0,0),(0,0,l_),5,13,M('plain','f1ece0'),(0,-1,0)); sheet(s,(-x0,FL,E),(w_,0,0),(0,TOP-FL,0),5,5,wood,(0,0,-1))
+        s.box((.44,.36,1.20),(x0-.22,FL+.18,-1.95),inn,.02,solid="metal"); s.box((.30,.30,.44),(-x0+.15,FL+.15,-2.32),inn,.02)     # above the wheels
+        for z in (.55,-1.75): s.lamp((.12,TOP-.012,z),(.34,.34),'fff0d8',3.4)
+        s.box((1.10,1.95,.03),(.12,1.80,1.815),M('fabric',c2),.01,faces='xXyYz'); [s.box((.035,1.93,.05),(-.36+i*.135,1.80,1.80),M('fabric',c2).but(tint=M('fabric',c2).tint*(.80 if i%2 else 1.05)),.012,faces='xXz') for i in range(8)]; s.tube([(-.55,2.80,1.79),(.80,2.80,1.79)],.014,CHROME,6)
+        # the bed across the back
+        s.box((2.16,.36,1.36),(0,FL+.18,-2.85),wood,.01); s.box((2.12,.18,1.34),(0,FL+.44,-2.85),M('fabric','f0ebe0'),.05); s.box((2.14,.07,.92),(0,FL+.535,-2.64),M('fabric',c2),.03); s.box((2.16,.05,.10),(0,FL+.545,-2.20),M('fabric','f3eee4'),.02); [s.box((.62,.13,.36),(x*.52,FL+.58,-3.30),M('fabric',['f7f3ea','e8ddc4'][i]),.05,yaw=x*4) for i,x in enumerate((-1,1))]; s.solid((0,FL+.27,-2.85),(2.18,.54,1.36),surf='soft')
+        # fridge, sink and stove
+        s.box((.58,1.62,.60),(-x0+.29,FL+.81,-1.80),M('plain','e9e6de',gloss=.4),.02,solid='metal'); s.box((.02,.03,.54),(-x0+.59,FL+1.02,-1.80),k,0); s.box((.03,.34,.03),(-x0+.61,FL+1.24,-1.56),CHROME,.006); s.box((.03,.34,.03),(-x0+.61,FL+.72,-1.56),CHROME,.006)
+        s.box((.54,.84,1.10),(-x0+.27,FL+.42,-.93),wood,.01); s.box((.58,.05,1.14),(-x0+.29,FL+.865,-.93),M('plain','d9d3c6',gloss=.4),.008); s.solid((-x0+.28,FL+.445,-.93),(.56,.89,1.12),surf='wood'); [s.box((.02,.60,.34),(-x0+.55,FL+.42,z),dk,.008) for z in (-1.28,-.92,-.56)]; [s.box((.02,.10,.02),(-x0+.565,FL+.62,z+.12),CHROME,.004) for z in (-1.28,-.92,-.56)]
+        s.box((.36,.02,.34),(-x0+.27,FL+.882,-1.22),STEEL,.004); s.box((.30,.012,.28),(-x0+.27,FL+.893,-1.22),M('plain','6d7479',gloss=.5),0); s.tube([(-x0+.06,FL+.89,-1.22),(-x0+.06,FL+1.06,-1.22),(-x0+.10,FL+1.10,-1.22),(-x0+.20,FL+1.07,-1.22)],.012,CHROME,7); s.box((.42,.03,.44),(-x0+.27,FL+.895,-.66),k,.006); [s.lathe([(.045,0),(.055,0),(.055,.014),(.045,.014)],(-x0+.18+.18*i,FL+.912,-.76+.20*j),IRON,10) for i in (0,1) for j in (0,1)]
+        s.lathe([(0,0),(.075,0),(.085,.10),(.075,.105),(.068,.012),(0,.012)],(-x0+.36,FL+.925,-.56),M('metal','b4b9bb',gloss=.6),12); s.box((.16,.02,.03),(-x0+.52,FL+1.0,-.50),k,.006,yaw=-30)
+        s.box((.24,.03,1.75),(-x0+.12,2.58,-1.25),wood,.006); [s.box((.05,.05,.03),(-x0+.05,2.545,z),k,.004) for z in (-2.0,-.5)]; [s.box((.13,q,.10),(-x0+.12,2.595+q/2,-2.0+i*.21),M('plain',col),.01) for i,(q,col) in enumerate(((.20,'c9402f'),(.15,'e3a52c'),(.24,'3f6f8f'),(.17,'efe7d8'),(.22,'5a7a5a'),(.13,'b9543c'),(.20,'d8cdb8')))]
+        # the table with two benches
+        for z,sg in ((-.10,1),(1.50,-1)): s.box((.84,.36,.44),(-x0+.42,FL+.18,z),wood,.01); s.box((.84,.11,.46),(-x0+.42,FL+.415,z),M('fabric',c2),.04); s.box((.84,.44,.10),(-x0+.42,FL+.70,z-sg*.20),M('fabric',c2),.04); s.solid((-x0+.42,FL+.235,z),(.84,.47,.46),surf='soft'); s.solid((-x0+.42,FL+.70,z-sg*.20),(.84,.46,.10),surf='soft')
+        s.box((.78,.04,.60),(-x0+.39,FL+.72,.70),M('plain','d9d3c6',gloss=.4),.01); s.cyl(.035,.70,(-x0+.46,FL,.70),STEEL,8); s.solid((-x0+.39,FL+.72,.70),(.78,.04,.60),surf='wood'); s.solid((-x0+.39,FL+.36,.70),(.70,.68,.52),layer=4)
+        s.lathe([(0,0),(.035,0),(.04,.09),(.035,.09),(.03,.008),(0,.008)],(-x0+.55,FL+.74,.58),M('plain','c9402f',gloss=.4),10); s.box((.21,.012,.15),(-x0+.32,FL+.747,.84),M('plain','f3eee2'),0,yaw=14)
+        s.box((.05,.10,.26),(x0-.03,2.62,-1.02),M('plain','f6f1e2',glow=.10),.02); s.box((.62,.02,1.0),(.35,FL+.012,.42),M('fabric','8a5a46'),.004)
+        s.box((.03,.40,.30),(x0-.02,2.05,-.27),M('wood','8a6a4a'),.004); s.box((.01,.34,.24),(x0-.04,2.05,-.27),M('plain','cfd9c4'),0)

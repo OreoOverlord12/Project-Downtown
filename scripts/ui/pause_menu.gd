@@ -36,6 +36,7 @@ func _clear() -> void:
 
 
 func _show_main() -> void:
+	var from := "Settings" if _in_settings else ("Mute players" if _in_people else "")
 	_in_settings = false
 	_in_people = false
 	_clear()
@@ -77,6 +78,10 @@ func _show_main() -> void:
 	_center.add_child(row)
 	Kit.keep_inside(_center, row)
 	Kit.focus_first(col)
+	if InputSetup.using_pad: # back to where they came from
+		for b: Button in col.find_children("*", "Button", false, false):
+			if b.text == from:
+				b.grab_focus()
 
 
 ## Everybody else who isn't a bot.
@@ -138,6 +143,8 @@ func _fill_info() -> void:
 	var status := Kit.note("", Kit.GOOD, 19)
 	var field := Kit.text_field("", "Like 198.51.100.4:51820", func(_s: String) -> void: pass, 250)
 	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	field.set_meta("keys", "code")
+	field.set_meta("title", "Number from their screen")
 	var go := func() -> void:
 		var parts := GameClient.split_address(field.text)
 		if String(parts[0]).is_valid_ip_address() and int(parts[1]) > 0:

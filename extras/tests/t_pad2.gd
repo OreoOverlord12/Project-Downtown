@@ -1,0 +1,29 @@
+extends "res://extras/tests/t_pad.gd"
+# The same for the menus of a match: class screen, info, weapons, menu, mute players, settings. --pics=folder
+func go() -> void:
+	quick()
+	main = load("res://main.tscn").instantiate(); add_child(main); await frames(8); nav = PadNav.live
+	Settings.values["player_name"] = "Tester"; Settings.values["news_seen"] = About.version(); Settings.values["fps_limit"] = 0; Settings.values["sync"] = 0; Settings.values["quality"] = 0; Settings.values["shadows"] = 0; Settings.values["practice_bots"] = 2; Settings.apply(); main.menu.show_home(); await frames(3)
+	await tap(JOY_BUTTON_DPAD_DOWN); for i in 3: await tap(JOY_BUTTON_DPAD_DOWN)
+	ok("on the way: %s" % called(on()), on() is Button and (on() as Button).text == "Practice against bots"); await tap(JOY_BUTTON_A, 8); ok("the page: %s" % called(on()), on() is Button and (on() as Button).text == "Start"); await tap(JOY_BUTTON_START)
+	for i in 400:
+		if main.client != null and main.client.status == GameClient.Status.PLAYING and main.overlay != null: break
+		await get_tree().create_timer(0.1).timeout
+	ok("the class screen is there", main.overlay is ClassPicker); await look_at("picker")
+	(main.overlay as ClassPicker)._cards[0].grab_focus(); await frames(2); await tap(JOY_BUTTON_Y, 8); await look_at("info"); await tap(JOY_BUTTON_B, 6); ok("back on the card: %s" % called(on()), on() == (main.overlay as ClassPicker)._cards[(main.overlay as ClassPicker)._current])
+	btn("Weapons").grab_focus(); await frames(2); await tap(JOY_BUTTON_A, 8); await look_at("picker_weapons"); await tap(JOY_BUTTON_B, 6); ok("back from the weapons: %s" % called(on()), on() is Button and (on() as Button).text.begins_with("Deploy"))
+	var up_from: Control = (main.overlay as ClassPicker)._cards[1]; up_from.grab_focus(); await frames(2); await tap(JOY_BUTTON_DPAD_UP, 4); ok("up on a class goes around and doesn't close the screen: %s" % called(on()), main.overlay is ClassPicker and on() != up_from)
+	up_from.grab_focus(); await frames(2); await tap(JOY_BUTTON_A, 4); ok("A picks the class", (main.overlay as ClassPicker)._current == 1); await get_tree().create_timer(0.6).timeout; await tap(JOY_BUTTON_X, 10); ok("X deploys, no frame in the match", main.overlay == null and main.client.deployed)
+	await get_tree().create_timer(1.0).timeout; Input.mouse_mode = Input.MOUSE_MODE_CAPTURED; await frames(3); ok("playing: the frame is gone (%s)" % Input.mouse_mode, not nav._clip.visible)
+	await tap(JOY_BUTTON_START, 6); ok("Start opens the menu: %s" % called(on()), main.overlay is PauseMenu and on() != null); await look_at("pause")
+	btn("Settings").grab_focus(); await frames(2); await tap(JOY_BUTTON_A, 8); await look_at("pause_settings"); await tap(JOY_BUTTON_B, 8); if btn("Don't save") != null: await get_tree().create_timer(0.4).timeout; btn("Don't save").grab_focus(); await frames(2); await tap(JOY_BUTTON_A, 8)
+	ok("back in the menu, on: %s" % called(on()), on() is Button and (on() as Button).text == "Settings")
+	# as the host of a match with somebody else in it: the invitation, and muting
+	var c: GameClient = main.client; var one := GameClient.Entry.new(); one.id = 77; one.name = "Somebody"; c.roster[77] = one; c.is_host = true; c.host_code = "K7PQ4"; c.host_address = "198.51.100.4:24777"; main._open_pause(); await frames(6); await look_at("pause_host")
+	btn("Mute players").grab_focus(); await frames(2); c.roster[77] = one; await tap(JOY_BUTTON_A, 8); await look_at("mute"); c.roster[77] = one; await tap(JOY_BUTTON_B, 6); ok("back in the menu, on: %s" % called(on()), on() is Button and (on() as Button).text == "Mute players")
+	c.roster.erase(77); await tap(JOY_BUTTON_B, 6); ok("B goes on playing", main.overlay == null)
+	await tap(JOY_BUTTON_DPAD_UP, 8); ok("D-pad up: class screen again", main.overlay is ClassPicker); await tap(JOY_BUTTON_B, 6); ok("B closes it", main.overlay == null)
+	# the screen while the match moves to another host
+	var cover := MoveCover.new("The host left", "Looking for the others..."); main.add_child(cover); cover._time = 3.9; await get_tree().create_timer(0.4).timeout; await frames(4); ok("while moving: %s" % called(on()), on() is Button and (on() as Button).text == "Leave match"); await shot("cover"); cover.queue_free(); await frames(3)
+	main._open_pause(); await frames(6); btn("Leave match").grab_focus(); await frames(2); await tap(JOY_BUTTON_A, 20); ok("left: %s, %s" % [main.menu._page if main.menu != null else "-", called(on())], main.menu != null and main.menu.on_home() and on() != null)
+	print("failed: ", fails); main._quit()

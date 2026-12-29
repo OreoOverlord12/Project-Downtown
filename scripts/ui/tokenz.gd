@@ -79,7 +79,6 @@ class Chip:
 		add_child(line)
 		for state: String in ["normal", "hover", "pressed"]:
 			add_theme_stylebox_override(state, Kit.box(Color(Kit.FIELD_HOVER if state != "normal" else Kit.FIELD, 0.95), 20, 14, 6, Color(Tokenz.GOLD, 0.75 if state != "normal" else 0.4)))
-		add_theme_stylebox_override("focus", Kit.outline(Kit.ACCENT, 20))
 		custom_minimum_size.y = 40
 		size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		tooltip_text = Tokenz.explain()

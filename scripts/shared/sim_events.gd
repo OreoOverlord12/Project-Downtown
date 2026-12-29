@@ -6,6 +6,7 @@ extends RefCounted
 var jumped := false
 var landed := 0.0 ## fall speed, 0 if we didn't land
 var slid := false ## a slide began
+var bounced := 0.0 ## off a trampoline, this fast upwards
 
 var fired := false ## a shot, or a swing began
 var struck := false ## that swing lands now
@@ -45,6 +46,7 @@ func clear() -> void:
 	jumped = false
 	landed = 0.0
 	slid = false
+	bounced = 0.0
 	fired = false
 	struck = false
 	spread = 0.0

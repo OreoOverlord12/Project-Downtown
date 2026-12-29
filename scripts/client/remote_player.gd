@@ -39,7 +39,8 @@ var look := 0 ## skin color and age; a decoy copies its owner
 var number := Protocol.NO_NUMBER ## on the shirt
 var sights := PackedByteArray() ## on their guns, see Sights
 var worn := PackedByteArray() ## camos and skins, see Cosmetics
-var water := -1000.0 ## how high it stands on this map
+var world: SimWorld ## to find out where there is water
+var went_up := false ## started to go up a moment ago: a jump, or a trampoline
 
 var model: CharacterModel
 var _samples: Array[Sample] = []
@@ -225,7 +226,9 @@ func show_at(view_tick: float, dt: float, eye_pos: Vector3) -> void:
 			t = clampf((view_tick - a.tick) / maxf(b.tick - a.tick, 1.0), 0.0, 1.0)
 			break
 	shown_pos = pos_at(view_tick)
+	var rose := shown_vel.y
 	shown_vel = a.vel.lerp(b.vel, t)
+	went_up = went_up or (shown_vel.y > 2.2 and rose < 1.0)
 	shown_yaw = lerp_angle(a.yaw, b.yaw, t)
 	shown_pitch = lerpf(a.pitch, b.pitch, t)
 	shown_crouch = lerpf(a.crouch, b.crouch, t)
@@ -276,7 +279,7 @@ func _show_fire(on: bool) -> void:
 
 
 func swims() -> bool:
-	return Movement.swims_at(shown_pos, (shown_flags & Protocol.F_GROUND) != 0, water)
+	return Movement.swims_at(shown_pos, (shown_flags & Protocol.F_GROUND) != 0, world.water_at(shown_pos) if world != null else -1000.0)
 
 
 func take_spawn_effect() -> bool:

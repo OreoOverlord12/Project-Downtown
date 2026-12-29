@@ -17,6 +17,14 @@ const INSIDE_FAR: Array[float] = [26.0, 38.0, 58.0]
 ## Grass tufts, flowers around trees and lids in the road: those chunks end in "_near". Measured to
 ## the middle of the chunk, which is up to 27 m from its corner.
 const SMALL_FAR: Array[float] = [45.0, 62.0, 85.0]
+## What stands around in the gardens, in chunks that end in "_mid". Somebody can hide behind a kennel or a
+## stack of wood, so those are drawn until people are only a few pixels tall.
+const MIDDLE_FAR: Array[float] = [78.0, 96.0, 125.0]
+## Small things inside of the houses, in chunks that end in "_in_near": chairs, pictures, light switches,
+## what lies on the kitchen counter. Nobody can make those out through a window from further away.
+const INSIDE_SMALL_FAR: Array[float] = [17.0, 24.0, 35.0]
+## Thin smoke over what burned out a while ago. Not on low details.
+const SMOKE_FAR: Array[float] = [1.0, 60.0, 95.0]
 const ACROSS: Array[String] = ["redhouse_in", "bluehouse_in"]
 
 var _environment: Environment
@@ -56,8 +64,17 @@ func apply_settings() -> void:
 			# can look through a broken window of the house at the other end of the street.
 			var across := quality == 2 and String(n.name) in ACROSS
 			(n as MeshInstance3D).visibility_range_end = 115.0 if across else inside_far(quality)
+		elif n is MeshInstance3D and String(n.name).ends_with("_mid"):
+			(n as MeshInstance3D).visibility_range_end = MIDDLE_FAR[quality]
+		elif n is MeshInstance3D and String(n.name).ends_with("_in_near"):
+			(n as MeshInstance3D).visibility_range_end = INSIDE_SMALL_FAR[quality] + 13.0
 		elif n is MeshInstance3D and String(n.name).ends_with("_near"):
 			(n as MeshInstance3D).visibility_range_end = SMALL_FAR[quality]
+		elif n is MeshInstance3D and String(n.name).begins_with("Smolder"):
+			(n as MeshInstance3D).visible = quality > 0
+			(n as MeshInstance3D).visibility_range_end = SMOKE_FAR[quality]
+			(n as MeshInstance3D).visibility_range_end_margin = 12.0
+			(n as MeshInstance3D).visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		elif n is DirectionalLight3D:
 			(n as DirectionalLight3D).shadow_enabled = shadows
 			(n as DirectionalLight3D).directional_shadow_max_distance = [30.0, 38.0, 48.0][quality]

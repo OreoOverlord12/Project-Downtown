@@ -1,6 +1,7 @@
 class_name MapList
 extends RefCounted
-## The maps people can pick. Quick Match hosts on the first one, and the menu shows it in the background.
+## The maps people can pick. Quick Match plays all of them, unless somebody wants just one. The menu shows the first
+## one in the background.
 
 class Entry:
 	var id := ""

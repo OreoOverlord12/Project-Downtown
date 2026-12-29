@@ -17,6 +17,7 @@ var _first := false ## not in the match yet
 var _deploy: Button
 var _hint: Label
 var _how := ""
+var _for_pad := false ## whether that is about a controller
 var _seconds := -1 ## until we could be back, while dead
 var _number_field: LineEdit
 var _models: Array[CharacterModel] = []
@@ -85,10 +86,8 @@ func _ready() -> void:
 	var line := Kit.line_of([balance, _deploy, weapons], 14)
 	line.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_child(line)
-	var how := "Click: pick. Double-click or Enter: deploy." if not InputSetup.using_pad else "A: pick, twice to deploy. X: deploy. Y: info."
-	how += " %s: switch class later." % InputSetup.hint("pick_class") if _first else " Changes at once in your base, otherwise on respawn."
-	_how = how
-	_hint = Kit.label(how, 20, Kit.DIM)
+	_hint = Kit.label("", 20, Kit.DIM)
+	_explain()
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(_hint)
 	Kit.keep_inside(center, col)
@@ -133,6 +132,15 @@ func _name_button() -> void:
 	_deploy.text = "Deploy as %s" % _defs[_current].display_name + ("  (%d)" % _seconds if _seconds > 0 else "")
 
 
+## What the buttons do. Changes with what the player is using.
+func _explain() -> void:
+	_for_pad = InputSetup.using_pad
+	_how = "Click: pick. Double-click or Enter: deploy." if not _for_pad else "A: pick, twice to deploy. X: deploy. Y: info."
+	_how += " %s: switch class later." % InputSetup.hint("pick_class") if _first else " Changes at once in your base, otherwise on respawn."
+	if _seconds < 0:
+		_hint.text = _how
+
+
 ## While you're dead: counts down, but you only go back in when you press Deploy.
 func show_waiting(dead: bool, seconds: float) -> void:
 	var left := ceili(seconds) if dead else -1
@@ -166,7 +174,6 @@ func _card(i: int) -> Control:
 	var d := _defs[i]
 	var b := Button.new()
 	b.custom_minimum_size = Vector2(234, 420)
-	b.add_theme_stylebox_override("focus", Kit.outline(Color(Kit.TEXT, 0.75), 10) if InputSetup.using_pad else StyleBoxEmpty.new())
 	b.pressed.connect(func() -> void:
 		if not _locks.has(i):
 			Sfx.play("ui_click")
@@ -287,9 +294,10 @@ func _put_on_top(page: Control) -> void:
 func _close_top() -> void:
 	if _on_top != null:
 		_center.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_INHERITED
+		var back: Control = _cards[_current] if _on_top is ClassInfo else _deploy
 		_on_top.queue_free()
 		_on_top = null
-		_cards[_current].grab_focus(not InputSetup.using_pad)
+		back.grab_focus(not InputSetup.using_pad)
 
 
 ## Younger or older, the skin color and the number on the shirt. The same for every class.
@@ -304,7 +312,6 @@ func _look_row() -> Control:
 		var b := Button.new()
 		b.custom_minimum_size = Vector2(40, 40)
 		b.tooltip_text = "Skin color %d" % (i + 1)
-		b.add_theme_stylebox_override("focus", Kit.outline(Kit.ACCENT, 20))
 		b.pressed.connect(func() -> void:
 			Sfx.play("ui_click")
 			_set_look(i + (six if CharacterModel.is_older(_look) else 0)))
@@ -314,6 +321,8 @@ func _look_row() -> Control:
 	line.add_child(Kit.spacer(6))
 	_number_field = Kit.text_field(str(int(Settings.num("number"))), "0-99", _typed_number, 62)
 	_number_field.max_length = 2
+	_number_field.set_meta("keys", "digits")
+	_number_field.set_meta("title", "Shirt number")
 	_number_field.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_number_field.text_submitted.connect(func(_t: String) -> void: _number_field.release_focus())
 	# Left empty? Then it stays the number you had.
@@ -420,6 +429,8 @@ func _portrait(i: int, d: ClassDef) -> Control:
 
 
 func _process(dt: float) -> void:
+	if _for_pad != InputSetup.using_pad:
+		_explain()
 	for i in _models.size():
 		var busy := i == _current or _cards[i].is_hovered()
 		_pose.vel = Vector3(0, 0, -_defs[i].walk_speed) if busy else Vector3.ZERO

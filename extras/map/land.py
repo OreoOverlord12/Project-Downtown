@@ -69,7 +69,7 @@ def convex(poly):
         if len(q)>2 and Polygon(q).area>.002: out.append(q)
     return out
 class Land:
-    def __init__(l,s): l.s=s; l.charts={}; l.kinds=[]; l.gone=[]; l.creek=None; l.tile=12.0
+    def __init__(l,s): l.s=s; l.charts={}; l.kinds=[]; l.gone=[]; l.creek=None; l.tile=12.0; l.off=None      # off: where nothing can be painted
     def add(l,area,mat,level=1,surf='grass',along=None):
         """a kind of ground. What was added first lies on top. along: a line that the pattern follows"""
         l.kinds.append(dict(area=area,mat=mat,level=level,surf=surf,along=along)); return area
@@ -112,6 +112,7 @@ class Land:
     def paint(l,area,mat,level=0,lift=.006,tile=None):
         """lines on a road and the like; they use the light of the ground below"""
         t=tile or l.tile
+        if l.off is not None: area=area.difference(l.off)
         for q in polys(area):
             ax,az,bx,bz=q.bounds
             for i in range(math.floor(ax/t),math.floor(bx/t)+1):
@@ -140,30 +141,50 @@ class Land:
 def _faces(a,b,n):
     g=np.cross([b[0]-a[0],0,b[1]-a[1]],[b[0]-a[0],G,b[1]-a[1]]); return float(np.dot(g,n))>0
 class Creek:
-    """a creek with sloping banks, too deep to stand in. Where the bed comes up ("fords") people can wade through"""
+    """a creek with sloping banks, too deep to stand in. Where the bed comes up ("fords") people can wade through. Seen from the
+    side, a bank bends over gently at the top, goes down straight, and flattens out again into the bed"""
     WATER=-.95     # GameMap.water in the game. Swimmers have to fit under the bridges, which end at -.25
-    SHORE=-1.10    # below this the banks are steeper
-    BED=-2.85; FORD=-1.45; TOP=6.3; EDGE=4.7; FLOOR=2.75
+    SHORE=-1.10    # a hand below the water: about where the ground gets muddy, and what stands in the water begins
+    BED=-2.85; FORD=-1.45; TOP=6.65; SPAN=4.75; ROUND=.25     # SPAN: how wide a bank is where the creek is deep. ROUND: this share of it bends, at both ends
+    LIP=.35        # so far from where the ground begins to bend, the bank looks like it begins: things that stand on it are placed from there
     def __init__(c,line,fords=(),seed=5,step=.75):
         c.line=line; n=int(line.length/step)+1; d=np.linspace(0,line.length,n); g=np.random.default_rng(seed)
         P=np.array([line.interpolate(q).coords[0] for q in d]); t=np.gradient(P,axis=0); t/=np.linalg.norm(t,axis=1,keepdims=True); c.P,c.t,c.d=P,t,d; c.n=np.stack([-t[:,1],t[:,0]],1)   # n = to the right, looking down the creek with x to the right and z towards you
         wave=lambda amp,k: sum(amp/(i+1)*np.sin(d/line.length*2*np.pi*q+g.uniform(0,6.28)) for i,q in enumerate(k))
-        c.top=[c.TOP+wave(.30,(3,7,13)) for _ in range(2)]; c.edge=[q+c.EDGE-c.TOP+wave(.10,(9,17)) for q in c.top]; c.floor=[q+c.FLOOR-c.EDGE+wave(.08,(5,11)) for q in c.edge]; c.grass=[np.clip(.70+wave(.07,(11,23,41)),.5,.86) for _ in range(2)]
+        c.top=[c.TOP+wave(.30,(3,7,13)) for _ in range(2)]; c.grass=[np.clip(.70+wave(.07,(11,23,41)),.5,.86) for _ in range(2)]
         c.fords=[line.project(Point(*q)) for q in fords]; up=np.zeros(n)
         for q in c.fords: k=np.clip(1-(np.abs(d-q)-1.9)/4.2,0,1); up=np.maximum(up,k*k*(3-2*k))
         c.bed=c.BED+(c.FORD-c.BED)*up; c.up=up
-        # so far the slope goes down before the bed begins
-        c.foot=[c.edge[k]+(c.floor[k]-c.edge[k])*(c.SHORE-c.bed)/(c.SHORE-c.BED) for k in (0,1)]
+        c.span=c.SPAN*(G-c.bed)/(G-c.BED)                 # equally steep everywhere, so a bank is narrower where the bed is higher
+        c.foot=[c.top[k]-c.span for k in (0,1)]           # here the bed begins
+        c.edge=[c.wide(k,c.SHORE) for k in (0,1)]
         c.area=Polygon([tuple(q) for q in P+c.n*c.top[0][:,None]]+[tuple(q) for q in (P-c.n*c.top[1][:,None])[::-1]])
+    @classmethod
+    def drop(c,f):
+        """how much of the height is gone after this share of the width"""
+        f=np.clip(f,0,1); a=c.ROUND; h=1/(1-a); return np.where(f<a,h*f*f/(2*a),np.where(f>1-a,1-h*(1-f)**2/(2*a),h*(f-a/2)))
+    @classmethod
+    def share(c,d):
+        """the other way round"""
+        d=np.clip(d,0,1); a=c.ROUND; h=1/(1-a); return np.where(d<h*a/2,np.sqrt(2*a*d/h),np.where(d>1-h*a/2,1-np.sqrt(2*a*(1-d)/h),d/h+a/2))
+    @classmethod
+    def steep(c,f):
+        f=np.clip(f,0,1); a=c.ROUND; return np.minimum(np.minimum(f/a,1),(1-f)/a)/(1-a)
+    def wide(c,k,y):
+        """how far from the middle the bank on side k has this height"""
+        return c.top[k]-c.span*c.share((G-y)/(G-c.bed))
+    def height(c,k,i,w):
+        """how high the ground is there"""
+        return float(G-(G-c.bed[i])*c.drop((c.top[k][i]-abs(w))/c.span[i]))
     def at(c,k,w,y):
         """points at this distance from the middle on side k (0 = right), at these heights"""
         q=c.P+c.n*np.broadcast_to(w if k==0 else -np.asarray(w),(len(c.P),))[:,None]; return np.stack([q[:,0],np.broadcast_to(y,(len(q),)),q[:,1]],1)
     def bank(c,d,k):
         """the place at that distance along the creek where the bank on side k begins to go down, and which way the water is from there"""
-        i=int(np.abs(c.d-d).argmin()); w=(1,-1)[k]; return c.P[i]+c.n[i]*c.top[k][i]*w,math.degrees(math.atan2(-c.n[i][0]*w,-c.n[i][1]*w))
+        i=int(np.abs(c.d-d).argmin()); w=(1,-1)[k]; return c.P[i]+c.n[i]*(c.top[k][i]-c.LIP)*w,math.degrees(math.atan2(-c.n[i][0]*w,-c.n[i][1]*w))
     def deep(c,limit=1.3):
         """where the water is deeper than that, as an area"""
-        w=[c.edge[k]+(c.floor[k]-c.edge[k])*np.clip((c.SHORE-(c.WATER-limit))/(c.SHORE-c.BED),0,1) for k in (0,1)]; out=[]; ok=c.WATER-c.bed>limit
+        w=[c.wide(k,c.WATER-limit) for k in (0,1)]; out=[]; ok=c.WATER-c.bed>limit
         for i in range(len(c.P)-1):
             if ok[i] and ok[i+1]: out.append(Polygon([tuple(c.P[i]+c.n[i]*w[0][i]),tuple(c.P[i+1]+c.n[i+1]*w[0][i+1]),tuple(c.P[i+1]-c.n[i+1]*w[1][i+1]),tuple(c.P[i]-c.n[i]*w[1][i])]))
         return unary_union(out)
@@ -173,41 +194,52 @@ class Creek:
         hid=shapely.prepared.prep(under.buffer(-.45)); yt=[np.array([-.30 if hid.contains(Point(*q)) else G for q in side(k)]) for k in (0,1)]
         n=len(c.P); grass=M('grass'); dirt=M('dirt','b4bcc0'); mud=M('dirt','a9afae')
         dark=lambda y: np.clip(np.exp(-.42*np.maximum(c.WATER-y,0)),.3,1)*np.where((y<c.WATER+.12)&(y>c.WATER-.5),.80,1)   # wet, and less and less light further down
-        def strip(a,b,mat,up=(0,1,0)):
-            """between two lines of points; "up" = roughly where it faces"""
-            seg=np.cross(b[:-1]-a[:-1],a[1:]-a[:-1]); fn=np.zeros_like(a); fn[:-1]+=seg; fn[1:]+=seg; fn/=np.maximum(np.linalg.norm(fn,axis=1,keepdims=True),1e-9); sg=1 if (fn@np.array(up)).mean()>0 else -1; fn*=sg
+        def rows(k):
+            """the bank from top to bottom as lines of points, with where each of them faces. The first four pieces are grass"""
+            g=c.share(c.grass[k]*(G-c.SHORE)/(G-c.bed)); mid=(g+1-c.ROUND)/2; F=[g*q for q in (0,.24,.47,.72,1)]+[mid,np.full(n,1-c.ROUND)]+[np.full(n,q) for q in (.84,.92,1)]; out=[]
+            for f in F:
+                w=c.top[k]-c.span*f; y=yt[k]-(yt[k]-c.bed)*c.drop(f); s_=(yt[k]-c.bed)/c.span*c.steep(f); along=np.gradient(y,c.d)-s_*np.gradient(w,c.d); o=c.n*(1,-1)[k]
+                N=np.stack([-s_*o[:,0]-along*c.t[:,0],np.ones(n),-s_*o[:,1]-along*c.t[:,1]],1); out.append((c.at(k,w,y),N/np.linalg.norm(N,axis=1,keepdims=True)))
+            return out
+        def strip(a,b,mat):
+            """between two such lines"""
+            (pa,na),(pb,nb)=a,b; sg=1 if np.cross(pb[:-1]-pa[:-1],pa[1:]-pa[:-1])[:,1].mean()>0 else -1
             for i0 in range(0,n-1,24):
-                i1=min(i0+24,n-1); q=np.concatenate([a[i0:i1+1],b[i0:i1+1]]); nn=np.concatenate([fn[i0:i1+1]]*2); k=i1-i0+1; T=[]
+                i1=min(i0+24,n-1); q=np.concatenate([pa[i0:i1+1],pb[i0:i1+1]]); nn=np.concatenate([na[i0:i1+1],nb[i0:i1+1]]); k=i1-i0+1; T=[]
                 for i in range(k-1): T+=[(i,k+i,k+i+1),(i,k+i+1,i+1)] if sg>0 else [(i,k+i+1,k+i),(i,i+1,k+i+1)]
-                with s.into(chunk(*q[:,[0,2]].mean(0))): s.tris(q,nn,q[:,[0,2]]/mat.m,T,mat,tint=mat.tint*((dark(q[:,1])*np.tile(1+.75*c.up[i0:i1+1],2)*np.where(q[:,1]<c.SHORE+.01,1,1/np.tile(1+.75*c.up[i0:i1+1],2)))[:,None] if mat is not grass else 1))
+                pale=np.tile(1+.75*c.up[i0:i1+1],2)
+                with s.into(chunk(*q[:,[0,2]].mean(0))): s.tris(q,nn,q[:,[0,2]]/mat.m,T,mat,tint=mat.tint*((dark(q[:,1])*np.where(q[:,1]<c.SHORE+.01,pale,1))[:,None] if mat is not grass else 1))
+        sides=[rows(k) for k in (0,1)]
         for k in (0,1):
-            on=lambda f,k=k: c.at(k,c.top[k]+(c.edge[k]-c.top[k])*f,yt[k]+(c.SHORE-yt[k])*f); e=c.grass[k]
-            low=lambda f,k=k: c.at(k,c.edge[k]+(c.foot[k]-c.edge[k])*f,c.SHORE+(c.bed-c.SHORE)*f); lip=c.at(k,c.top[k]+.10,yt[k]-.012)
-            for a,b,m in [(lip,on(0.0),grass),(on(0.0),on(e*.5),grass),(on(e*.5),on(e),grass),(on(e),on(1.0),dirt),(low(0.0),low(.33),dirt),(low(.33),low(.67),dirt),(low(.67),low(1.0),mud)]: strip(a,b,m)
-        L=c.at(0,c.foot[0],c.bed); R=c.at(1,c.foot[1],c.bed); cols=5
-        for i in range(cols): strip(L+(R-L)*i/cols,L+(R-L)*(i+1)/cols,mud)
+            r=sides[k]; strip((c.at(k,c.top[k]+.10,yt[k]-.012),r[0][1]),r[0],grass)
+            for i in range(9): strip(r[i],r[i+1],grass if i<4 else (dirt if i<7 else mud))
+        L,R=sides[0][9][0],sides[1][9][0]; cols=5; flat=np.stack([-np.gradient(c.bed,c.d)*c.t[:,0],np.ones(n),-np.gradient(c.bed,c.d)*c.t[:,1]],1); flat/=np.linalg.norm(flat,axis=1,keepdims=True)
+        for i in range(cols): strip((L+(R-L)*i/cols,flat),(L+(R-L)*(i+1)/cols,flat),mud)
         # water: a flat ribbon that ends in the banks. Its pattern runs along the creek; how deep it is goes along as a color (0..2 m)
-        wl=[c.top[k]+(c.edge[k]-c.top[k])*(yt[k]-c.WATER)/(yt[k]-c.SHORE) for k in (0,1)]; rows=[]
-        for k in (0,1): rows.append([(wl[k]+.05,np.zeros(n)),(c.edge[k],np.full(n,c.WATER-c.SHORE)),((c.edge[k]+c.foot[k])/2,c.WATER-(c.SHORE+c.bed)/2),(c.foot[k],c.WATER-c.bed)])
-        cols=[(c.at(0,w,c.WATER),q,-w) for w,q in rows[0]]+[(c.at(0,0,c.WATER),c.WATER-c.bed,np.zeros(n))]+[(c.at(1,w,c.WATER),q,w) for w,q in rows[1][::-1]]
+        def wet(k):
+            """from the edge of the water to the bed: how far from the middle, and how deep. Under a road the bank is lower, but only a little"""
+            y=[np.full(n,c.SHORE),c.SHORE+(c.bed-c.SHORE)*.4,c.SHORE+(c.bed-c.SHORE)*.8]; f=lambda y: c.top[k]-c.span*c.share((yt[k]-y)/(yt[k]-c.bed))
+            return [(f(np.full(n,c.WATER))+.05,np.zeros(n))]+[(f(q),c.WATER-q) for q in y]+[(c.foot[k],c.WATER-c.bed)]
+        wide=[wet(0),wet(1)]
+        cols=[(c.at(0,w,c.WATER),q,-w) for w,q in wide[0]]+[(c.at(0,0,c.WATER),c.WATER-c.bed,np.zeros(n))]+[(c.at(1,w,c.WATER),q,w) for w,q in wide[1][::-1]]
         for i0 in range(0,n-1,24):
             i1=min(i0+24,n-1); r=slice(i0,i1+1); k=i1-i0+1; q=np.concatenate([a[r] for a,_,_ in cols]); uv=np.concatenate([np.stack([c.d[r],v[r]],1) for _,_,v in cols]); de=np.clip(np.concatenate([b[r] for _,b,_ in cols])/2,0,1); T=[]
             for j in range(len(cols)-1):
                 for i in range(k-1): o=j*k; T+=[(o+i,o+k+i,o+k+i+1),(o+i,o+k+i+1,o+i+1)]
             t=np.array(T); g=np.cross(q[t[:,1]]-q[t[:,0]],q[t[:,2]]-q[t[:,0]])[:,1]; t[g<0]=t[g<0][:,::-1]
             with s.into(chunk(*q[:,[0,2]].mean(0))): s.bucket('water').add(q,np.tile([0,1.,0],(len(q),1)),uv,np.stack([de,np.ones(len(q)),np.ones(len(q))],1),0,1,0,t)
-        # what people stand on, and swim above
-        I=[i for i in range(0,n-1,solid_step)]+[n-1]; lines_=[]
-        for k in (0,1): lines_.append([c.at(k,c.top[k],yt[k]),c.at(k,c.edge[k],c.SHORE),c.at(k,c.foot[k],c.bed)])
+        # what people stand on, and swim above: exactly the same shape. Where it bends over there are no dents, so that is one piece
+        I=[i for i in range(0,n-1,solid_step)]+[n-1]; P=[[q for q,_ in r] for r in sides]
         for i,j in zip(I[:-1],I[1:]):
             if c.d[j]<clip[0] or c.d[i]>clip[1]: continue
-            for a,b,surf in [(lines_[k][m],lines_[k][m+1],('grass','dirt')[m]) for k in (0,1) for m in (0,1)]+[(lines_[0][2],lines_[1][2],'dirt')]: s.hull([(p[0],p[1]-o,p[2]) for o in (0,DEEP) for p in (a[i],a[j],b[j],b[i])],surf=surf)
+            for some,surf in [([P[k][m] for m in M_],surf) for k in (0,1) for M_,surf in (((0,1,2,3,4),'grass'),((4,5,6),'dirt'),((6,7),'dirt'),((7,8),'dirt'),((8,9),'dirt'))]+[([P[0][9],P[1][9]],'dirt')]:
+                s.hull([tuple(q[e]) for q in some for e in (i,j)]+[(q[e][0],q[e][1]-DEEP,q[e][2]) for q in (some[0],some[-1]) for e in (i,j)],surf=surf)
         s.water=c.WATER
         # the same water for bots: pieces from bank to bank, and whether people have to swim there
         for i in range(0,n-1,2):
             j=min(i+2,n-1)
             if c.d[j]<clip[0] or c.d[i]>clip[1]: continue
-            w=[c.edge[k]+(c.foot[k]-c.edge[k])*.03 for k in (0,1)]; q=[c.P[i]+c.n[i]*w[0][i],c.P[j]+c.n[j]*w[0][j],c.P[j]-c.n[j]*w[1][j],c.P[i]-c.n[i]*w[1][i]]
+            w=[c.wide(k,c.SHORE-.05) for k in (0,1)]; q=[c.P[i]+c.n[i]*w[0][i],c.P[j]+c.n[j]*w[0][j],c.P[j]-c.n[j]*w[1][j],c.P[i]-c.n[i]*w[1][i]]
             s.wet.append([round(float(v),3) for p in q for v in p]+[int(c.WATER-min(c.bed[i],c.bed[j])>1.3)])
     def no_room(c,s,low,bridges,rocks,lying):
         """outlines of the places in the water where people don't fit, for bots. low = where a bridge is above, so there's only

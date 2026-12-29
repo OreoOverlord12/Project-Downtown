@@ -17,7 +17,7 @@ class Swimmer:
 	var wait := 0.0 ## until the next ring
 	var seen := 0
 
-var level := -1000.0 ## how high the water stands, see GameMap.water
+var _world: SimWorld ## knows how high the water stands at every place
 var _effects: Effects
 var _rings: Array[Ring] = []
 var _next := 0
@@ -26,9 +26,9 @@ var _people := {}
 var _frame := 0
 
 
-func setup(effects: Effects, p_level: float) -> void:
+func setup(effects: Effects, world: SimWorld) -> void:
 	_effects = effects
-	level = p_level
+	_world = world
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/ripple.gdshader")
 	m.render_priority = 1 # on top of the water
@@ -48,11 +48,12 @@ func setup(effects: Effects, p_level: float) -> void:
 
 
 func is_wet(at: Vector3) -> bool:
-	return at.y < level - 0.02
+	return at.y < _world.water_at(at) - 0.02
 
 
 ## Every frame for everybody who can be seen. "who" is any number of their own.
 func follow(who: int, feet: Vector3, vel: Vector3, dt: float) -> void:
+	var level := _world.water_at(feet)
 	var deep := level - feet.y
 	if deep < -0.5 and not _people.has(who):
 		return
@@ -92,7 +93,7 @@ func plop(at: Vector3, loud := -9.0, strength := 0.12) -> void:
 
 ## Something blows up below the surface.
 func burst(at: Vector3, radius: float) -> void:
-	var top := Vector3(at.x, level, at.z)
+	var top := Vector3(at.x, _world.water_at(at), at.z)
 	_effects.water_burst(top, radius)
 	for i in 3:
 		ring(top, radius * (1.0 + i * 0.5), 0.9, 0.8 + i * 0.35)
@@ -128,7 +129,7 @@ func update(dt: float) -> void:
 			_rings.remove_at(i)
 			_next = 0
 	for r in _rings:
-		_mesh.set_instance_transform(n, Transform3D(Basis.from_scale(Vector3(r.size, 1.0, r.size)), Vector3(r.at.x, level + 0.012, r.at.z)))
+		_mesh.set_instance_transform(n, Transform3D(Basis.from_scale(Vector3(r.size, 1.0, r.size)), r.at + Vector3(0.0, 0.012, 0.0)))
 		_mesh.set_instance_custom_data(n, Color(r.age, r.strength, LIGHT, 0.0))
 		n += 1
 	_mesh.visible_instance_count = n

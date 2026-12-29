@@ -16,6 +16,8 @@ const HOME_MS := 1800
 const CODE_MS := 13000 ## how long to look for a game code
 
 var code := "" ## the game code to look for, or empty for any open game
+var map := "" ## path of the only map they want to play, or empty for any
+var would_host := "" ## and of the map we would host on, if there is no game
 var refusal := "" ## why a game that answered said no: "full" or "version"
 var local_port := 0 ## the port the game must join from, because hosts open their router for it
 var six_port := 0
@@ -63,7 +65,7 @@ func start(broker_address := "", stun: Array[String] = []) -> void:
 			_hold("nowhere"))
 	_claim.note.connect(func(type: String, from: String, _data: Dictionary) -> void:
 		if type == "OFFER":
-			_claim.send("ANSWER", from, {"ok": false, "soon": true}))
+			_claim.send("ANSWER", from, _soon_note()))
 	_broker.open(Broker.random_name())
 	for address in RelayPoint.boards():
 		var r := RelayPoint.new()
@@ -204,7 +206,7 @@ func _want_to_host() -> void:
 
 func _say_starting() -> void:
 	for r in _boards:
-		r.send(RelayPoint.open_topic(), {"t": "starting", "from": _id})
+		r.send(RelayPoint.open_topic(), {"t": "starting", "from": _id, "place": would_host})
 
 
 func _hold(where: String) -> void:
@@ -226,12 +228,21 @@ func _on_board_note(topic: String, data: Dictionary, r: RelayPoint) -> void:
 	if from == _id or from.length() != 16 or not from.is_valid_hex_number():
 		return
 	if type == "ask" and _holding:
-		r.send(RelayPoint.reply_topic(from), {"t": "answer", "ok": false, "soon": true})
-	elif type == "starting":
+		r.send(RelayPoint.reply_topic(from), _soon_note())
+	elif type == "starting" and _suits(data):
 		if _holding or _claim.is_open or (_starting_at > 0 and _id < from):
-			r.send(RelayPoint.reply_topic(from), {"t": "answer", "ok": false, "soon": true})
+			r.send(RelayPoint.reply_topic(from), _soon_note())
 		elif not _done and _starting_at > 0:
 			_yield_to_other()
+
+
+func _soon_note() -> Dictionary:
+	return {"t": "answer", "ok": false, "soon": true, "place": would_host}
+
+
+## Is that game on a map we want to play?
+func _suits(data: Dictionary) -> bool:
+	return map == "" or code != "" or str(data.get("place", map)) == map
 
 
 func _yield_to_other() -> void:
@@ -245,7 +256,7 @@ func _on_lan(g: Dictionary) -> void:
 	if _done:
 		return
 	var right := bool(g.code_ok) if code != "" else bool(g.open)
-	if not right:
+	if not right or not _suits(g):
 		return
 	if g.version != GameConst.NET_VERSION or g.map != MapList.check():
 		refusal = "version"
@@ -260,7 +271,7 @@ func _on_lan(g: Dictionary) -> void:
 
 
 func _on_answer(data: Dictionary, where: String) -> void:
-	if _done:
+	if _done or not _suits(data):
 		return
 	if Wire.yes(data, "soon"):
 		if not _soon:

@@ -38,6 +38,7 @@ var _rows := Kit.column(4)
 var _rows_room: Control
 var _need := 221.0 ## the most room the rows have needed so far, so that the pictures don't jump around
 var _name: Label
+var _people: Control ## the buttons with the characters
 var _title: Label
 var _type := Kit.label("", 20, Kit.DIM, Kit.semi)
 var _tag := Kit.label("", 19, Kit.DIM, Kit.semi)
@@ -76,14 +77,16 @@ func _ready() -> void:
 	add_theme_constant_override("separation", 12)
 	var save := Kit.button("Save", _on_save, true)
 	save.custom_minimum_size.x = 120
+	save.set_meta("start", true)
 	var back := Kit.button("Cancel", _on_cancel)
 	back.custom_minimum_size.x = 100
 	_name = Kit.label("", 40, Kit.TEXT, Kit.bold)
 	_name.custom_minimum_size.x = 116
 	var names := _defs.map(func(d: ClassDef) -> String: return d.display_name)
-	var people := Kit.choice(names, _who, _show_person)
-	people.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	add_child(Kit.line_of([_name, people, Kit.spacer(), back, save]))
+	_people = Kit.choice(names, _who, _show_person)
+	_people.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_people.set_meta("tabs_only", true)
+	add_child(Kit.line_of([_name, _people, Kit.spacer(), back, save]))
 	var body := HBoxContainer.new()
 	body.add_theme_constant_override("separation", 18)
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -137,7 +140,10 @@ func _ready() -> void:
 	_rows_room = rows
 	_rows.minimum_size_changed.connect(_fit_rows, CONNECT_DEFERRED)
 	_show_person(_who)
-	save.grab_focus.call_deferred(not InputSetup.using_pad)
+	if InputSetup.using_pad:
+		(_list.get_child(_at) as Button).grab_focus.call_deferred()
+	else:
+		save.grab_focus.call_deferred(true)
 
 
 ## A few words at the top of a picture.
@@ -160,6 +166,7 @@ func _side(pictures: Array[Control]) -> Control:
 
 func _show_person(who: int) -> void:
 	_who = who
+	_people.set_meta("tabs", who)
 	var d := _defs[who]
 	_name.text = d.display_name
 	_places.clear()
@@ -764,7 +771,10 @@ func _exit_tree() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
-		_on_cancel()
+		if Settings.values.sights == _sights_before and Settings.values.gear == _gear_before and Settings.values.cosmetics == _cosmetics_before:
+			_on_cancel()
+		else:
+			Dialog.ask_to_save(self, _on_save, _on_cancel)
 
 
 # --- The pictures -------------------------------------------------------------------------------

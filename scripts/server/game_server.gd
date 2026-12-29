@@ -11,6 +11,7 @@ signal log_line(text: String)
 const HISTORY := 64 ## ticks of remembered positions, for rewinding shots
 const CAR_HIT_RADIUS := 0.27
 const CAR_BLAST_RADIUS := 3.0 ## how close to it an explosion destroys an RC car
+const STARTED := 90 ## after this many messages from the controls a player's PC has settled down
 
 class Options:
 	var port := GameConst.DEFAULT_PORT
@@ -101,6 +102,7 @@ class Player:
 	var queue_window := 0
 	var echo_ms := 0
 	var echo_at := 0
+	var heard := 0 ## messages with input so far, up to STARTED
 	var last_input_at := 0
 	var chat_room := 5.0 ## how many messages they can write right away
 	var chat_at := 0
@@ -343,7 +345,7 @@ func _open_port() -> Error:
 				_six_host = null
 		return err
 	# After a crash the old server may need a few seconds to notice, so keep trying.
-	for attempt in 26:
+	for attempt in 36:
 		var ways: Array = ["127.0.0.1"] if opts.local_only else (["*", "0.0.0.0"] if attempt == 0 else ["0.0.0.0"])
 		for bind_ip: String in ways:
 			_host = ENetConnection.new()
@@ -596,12 +598,7 @@ func _poll_host(from: ENetConnection) -> void:
 				# ENet normally throws away packets when ping gets jumpy. On a long-distance
 				# connection that makes things worse, so turn it off.
 				peer.throttle_configure(5000, 32, 0)
-				# A slow computer can freeze for a while the first time it draws something new.
-				# Don't throw anyone out for that.
-				if peer.get_remote_address() == "127.0.0.1":
-					peer.set_timeout(32, 20000, 20000)
-				else:
-					peer.set_timeout(32, 15000, 30000)
+				_set_patience(peer, true)
 			ENetConnection.EVENT_DISCONNECT:
 				_pending.erase(peer)
 				if _by_peer.has(peer):
@@ -616,6 +613,18 @@ func _poll_host(from: ENetConnection) -> void:
 				var data := peer.get_packet()
 				if data.size() > 0 and data.size() < 4000:
 					_on_message(peer, data)
+
+
+## How long a PC may be silent. A slow one can stand still for a long time while it loads the map and
+## draws everything for the first time. Don't throw anyone out for that.
+func _set_patience(peer: ENetPacketPeer, starting: bool) -> void:
+	var here := peer.get_remote_address() == "127.0.0.1"
+	if starting: # on this PC no longer than _open_port() keeps trying
+		peer.set_timeout(32, 35000, 35000 if here else 45000)
+	elif here:
+		peer.set_timeout(32, 20000, 20000)
+	else:
+		peer.set_timeout(32, 15000, 30000)
 
 
 func _on_message(peer: ENetPacketPeer, data: PackedByteArray) -> void:
@@ -996,6 +1005,10 @@ func _on_input(p: Player, b: StreamPeerBuffer) -> void:
 		return
 	if newest > p.last_seq + 100000 and p.last_seq > 0:
 		return
+	if p.heard < STARTED:
+		p.heard += 1
+		if p.heard == STARTED:
+			_set_patience(p.peer, false)
 	p.echo_ms = echo
 	p.echo_at = Time.get_ticks_msec()
 	p.last_input_at = p.echo_at
@@ -1095,7 +1108,7 @@ func _execute(p: Player, c: PlayerCmd, view: float) -> void:
 		_end_car(p)
 	elif ev.car_drowned:
 		_blast_message(p, ev.car_at, 0.0, 0, Protocol.Bang.CAR_BROKE)
-	if p.burn_until > tick and world.water - s.pos.y > GameConst.WET:
+	if p.burn_until > tick and world.water_at(s.pos) - s.pos.y > GameConst.WET:
 		p.burn_until = 0 # water helps
 	if ev.charge_started:
 		p.protect_until = 0
@@ -1153,7 +1166,7 @@ func rewind(o: Player, view: float) -> bool:
 func _fire_bullets(p: Player, c: PlayerCmd, d: ClassDef, view: float, spread: float) -> void:
 	var g := d.weapon(p.state.slot)
 	var eye := p.state.eye()
-	var dirs := Ballistics.directions(c.yaw(), c.pitch(), Ballistics.shot_seed(p.id, c.seq), spread, g.pellets)
+	var dirs := Ballistics.directions(c.yaw(), c.pitch(), Ballistics.shot_seed(p.id, c.seq), spread, g.pellets, g.pattern)
 	var aim := c.aim_dir()
 	# Work out where everyone was on the shooter's screen, skipping people who are clearly
 	# not in the line of fire.
@@ -1162,7 +1175,7 @@ func _fire_bullets(p: Player, c: PlayerCmd, d: ClassDef, view: float, spread: fl
 	var downs := PackedFloat32Array()
 	var cars: Array[Player] = []
 	var car_places := PackedVector3Array()
-	var cone := tan(deg_to_rad(spread)) * 1.1
+	var cone := tan(deg_to_rad(spread + g.pattern)) * 1.1
 	for o: Player in players.values():
 		if o.team == p.team or not o.alive or not rewind(o, view):
 			continue
@@ -1850,7 +1863,7 @@ const BURN_EVERY := 15 ## ticks
 
 ## It spreads over the floor from where the bottle broke, but not through walls or closed doors.
 func _start_blaze(p: Player, from: Vector3, d: GrenadeDef) -> void:
-	if not world.ray_floor(from + Vector3(0.0, 0.1, 0.0), from - Vector3(0.0, 7.0, 0.0)) or world.ray_pos.y < world.water:
+	if not world.ray_floor(from + Vector3(0.0, 0.1, 0.0), from - Vector3(0.0, 7.0, 0.0)) or world.ray_pos.y < world.water_at(world.ray_pos):
 		return
 	var z := Blaze.new()
 	z.id = _next_grenade
@@ -1884,7 +1897,7 @@ func _spread_fire(middle: Vector3, radius: float) -> PackedVector3Array:
 			if world.ray(from, to, tick) or not world.ray_floor(to, to - Vector3(0.0, 1.1, 0.0)):
 				continue # maybe there's a way around from another side
 			seen[cell] = true
-			if world.ray_pos.y < world.water:
+			if world.ray_pos.y < world.water_at(world.ray_pos):
 				continue
 			cells.append(cell)
 			out.append(world.ray_pos)
@@ -2267,6 +2280,13 @@ func _break_pane(pane: SimWorld.Pane, from: Vector3, by: Player) -> void:
 	_tell_pane(pane, 1.0 if (pane.to_local * from).z > 0.0 else -1.0, by)
 
 
+## The window of a camper that blew up.
+func shatter(id: int, from: Vector3) -> void:
+	var pane := world.get_pane(id)
+	if pane != null and not pane.broken:
+		_break_pane(pane, from, null)
+
+
 ## Whoever did it sees it at once; for everyone else it happens together with the shot.
 func _tell_pane(pane: SimWorld.Pane, side: float, by: Player) -> void:
 	for mine in 2:
@@ -2567,7 +2587,7 @@ func _drop_heal(from: Vector3) -> void:
 	d.id = _next_drop
 	_next_drop = _next_drop % 60000 + 1
 	d.pos = world.ray_pos
-	d.pos.y = maxf(d.pos.y, world.water - 0.08) # it floats
+	d.pos.y = maxf(d.pos.y, world.water_at(d.pos) - 0.08) # it floats
 	d.gone_at = tick + GameConst.DROP_TICKS
 	drops.append(d)
 	var b := Wire.message(Protocol.S.DROP)

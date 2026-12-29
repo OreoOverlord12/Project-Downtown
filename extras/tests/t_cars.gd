@@ -54,7 +54,7 @@ func beside(i: int, far: float) -> Array:
 
 func t_data() -> void:
 	var d := sv.map.vehicles
-	var many := 42 if "creekside" in sv.opts.map_path else 28
+	var many := 35 if "creekside" in sv.opts.map_path else 28
 	ok("%d parked cars, trucks and buses" % many, d != null and d.count() == many, d.count() if d != null else 0)
 	ok("each has hit boxes", range(d.count()).all(func(i: int) -> bool: return not d.solids[i].is_empty()))
 	ok("all of them new and whole", sv.car_fires.cars.size() == d.count() and sv.car_fires.cars.all(func(c: CarFires.Car) -> bool: return c.state == Protocol.CarState.WHOLE))

@@ -205,5 +205,19 @@
   "More cover at the creek: boards on the footbridges, boulders, fallen trees, landings. You swim a bit faster.",
   "Creekside goes up to 16 v 16, then to 150 kills. The usual 12 v 12 still ends at 100.",
   "Bots use upstairs windows more, go around crossings where people keep dying, and deal with enemies above them.",
-  "One corner is in full detail: Orchard Road, around the creek. That's what all of Creekside is going to look like."]}
+  "One corner is in full detail: Orchard Road, around the creek. That's what all of Creekside is going to look like."]},
+ {"version": "0.9.92", "title": "All of Creekside", "news": [
+  "Creekside is in full detail now: every house inside and out, the gardens, the streets, and two corner stores.",
+  "A battle was fought there: a burned-out tank on the middle bridge, shell holes, holes in houses, boarded-up windows, sandbags, and smoke behind the roofs.",
+  "Planks lean up to many balconies. The two biggest houses have an iron spiral staircase.",
+  "Six houses near the middle have a way onto the roof: planks, a hole that a shell left, a scaffold, or a fallen tree.",
+  "Campers have a room inside. The door is open, and the windows can be shot out.",
+  "Pools hold water. Trampolines bounce: hold jump to go higher, crouch to stop.",
+  "The banks of the creek are rounded, and you don't slide down slopes like the dirt piles any more.",
+  "Creekside has its own sounds: the creek, wind, birds that go quiet when somebody shoots, and guns far away.",
+  "Quick Match plays both maps. Next to the button you can pick just one of them.",
+  "Controller: menus never lose the selection. Hold a direction to keep going, and lists go around at both ends. A white frame shows where you are.",
+  "Controller: LB and RB change tabs, the right stick scrolls, Start presses the main button, and there's a keyboard on the screen.",
+  "Shotguns: the pellets always land in the same pattern. Running or jumping moves where it goes, not how wide it is.",
+  "Settings say again which action lost its key when you use that key for something else."]}
 ]

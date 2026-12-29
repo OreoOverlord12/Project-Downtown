@@ -4,7 +4,7 @@ extends RefCounted
 ## Anything in here must be the same on both sides, so change it and re-export for everyone.
 
 ## Bump this whenever the network messages change, so old and new versions refuse to mix.
-const PROTOCOL_VERSION := 23
+const PROTOCOL_VERSION := 24
 ## What the game tells others. A beta and a normal version never play together, even if nothing about
 ## the messages has changed.
 static var NET_VERSION := PROTOCOL_VERSION + (30000 if About.is_beta() else 0)
@@ -48,8 +48,8 @@ const STOP_SPEED := 2.0
 const AIR_ACCEL := 2.2
 const MAX_FALL_SPEED := 40.0
 const STEP_HEIGHT := 0.45
-## Steepest walkable slope. 0.68 is about 47 degrees.
-const MIN_GROUND_Y := 0.68
+## Steepest walkable slope. 0.60 is about 53 degrees.
+const MIN_GROUND_Y := 0.60
 const COYOTE_TICKS := 6
 const JUMP_BUFFER_TICKS := 8
 const CROUCH_SPEED := 0.52 ## fraction of walking speed
@@ -64,12 +64,20 @@ const SLIDE_WINDOW := 60 ## and this long a slide can still begin
 const SLIDE_WINDOW_STILL := 30 ## the same for somebody who has already stopped
 const SLIDE_STEER := 0.012 ## how far it can be steered per tick, in radians (about 40 degrees a second)
 
-# --- Water: a map can have one level of it, see GameMap.water ---
+# --- Water: a map can have one level of it, see GameMap.water, and pools that stand higher ---
 const WADE_FROM := 0.25 ## meters of water that nobody cares about
 const WADE_SPEED := 0.55 ## what's left of the speed right before the feet lose the ground
 const FLOAT := 1.30 ## how deep the feet hang while swimming: the eyes are 32 cm above the water then
 const SWIM_SPEED := 0.55 ## as a fraction of walking speed
 const WET := 0.45 ## deep enough to put out flames, to drown a toy car, and too deep to crouch
+const WATER_DRAG := 34.0 ## how quickly it stops somebody who falls into it, or jumps out of it
+const CLIMB_OUT := 0.60 ## this far above the water people still pull themselves up, onto the edge of a pool for example
+
+# --- Trampolines ---
+const BOUNCE_KEEPS := 0.72 ## what is left of the speed with every bounce
+const BOUNCE_JUMP := 3.6 ## what holding jump adds to it
+const BOUNCE_MOST := 10.6 ## 3 m above the mat
+const BOUNCE_LEAST := 2.4 ## slower than this, people come to rest
 
 # --- Accuracy (multiplied with each gun's own spread) ---
 const SPREAD_SPRINT := 2.0

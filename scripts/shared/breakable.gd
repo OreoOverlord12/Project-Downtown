@@ -38,6 +38,8 @@ class Kind:
 	var sheer := false
 	## People and bots walk over it, see BotNav. It falls apart in many big pieces, and doesn't lean before.
 	var bridge := false
+	## Whoever lands on it goes up again.
+	var bouncy := false
 
 
 #                      material       health stops thick  light  falls  group
@@ -137,6 +139,7 @@ static func kind(name: String) -> Kind:
 		k.fragile = FRAGILE.get(name, 1.0)
 		k.sheer = name in SHEER
 		k.bridge = k.group == "bridges"
+		k.bouncy = k.name == "trampoline"
 		_kinds[name] = k
 	return _kinds[name]
 

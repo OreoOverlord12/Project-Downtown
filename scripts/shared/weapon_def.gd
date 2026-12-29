@@ -71,6 +71,9 @@ enum Kind {
 @export_range(0.0, 15.0, 0.005) var hip_spread := 2.0
 ## The same while aiming down the sights.
 @export_range(0.0, 15.0, 0.005) var aim_spread := 0.3
+## Shotguns: how far apart the pellets fly, in degrees from the middle. That's up to the barrel, so it's always the same. The two
+## numbers above, and moving, jumping or crouching, only change where that middle goes.
+@export_range(0.0, 15.0, 0.005) var pattern := 0.0
 ## Extra spread added by every shot, which fades when you stop shooting.
 @export_range(0.0, 3.0, 0.01) var bloom := 0.12
 @export_range(0.0, 10.0, 0.1) var bloom_limit := 1.2

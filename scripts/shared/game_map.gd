@@ -9,6 +9,7 @@ extends Node3D
 ## Blue arrow on a marker = the opposite of the way the player will face.
 
 const CHUNK := 24.0
+const POOL := 8
 
 @export var display_name := "Map"
 @export var solids: MapSolids
@@ -18,8 +19,13 @@ const CHUNK := 24.0
 @export var vehicles: MapVehicles
 ## No house is the main one: people start from any of theirs that's safe right now, see HomePicker.
 @export var homes_alike := false
+## What it sounds like all around when nobody shoots, see MapSounds.
+@export var background := "street"
 ## How high the water stands. Everything that lies lower is under it: people wade, and swim where it's deep.
 @export var water := -1000.0
+## Pools, with water that stands higher than the rest of it. Eight numbers each: the middle of the surface x y z, half its size
+## x and z, turn (yaw), whether it's round, and how deep it is.
+@export var pools := PackedFloat32Array()
 ## Where the water is, for bots: four corners (x and z) for every piece of it, from bank to bank, and whether it's too
 ## deep to stand there.
 @export var wet := PackedVector2Array()
@@ -271,6 +277,9 @@ func add_doors(world: SimWorld) -> void:
 ## The same for all windows, and it learns where the bushes and the water are.
 func add_windows(world: SimWorld) -> void:
 	world.water = water
+	world.pools.clear()
+	for o in range(0, pools.size(), POOL):
+		world.add_pool(Vector3(pools[o], pools[o + 1], pools[o + 2]), Vector2(pools[o + 3], pools[o + 4]), pools[o + 5], pools[o + 6] > 0.5, pools[o + 7])
 	world.bushes.clear()
 	for b in get_bushes():
 		world.bushes.append(b.affine_inverse())
@@ -325,6 +334,8 @@ func fingerprint() -> int:
 	var out := "|".join(items).hash()
 	if water > -999.0:
 		out ^= floori(water * 50.0 + 0.31) * 7919
+	if not pools.is_empty():
+		out ^= pools.to_byte_array().hex_encode().hash()
 	if solids != null:
 		out ^= solids.boxes.to_byte_array().hex_encode().hash()
 		out ^= solids.panes.to_byte_array().hex_encode().hash()

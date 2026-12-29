@@ -74,6 +74,16 @@ func answers(list: Array) -> void:
 	(line.get_child(0) as Button).grab_focus.call_deferred(not InputSetup.using_pad)
 
 
+## For Esc, or B on a controller, on a page with a Save button: nobody loses what they changed by accident.
+static func ask_to_save(page: Control, save: Callable, leave: Callable) -> void:
+	var d := Dialog.open(page, "Save the changes?", 420)
+	d.answers([["Save", func() -> void:
+		d.close()
+		save.call(), true], ["Don't save", func() -> void:
+		d.close()
+		leave.call(), false]])
+
+
 ## Takes everything out, to show the next thing in the same window.
 func clear(title: String) -> void:
 	Kit.empty(box)

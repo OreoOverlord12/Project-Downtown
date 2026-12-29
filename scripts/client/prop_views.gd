@@ -577,9 +577,10 @@ func _fall_apart(c: Change) -> void:
 		s.flat = Basis(Vector3.UP, s.yaw) * s.tip
 		s.floor_y = _effects._floor_y(s.pos + Vector3(0, 0.1, 0), 9.0)
 		s.left = STAY[_quality] * randf_range(0.8, 1.2)
-		if _world.water > s.floor_y + 0.25 and p.def.stuff != Breakable.Stuff.METAL:
+		var level := _world.water_at(Vector3(s.pos.x, s.floor_y, s.pos.z))
+		if level > s.floor_y + 0.25 and p.def.stuff != Breakable.Stuff.METAL:
 			s.wet = true
-			s.floor_y = _world.water - s.half * 2.0 * SWIMS
+			s.floor_y = level - s.half * 2.0 * SWIMS
 			s.left += 4.0
 		_place(s)
 		_shards.append(s)
@@ -649,7 +650,7 @@ func _move_shards(dt: float) -> void:
 func _into_water(s: Shard) -> void:
 	if water != null and s.vel.y < -1.2 and s.bob <= 0.0:
 		s.bob = 0.01
-		water.splash(Vector3(s.pos.x, _world.water, s.pos.z), clampf(-s.vel.y * 0.07 * (0.5 + s.reach.length()), 0.15, 0.75))
+		water.splash(Vector3(s.pos.x, s.floor_y + s.half * 2.0 * SWIMS, s.pos.z), clampf(-s.vel.y * 0.07 * (0.5 + s.reach.length()), 0.15, 0.75))
 	s.vel *= 0.35
 	s.spin *= 0.5
 

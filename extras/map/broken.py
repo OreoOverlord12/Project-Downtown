@@ -70,10 +70,10 @@ def gather(s,bins):
     on=stands(L); kinds=sorted({t['kind'] for t in L}); rows=[];boxes=[]
     for i,t in enumerate(L): rows.append([kinds.index(t['kind']),*t['o'],t['yaw'],*t['lo'],*t['hi'],on[i],len(boxes),len(t['boxes']),-1]); boxes+=t['boxes']
     put(bins,'things',np.array(rows,np.float32)); put(bins,'boxes',np.array(boxes,np.float32)); info=dict(kinds=kinds,count=len(L))
-    V=dict(kinds=[],places=[],solids=[])
+    V=dict(kinds=[],places=[],solids=[],panes=[])
     for k,t in enumerate(s.things):
         if nr[k+1][0]!='car': continue
-        V['kinds'].append(CARS.index(t['kind'][4:])); V['places']+=[*map(float,t['T'][:3,3]),yaw_of(t['T'])]; V['solids'].append([int(i) for i in mine[k+1]])
+        V['kinds'].append(CARS.index(t['kind'][4:])); V['places']+=[*map(float,t['T'][:3,3]),yaw_of(t['T'])]; V['solids'].append([int(i) for i in mine[k+1]]); V['panes'].append([i+1 for i,o in enumerate(s.pane_own) if o==k+1])     # its windows go with it
     info['vehicles']=V; np.array(stay,np.float32).tofile(bins['path']+'.solids'); return info,L,nr
 def put(bins,name,a): b=a.tobytes(); bins['list'][name]=[bins['at'],len(b)]; bins['at']+=len(b); bins['data'].append(b)
 def save(bins,info):
@@ -102,7 +102,7 @@ def looks(s,name,bins,info,L,nr):
     for t in L:
         rs=sorted(parts[t['own']],key=lambda r:(LOOK[r[1]],sid((r[0],r[1])),r[2])); r0=len(runs); a0=at; place={}
         for p,(cn,kd,f,n) in enumerate(rs):
-            assert not (cn.startswith(('red','blue')) and not cn.endswith('_in')),'this changes its color, see import_props.gd'
+            assert not (cn.startswith(('red','blue')) and '_in' not in cn),'this changes its color, see import_props.gd'
             a=arrays((cn,kd)); runs.append((sid((cn,kd)),f,n,p,at)); place.setdefault((cn,kd),[]).append((f,n,at)); [C[k].append(a[k][f:f+n]) for k in C]; at+=n
         things.append((r0,len(runs)-r0,a0,at-a0))
         for key,sp in place.items():

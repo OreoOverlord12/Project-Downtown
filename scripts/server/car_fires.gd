@@ -167,6 +167,9 @@ func _data_changed(i: int) -> void:
 		_server.map.set_wreck(i, now)
 		if now:
 			_server.sink_onto_wreck(i)
+			if i < _data.panes.size():
+				for id in _data.panes[i]:
+					_server.shatter(id, _data.middle(i))
 
 
 func _count() -> void:

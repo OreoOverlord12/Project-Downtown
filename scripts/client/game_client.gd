@@ -94,15 +94,13 @@ var caller := Caller.new() ## while we're not in yet
 var _ways: Array[String] = [] ## every address the game might be at (Quick Match)
 var _way_port := 0
 var got_in := false ## true once we were in a match
-var _street: AudioStreamPlayer
 var _hiss: AudioStreamPlayer
-var _roof_check := 0.0
-var _indoors := false
 var _late_shell := 0.0 ## pump and bolt guns throw out the empty shell a bit later
 var doors: DoorViews
 var panes: PaneViews
 var props: PropViews
 var water: WaterViews
+var sounds: MapSounds ## of the surroundings
 var grenades: GrenadeViews
 var mines: MineViews
 var fires: FireViews
@@ -425,9 +423,12 @@ func _build_view() -> void:
 	grenades = GrenadeViews.new()
 	add_child(grenades)
 	grenades.setup(world, effects)
+	sounds = MapSounds.new()
+	add_child(sounds)
+	sounds.setup(map, world)
 	water = WaterViews.new()
 	add_child(water)
-	water.setup(effects, map.water)
+	water.setup(effects, world)
 	grenades.water = water
 	props.water = water
 	props.grenades = grenades
@@ -482,7 +483,7 @@ func _connect_step() -> void:
 		if not _is_local and _way_port == 0 and not _asked_code and now - _began_at > 5000:
 			_asked_code = true
 			need_code.emit(_code, _code_varies)
-		var limit := 35000 if _is_local else 300000
+		var limit := 45000 if _is_local else 300000
 		if _way_port > 0:
 			limit = (18000 if hurry else 32000) if caller.tried_doors else 13000
 		if now - _began_at > limit:
@@ -916,7 +917,7 @@ func _remote(id: int) -> RemotePlayer:
 	if not remotes.has(id):
 		var r := RemotePlayer.new()
 		r.case_out.connect(_case_out)
-		r.water = world.water
+		r.world = world
 		add_child(r)
 		r.setup(id, defs)
 		if roster.has(id):
@@ -1455,7 +1456,7 @@ func _showed_boom() -> void:
 
 
 func _show_explosion(pos: Vector3, radius: float) -> void:
-	if pos.y < world.water - 0.2:
+	if pos.y < world.water_at(pos) - 0.2:
 		water.burst(pos, radius)
 	else:
 		effects.explosion(pos, radius)
@@ -1474,7 +1475,7 @@ func _on_blast(b: StreamPeerBuffer) -> void:
 	var radius := b.get_float()
 	if kind == Protocol.Bang.CAR_BROKE and water.is_wet(pos):
 		if owner != my_id: # we saw it already
-			water.splash(Vector3(pos.x, world.water, pos.z), 0.45)
+			water.splash(Vector3(pos.x, world.water_at(pos), pos.z), 0.45)
 		return
 	if kind == Protocol.Bang.CAR_BROKE:
 		effects.fizzle(pos)
@@ -1505,8 +1506,8 @@ func _show_bang(kind: int, pos: Vector3, radius: float, owner: int) -> void:
 		Protocol.Bang.PING:
 			effects.ping(pos, radius, GameConst.team_color(roster[owner].team) if roster.has(owner) else Color.WHITE)
 			Sfx.play_at("ping", pos, 4.0, 1.0, 0.0)
-		Protocol.Bang.BOTTLE when pos.y < world.water + 0.03: # out before it could burn
-			water.splash(Vector3(pos.x, world.water, pos.z), 0.35)
+		Protocol.Bang.BOTTLE when pos.y < world.water_at(pos) + 0.03: # out before it could burn
+			water.splash(Vector3(pos.x, world.water_at(pos), pos.z), 0.35)
 			Sfx.play_at("bottle", pos, -4.0, 1.0, 0.06)
 		Protocol.Bang.BOTTLE:
 			effects.bottle(pos)
@@ -1721,6 +1722,9 @@ func _react(c: PlayerCmd, d: ClassDef) -> void:
 	if ev.landed > 6.0:
 		view_model.land(ev.landed)
 		Sfx.play("land", clampf(-16.0 + ev.landed, -12.0, -2.0), 1.0, 0.05)
+	if ev.bounced > 0.0:
+		view_model.land(ev.bounced)
+		Sfx.play("boing", -3.0, clampf(1.25 - ev.bounced * 0.035, 0.8, 1.2), 0.04)
 	if ev.switched:
 		view_model.raise(g.draw_time)
 		_aim_on = false
@@ -1816,6 +1820,7 @@ func _react(c: PlayerCmd, d: ClassDef) -> void:
 				effects.shell(view_model.shell_position(), camera.global_basis.x, view_model.weapon.kind() == "shotgun")
 		effects.flash(state.eye() - camera.global_basis.z * 0.7, Color(1.0, 0.78, 0.45), 1.3, 5.0, 0.05)
 		Sfx.play("shot_" + g.model, -5.0, 1.0, 0.03)
+		sounds.startle(camera.global_position)
 		if g.kind == WeaponDef.Kind.LAUNCH:
 			_throw_mine(c, g.shell, Ballistics.directions(c.yaw(), c.pitch(), Ballistics.shot_seed(my_id, seq), ev.spread, 1)[0])
 		else:
@@ -1842,7 +1847,7 @@ func _react(c: PlayerCmd, d: ClassDef) -> void:
 	if ev.car_started:
 		Sfx.play("car_down", -4.0)
 	if ev.car_drowned:
-		water.splash(Vector3(ev.car_at.x, world.water, ev.car_at.z), 0.45)
+		water.splash(Vector3(ev.car_at.x, world.water_at(ev.car_at), ev.car_at.z), 0.45)
 	var swims := Movement.swims(state, world)
 	_dry = 0 if swims else _dry + 1
 	if swims != view_model.swims and (swims or _dry > 8):
@@ -1918,7 +1923,7 @@ func _my_muzzle() -> Vector3:
 
 
 func _draw_bullets(shooter: int, shooter_team: int, eye: Vector3, p_yaw: float, p_pitch: float, shot_id: int, spread: float, g: WeaponDef, muzzle: Vector3, view: float) -> void:
-	var dirs := Ballistics.directions(p_yaw, p_pitch, shot_id, spread, g.pellets)
+	var dirs := Ballistics.directions(p_yaw, p_pitch, shot_id, spread, g.pellets, g.pattern)
 	var got_one := false
 	var to_head := {} ## how many hit whom, and how many of those in the head
 	var to_body := {}
@@ -1973,9 +1978,10 @@ func _draw_bullets(shooter: int, shooter_team: int, eye: Vector3, p_yaw: float, 
 				_show_hole(h, dir, not many)
 		if not many or n % 4 == 0:
 			effects.tracer(muzzle, end, g.scope, many, fire)
-		var wet := eye.y > world.water and end.y < world.water - 0.15 # it hits the water first, and that's what everybody sees
+		var plop := world.into_water(eye, end + Vector3(0.0, 0.12, 0.0)) # it hits the water first, and that's what everybody sees
+		var wet := plop != Vector3.INF
 		if wet and (not many or n % 3 == 0):
-			water.plop(eye + dir * ((world.water - eye.y) / dir.y), -9.0 if not many else -14.0, 0.14 if not g.scope else 0.24)
+			water.plop(plop, -9.0 if not many else -14.0, 0.14 if not g.scope else 0.24)
 		if fire and shooter == my_id and (solid or who != null or car_spot != Vector3.INF):
 			_showed_boom()
 			_show_explosion(end - dir * 0.08, kit.ability_range)
@@ -2404,6 +2410,10 @@ func _process(dt: float) -> void:
 		if r.slid:
 			r.slid = false
 			Sfx.play_at("slide", r.shown_pos, -3.0, 1.0, 0.08)
+		if r.went_up:
+			r.went_up = false
+			if world.bounces_at(r.shown_pos, 0.5):
+				Sfx.play_at("boing", r.shown_pos, 1.0, clampf(1.25 - r.shown_vel.y * 0.035, 0.8, 1.2), 0.04)
 		if r.shown:
 			water.follow(r.id, r.shown_pos, r.shown_vel, dt)
 		if r.take_spawn_effect() and r.decoy_of_someone == false:
@@ -2444,7 +2454,7 @@ func _process(dt: float) -> void:
 	if _log_due > 0 and Time.get_ticks_msec() > _log_due:
 		_save_log()
 	_find_aim_target(view)
-	_hear_street(dt)
+	sounds.update(camera.global_position, dt)
 	_hear_static(dt)
 
 
@@ -2478,14 +2488,14 @@ func daze_white() -> float:
 
 ## Is the picture taken below the surface? After a jump off a bridge it is, for a moment. 0..1
 func under_water() -> float:
-	return smoothstep(0.0, 0.10, world.water - camera.global_position.y) if world.water > -999.0 else 0.0
+	return smoothstep(0.0, 0.10, world.water_at(camera.global_position) - camera.global_position.y)
 
 
 ## Footsteps sound like whatever is underfoot, and a stroke while swimming like water.
 func _step_name(at: Vector3, swims := false) -> String:
 	if swims:
 		return "swim%d" % randi_range(1, 3)
-	if world.water - at.y > 0.10:
+	if world.water_at(at) - at.y > 0.10:
 		return "wade%d" % randi_range(1, 3)
 	if world.ray_floor(at + Vector3(0, 0.3, 0), at - Vector3(0, 0.5, 0)):
 		match map.surface_at(world.ray_body, world.ray_part):
@@ -2513,25 +2523,6 @@ func _hear_static(dt: float) -> void:
 		_hiss.stop()
 
 
-## The street outside: louder in the open, softer indoors.
-func _hear_street(dt: float) -> void:
-	if _street == null:
-		_street = AudioStreamPlayer.new()
-		_street.bus = Sfx.world_bus()
-		_street.stream = Sfx.looping("street")
-		_street.volume_db = -50.0
-		add_child(_street)
-		if _street.stream != null:
-			_street.play()
-	_roof_check -= dt
-	if _roof_check <= 0.0:
-		_roof_check = 0.3
-		var eye := camera.global_position
-		_indoors = world.ray_world(eye, eye + Vector3(0, 14, 0))
-	var want := linear_to_db(maxf(Settings.num("ambience"), 0.0001)) - (15.0 if _indoors else 5.0)
-	_street.volume_db = move_toward(_street.volume_db, want, dt * 30.0)
-
-
 ## Somebody else empties their gun.
 func _case_out(at: Vector3, vel: Vector3, gun: String) -> void:
 	if camera.global_position.distance_squared_to(at) < 400.0:
@@ -2555,6 +2546,7 @@ func _play_shot(s: Shot, view: float) -> void:
 		Sfx.play_at(_swing_sound(g, 0), from, 0.0, 1.0, 0.06)
 		return
 	Sfx.play_at("shot_" + g.model, from, 2.0, 1.0, 0.04)
+	sounds.startle(from)
 	var dir := PlayerCmd.dir_from_angles(s.yaw, s.pitch)
 	effects.muzzle_flash(from, dir, g.pellets > 1 or g.scope)
 	if g.kind == WeaponDef.Kind.LAUNCH:
@@ -2781,7 +2773,7 @@ func _update_camera(dt: float, f: float) -> void:
 			if view_model.stroke < _stroke_was:
 				Sfx.play(_step_name(state.pos, true), -15.0 if speed > 0.8 else -21.0, 1.0, 0.08)
 			_stroke_was = view_model.stroke
-		elif state.on_ground and speed > (2.0 if world.water < state.pos.y else 1.0):
+		elif state.on_ground and speed > (2.0 if world.water_at(state.pos) < state.pos.y else 1.0):
 			_step_distance += speed * dt
 			if state.slide_t > 0:
 				_step_distance = 0.0

@@ -35,7 +35,7 @@ static func theme() -> Theme:
 		t.set_stylebox("hover", kind, box(FIELD_HOVER, 6, 14, 8))
 		t.set_stylebox("pressed", kind, box(FIELD_HOVER.lightened(0.08), 6, 14, 8))
 		t.set_stylebox("disabled", kind, box(Color(FIELD, 0.45), 6, 14, 8))
-		t.set_stylebox("focus", kind, outline(ACCENT, 6))
+		t.set_stylebox("focus", kind, StyleBoxEmpty.new()) # PadNav draws the frame around what is selected
 		t.set_color("font_color", kind, TEXT)
 		t.set_color("font_hover_color", kind, Color.WHITE)
 		t.set_color("font_focus_color", kind, Color.WHITE)
@@ -55,9 +55,9 @@ static func theme() -> Theme:
 	t.set_font_size("font_size", "LineEdit", 22)
 
 	t.set_stylebox("panel", "PopupMenu", box(Color(FIELD, 1.0), 6, 8, 8, LINE))
-	t.set_stylebox("hover", "PopupMenu", box(FIELD_HOVER, 4, 6, 4))
+	t.set_stylebox("hover", "PopupMenu", box(Color(0.90, 0.93, 0.96), 4, 6, 4))
 	t.set_color("font_color", "PopupMenu", TEXT)
-	t.set_color("font_hover_color", "PopupMenu", Color.WHITE)
+	t.set_color("font_hover_color", "PopupMenu", INK)
 	t.set_font_size("font_size", "PopupMenu", 21)
 	t.set_constant("v_separation", "PopupMenu", 8)
 
@@ -71,7 +71,7 @@ static func theme() -> Theme:
 	t.set_stylebox("grabber_area_highlight", "HSlider", box(ACCENT, 4, 0, 4))
 	t.set_icon("grabber", "HSlider", _knob(Color(0.93, 0.95, 0.97)))
 	t.set_icon("grabber_highlight", "HSlider", _knob(Color.WHITE))
-	t.set_stylebox("focus", "HSlider", outline(ACCENT, 6))
+	t.set_stylebox("focus", "HSlider", StyleBoxEmpty.new())
 
 	t.set_stylebox("panel", "PanelContainer", box(PANEL, 10, 22, 20, Color(LINE, 0.7)))
 	t.set_constant("separation", "VBoxContainer", 10)
@@ -145,7 +145,6 @@ static func button(text: String, action: Callable, main := false) -> Button:
 		b.add_theme_stylebox_override("normal", box(ACCENT, 6, 18, 8))
 		b.add_theme_stylebox_override("hover", box(ACCENT.lightened(0.18), 6, 18, 8))
 		b.add_theme_stylebox_override("pressed", box(ACCENT.darkened(0.1), 6, 18, 8))
-		b.add_theme_stylebox_override("focus", outline(Color.WHITE, 6))
 		for c: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
 			b.add_theme_color_override(c, INK)
 		b.add_theme_font_override("font", bold)
@@ -192,6 +191,17 @@ static func spacer(height := 0.0) -> Control:
 		c.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return c
+
+
+## Selects it at the end of this frame, unless the page is gone again by then.
+static func focus_soon(c: Control, unmarked := false) -> void:
+	_focus_now.call_deferred(c.get_instance_id(), unmarked)
+
+
+static func _focus_now(id: int, unmarked: bool) -> void:
+	var c := instance_from_id(id) as Control
+	if c != null and c.is_inside_tree():
+		c.grab_focus(unmarked)
 
 
 ## For lists that get built again when something in them is pressed: which button in there has the

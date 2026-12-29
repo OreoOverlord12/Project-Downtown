@@ -19,24 +19,23 @@ static func shot_seed(player_id: int, seq: int) -> int:
 	return ((seq * 7919) ^ (player_id * 104729)) & 0xFFFFFFFF
 
 
-## Directions of every bullet in one shot.
-static func directions(yaw: float, pitch: float, shot_id: int, spread_degrees: float, pellets: int) -> PackedVector3Array:
+## Directions of every bullet in one shot. "spread_degrees" is how far off the aim it can go. The pellets of a shotgun stay
+## together: the middle of them goes off like any other bullet, and "pattern" is how far they fly apart around it.
+static func directions(yaw: float, pitch: float, shot_id: int, spread_degrees: float, pellets: int, pattern := 0.0) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	var basis := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)
-	var spread := tan(deg_to_rad(spread_degrees))
 	var turn := _hash01(shot_id * 31 + 7) * TAU
+	var off := Vector2.from_angle(turn) * sqrt(_hash01(shot_id * 31 + 11)) * tan(deg_to_rad(spread_degrees))
+	if pellets == 1:
+		out.append((basis * Vector3(off.x, off.y, -1.0)).normalized())
+		return out
+	var wide := tan(deg_to_rad(pattern))
 	for i in pellets:
-		var angle := turn
-		var radius := 0.0
-		if pellets == 1:
-			radius = sqrt(_hash01(shot_id * 31 + 11))
-		else:
-			# Shotguns: spread the pellets evenly over a disc (like seeds in a sunflower),
-			# each nudged a little, so the damage at a given range is consistent.
-			angle += i * GOLDEN
-			radius = sqrt((i + 0.15 + 0.7 * _hash01(shot_id * 31 + 13 + i)) / pellets)
-		var v := Vector3(cos(angle) * radius * spread, sin(angle) * radius * spread, -1.0)
-		out.append((basis * v).normalized())
+		# Spread evenly over a disc (like seeds in a sunflower), each nudged a little, so the damage at a
+		# given range is consistent.
+		var angle := turn * 3.0 + i * GOLDEN
+		var radius := sqrt((i + 0.15 + 0.7 * _hash01(shot_id * 31 + 13 + i)) / pellets) * wide
+		out.append((basis * Vector3(off.x + cos(angle) * radius, off.y + sin(angle) * radius, -1.0)).normalized())
 	return out
 
 

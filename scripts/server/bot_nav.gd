@@ -308,6 +308,15 @@ static func bake(map: Node3D, team: int) -> NavigationMesh:
 		for k in 4:
 			piece.append(Vector3(wet[i + k].x, 0.0, wet[i + k].y))
 		source.add_projected_obstruction(piece, -6.0, 6.0 + (map as GameMap).water - 0.05, true)
+	# And nobody walks on the floor of a pool, or on the edge of one that stands above the ground.
+	var pools := (map as GameMap).pools
+	for o in range(0, pools.size(), GameMap.POOL):
+		var wide := Vector2(pools[o + 3], pools[o + 4]) + Vector2(0.12, 0.12)
+		var outline := PackedVector3Array()
+		for k in 12 if pools[o + 6] > 0.5 else 4:
+			var at := Vector2.from_angle(TAU * k / 12.0) * wide.x * 1.03 if pools[o + 6] > 0.5 else Vector2([-1.0, 1.0, 1.0, -1.0][k], [-1.0, -1.0, 1.0, 1.0][k]) * wide
+			outline.append(Vector3(pools[o], 0.0, pools[o + 2]) + Vector3(at.x, 0.0, at.y).rotated(Vector3.UP, pools[o + 5]))
+		source.add_projected_obstruction(outline, pools[o + 1] - pools[o + 7] - 0.5, pools[o + 7] + 0.9, true)
 	NavigationServer3D.bake_from_source_geometry_data(mesh, source)
 	var starts := PackedVector3Array()
 	for t in (map as GameMap).get_spawns(team):

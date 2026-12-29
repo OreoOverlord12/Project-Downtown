@@ -109,7 +109,7 @@ func t_things() -> void:
 
 func t_stubby() -> void:
 	var g := sv.defs[0].secondaries[2]; ok("it is Stubby", g.model == "sawedoff" and g.magazine == 2 and g.pellets == 18)
-	for row: Array in [[1.0, 70, 90], [3.0, 40, 90], [5.0, 12, 60], [7.0, 4, 45], [10.0, 0, 28], [15.0, 0, 8], [25.0, 0, 5]]: # meters, and the average has to be in here
+	for row: Array in [[1.0, 70, 90], [3.0, 40, 90], [5.0, 12, 60], [7.0, 4, 45], [10.0, 0, 28], [15.0, 0, 11], [25.0, 0, 5]]: # meters, and the average has to be in here
 		var sum := 0; var most := 0
 		for i in 30:
 			clear(); var a := add(1, 0, 0, SPOT, 2); var o := tough(2, SPOT + Vector3(row[0], 0, 0)); br(a).slot = 1; aim(a, o.state.pos + Vector3(0, 1.1, 0)); sv.tick += i * 7; step(45 + i % 9); tap(a, F); step(3); sum += 9000 - o.health; most = maxi(most, 9000 - o.health)

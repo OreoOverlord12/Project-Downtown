@@ -68,7 +68,7 @@ func light() -> void:
 		var t3 := ImageTexture3D.new(); t3.create(Image.FORMAT_RGBA8, w, h, d, false, slices); ResourceSaver.save(t3, "res://maps/%s/air_%s.res" % [name_, which], ResourceSaver.FLAG_COMPRESS)
 # The home houses change colors depending on who's looking, so these pieces exist twice: everything called red... or blue...,
 # but not the inside.
-func swaps(chunk: String) -> bool: return (chunk.begins_with("red") or chunk.begins_with("blue")) and not chunk.ends_with("_in")
+func swaps(chunk: String) -> bool: return (chunk.begins_with("red") or chunk.begins_with("blue")) and not chunk.contains("_in")
 const PAIRS := [["a8483a", "5d7f9e"], ["b5342b", "2f6f9f"], ["5a4a44", "4a525c"]]
 func swapped(tint: PackedByteArray) -> int:
 	var n := 0; var codes := []
@@ -137,6 +137,7 @@ func things(root: GameMap, only: bool) -> void:
 	for k: float in q.kinds: v.kinds.append(int(k))
 	for k: float in q.places: v.places.append(k)
 	for a: Array in q.solids: v.solids.append(PackedInt32Array(a.map(func(k: float) -> int: return int(k))))
+	for a: Array in q.get("panes", []): v.panes.append(PackedInt32Array(a.map(func(k: float) -> int: return int(k))))
 	if only:
 		var was := "res://maps/%s/vehicles.res" % name_
 		if ResourceLoader.exists(was): var o: MapVehicles = load(was); v.surfaces = o.surfaces; v.parts = o.parts
@@ -153,9 +154,11 @@ func things(root: GameMap, only: bool) -> void:
 		while k < o.size() and o[k] == t: b.corners.append_array(o.slice(k + 1, k + 5)); k += 5
 	b.first_cell.append(b.cells.size()); b.first_corner.append(b.corners.size()); b.first_lamp_cell.append(0); keep(b, "bare"); print("things ", p.count(), " corners ", e.corners.size(), " vehicles ", v.count(), " shadow cells ", b.cells.size(), " corners of others ", b.corners.size() / 4)
 func extras(only := false) -> void:
-	var root := GameMap.new(); root.name = name_.capitalize().replace(" ", ""); root.display_name = title if title != "" else name_.capitalize(); root.solids = load("res://maps/%s/solids.res" % name_); things(root, only); root.water = meta.get("water", -1000.0); root.homes_alike = meta.get("alike", false); root.lookouts = meta.get("lookouts", 0.0)
+	var root := GameMap.new(); root.name = name_.capitalize().replace(" ", ""); root.display_name = title if title != "" else name_.capitalize(); root.solids = load("res://maps/%s/solids.res" % name_); things(root, only); root.water = meta.get("water", -1000.0); for q: Array in meta.get("pools", []): root.pools.append_array(PackedFloat32Array(q))
+	root.homes_alike = meta.get("alike", false); root.lookouts = meta.get("lookouts", 0.0)
 	for q: Array in meta.get("crossings", []): root.crossings.append(Vector3(q[0], q[1], q[2]))
 	for q: Array in meta.get("creek", []): root.creek.append(Vector2(q[0], q[1]))
+	if not root.creek.is_empty(): root.background = "suburb"
 	for q: Array in meta.get("wet", []):
 		for k in 4: root.wet.append(Vector2(q[k * 2], q[k * 2 + 1]))
 		root.wet_deep.append(int(q[8]))
@@ -182,6 +185,10 @@ func extras(only := false) -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color.WHITE; env.ambient_light_energy = 0.35; env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC; env.tonemap_exposure = 1.0; env.tonemap_white = 3.2
 	env.fog_enabled = true; env.fog_light_color = Color(0.70, 0.79, 0.88); env.fog_density = 0.0012; env.fog_sky_affect = 0.0; env.fog_sun_scatter = 0.0; env.adjustment_enabled = true; env.adjustment_contrast = 1.07; env.adjustment_saturation = 1.14; we.environment = env; lown.call(we, look)
+	if root.background == "suburb": sm.set_shader_parameter("smoke", 1.0) # there has been fighting around here for a while
+	for q: Array in meta.get("smolder", []): # x, y, z, how wide, how high
+		var card := MeshInstance3D.new(); card.name = "Smolder%d" % look.get_child_count(); var quad := QuadMesh.new(); var thin := ShaderMaterial.new(); thin.shader = load("res://shaders/smolder.gdshader"); thin.set_shader_parameter("number", fposmod(q[0] * 1.7 + q[2] * 0.9, 9.0))
+		quad.center_offset = Vector3(0, 0.5, 0); quad.material = thin; card.mesh = quad; card.position = Vector3(q[0], q[1], q[2]); card.scale = Vector3(q[3], q[4], q[3]); card.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; card.extra_cull_margin = q[4] * 0.6; lown.call(card, look)
 	look.air_up = load("res://maps/%s/air_up.res" % name_); look.air_down = load("res://maps/%s/air_down.res" % name_); look.air_min = Vector3(meta.probe.min[0], meta.probe.min[1], meta.probe.min[2]); look.air_size = Vector3(meta.probe.size[0], meta.probe.size[1], meta.probe.size[2])
 	var ls := PackedScene.new(); ls.pack(look)
 	if not only: ResourceSaver.save(ls, "res://maps/%s/look.tscn" % name_)

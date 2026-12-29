@@ -20,7 +20,8 @@ static func step(s: PlayerState, c: PlayerCmd, d: ClassDef, w: SimWorld, _tick: 
 	var driving := s.car_on or s.stow_t > 0
 
 	# How far up the water is, measured from the feet. Where it's too deep to stand, it carries them.
-	var deep := w.water - s.pos.y
+	var level := w.water_at(s.pos)
+	var deep := level - s.pos.y
 	if m.on_ground and deep > GameConst.FLOAT + 0.03:
 		m.on_ground = false
 		s.coyote = 0
@@ -91,6 +92,8 @@ static func step(s: PlayerState, c: PlayerCmd, d: ClassDef, w: SimWorld, _tick: 
 		s.jump_buffer = 0
 		s.slide_t = 0
 		ev.jumped = true
+	if deep > 0.4 and (c.buttons & PlayerCmd.JUMP) and amount > 0.3 and not driving and not s.charging:
+		_climb_out(m, w, wish, level)
 
 	if s.charging:
 		# Straight ahead, wherever the player looks.
@@ -123,7 +126,7 @@ static func step(s: PlayerState, c: PlayerCmd, d: ClassDef, w: SimWorld, _tick: 
 		m.vel = Mover.accelerate(m.vel, wish, speed, GameConst.AIR_ACCEL)
 	if not m.on_ground and deep > 0.4:
 		# Up to where they float, or down to it, but slowly.
-		m.vel.y = move_toward(m.vel.y, clampf((w.water - GameConst.FLOAT - m.pos.y) * 5.0, -2.6, 1.8), 34.0 * GameConst.DT)
+		m.vel.y = move_toward(m.vel.y, clampf((level - GameConst.FLOAT - m.pos.y) * 5.0, -2.6, 1.8), GameConst.WATER_DRAG * GameConst.DT)
 	elif not m.on_ground:
 		m.vel.y = maxf(m.vel.y - GameConst.GRAVITY * GameConst.DT, -GameConst.MAX_FALL_SPEED)
 		if amount > 0.3 and not driving:
@@ -132,6 +135,8 @@ static func step(s: PlayerState, c: PlayerCmd, d: ClassDef, w: SimWorld, _tick: 
 	var before := m.pos
 	var expected := Vector2(m.vel.x, m.vel.z).length() * GameConst.DT
 	m.move(w)
+	if m.landed > 0.5 and not (c.buttons & PlayerCmd.CROUCH) and not driving and w.bounces_at(m.pos):
+		_bounce(s, m, (c.buttons & PlayerCmd.JUMP) != 0 or s.jump_buffer > 0, ev)
 	s.pos = m.pos
 	s.vel = m.vel
 	s.on_ground = m.on_ground
@@ -157,7 +162,7 @@ static func step(s: PlayerState, c: PlayerCmd, d: ClassDef, w: SimWorld, _tick: 
 
 ## In water that's too deep to stand, with both hands busy.
 static func swims(s: PlayerState, w: SimWorld) -> bool:
-	return swims_at(s.pos, s.on_ground, w.water)
+	return swims_at(s.pos, s.on_ground, w.water_at(s.pos))
 
 
 static func swims_at(feet: Vector3, standing: bool, water: float) -> bool:
@@ -241,6 +246,32 @@ static func _climb_through(m: Mover, w: SimWorld, wish: Vector3) -> void:
 		var speed := m.vel.dot(wish)
 		if speed < 3.4:
 			m.vel += wish * (3.4 - speed)
+
+
+## In the water with something to hold onto ahead: up onto it in one go, like out of a pool.
+static func _climb_out(m: Mover, w: SimWorld, wish: Vector3, level: float) -> void:
+	if m.vel.y > 2.0:
+		return # already on the way
+	var ahead := m.pos + wish * (GameConst.HULL_RADIUS + 0.2)
+	if not w.ray_floor(Vector3(ahead.x, level + GameConst.CLIMB_OUT, ahead.z), Vector3(ahead.x, m.pos.y + 0.2, ahead.z)) or w.ray_normal.y < GameConst.MIN_GROUND_Y:
+		return
+	var up := w.ray_pos.y + 0.08 - m.pos.y
+	var wet := clampf(level - 0.4 - m.pos.y, 0.0, up) # that part of the way the water brakes
+	m.vel.y = sqrt(2.0 * GameConst.WATER_DRAG * wet + 2.0 * GameConst.GRAVITY * (up - wet))
+	m.on_ground = false
+
+
+## On a trampoline. Holding jump goes higher every time, crouching stops it.
+static func _bounce(s: PlayerState, m: Mover, push: bool, ev: SimEvents) -> void:
+	var up := minf(m.landed * GameConst.BOUNCE_KEEPS + (GameConst.BOUNCE_JUMP if push else 0.0), GameConst.BOUNCE_MOST)
+	if up < GameConst.BOUNCE_LEAST:
+		return
+	m.vel.y = up
+	m.on_ground = false
+	m.landed = 0.0
+	s.coyote = 0
+	s.jump_buffer = 0
+	ev.bounced = up
 
 
 ## In the air, with something at head height ahead and an opening below it: pull the head in.

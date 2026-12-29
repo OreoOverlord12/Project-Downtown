@@ -20,6 +20,7 @@ const WRECK_LONG := 0.8
 @export var kinds := PackedByteArray()
 @export var places := PackedFloat32Array() ## for each: x, y, z and which way it looks
 @export var solids: Array[PackedInt32Array] = [] ## for each: its boxes, as numbers in MapSolids
+@export var panes: Array[PackedInt32Array] = [] ## for each: its windows that can be shot out, by their number. Empty for maps without any
 @export var surfaces := PackedStringArray() ## the meshes they're part of, as "node/surface"
 ## For each vehicle and mesh: which vehicle, which mesh, the runs of corners it has there (from, how many, ...) and its
 ## triangles, counted in those runs.

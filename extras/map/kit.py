@@ -32,7 +32,7 @@ class Bucket:
         s.l2.append(np.zeros((k,3),np.float32)-1 if l2 is None else np.asarray(l2,np.float32)); s.idx.append(np.asarray(tris,np.int32).reshape(-1,3)+s.count); s.count+=k
 class Scene:
     def __init__(s):
-        s.chunks={}; s.chunk='main'; s.T=[np.eye(4)]; s.solids=[]; s.rails=[]; s.doors=[]; s.panes=[]; s.openings=[]; s.lamps=[]; s.charts=[]; s.leafcards=[]; s.spots={}; s.density=12.0; s.rng=np.random.default_rng(1); s.solid_on=True; s.sheet=META['signs']; s.hulls=[]; s.plain=False; s.water=None; s.wet=[]; s.no_room=[]; s.creek=[]; s.crossings=[]; s.lookouts=0.0; s.alike=False; s.things=[]; s.own=0; s.solid_own=[]
+        s.chunks={}; s.chunk='main'; s.T=[np.eye(4)]; s.solids=[]; s.rails=[]; s.doors=[]; s.panes=[]; s.openings=[]; s.lamps=[]; s.charts=[]; s.leafcards=[]; s.spots={}; s.density=12.0; s.rng=np.random.default_rng(1); s.solid_on=True; s.sheet=META['signs']; s.hulls=[]; s.plain=False; s.water=None; s.wet=[]; s.no_room=[]; s.creek=[]; s.crossings=[]; s.lookouts=0.0; s.alike=False; s.things=[]; s.own=0; s.solid_own=[]; s.pane_own=[]; s.pools=[]; s.soot=[]; s.smolder=[]; s.burnt=None
     # --- where things go
     @contextlib.contextmanager
     def at(s,x=0,y=0,z=0,yaw=0,pitch=0,roll=0,scale=1.0):
@@ -64,6 +64,12 @@ class Scene:
     def yaw(s): r=s.T[-1][:3,:3]; return math.atan2(r[0,2],r[2,2])
     # --- raw triangles, lit per corner
     def tris(s,p,n,uv,tri,mat,kind='prop',tint=None,wind=0.0):
+        if s.burnt is not None:      # whatever it was, now it's rust and soot
+            v=np.asarray(p,float).reshape(-1,3)+s.burnt.uniform(-.2,.2); q=.5+.30*np.sin(v[:,0]*5.3+v[:,1]*3.1)*np.sin(v[:,2]*2.3+1.1)+.26*np.sin(v[:,2]*6.1+v[:,1]*4.7)*np.cos(v[:,0]*3.7)+s.burnt.uniform(-.14,.14); q=np.clip((q-.36)/.28,0,1)[:,None]; q=q*q*(3-2*q)
+            a=np.clip((np.sin(v[:,0]*4.1+v[:,2]*2.9+2)*np.sin(v[:,2]*3.7-v[:,0]*2.2)-.05)*2.2,0,1)[:,None]*np.clip(np.broadcast_to(np.asarray(n,float).reshape(-1,3),v.shape)[:,1:2]*1.5-.5,0,1)      # ash on top
+            c=np.array([.055,.050,.048])*(1-q)+np.array([.45,.29,.22])*q; c=c*(1-a)+np.array([.85,.78,.72])*a; w=M('metal_worn')
+            if mat.gloss>=.8: c=np.full((len(v),3),.012)      # no glass anymore: it's dark in there
+            s.bucket(kind).add(s.tp(p),s.tn(n),np.asarray(uv,float)*(mat.m/w.m),c,w.layer,.03,0.0,tri); return
         s.bucket(kind).add(s.tp(p),s.tn(n),uv,mat.tint if tint is None else tint,mat.layer,mat.gloss,mat.glow,tri,wind=wind or getattr(mat,'team',0.0))
     # --- big flat faces with their own piece of the light map
     def face(s,o,u,v,w,h,mat,holes=(),density=None,uvo=(0,0),kind='wall',split=None):
@@ -212,6 +218,7 @@ class Scene:
         s.tris(P,N,[(0,1),(1,1),(1,0),(0,0)],[(0,1,2),(0,2,3)],mat,'leaf',wind=wind)
     def sign(s,name,w,c=(0,0,0),yaw=0,pitch=0,h=None,glow=0.0,back=None,thick=.02,roll=0):
         """a picture from the sign sheet on a thin board, facing +z"""
+        if s.burnt is not None: return
         x,y,sw,sh=s.sheet[name]; S=META['sheet']; h=h or w*sh/sw; R=rot(math.radians(yaw),math.radians(pitch),math.radians(roll)); C=np.asarray(c,float); z=thick/2+.002
         P=np.array([(-w/2,-h/2,z),(w/2,-h/2,z),(w/2,h/2,z),(-w/2,h/2,z)]); uv=[(x/S,(y+sh)/S),((x+sw)/S,(y+sh)/S),((x+sw)/S,y/S),(x/S,y/S)]
         s.bucket('sign').add(s.tp(P@R.T+C),s.tn(np.tile([0,0,1.],(4,1))@R.T),uv,(1,1,1),0,.15,glow,[(0,1,2),(0,2,3)])
@@ -220,7 +227,7 @@ class Scene:
         p=np.asarray(p,float); n=np.cross(p[1]-p[0],p[3]-p[0]); n/=np.linalg.norm(n); s.bucket('glass').add(s.tp(p),s.tn([n]*4),[(0,0),(1,0),(1,1),(0,1)],tint,0,1,0,[(0,1,2),(0,2,3)])
     def pane(s,c,w,h,nx=1,ny=1,kind=0,bar=None):
         """a window that can be shot out. kind: 0 window with bars, 1 shop window, 2 small one up high. +z points outside"""
-        s.panes.append([*map(float,s.tp(c)),s.yaw(),w,h,nx,ny,kind,*(np.sqrt(np.clip(bar.tint,0,1)) if bar is not None else (.9,.9,.9))])
+        s.pane_own.append(s.own); s.panes.append([*map(float,s.tp(c)),s.yaw(),w,h,nx,ny,kind,*(np.sqrt(np.clip(bar.tint,0,1)) if bar is not None else (.9,.9,.9))])
     def lamp(s,c,size,color='fff0d8',power=3.0,seen=True,mat=None):
         """a flat light facing down. power = brightness of the panel"""
         y=float(s.tp(c)[1]); k=LAMPK.get(s.chunk,(3.6,3.6)); power*=k[1] if y>3.8 else k[0]

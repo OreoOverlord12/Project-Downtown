@@ -82,7 +82,8 @@ func _tell_server() -> void:
 
 func _listen(dt: float) -> void:
 	var how := mode()
-	var held := how == Mode.HOLD and Input.is_action_pressed("talk") and not client.typing
+	# In a menu the D-pad of a controller moves the selection.
+	var held := how == Mode.HOLD and Input.is_action_pressed("talk") and not client.typing and (client.controls_on or not InputSetup.using_pad)
 	_tail = TAIL if held else maxf(_tail - dt, 0.0)
 	var now := Time.get_ticks_msec() / 1000.0
 	if paused or how == Mode.OFF or client.status != GameClient.Status.PLAYING:

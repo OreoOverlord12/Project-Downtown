@@ -87,6 +87,9 @@ func _clear(page: String) -> void:
 	for c in _holder.get_children():
 		c.queue_free()
 		_holder.remove_child(c)
+	for c in _root.get_children():
+		if c is Dialog: # it was about the page that's gone now
+			(c as Dialog).close()
 
 
 func _header(title: String, action: Button = null) -> Control:
@@ -105,6 +108,7 @@ func _name_row() -> Control:
 # --- Pages ----------------------------------------------------------------------------------------
 
 func show_home(message := "") -> void:
+	var from := _page
 	_clear("home")
 	# With large menu text there's less room, so everything moves closer together.
 	var room := get_viewport().get_visible_rect().size.y - (110.0 if message != "" else 0.0) - (70.0 if not Progress.notices.is_empty() else 0.0) \
@@ -162,12 +166,16 @@ func show_home(message := "") -> void:
 		["Settings", show_settings, false],
 		["Quit", func() -> void: quit.emit(), false],
 	]
+	var rows: Array[Button] = []
 	for item: Array in list:
 		var b := Kit.button(item[0], item[1], item[2])
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.custom_minimum_size.y = lerpf(31, 46, tight)
 		b.add_theme_font_size_override("font_size", roundi(lerpf(21, 26, tight)))
-		buttons.add_child(b)
+		b.custom_minimum_size.x = 340
+		b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		rows.append(b)
+		buttons.add_child(b if rows.size() > 1 else Kit.line_of([b, _quick_map(lerpf(31, 46, tight))], 14))
 	col.add_child(buttons)
 	col.add_child(_no_answer_gaps[1])
 	var name_row := _name_row()
@@ -175,15 +183,38 @@ func show_home(message := "") -> void:
 	name_row.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	col.add_child(name_row)
 	_holder.add_child(col)
-	for b: Button in buttons.get_children():
+	for b in rows:
 		for state: String in ["normal", "hover", "pressed"]:
 			var box := b.get_theme_stylebox(state).duplicate() as StyleBoxFlat
 			box.content_margin_top = lerpf(2, 8, tight)
 			box.content_margin_bottom = box.content_margin_top
 			b.add_theme_stylebox_override(state, box)
 	show_no_answer(_no_answer)
-	Kit.focus_first(buttons)
+	Kit.focus_first(rows[0])
+	if InputSetup.using_pad: # back to where they came from
+		if from == "news":
+			news.grab_focus()
+		for b in rows:
+			if b.text == {"host": "Host a game", "join": "Join a friend", "practice": "Practice against bots", "weapons": "Weapons", "stats": "Stats", "settings": "Settings"}.get(from, ""):
+				b.grab_focus()
 	home_shown.emit()
+
+
+## Which map they want to play in Quick Match.
+func _quick_map(high: float) -> Control:
+	var maps := MapList.all()
+	var names: Array = ["Any map"]
+	var now := 0
+	for i in maps.size():
+		names.append(maps[i].title)
+		if maps[i].id == Settings.text("quick_map"):
+			now = i + 1
+	var c := Kit.choice(names, now, func(i: int) -> void: Settings.put("quick_map", "" if i == 0 else maps[i - 1].id))
+	for b: Button in c.get_children():
+		b.custom_minimum_size.y = minf(high, 36.0)
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		b.add_theme_font_size_override("font_size", 19)
+	return c
 
 
 func _beta_sign() -> Control:
@@ -243,7 +274,9 @@ func _open_news(at: int) -> void:
 		var dot := Kit.label("•", 23, Kit.ACCENT, Kit.bold)
 		dot.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		body.add_child(Kit.line_of([dot, Kit.note(str(text), Kit.TEXT, 23)], 12))
-	col.add_child(Kit.scroller(body))
+	var text := Kit.scroller(body)
+	text.set_meta("reading", true)
+	col.add_child(text)
 	var back := Kit.button("Previous", _turn_page.bind(-1))
 	back.disabled = at == 0
 	var last := at == list.size() - 1
@@ -258,7 +291,7 @@ func _open_news(at: int) -> void:
 	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(Kit.line_of([back, count, next]))
 	_holder.add_child(col)
-	next.grab_focus.call_deferred(not InputSetup.using_pad)
+	Kit.focus_soon(next, not InputSetup.using_pad)
 
 
 func _turn_page(by: int) -> void:
@@ -314,6 +347,7 @@ func show_host() -> void:
 	var go := Kit.button("Start hosting", func() -> void:
 		Settings.save_file()
 		host.emit(false), true)
+	go.set_meta("start", true)
 	col.add_child(_header("Host a game", go))
 	var page := Kit.column(6)
 	page.add_child(_name_row())
@@ -328,9 +362,11 @@ func show_host() -> void:
 	page.add_child(Kit.setting_row("Kills to win", _goals))
 	var times := [5, 10, 15, 30, 0]
 	page.add_child(Kit.setting_row("Minutes per match", Kit.choice(["5", "10", "15", "30", "No limit"], maxi(0, times.find(int(Settings.num("host_minutes")))), func(i: int) -> void: Settings.put("host_minutes", times[i]))))
-	page.add_child(Kit.setting_row("Port", Kit.text_field(str(int(Settings.num("host_port"))), str(GameConst.DEFAULT_PORT), func(s: String) -> void:
+	var port := Kit.text_field(str(int(Settings.num("host_port"))), str(GameConst.DEFAULT_PORT), func(s: String) -> void:
 		if s.is_valid_int() and int(s) > 1023 and int(s) < 65536:
-			Settings.put("host_port", int(s)), 110), "Change only if another program uses it."))
+			Settings.put("host_port", int(s)), 110)
+	port.set_meta("keys", "digits")
+	page.add_child(Kit.setting_row("Port", port, "Change only if another program uses it."))
 	page.add_child(Kit.spacer(10))
 	page.add_child(Kit.note("The game code is in the match menu (%s)." % InputSetup.hint("menu")))
 	page.add_child(Kit.spacer(10))
@@ -340,7 +376,7 @@ func show_host() -> void:
 	page.add_child(Kit.setting_row("Server only", only, "Runs a match without playing on this PC."))
 	col.add_child(Kit.scroller(page))
 	_holder.add_child(col)
-	go.grab_focus.call_deferred(not InputSetup.using_pad)
+	Kit.focus_soon(go, not InputSetup.using_pad)
 
 
 func show_practice() -> void:
@@ -350,6 +386,7 @@ func show_practice() -> void:
 		Settings.save_file()
 		practice.emit(), true)
 	go.custom_minimum_size.x = 110
+	go.set_meta("start", true)
 	col.add_child(_header("Practice against bots", go))
 	var page := Kit.column(6)
 	page.add_child(_map_row(show_practice))
@@ -357,7 +394,7 @@ func show_practice() -> void:
 	page.add_child(Kit.setting_row("Bot skill", Kit.choice(["Easy", "Normal", "Hard"], int(Settings.num("host_bot_skill")), func(i: int) -> void: Settings.put("host_bot_skill", i))))
 	col.add_child(Kit.scroller(page))
 	_holder.add_child(col)
-	go.grab_focus.call_deferred(not InputSetup.using_pad)
+	Kit.focus_soon(go, not InputSetup.using_pad)
 
 
 ## Draws the page again after picking another map, because how many people fit depends on it.
@@ -402,8 +439,11 @@ func show_join(message := "") -> void:
 	var col := Kit.column(12)
 	_join_field = Kit.text_field(Settings.text("join_address"), "Game code, like K7PQ4", func(s: String) -> void: Settings.put("join_address", s.strip_edges()), 300)
 	_join_field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_join_field.set_meta("keys", "code")
+	_join_field.set_meta("title", "Game code or address")
 	var go := Kit.button("Join", _join_typed, true)
 	go.custom_minimum_size.x = 100
+	go.set_meta("start", true)
 	_join_field.text_submitted.connect(func(_s: String) -> void: _join_typed())
 	col.add_child(_header("Join a friend", go))
 	if message != "":
@@ -432,7 +472,10 @@ func show_join(message := "") -> void:
 	_lan_list.add_child(Kit.note("Looking..."))
 	col.add_child(_lan_list)
 	_holder.add_child(col)
-	go.grab_focus.call_deferred(not InputSetup.using_pad)
+	if InputSetup.using_pad and _join_field.text == "":
+		_join_field.grab_focus.call_deferred()
+	else:
+		Kit.focus_soon(go, not InputSetup.using_pad)
 	_start_lan()
 
 
@@ -466,15 +509,14 @@ func ask_name(go: Callable) -> void:
 		Settings.put("player_name", typed)
 		Settings.save_file()
 		go.call()
+	field.set_meta("title", "Your name")
 	field.text_submitted.connect(func(_s: String) -> void: done.call())
 	var ok := Kit.button("Continue", done, true)
 	ok.custom_minimum_size.x = 150
+	ok.set_meta("start", true)
 	col.add_child(Kit.line_of([ok, Kit.button("Skip, stay \"Player\"", go)]))
 	_holder.add_child(col)
-	if InputSetup.using_pad:
-		ok.grab_focus.call_deferred()
-	else:
-		field.grab_focus.call_deferred()
+	field.grab_focus.call_deferred()
 
 
 ## Nobody is in the middle of something here.
@@ -511,7 +553,7 @@ func show_update(version: String, what := Updater.Get.UPDATE) -> void:
 	_update_buttons = Kit.line_of([later])
 	col.add_child(_update_buttons)
 	_holder.add_child(col)
-	later.grab_focus.call_deferred(not InputSetup.using_pad)
+	Kit.focus_soon(later, not InputSetup.using_pad)
 
 
 ## Only a small line, because without internet you can still practice.
@@ -542,7 +584,7 @@ func update_failed(why: String) -> void:
 	_update_buttons.add_child(again)
 	_update_buttons.add_child(Kit.button("Open the download page", func() -> void: OS.shell_open(Updater.PAGE if _getting != Updater.Get.BETA else About.HOME + "/releases")))
 	_update_buttons.add_child(Kit.button("Play this version", func() -> void: stop_update.emit()))
-	again.grab_focus.call_deferred(not InputSetup.using_pad)
+	Kit.focus_soon(again, not InputSetup.using_pad)
 
 
 func show_connecting(text: String) -> void:
@@ -558,7 +600,7 @@ func show_connecting(text: String) -> void:
 	b.custom_minimum_size.x = 130
 	col.add_child(b)
 	_holder.add_child(col)
-	b.grab_focus.call_deferred(not InputSetup.using_pad)
+	Kit.focus_soon(b, not InputSetup.using_pad)
 
 
 func set_connecting_text(text: String) -> void:
@@ -628,7 +670,7 @@ func show_server(server: GameServer, stop: Callable) -> void:
 			server.join_address() if server.join_address() != "" else "(not found)",
 			server.router.status_text() if server.router != null else "",
 			", ".join(people) if not people.is_empty() else "nobody yet"])
-	b.grab_focus.call_deferred(not InputSetup.using_pad)
+	Kit.focus_soon(b, not InputSetup.using_pad)
 
 
 # --- Finding games at home ----------------------------------------------------------------------------
@@ -711,6 +753,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif _page == "connecting":
 			get_viewport().set_input_as_handled()
 			cancel_connecting.emit()
+		elif _page == "update" and _update_buttons.visible:
+			get_viewport().set_input_as_handled()
+			stop_update.emit()
 
 
 func _exit_tree() -> void:

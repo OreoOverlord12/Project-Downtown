@@ -93,6 +93,7 @@ func with_pad() -> void:
 	print("with a controller")
 	await fresh(500)
 	var p := page()
+	await pad(JOY_BUTTON_DPAD_DOWN) # the first press only shows where we are
 	find(p, "Camo").grab_focus()
 	await pad(JOY_BUTTON_A)
 	ok("A opens the camos", p._type.text == "Camo")

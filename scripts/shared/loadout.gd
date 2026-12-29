@@ -322,7 +322,7 @@ static func _ability(s: PlayerState, c: PlayerCmd, pressed: int, d: ClassDef, w:
 			ev.hellfire = true
 
 
-## How far this shot can stray, in degrees.
+## How far this shot can stray, in degrees. For shotguns that is about the middle of the pellets, see WeaponDef.pattern.
 static func spread_degrees(s: PlayerState, g: WeaponDef) -> float:
 	var hip := g.hip_spread
 	var aimed := g.aim_spread

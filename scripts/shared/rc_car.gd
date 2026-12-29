@@ -81,7 +81,7 @@ static func step(s: PlayerState, c: PlayerCmd, pressed: int, d: ClassDef, w: Sim
 	s.car_pos = m.pos
 	s.car_vel = m.vel
 	s.car_ground = m.on_ground
-	if w.water - s.car_pos.y > GameConst.WET * 0.5:
+	if w.water_at(s.car_pos) - s.car_pos.y > GameConst.WET * 0.5:
 		ev.car_drowned = true # that's not a boat
 		ev.car_at = middle(s.car_pos)
 		stop(s, d)

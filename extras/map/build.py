@@ -12,7 +12,7 @@ def pack(charts,scale,W):
     return y+row
 def rules(s):
     """what the game needs to know about a map besides how it looks"""
-    return {'lookouts':s.lookouts,'doors':s.doors,'spots':s.spots,'alike':s.alike,'panes':s.panes,'openings':s.openings,'rails':s.rails,**({} if s.water is None else {'water':s.water,'wet':s.wet,'no_room':s.no_room,'creek':s.creek,'crossings':s.crossings}),'hulls':[[a,b,[round(float(q),4) for q in p.reshape(-1)]] for a,b,p in s.hulls]}
+    return {'lookouts':s.lookouts,'doors':s.doors,'spots':s.spots,'alike':s.alike,'panes':s.panes,'pools':s.pools,'smolder':s.smolder,'openings':s.openings,'rails':s.rails,**({} if s.water is None else {'water':s.water,'wet':s.wet,'no_room':s.no_room,'creek':s.creek,'crossings':s.crossings}),'hulls':[[a,b,[round(float(q),4) for q in p.reshape(-1)]] for a,b,p in s.hulls]}
 def only_rules(s,name):
     """new hit boxes, doors, spawns and water for a map that keeps its old looks for now. Then import_map.sh --only=rules"""
     old=json.load(open(OUT+name+'.json')); old.update(rules(s)); json.dump(old,open(OUT+name+'.json','w'),default=float); np.array(s.solids,np.float32).tofile(OUT+name+'.solids')
@@ -52,7 +52,9 @@ def build(s,name,W=2048,H=2048,spp=196,passes=3,bounds=None,probe=(1.0,1.25),low
     KL,KV=float(os.environ.get('KL',2.2)),float(os.environ.get('KV',.5)); lm=lm.copy()
     for c in s.charts: y,x,h,w=c['y'],c['x'],c['th'],c['tw']; q=cv2.GaussianBlur(cm[y:y+h,x:x+w],(3,3),0,borderType=cv2.BORDER_REPLICATE); lm[y:y+h,x:x+w,:3]*=(1-np.minimum(q,.95))[...,None]**KL
     vl[:,:3]*=(1-np.minimum(cv_,.95))[:,None]**KV
-    fix_corners(P,N,vl,ref,kinds,OB); fix_probes(pr); rg=np.random.default_rng(0); SC=4.0
+    fix_corners(P,N,vl,ref,kinds,OB)
+    if s.soot: burn(s,lm,vl,P,N)
+    fix_probes(pr); rg=np.random.default_rng(0); SC=4.0
     enc=lambda a,dith=0: np.clip(np.sqrt(np.clip(a,0,None)/SC)*255+.5+(rg.random(a.shape)-.5)*dith,0,255).astype(np.uint8)
     img=np.concatenate([enc(lm[...,:3],.9),np.clip(lm[...,3:]*255+.5,0,255).astype(np.uint8)],2); used=max(c['y']+c['th'] for c in s.charts)
     img.tofile(OUT+name+'.lightmap'); meta={'W':W,'H':H,'chunks':[],'sun':SUN.tolist(),'sunc':SUNC.tolist(),'probe':{'n':[gx,gy,gz],'min':[x0,y0,z0],'size':[gx*probe[0],gy*probe[1],gz*probe[0]]},**rules(s)}
@@ -69,6 +71,35 @@ def build(s,name,W=2048,H=2048,spp=196,passes=3,bounds=None,probe=(1.0,1.25),low
             elif k!='glass': v=vl[b0:b0+cnt]; e['light']=put(np.concatenate([enc(v[:,:3]),np.clip(v[:,3:4]*255+.5,0,255).astype(np.uint8)],1))
             e['idx']=put(t[:,[0,2,1]].astype(np.int32)); meta['chunks'].append(e)
     json.dump(meta,open(OUT+name+'.json','w'),default=float); print('light map used to row',used,'of',H,'| solids',len(s.solids),'+',len(s.hulls),'doors',len(s.doors),'panes',len(s.panes),'| written')
+def burn(s,lm,vl,P,N):
+    """where something has burned or gone off: the light gets darker there, with a ragged edge. Every place: p = where, r = how far, a = how black,
+    n = only on this side of a wall, up = how much further it goes upwards, like smoke from a window"""
+    rg=np.random.default_rng(5); grid=rg.random((24,24,24))
+    def noise(q):      # smooth, repeats after 24
+        i=np.floor(q).astype(int); f=q-i; f=f*f*(3-2*f); r=0
+        for a in (0,1):
+            for b in (0,1):
+                for c in (0,1): r=r+grid[(i[...,0]+a)%24,(i[...,1]+b)%24,(i[...,2]+c)%24]*(f[...,0] if a else 1-f[...,0])*(f[...,1] if b else 1-f[...,1])*(f[...,2] if c else 1-f[...,2])
+        return r
+    def dark(q,n,near):
+        k=np.ones(q.shape[:-1]); rag=.62*noise(q*1.7+3)+.38*noise(q*6.1)
+        for e in near:
+            v=q-np.array(e['p']); up=e.get('up',1.0); y=np.where(v[...,1]>0,v[...,1]/up,v[...,1]*(1.0 if up==1.0 else 1.6)); d=np.sqrt(v[...,0]**2+y*y+v[...,2]**2)/e['r']; f=np.clip((1.0-d-(rag-.5)*.95)/.62,0,1); f=f*f*(3-2*f)
+            face=-(v*n).sum(-1)/np.maximum(np.linalg.norm(v,axis=-1),1e-3); f=f*np.clip(1+np.minimum(face,0)*4,0,1)
+            if 'n' in e: f=f*((n@np.array(e['n'])>-.5) if n.ndim>1 else float(n@np.array(e['n'])>-.5))
+            k*=1-e['a']*f
+        return np.stack([k,k**1.04,k**1.10,k],-1)      # what's left of the light is a bit brown. The last one is for the sun, which the game adds by itself
+    C=np.array([e['p'] for e in s.soot]); R=np.array([e['r']*max(1.0,e.get('up',1.0)) for e in s.soot]); hit=0
+    for c in s.charts:
+        o,u,v,n=(np.asarray(c[k],float) for k in 'ouvn'); d=C-o; a,b,h=d@u,d@v,d@n; gap=np.sqrt(np.maximum(np.maximum(-a,a-c['w']),0)**2+np.maximum(np.maximum(-b,b-c['h']),0)**2+h**2); i=np.flatnonzero(gap<R)
+        if not len(i): continue
+        y,x,th,tw,dd=c['y'],c['x'],c['th'],c['tw'],c['dd']; q=o+u*((np.arange(tw)-.5)/dd)[None,:,None]+v*((np.arange(th)-.5)/dd)[:,None,None]; lm[y:y+th,x:x+tw,:4]*=dark(q,n,[s.soot[j] for j in i]); hit+=1
+    from scipy.spatial import cKDTree
+    t=cKDTree(P); seen=np.zeros(len(P),bool)
+    for c,r in zip(C,R): seen[t.query_ball_point(c,r)]=True
+    i=np.flatnonzero(seen)
+    for a in range(0,len(i),200000): j=i[a:a+200000]; vl[j,:4]*=dark(P[j].astype(float),N[j].astype(float),s.soot)
+    print('burned places',len(s.soot),'on',hit,'surfaces and',len(i),'corners')
 def fix_corners(P,N,vl,ref,kinds,OB):
     """corners buried inside something take the light of the nearest visible corner of the same object"""
     from scipy.spatial import cKDTree

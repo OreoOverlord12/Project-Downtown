@@ -132,8 +132,9 @@ func step_mine(tick: float) -> void:
 
 func _step(v: View, tick: float) -> void:
 	v.g.step(_world, tick)
-	if v.g.before.y > _world.water and v.g.pos.y <= _world.water and v.node.visible and not v.g.bursts:
-		water.plop(v.g.pos.lerp(v.g.before, clampf((_world.water - v.g.pos.y) / maxf(v.g.before.y - v.g.pos.y, 0.001), 0.0, 1.0)), -3.0, 0.35)
+	var surface := _world.into_water(v.g.before, v.g.pos) if v.node.visible and not v.g.bursts else Vector3.INF
+	if surface != Vector3.INF:
+		water.plop(surface, -3.0, 0.35)
 	if v.g.bump > 1.2 and v.node.visible:
 		Sfx.play_at("grenade_bounce", v.g.pos, clampf(-19.0 + v.g.bump * 1.7, -15.0, 0.0), 1.0, 0.09)
 

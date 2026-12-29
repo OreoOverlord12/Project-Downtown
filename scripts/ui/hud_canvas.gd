@@ -179,8 +179,8 @@ func _crosshair(c: Vector2, g: WeaponDef, s: PlayerState) -> void:
 		return
 	var kind: String = WeaponModel.KINDS.get(g.model, "")
 	var spread := _angle_px(Loadout.spread_degrees(s, g))
-	if g.pellets > 1:
-		_gap = lerpf(_gap, maxf(spread, 9.0), 0.35)
+	if g.pellets > 1: # as far as any of the pellets can go
+		_gap = lerpf(_gap, maxf(spread + _angle_px(g.pattern), 9.0), 0.35)
 		for i in 4:
 			var a := PI * 0.25 + i * PI * 0.5
 			draw_arc(c, _gap, a - 0.42, a + 0.42, 14, Color(0, 0, 0, 0.55 * color.a), 4.5, true)

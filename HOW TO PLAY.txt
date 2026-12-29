@@ -17,22 +17,34 @@ WAYS TO PLAY
   Bots fill both teams up to 6 players. Real players take a bot's place, up to 8 on a team.
   Your own team is always blue on your screen, and the others are red.
   First team to 50 kills wins. When you host you can change all of that.
-  Practice and hosting let you pick the map. Quick Match finds games on all of them.
+  Practice and hosting let you pick the map. Quick Match plays all of them, or just the one you pick
+  next to the button.
   Everybody needs the same version of the game. Your name is at the bottom of the start page.
 
 MAPS
   City                   Main Street and the houses at both ends. Up to 8 against 8.
   Creekside              A suburb on both sides of a creek, about five times as big. Up to 16 against
                          16. The usual 12 against 12 goes to 100 kills, bigger matches to 150. Every
-                         team has three houses, and you start in any of them that's safe. Not
-                         finished yet: one corner shows what all of it is going to look like.
+                         team has three houses, and you start in any of them that's safe.
   Water                  You can wade through the shallow spots of the creek, where the rocks are.
                          Everywhere else you swim: slowly, and with both hands, so without a gun.
-                         Water puts out fire. An RC car doesn't float.
+                         Water puts out fire. An RC car doesn't float. The same goes for pools:
+                         to get out of a deep one, use the steps, or hold jump at the edge.
   Footbridges            The four wooden bridges over the creek can be destroyed. That takes six
                          direct hits with grenades, launcher rounds or RC cars. Bullets do very
                          little. Everybody on it falls into the water, and the bridge stays broken
                          until the next match. The bridges with roads on them never break.
+  Balconies              Where a piece of the railing is missing, planks lead up from the garden.
+                         The two biggest houses have an iron spiral staircase behind them.
+  Roofs                  Six houses near the middle of Creekside have a way up: planks from the
+                         terrace over the garage (two houses), a hole that a shell left, with
+                         boards up from the bedroom under it (two), a scaffold, or a fallen tree
+                         to climb. You can be seen from all around up there.
+  Damaged houses         Walk in through the holes in the walls. Boards over a window can be shot
+                         off. Shell holes and sandbags are good to lie behind.
+  Campers                The door of a camper is open. Hide inside and shoot through the windows.
+                         It's still a vehicle, though: see below.
+  Trampolines            They bounce. Hold jump to go higher, and crouch to stop. They can break.
 
 TOKENZ AND UNLOCKS
   You start with Jim. Your first finished match unlocks all the other characters. It can be any
@@ -129,6 +141,9 @@ CONTROLS                 KEYBOARD AND MOUSE        CONTROLLER
   Menu                   Esc                       Start / Menu
   Connection details     F3
   All of these can be changed in Settings, and so can hold or toggle.
+  Menus with a controller: the left stick or the D-pad moves the white frame, hold it to keep going.
+  A selects, B goes back, LB and RB change the tab, the right stick scrolls, and Start presses the
+  main button. Text boxes open a keyboard on the screen.
   Aim assist helps a little with a controller, never with a mouse: near an enemy the stick slows
   down, and your aim follows them. Settings > Controller turns it off.
   Chat: type, then press Enter. Everybody sees it. Press Tab while typing to write only to your

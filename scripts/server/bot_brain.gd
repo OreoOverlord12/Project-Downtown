@@ -302,6 +302,11 @@ func think() -> PlayerCmd:
 			if near < 1.4 and near > 0.0001:
 				move += gap.normalized() * 0.35
 
+	# In a pool: up onto the edge, see Movement._climb_out().
+	var level := server.world.water_at(s.pos)
+	if level > server.world.water and level - s.pos.y > 0.4:
+		c.buttons |= PlayerCmd.JUMP
+
 	# Stuck on something? Hop and shuffle.
 	if tick >= _stuck_check:
 		_stuck_check = tick + 45
@@ -930,7 +935,7 @@ func _fight(c: PlayerCmd, d: ClassDef, enemy: GameServer.Player) -> Vector3:
 	var tolerance := 0.05 + 0.5 / maxf(dist, 1.0)
 	if decoy:
 		tolerance *= 2.5
-	var in_range := dist < (minf(24.0, minf(g.falloff_full * 0.8, 100.0 / maxf(g.hip_spread, 0.1))) if g.pellets > 1 else 75.0) # no use spraying a wide one from far off
+	var in_range := dist < (minf(24.0, minf(g.falloff_full * 0.8, 100.0 / maxf(g.pattern + g.hip_spread * 0.35, 0.1))) if g.pellets > 1 else 75.0) # no use spraying a wide one from far off
 	if g.kind == WeaponDef.Kind.SWING:
 		in_range = dist < g.max_range + 0.2
 		tolerance = 0.5
@@ -1042,7 +1047,7 @@ func _out_of_the_water(enemy: GameServer.Player, tick: int) -> Vector3:
 			var yaw := TAU * k / 16.0
 			var dir := Vector3(-sin(yaw), 0.0, -cos(yaw))
 			for i in range(1, 9):
-				var p := server.nav.ground(me.team, Vector3(pos.x, server.world.water, pos.z) + dir * i * 1.2)
+				var p := server.nav.ground(me.team, Vector3(pos.x, server.world.water_at(pos), pos.z) + dir * i * 1.2)
 				if p == Vector3.INF:
 					continue
 				var score := i * 1.2

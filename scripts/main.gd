@@ -60,6 +60,7 @@ func _ready() -> void:
 			return
 	get_tree().auto_accept_quit = false
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(PadNav.new()) # before all pages, so that they get to see every button first
 	Settings.apply()
 	Sfx.preload_all()
 	overlay_layer.layer = 8
@@ -170,7 +171,7 @@ func _options() -> GameServer.Options:
 	var quick := _mode == Mode.QUICK_HOST
 	o.port = _practice_port if practice else int(Settings.num("host_port"))
 	o.server_name = Wire.clean_name(Settings.text("player_name") + "'s game")
-	var place := MapList.all()[0] if quick else MapList.of(Settings.text("host_map"))
+	var place := _quick_place() if quick else MapList.of(Settings.text("host_map"))
 	o.map_path = place.path
 	o.team_size = place.most if practice or quick else clampi(int(Settings.num(place.setting("host_team_size"))), 1, place.most)
 	o.bot_fill = place.usual if quick else clampi(int(Settings.num(place.setting("practice_bots" if practice else "host_bot_fill"))), 0, place.most)
@@ -184,6 +185,17 @@ func _options() -> GameServer.Options:
 	o.stun_servers = _stun()
 	o.host_token = _token
 	return o
+
+
+## The map for a Quick Match that we host ourselves: the one they want to play, or else the maps take turns.
+static func _quick_place() -> MapList.Entry:
+	if Settings.text("quick_map") != "":
+		return MapList.of(Settings.text("quick_map"))
+	var maps := MapList.all()
+	for i in maps.size():
+		if maps[i].id == Settings.text("quick_last"):
+			return maps[(i + 1) % maps.size()]
+	return maps[0]
 
 
 ## Extra settings for automatic tests, given on the command line.
@@ -336,6 +348,8 @@ func _start_game(mode: Mode) -> void:
 	_practice_port = randi_range(41000, 48999)
 	var started := _token
 	var o := _options()
+	if mode == Mode.QUICK_HOST:
+		Settings.put("quick_last", MapList.of(o.map_path).id)
 	if mode == Mode.HOST:
 		# The match we just left may still be on its way to its next host, from the same port.
 		var mine := _token
@@ -412,6 +426,8 @@ func _quick_search(message := "Looking for a match...", code := "", again := fal
 		_quick.queue_free()
 	_quick = QuickMatch.new()
 	_quick.code = code
+	_quick.map = MapList.of(Settings.text("quick_map")).path if code == "" and Settings.text("quick_map") != "" else ""
+	_quick.would_host = _quick_place().path
 	add_child(_quick)
 	_quick.finished.connect(_on_quick_found)
 	_quick.start(_test_option("--broker=").uri_decode(), _stun())

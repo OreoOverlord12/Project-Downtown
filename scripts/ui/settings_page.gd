@@ -34,6 +34,7 @@ func _ready() -> void:
 	add_theme_constant_override("separation", 12)
 	_save = Kit.button("Save", _on_save, true)
 	_save.custom_minimum_size.x = 120
+	_save.set_meta("start", true)
 	var back := Kit.button("Cancel", _on_cancel)
 	back.custom_minimum_size.x = 100
 	add_child(Kit.line_of([Kit.label("Settings", 34, Kit.TEXT, Kit.bold), Kit.spacer(), back, _save]))
@@ -45,15 +46,19 @@ func _ready() -> void:
 	_holder.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_child(_holder)
 	_show_tab(_tab)
-	_save.grab_focus.call_deferred(not InputSetup.using_pad)
+	if InputSetup.using_pad:
+		(_tab_row.get_child(_tab) as Button).grab_focus.call_deferred()
+	else:
+		_save.grab_focus.call_deferred(true)
 
 
 func _show_tab(i: int) -> void:
 	_tab = i
 	_stop_waiting()
 	_say("")
-	for c in _tab_row.get_children():
-		c.queue_free()
+	var on := Kit.focus_place(_tab_row)
+	Kit.empty(_tab_row)
+	_tab_row.set_meta("tabs", i)
 	for k in TABS.size():
 		var b := Kit.button(TABS[k], _show_tab.bind(k))
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -64,6 +69,8 @@ func _show_tab(i: int) -> void:
 			else:
 				b.add_theme_stylebox_override(state, Kit.box(Kit.FIELD if state == "normal" else Kit.FIELD_HOVER, 6, 6, 8))
 		_tab_row.add_child(b)
+	if on >= 0:
+		Kit.focus_again(_tab_row, i)
 	_fill()
 
 
@@ -254,7 +261,38 @@ func _save_progress() -> void:
 	_say("Saved as %s in this folder: %s" % [path.get_file(), path.get_base_dir()] if Progress.save_copy(path) else "Saving failed. Check the free disk space.")
 
 
+## With a controller: the files that "Save to file" has made. The usual window for files needs a mouse.
 func _pick_progress_file() -> void:
+	if not InputSetup.using_pad:
+		_browse()
+		return
+	var d := Dialog.open(self, "Load progress", 560)
+	var found := LogBook.handy_folder()
+	var files := Array(DirAccess.get_files_at(found)).filter(func(f: String) -> bool: return f.ends_with(".json") and "progress" in f.to_lower())
+	files.sort_custom(func(a: String, b: String) -> bool: return FileAccess.get_modified_time(found.path_join(a)) > FileAccess.get_modified_time(found.path_join(b)))
+	if files.is_empty():
+		d.box.add_child(Kit.note("No saved progress in this folder: %s" % found, Kit.TEXT, 21))
+	var col := Kit.column(6)
+	for f: String in files.slice(0, 12):
+		var b := Kit.button(f.get_basename(), func() -> void:
+			d.close()
+			_ask_to_load(found.path_join(f)))
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.clip_text = true
+		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		col.add_child(b)
+	if not files.is_empty():
+		var room := Kit.scroller(col)
+		room.custom_minimum_size.y = minf(mini(files.size(), 12) * 50.0 + 12.0, 330.0)
+		d.box.add_child(room)
+	d.answers([["Cancel", d.close, files.is_empty()], ["Other folder", func() -> void:
+		d.close()
+		_browse(), false]])
+	if not files.is_empty():
+		(col.get_child(0) as Button).grab_focus.call_deferred()
+
+
+func _browse() -> void:
 	var pick := FileDialog.new()
 	pick.file_mode = FileDialog.FILE_MODE_OPEN_FILE
 	pick.access = FileDialog.ACCESS_FILESYSTEM
@@ -376,7 +414,8 @@ func _ask_to_restore_backup() -> void:
 # --- Changing keys and buttons ------------------------------------------------------------------
 
 func _controls(page: Control, device: int) -> void:
-	page.add_child(Kit.note("Click a slot, then press the new %s. Esc: cancel. Delete: clear." % ("key" if device == InputSetup.KEYS else "button"), Kit.DIM, 18))
+	var what := "key" if device == InputSetup.KEYS else "button"
+	page.add_child(Kit.note("Click a slot, then press the new %s. Esc: cancel. Delete: clear." % what if not InputSetup.using_pad else "A on a slot, then press the new %s. %s: cancel. X on a slot: clear." % [what, "B" if device == InputSetup.KEYS else "Start"], Kit.DIM, 18))
 	for row in InputSetup.ACTIONS:
 		if row[0] == "menu":
 			continue
@@ -395,6 +434,7 @@ func _controls(page: Control, device: int) -> void:
 			if slot >= codes.size():
 				b.add_theme_color_override("font_color", Color(Kit.DIM, 0.6))
 			b.pressed.connect(_wait_for.bind(b, row[0], device, slot))
+			b.set_meta("slot", [row[0], device, slot])
 			line.add_child(b)
 		page.add_child(line)
 	page.add_child(Kit.spacer(8))
@@ -443,9 +483,23 @@ func _refill_keeping_place() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	var press := event as InputEventJoypadButton
 	if _waiting == null:
+		var on := get_viewport().gui_get_focus_owner() if press != null and press.pressed and press.button_index == JOY_BUTTON_X else null
+		if on != null and on.has_meta("slot") and is_ancestor_of(on):
+			get_viewport().set_input_as_handled()
+			Sfx.play("ui_click")
+			_waiting = on as Button
+			_wait_action = on.get_meta("slot")[0]
+			_wait_device = on.get_meta("slot")[1]
+			_wait_slot = on.get_meta("slot")[2]
+			_set_bind("")
 		return
 	if event is InputEventMouseMotion:
+		return
+	if _wait_device == InputSetup.KEYS and press != null and press.pressed and press.button_index in [JOY_BUTTON_B, JOY_BUTTON_START]:
+		get_viewport().set_input_as_handled()
+		_stop_waiting()
 		return
 	if event is InputEventKey and event.is_pressed():
 		var key := (event as InputEventKey).physical_keycode
@@ -461,6 +515,8 @@ func _input(event: InputEvent) -> void:
 	if code != "":
 		get_viewport().set_input_as_handled()
 		_set_bind(code)
+		if PadNav.live != null: # the stick may still be on its way back
+			PadNav.live.wait_for_stick()
 	elif event is InputEventKey or event is InputEventMouseButton or event is InputEventJoypadButton:
 		get_viewport().set_input_as_handled()
 
@@ -480,6 +536,9 @@ func _set_bind(code: String) -> void:
 		mine[_wait_slot] = code
 	else:
 		mine.append(code)
+	var before := {} ## what the others had until now: InputSetup.binds() already leaves out what is mine
+	for row in InputSetup.ACTIONS:
+		before[row[0]] = InputSetup.binds(row[0], _wait_device).duplicate()
 	Settings.binds[key] = mine
 	var notice := ""
 	if code != "":
@@ -487,9 +546,8 @@ func _set_bind(code: String) -> void:
 		for row in InputSetup.ACTIONS:
 			if row[0] == _wait_action:
 				continue
-			var theirs := InputSetup.binds(row[0], _wait_device)
+			var theirs: Array = before[row[0]]
 			if code in theirs:
-				theirs = theirs.duplicate()
 				theirs.erase(code)
 				Settings.binds["%s/%d" % [row[0], _wait_device]] = theirs
 				notice = "%s was \"%s\". " % [InputSetup.describe(code), row[1]]
@@ -596,4 +654,7 @@ func _on_cancel() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
-		_on_cancel()
+		if Settings.values == _before and Settings.binds == _before_binds and _graphics == Graphics.mode:
+			_on_cancel()
+		else:
+			Dialog.ask_to_save(self, _on_save, _on_cancel)
