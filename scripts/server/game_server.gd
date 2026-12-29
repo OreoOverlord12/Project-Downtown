@@ -83,7 +83,7 @@ class Player:
 	var team := 0
 	var class_index := 0
 	var next_class := 0
-	var look := 0 ## see CharacterModel: skin color and age, chosen by the player
+	var look := 0 ## see CharacterModel: skin color, chosen by the player
 	var number := Protocol.NO_NUMBER ## on the shirt
 	var sights := PackedByteArray() ## on their guns, only for others to see
 	var worn := PackedByteArray() ## camos and weapon skins, only for others to see
@@ -91,6 +91,7 @@ class Player:
 	var proof := "" ## so we recognize them when they come back, see Baton
 	var squad := 0 ## the same number for friends who play together, 0 = alone
 	var deployed := false ## has picked a class; until then they only watch
+	var home := 0 ## the spawn they have picked, from 1. 0: the safest one
 	var choosing := false ## has the class screen open: no respawn until they're done
 	var is_bot := false
 	var is_host := false
@@ -168,6 +169,14 @@ class Player:
 class Pack:
 	var pos := Vector3.ZERO
 	var ready_at := 0
+	var spots := PackedVector3Array() ## one in every room of its house
+	var only := -1 ## the team that starts in this house, the other one can't get in. For the bots
+
+	## To another room.
+	func move() -> void:
+		if spots.size() > 1:
+			var others := Array(spots).filter(func(p: Vector3) -> bool: return p != pos)
+			pos = others.pick_random()
 
 ## A claymore that somebody put down.
 class Mine:
@@ -364,9 +373,13 @@ func _load_map() -> void:
 	_map_doors()
 	map.add_windows(world)
 	map.add_props(world)
-	for t in map.get_health_packs():
+	for spots in map.get_health_places():
 		var pack := Pack.new()
-		pack.pos = t.origin
+		pack.spots = spots
+		pack.pos = Array(spots).pick_random()
+		for team in 2:
+			if map.get_spawns(team).any(func(t: Transform3D) -> bool: return Array(spots).any(func(p: Vector3) -> bool: return p.distance_to(t.origin) < 4.0)):
+				pack.only = team
 		packs.append(pack)
 	nav = BotNav.new()
 	nav.build(map, world)
@@ -708,13 +721,14 @@ func _on_message(peer: ENetPacketPeer, data: PackedByteArray) -> void:
 		Protocol.C.DEPLOY:
 			var i := b.get_u8()
 			if i < defs.size():
-				_deploy(p, i)
+				_deploy(p, i, b.get_u8())
 		Protocol.C.CHOOSE_TEAM:
 			var t := b.get_u8()
 			if t < 2 and t != p.team:
 				if p.alive:
 					_kill(p, null, Protocol.Kill.SWITCHED, Vector3.ZERO)
 				p.team = t
+				p.home = 0
 				if p.deployed:
 					p.respawn_tick = tick + 60
 				_roster_dirty = true
@@ -1892,7 +1906,8 @@ func _go_off(g: Grenade, p: Player) -> void:
 		GrenadeDef.Kind.PING:
 			_blast_message(p, g.pos, d.radius, g.id, Protocol.Bang.PING)
 			for o: Player in players.values():
-				if o.alive and o.team != p.team and o.state.pos.distance_to(g.pos - Vector3(0.0, 0.9, 0.0)) < d.radius:
+				# Height doesn't count. A ball would reach less far on the ground when it goes off on a roof.
+				if o.alive and o.team != p.team and Vector2(o.state.pos.x - g.pos.x, o.state.pos.z - g.pos.z).length() < d.radius:
 					o.marked_until = tick + d.lasts_ticks()
 		GrenadeDef.Kind.MOLOTOV:
 			_blast_message(p, g.pos, d.radius, g.id, Protocol.Bang.BOTTLE)
@@ -2608,7 +2623,7 @@ func _spawn(p: Player) -> void:
 		p.gear = _bot_gear(p.class_index)
 	p.kit = p.gear.outfit(defs[p.class_index], p.class_index)
 	var d := p.kit
-	var spots := homes.pick(p.team)
+	var spots := homes.pick(p.team, p.home)
 	if spots.is_empty():
 		spots = [Transform3D(Basis.IDENTITY, Vector3(0, 1, 0))]
 	# In that house, prefer a spot nobody is standing on, away from enemies.
@@ -2652,7 +2667,9 @@ func _spawn(p: Player) -> void:
 
 
 ## Someone picked a class and pressed Deploy. The first time that puts them in the match.
-func _deploy(p: Player, index: int) -> void:
+func _deploy(p: Player, index: int, home := 0) -> void:
+	var moved := home != 0 and home != p.home
+	p.home = home if home <= map.get_homes(p.team).size() else 0
 	index = p.gear.class_or_first(index)
 	p.next_class = index
 	p.choosing = false
@@ -2666,7 +2683,7 @@ func _deploy(p: Player, index: int) -> void:
 		_roster_dirty = true
 		_balance_bots()
 		return
-	if not p.alive or (index == p.class_index and p.gear.outfit(defs[index], index) == def_of(p)):
+	if not p.alive or (not moved and index == p.class_index and p.gear.outfit(defs[index], index) == def_of(p)):
 		return
 	# Changing while still at home happens immediately, otherwise with the next respawn.
 	if at_home(p) and phase == Protocol.Phase.PLAYING:
@@ -2686,6 +2703,7 @@ func _update_packs() -> void:
 		if pack.ready_at > 0:
 			if tick >= pack.ready_at:
 				pack.ready_at = 0
+				pack.move()
 				_broadcast(GameConst.CH_EVENTS, _pack_message(i))
 			continue
 		if (i + tick) % 3 != 0:
@@ -2756,6 +2774,7 @@ func _pack_message(i: int) -> StreamPeerBuffer:
 	var b := Wire.message(Protocol.S.PACK)
 	b.put_u8(i)
 	b.put_u8(1 if packs[i].ready_at == 0 else 0)
+	Wire.put_place(b, packs[i].pos)
 	return b
 
 
@@ -2796,6 +2815,7 @@ func _new_match() -> void:
 	_broadcast(GameConst.CH_EVENTS, car_fires.everything())
 	for i in packs.size():
 		packs[i].ready_at = 0
+		packs[i].move()
 		_broadcast(GameConst.CH_EVENTS, _pack_message(i))
 	_seats = _seats.filter(func(s: Baton.Seat) -> bool: return not s.away) # a new match, a new score
 	for p: Player in players.values():
@@ -2971,7 +2991,9 @@ func _even_out(team_size: int) -> void:
 		var people: Array = players.values().filter(func(p: Player) -> bool: return not p.is_bot and p.team == team)
 		people.sort_custom(func(a: Player, b: Player) -> bool: return (a.squad == 0) and (b.squad != 0))
 		while people.size() > team_size:
-			(people.pop_front() as Player).team = 1 - team
+			var p := people.pop_front() as Player
+			p.team = 1 - team
+			p.home = 0
 
 
 func _drop_map() -> void:
@@ -3045,8 +3067,7 @@ func _send_welcome(p: Player) -> void:
 	if not ballot.is_empty():
 		_send(p, GameConst.CH_CONTROL, _ballot_message())
 	for i in packs.size():
-		if packs[i].ready_at > 0:
-			_send(p, GameConst.CH_EVENTS, _pack_message(i))
+		_send(p, GameConst.CH_EVENTS, _pack_message(i))
 	for d in world.doors:
 		if d.open or d.broken or d.glass_gone:
 			_send(p, GameConst.CH_EVENTS, _door_message(d))
@@ -3617,6 +3638,7 @@ func _seat_of(p: Player) -> Baton.Seat:
 	s.team = p.team
 	s.class_index = p.next_class
 	s.look = p.look
+	s.home = p.home
 	s.number = p.number
 	s.kills = p.kills
 	s.deaths = p.deaths
@@ -3778,6 +3800,7 @@ func _sit_down(p: Player, s: Baton.Seat) -> void:
 			p.team = s.team
 	p.class_index = p.gear.class_or_first(s.class_index)
 	p.next_class = p.class_index
+	p.home = s.home if p.team == s.team and s.home <= map.get_homes(p.team).size() else 0
 	p.deployed = s.deployed
 	p.kills = s.kills
 	p.deaths = s.deaths

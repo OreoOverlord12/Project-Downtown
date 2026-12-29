@@ -5,7 +5,7 @@ extends Node
 ## leaves everything as it was. A real keyboard, or the one Steam brings, types in it too.
 
 const LETTERS: Array[String] = ["1234567890", "QWERTYUIOP", "ASDFGHJKL-", "ZXCVBNM._'"]
-const CODE: Array[String] = ["1234567890", "QWERTYUIOP", "ASDFGHJKL-", "ZXCVBNM.:["] ## for game codes and addresses
+const CODE: Array[String] = ["1234567890", "QWERTYUIOP", "ASDFGHJKL-", "ZXCVBNM"] ## for game codes
 const DIGITS: Array[String] = ["1234567890"]
 
 var _field: LineEdit

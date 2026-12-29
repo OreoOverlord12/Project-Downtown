@@ -10,6 +10,10 @@ extends Resource
 ## A picture of every floor from above, and the part of the map they all show (x and z in meters).
 @export var picture_paths := PackedStringArray()
 @export var area := Rect2(-60, -32, 120, 64)
+## Where a health pack can be: a spot in every room of every house, and the number of the house for each. Every house has
+## one pack at a time. extras/tests/find_rooms.gd finds these spots after a map has changed.
+@export var health_spots := PackedVector3Array()
+@export var health_homes := PackedInt32Array()
 
 
 ## The plan that belongs to a map, or null: maps/city.tscn has maps/city/plan.tres.

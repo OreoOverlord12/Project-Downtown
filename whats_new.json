@@ -240,5 +240,16 @@
   "Shattered windows and glass doors are really open now, also from far away. They used to look solid light blue.",
   "Bots aren't as precise with grenades, and less so the further they throw.",
   "Kills and assists show up in the upper middle of the screen."
+ ]},
+ {"version": "0.9.95", "title": "Pick your spawn", "news": [
+  "New spawn screen: the classes at the top, and a big map to pick where you start. Click a spawn or choose it from the list, then press Deploy. On \"Auto\" you get the safest one.",
+  "Enemies close to one of your spawns show on all your maps, so nobody can wait there unseen.",
+  "M, or D-pad right, opens the whole map. Click on it to put a squad mark there.",
+  "FPS and ping are above the minimap now.",
+  "Weapons has a Character tab with camo, skin color and shirt number. Everybody has a younger face.",
+  "Joining a friend only takes the game code. Addresses are gone from the menus.",
+  "Every house on both maps has a health pack in a random room. A minute after somebody took it, it's back in another room.",
+  "Ping grenades reach 20 meters in every direction at any height. From a roof they used to miss people on the ground.",
+  "Creekside: the swings on the playground are new, with legs that hold up the bar."
  ]}
 ]

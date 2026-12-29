@@ -102,7 +102,7 @@ func starting_over() -> void:
 
 func characters() -> void:
 	print("characters"); ProgressLab.somebody_new(); var defs := ClassDef.load_all(); var got := [-1]; main.menu.visible = false; var layer := Control.new(); layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); main.add_child(layer); var c := ClassPicker.create(defs, 0, 3, 0, true); c.deployed.connect(func(i: int) -> void: got[0] = i); layer.add_child(c); await frames(4)
-	ok("James was picked before the reset: now it's Jim", c._current == 0 and c._deploy.text == "Deploy as Jim"); ok("the note says how it goes", "Complete your first match to unlock all characters." in words(c)); await click(c._cards[1]); ok("a click on Bob does nothing", c._current == 0)
+	ok("James was picked before the reset: now it's Jim", c._current == 0 and c._deploy.text == "Deploy" and c._facts.name.text == "Jim"); ok("the note says how it goes", "Complete your first match to unlock all characters." in words(c)); await click(c._cards[1]); ok("a click on Bob does nothing", c._current == 0)
 	for k: Key in [KEY_2, KEY_3, KEY_4, KEY_5]: await key(k)
 	ok("the number keys don't either", c._current == 0); c._cards[2].grab_focus(); await pad(JOY_BUTTON_A); ok("nor the controller", c._current == 0); await pad(JOY_BUTTON_X); ok("X deploys as Jim", got[0] == 0); got[0] = -1; await key(KEY_ENTER); ok("Enter as well", got[0] == 0)
 	await click(find(c, "Info")); ok("their numbers can be read", c._on_top is ClassInfo); c._close_top(); await frames(); c._open_info(4); await frames(); ok("those of a locked one too", c._on_top is ClassInfo); c._close_top(); await frames(); Progress.settle("shop-1", ProgressLab.facts(3, 1, 400, 200.0), {"jim": [1.0, 200.0]}); await frames()

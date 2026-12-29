@@ -10,7 +10,7 @@ func go() -> void:
 		if main.client != null and main.client.status == GameClient.Status.PLAYING and main.overlay != null: break
 		await get_tree().create_timer(0.1).timeout
 	ok("the class screen is there", main.overlay is ClassPicker); await look_at("picker")
-	(main.overlay as ClassPicker)._cards[0].grab_focus(); await frames(2); await tap(JOY_BUTTON_Y, 8); await look_at("info"); await tap(JOY_BUTTON_B, 6); ok("back on the card: %s" % called(on()), on() == (main.overlay as ClassPicker)._cards[(main.overlay as ClassPicker)._current])
+	(main.overlay as ClassPicker)._cards[0].grab_focus(); await frames(2); btn("Info").grab_focus(); await frames(2); await tap(JOY_BUTTON_A, 8); await look_at("info"); await tap(JOY_BUTTON_B, 6); ok("back on Info: %s" % called(on()), on() == btn("Info"))
 	btn("Weapons").grab_focus(); await frames(2); await tap(JOY_BUTTON_A, 8); await look_at("picker_weapons"); await tap(JOY_BUTTON_B, 6); ok("back from the weapons: %s" % called(on()), on() is Button and (on() as Button).text.begins_with("Deploy"))
 	var up_from: Control = (main.overlay as ClassPicker)._cards[1]; up_from.grab_focus(); await frames(2); await tap(JOY_BUTTON_DPAD_UP, 4); ok("up on a class goes around and doesn't close the screen: %s" % called(on()), main.overlay is ClassPicker and on() != up_from)
 	up_from.grab_focus(); await frames(2); await tap(JOY_BUTTON_A, 4); ok("A picks the class", (main.overlay as ClassPicker)._current == 1); await get_tree().create_timer(0.6).timeout; await tap(JOY_BUTTON_X, 10); ok("X deploys, no frame in the match", main.overlay == null and main.client.deployed)
@@ -24,7 +24,7 @@ func go() -> void:
 	btn("Settings").grab_focus(); await frames(2); await tap(JOY_BUTTON_A, 8); await look_at("pause_settings"); await tap(JOY_BUTTON_B, 8); if btn("Don't save") != null: await get_tree().create_timer(0.4).timeout; btn("Don't save").grab_focus(); await frames(2); await tap(JOY_BUTTON_A, 8)
 	ok("back in the menu, on: %s" % called(on()), on() is Button and (on() as Button).text == "Settings")
 	# as the host of a match with somebody else in it: the invitation, and muting
-	var c: GameClient = main.client; var one := GameClient.Entry.new(); one.id = 77; one.name = "Somebody"; c.roster[77] = one; c.is_host = true; c.host_code = "K7PQ4"; c.host_address = "198.51.100.4:24777"; main._open_pause(); await frames(6); await look_at("pause_host")
+	var c: GameClient = main.client; var one := GameClient.Entry.new(); one.id = 77; one.name = "Somebody"; c.roster[77] = one; c.is_host = true; c.host_code = "K7PQ4"; main._open_pause(); await frames(6); await look_at("pause_host")
 	for b: Button in nav._all().filter(func(q: Control) -> bool: return q is Button and (q as Button).text.begins_with("Copy")): var t := b.text; b.grab_focus(); await frames(2); await tap(JOY_BUTTON_A, 4); ok("%s: %s" % [t, b.text], b.text == "Copied" and DisplayServer.clipboard_get() != ""); DisplayServer.clipboard_set("")
 	btn("Mute players").grab_focus(); await frames(2); c.roster[77] = one; await tap(JOY_BUTTON_A, 8); await look_at("mute"); c.roster[77] = one; await tap(JOY_BUTTON_B, 6); ok("back in the menu, on: %s" % called(on()), on() is Button and (on() as Button).text == "Mute players")
 	c.roster.erase(77); await tap(JOY_BUTTON_B, 6); ok("B goes on playing", main.overlay == null)

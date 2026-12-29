@@ -12,7 +12,7 @@ func _ready() -> void:
 	main._close_overlay()
 	var c: GameClient = main.client
 	await wait(4.0)
-	c.host_state = RouterHelper.State.NO_ROUTER; c.host_address = "203.0.113.7:24777"; c.host_info_changed.emit(); await wait(0.5); await shot("i1_toast")
+	c.host_state = RouterHelper.State.NO_ROUTER; c.host_info_changed.emit(); await wait(0.5); await shot("i1_toast")
 	main._open_pause(); await wait(0.6); await shot("i2_pause")
 	var f: LineEdit = main.overlay.find_children("*", "LineEdit", true, false)[1]; f.text = "198.51.100.4:51820"
 	for b: Button in main.overlay.find_children("*", "Button", true, false): if b.text == "Let them in": b.pressed.emit()

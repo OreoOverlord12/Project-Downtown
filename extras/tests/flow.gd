@@ -33,7 +33,7 @@ func _ready() -> void:
 	print("[%s] server pid %d" % [act, pid])
 	while (main.client == null or main.client.status != GameClient.Status.PLAYING) and (main.client != null or act == "quick") and now() - t < 60: await wait(0.05)
 	if main.client == null: print("[%s] ended in %.1f s; menu page '%s'" % [act, now() - t, main.menu._page]); show_msg(); await wait(0.2); get_tree().quit(); return
-	print("[%s] in the match after %.1f s; host=%s address='%s' router=%d" % [act, now() - t, main.client.is_host, main.client.host_address, main.client.host_state])
+	print("[%s] in the match after %.1f s; host=%s router=%d" % [act, now() - t, main.client.is_host, main.client.host_state])
 	var until := now() + float(arg("secs", "4")); var sent := false; var mode: int = main._mode
 	if arg("codeout", "") != "" and main.client != null:
 		while main.client.host_code == "" and now() < until: await wait(0.1)
@@ -47,7 +47,7 @@ func _ready() -> void:
 		await wait(0.2)
 		if act == "host" and not sent and arg("code", "") != "" and FileAccess.file_exists(arg("code", "")):
 			sent = true; var code := FileAccess.get_file_as_string(arg("code", "")).strip_edges()
-			await wait(1.0); print("[host] pasting code ", code, "; address shown: '", main.client.host_address, "' router=", main.client.host_state, " varies=", main.client.host_varies); main.client.let_in(code)
+			await wait(1.0); print("[host] pasting code ", code, " router=", main.client.host_state, " varies=", main.client.host_varies); main.client.let_in(code)
 	if act == "crash": print("[crash] killing myself"); OS.kill(OS.get_process_id()); return
 	if main.client == null: print("[%s] match ended by itself" % act); show_msg(); await wait(0.2); get_tree().quit(); return
 	print("[%s] map %s, %s, water %.2f, others in sight of the server: %d" % [act, main.client.map_path, main.client.map.display_name if main.client.map != null else "none", main.client.world.water, main.client.remotes.size()])

@@ -684,10 +684,10 @@ func _errand(tick: int) -> Vector3:
 				return drop.pos
 	if not decoy and me.health < server.defs[me.class_index].health * 0.5:
 		var best := Vector3.INF
-		var best_dist := 45.0
+		var best_dist := 28.0
 		for pack in server.packs:
 			var dist := pack.pos.distance_to(me.state.pos)
-			if pack.ready_at == 0 and dist < best_dist:
+			if pack.ready_at == 0 and dist < best_dist and pack.only in [-1, me.team]:
 				best = pack.pos
 				best_dist = dist
 		if best != Vector3.INF:

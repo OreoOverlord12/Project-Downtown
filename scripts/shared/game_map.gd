@@ -258,6 +258,26 @@ func get_health_packs() -> Array[Transform3D]:
 	return _markers("HealthPacks")
 
 
+## One entry for every health pack, with all the spots it can be at. In a house that's one in every room. The ones outside
+## always are at the same spot.
+func get_health_places() -> Array[PackedVector3Array]:
+	var out: Array[PackedVector3Array] = []
+	var plan := MapPlan.of(scene_file_path)
+	if plan == null or plan.health_spots.is_empty():
+		for t in get_health_packs():
+			out.append(PackedVector3Array([t.origin]))
+		return out
+	var by_home: Dictionary[int, PackedVector3Array] = {}
+	for i in plan.health_spots.size():
+		var home := plan.health_homes[i]
+		if not by_home.has(home):
+			by_home[home] = PackedVector3Array()
+		by_home[home].append(plan.health_spots[i])
+	for home in by_home:
+		out.append(by_home[home])
+	return out
+
+
 func get_doors() -> Array[MapDoor]:
 	var out: Array[MapDoor] = []
 	for n in find_children("*", "MapDoor", true, false):

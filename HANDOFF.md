@@ -4,11 +4,11 @@
 
 | | |
 |---|---|
-| **Version this describes** | 0.9.2 on `main`, released 28 December 2026, and the beta 0.9.94 on `beta` |
+| **Version this describes** | 0.9.2 on `main`, released 28 December 2026, and the beta 0.9.95 on `beta` |
 | **Last updated** | 29 December 2026 |
-| **Protocol** | 21 on `main`, 26 on `beta` |
-| **Newest beta** | 0.9.92 is out since 29 December 2026. 0.9.94 is ready on `beta`, with everything from 0.9.93, and out once the owner has pressed Run workflow: look under Releases |
-| **Being worked on** | 0.10.0, the second map, "Creekside". All six stages are done. Next, the owner plays 0.9.94 with a friend (squads and the map vote need two real PCs) and says what should change before 0.10.0 |
+| **Protocol** | 21 on `main`, 27 on `beta` |
+| **Newest beta** | 0.9.94 is out since 29 December 2026. 0.9.95 is ready on `beta`, and out once the owner has pressed Run workflow: look under Releases |
+| **Being worked on** | 0.10.0, the second map, "Creekside". All six stages are done. 0.9.95 is planned as the last beta: if he's happy with it, 0.10.0 goes out from `main` |
 | **Engine** | Godot 4.8-stable, GDScript only |
 
 This file is the same on `main` and `beta`. Change it on both.
@@ -30,10 +30,13 @@ Player-facing rules and controls are in `READ ME FIRST.txt` and `HOW TO PLAY.txt
 - Larger suburban map with a creek through the middle and bridges, about 5 times the ground of the city, with many two-story houses.
 - **All of it is on the branch `beta`.** `main` has nothing of it. It goes out as betas from 0.9.90 on.
 - Stages, all **done**: (1) tools and a game with more than one map, (2) plain version, 0.9.90, (3) one finished corner, 0.9.91, (4) everything in full detail, (5) final light and sounds, (6) Quick Match with both maps, all three 0.9.92. 0.9.93 adds the map vote and squads.
-- **What's left for 0.10.0:** he plays 0.9.94, and what he finds gets fixed, if it's much in another beta. Then 0.10.0 goes out from `main` as a normal version. On that day the beta pages in `whats_new.json` become one page for 0.10.0, because normal players have seen none of them.
+- **What's left for 0.10.0:** he plays 0.9.95 (about 0.9.94 he said "so far so good"), and what he finds gets fixed. Then 0.10.0 goes out from `main` as a normal version. On that day the beta pages in `whats_new.json` become one page for 0.10.0, because normal players have seen none of them.
 - Creekside in 0.9.91 ran "exceptionally well" on a handheld PC (ROG Ally X), even at 10 watts. On a laptop with integrated graphics, the city runs above 60 pictures per second on low.
 - He likes Creekside "from my playing" and says 16 v 16 against bots feels good (0.9.92).
-- New in 0.9.94, all asked for by him: one Custom Match button instead of host, join and practice, a list of matches that anyone can join and that Quick Match stays out of, a minimap, squad marks, kills and assists in the upper middle, broken windows that are open from any distance, and bots that are less precise with grenades. Enemies are **never** on the minimap, except while a ping grenade has found them.
+- New in 0.9.95, all asked for by him: the spawn screen (classes small at the top, the map with the own spawns, a list with the same spawns, and Deploy still has to be pressed; his model was War Thunder, and he approved drawings of it first), the "spawn radar", the whole map on M, FPS and ping above the minimap, the Character tab, everybody younger, no IP addresses anywhere, new swings, a health pack in a random room of every house (back after 60 seconds in another room), ping grenades that work from roofs (20 m around the spot at any height; as a ball they reached only 13 m on the ground from high up).
+- Decided without him in 0.9.95: Tucker's decoys show on the spawn radar like real enemies, so they don't give themselves away, and only a ping grenade tells them apart. A picked spawn stays until it's changed or the team changes. Picking another spawn while at home moves you there at once.
+- He heard that RC cars don't blow up when shot on Creekside. They do: `t_rc` shoots 600 on each map, from 3 to 100 meters. If it comes up again, ask whether it was a teammate's car, or whether its driver was killed (then it breaks without a bang).
+- New in 0.9.94, all asked for by him: one Custom Match button instead of host, join and practice, a list of matches that anyone can join and that Quick Match stays out of, a minimap, squad marks, kills and assists in the upper middle, broken windows that are open from any distance, and bots that are less precise with grenades. Enemies are **never** on a map, except while a ping grenade has found them, and since 0.9.95 within 10% of the map's width of one of our spawns (`GameConst.SPAWN_RADAR`, `GameClient.near_our_spawn`).
 - Decided without him in 0.9.94: without a squad only you see your mark, a mark stays 10 seconds, and the list has no ping (there's no connection to a match before joining it).
 - New in 0.9.93, all asked for by him: the window next to Quick Match with the game mode and the maps, a vote on the next map after each match, squads with a code, planks that clear the houses, no gaps below the terraces, landings at the top of the spiral stairs, only the picked class is highlighted, and Y on a controller only switches between the main gun and the second weapon ("quick melee is enough for controllers").
 - Decided without him in 0.9.93: the vote ends early once everybody has voted (at least 8 seconds after the match), whoever takes longer than 14 seconds to load the next map comes in later, at most four maps to choose from, and house 21 lost its ramp because the plank next door ends there.
@@ -195,8 +198,12 @@ Player-facing rules and controls are in `READ ME FIRST.txt` and `HOW TO PLAY.txt
 - `host_who` is 0 for only me (`local_only`), 1 for friends, 2 for anyone (`opts.listed`). `opts.open_to_all` is only for matches that Quick Match itself has started.
 - `OpenListing` puts listed matches at other places than those for Quick Match (`list_topic`, `list_name`). `MatchBrowser` asks there every 5 seconds. A match on the list only gives its game code, no address, and joining goes the same way as with a typed code.
 
-**Minimap and squad marks** (on `beta`)
+**Maps, spawns and squad marks** (on `beta`)
 
+- `map_view.gd` draws who shows up on a map, for all of them: `minimap.gd`, and `map_sheet.gd`, which is the big map (`big_map.gd`) and the one on the spawn screen (`class_picker.gd`).
+- **Health packs:** `MapPlan.health_spots` has one spot in every room, found by `find_rooms.gd` (its top says how, run it after a map has changed). The server picks one per house. Decided without him: they heal half like before, all of them take 60 seconds now (it was 15), the shops in the city count as houses, and the three on Creekside that lie outside stay where they are.
+- `C.DEPLOY` carries the picked spawn: 0 for the safest one, otherwise the number of the house (`GameMap.get_homes`, from 1). The letters A, B, C go from north to south and are only for people (`GameClient.spawns_of`). The next host gets it too (`Baton.Seat.home`).
+- **No IP addresses** in anything players see or type: his rule. The game uses them inside, and the connection report says "(address 1)" instead. `--join=` still takes one, for tests.
 - `minimap.gd` uses the pictures of `MapPlan`, the same as the heat map. A new map needs them.
 - A mark goes to the host (`C.MARK`), and from there only to the squad (`S.MARK`).
 
@@ -263,7 +270,10 @@ A file that starts with the name of another test, like `t_090`, runs the same wa
 | Menus with a controller (on `beta`) | `t_pad` for the start page and everything behind it, `t_pad2` for the menus in a match. Both press thousands of random buttons too. `t_pad3` for the Quick Match window, squads and the vote, `t_hover` for the highlights when switching between mouse and controller. All with a window |
 | Votes and map changes (on `beta`) | `vote_test.sh 2 120`: a host and 2 guests vote after each match for 120 seconds, in turns for another map |
 | Squads (on `beta`) | `t_squads` for the rules. Over pretend routers: `move_test.sh` with `--squad=make:3` and `--squad=join:2`, see `move.gd` |
-| Pictures of those menus (on `beta`) | `shots_093 --out=folder`, with a window. `shots_094` for Custom Match, the minimap and marks |
+| Pictures of those menus (on `beta`) | `shots_093 --out=folder`, with a window. `shots_094` for Custom Match, the minimap and marks. `shots_095` for the spawn screen, the big map, the spawn radar and the Character tab, with checks |
+| Health packs in houses (on `beta`) | `t_packs`, with `--map=creekside` |
+| Ping grenades on roofs (on `beta`) | `t_ping`, with `--map=creekside` |
+| RC cars get shot (on `beta`) | `t_rc`, with `--map=creekside`, and `--blast=1` for grenades next to them |
 | Custom matches online (on `beta`) | `move_test.sh` with `--open=1` for the host and `--do=browse` for a guest. `--mark=1` sets squad marks |
 | How long the game stands still when a match begins (on `beta`) | `t_first`, with a window |
 | Many people (on `beta`) | `t_sync75` and `t_bytes` with `--map=creekside --size=16`, `t_big` for the menus and the scoreboard |
@@ -335,6 +345,7 @@ A file that starts with the name of another test, like `t_090`, runs the same wa
 
 | Version | Protocol | In short |
 |---|---|---|
+| 0.9.95 (beta) | 27 | Spawn screen with a map, spawn radar, the whole map on M, Character tab, no IP addresses |
 | 0.9.94 (beta) | 26 | Custom Match with a list of open matches, minimap, squad marks |
 | 0.9.93 (beta) | 25 | Squads, a vote on the next map without anybody leaving, maps and game mode next to Quick Match, planks and gaps on Creekside fixed |
 | 0.9.92 (beta) | 24 | All of Creekside in full detail, with the battle that was fought there. Roofs, campers to hide in, pools, trampolines, its own sounds, Quick Match on both maps, menus with a controller, shotgun patterns |

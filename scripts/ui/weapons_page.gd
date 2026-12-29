@@ -2,7 +2,7 @@ class_name WeaponsPage
 extends VBoxContainer
 ## Which weapons and grenade every character takes along, what is on every gun, and how guns and clothes look.
 ## Opens from the main menu and from the class screen, and shows one character at a time: primary, secondary,
-## melee, grenade, camo. What can be picked is written in the files of the classes, camos and skins in Cosmetics.
+## melee, grenade, and the character's own look. What can be picked is written in the files of the classes, camos and skins in Cosmetics.
 ##
 ## This is also where all of that gets bought. Everything can be looked at before: clicking something
 ## that is locked only shows it, and the picture it shows in gets a price and a button.
@@ -32,6 +32,8 @@ var _sights_before := {}
 var _gear_before := {}
 var _cosmetics_before := {}
 var _done := false
+var _look_before := 0
+var _number_before := 0
 var _small := false ## the window is small, or the text is big: leave out what isn't needed
 var _list := Kit.column(6)
 var _rows := Kit.column(4)
@@ -74,6 +76,8 @@ func _ready() -> void:
 	_sights_before = (Settings.values.sights as Dictionary).duplicate(true)
 	_gear_before = (Settings.values.gear as Dictionary).duplicate(true)
 	_cosmetics_before = (Settings.values.cosmetics as Dictionary).duplicate(true)
+	_look_before = int(Settings.num("look"))
+	_number_before = int(Settings.num("number"))
 	add_theme_constant_override("separation", 12)
 	var save := Kit.button("Save", _on_save, true)
 	save.custom_minimum_size.x = 120
@@ -175,7 +179,7 @@ func _show_person(who: int) -> void:
 	_add_place("Melee", d.melees, MyGear.melee_of(d), func(k: int) -> void: MyGear.pick_melee(d, k))
 	_add_place("Grenade", d.grenades, MyGear.nade_of(d), func(k: int) -> void: MyGear.pick_nade(d, k))
 	var camo := Place.new()
-	camo.title = "Camo"
+	camo.title = "Character"
 	camo.camo = true
 	camo.now = MyCosmetics.camo_of(d.body)
 	camo.shown = camo.now
@@ -328,7 +332,7 @@ func _camo_rows(place: Place) -> void:
 	var which := place.shown
 	var locked := _look_offer(Cosmetics.camo_id(d.body, which)) != null
 	_title.text = Cosmetics.CAMO_NAMES[which - 1] if which > 0 else "No camo"
-	_type.text = "Camo"
+	_type.text = "Camo" if which > 0 else ""
 	_tag.text = "Locked" if locked else ("Equipped" if which == place.now else "")
 	_tag.add_theme_color_override("font_color", Kit.DIM if locked else Kit.ACCENT)
 	_about.text = Cosmetics.CAMO_ABOUT[which - 1] if which > 0 else "The usual clothes."
@@ -337,8 +341,51 @@ func _camo_rows(place: Place) -> void:
 	for i in range(1, Cosmetics.CAMOS.size() + 1):
 		buttons.append(_pick_button(Cosmetics.CAMO_NAMES[i - 1], i == place.now, i == which, _look_offer(Cosmetics.camo_id(d.body, i)), _on_camo.bind(i)))
 	_rows.add_child(_row("Camo", _tagged(_flow(buttons), Catalog.Kind.CAMO)))
-	_rows.add_child(Kit.note("Camos are for %s only and change only the look. Teammates always see you in blue, enemies in red." % d.display_name, Kit.DIM, 17))
+	_rows.add_child(_row("Skin", _skin_tones()))
+	_rows.add_child(_row("Number", _shirt_number()))
+	_rows.add_child(Kit.note("A camo is for %s only. Skin and shirt number are the same for everybody you play. Teammates always see you in blue, enemies in red." % d.display_name, Kit.DIM, 17))
 	_fit_rows.call_deferred()
+
+
+func _skin_tones() -> Control:
+	var buttons: Array[Control] = []
+	var now := int(Settings.num("look"))
+	for i in CharacterModel.SKINS.size():
+		var b := Kit.button("", func() -> void:
+			Settings.put("look", i)
+			_fill_rows())
+		b.custom_minimum_size = Vector2(40, 40)
+		b.tooltip_text = "Skin color %d" % (i + 1)
+		for state: String in ["normal", "hover", "pressed"]:
+			var box := Kit.box(CharacterModel.SKINS[i], 20, 0, 0, Kit.ACCENT if i == now else (Kit.TEXT if state == "hover" else Color(Kit.LINE, 0.8)))
+			box.set_border_width_all(4 if i == now else 2)
+			b.add_theme_stylebox_override(state, box)
+		buttons.append(b)
+	return _flow(buttons)
+
+
+func _shirt_number() -> Control:
+	var field := Kit.text_field(str(int(Settings.num("number"))), "0-99", func(_t: String) -> void: pass, 66)
+	field.max_length = 2
+	field.set_meta("keys", "digits")
+	field.set_meta("title", "Shirt number")
+	field.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	field.text_changed.connect(func(text: String) -> void:
+		var digits := ""
+		for c in text:
+			if c >= "0" and c <= "9":
+				digits += c
+		if digits != text:
+			field.text = digits
+			field.caret_column = digits.length()
+		if digits != "":
+			Settings.put("number", int(digits))
+			_show())
+	field.text_submitted.connect(func(_t: String) -> void: field.release_focus())
+	field.focus_exited.connect(func() -> void: # left empty: it stays the number they had
+		if field.text == "":
+			field.text = str(GameClient.wanted_number()))
+	return _flow([field] as Array[Control])
 
 
 func _on_camo(i: int) -> void:
@@ -758,6 +805,8 @@ func _on_cancel() -> void:
 	Settings.put("sights", _sights_before)
 	Settings.put("gear", _gear_before)
 	Settings.put("cosmetics", _cosmetics_before)
+	Settings.put("look", _look_before)
+	Settings.put("number", _number_before)
 	finished.emit()
 
 
@@ -771,7 +820,7 @@ func _exit_tree() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
-		if Settings.values.sights == _sights_before and Settings.values.gear == _gear_before and Settings.values.cosmetics == _cosmetics_before:
+		if Settings.values.sights == _sights_before and Settings.values.gear == _gear_before and Settings.values.cosmetics == _cosmetics_before and int(Settings.num("look")) == _look_before and int(Settings.num("number")) == _number_before:
 			_on_cancel()
 		else:
 			Dialog.ask_to_save(self, _on_save, _on_cancel)

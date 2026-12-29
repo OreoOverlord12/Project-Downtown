@@ -505,10 +505,15 @@ func _process(dt: float) -> void:
 	else:
 		_net.text = ""
 	map.visible = map.shown() and _top.visible and not covered
-	map.position = Vector2(18, 16)
-	_net.position.y = 12.0 if not map.visible else map.position.y + map.wide() + 6.0
-	_toast.position.y = 90.0 if not map.visible else _net.position.y + 40.0
-	_talkers.position = Vector2(18, _net.position.y + (_net.get_minimum_size().y + 10.0 if _net.text != "" else 6.0))
+	# FPS and ping, the minimap, who is talking, from top to bottom.
+	var below := 12.0
+	if _net.text != "":
+		below += _net.get_minimum_size().y + 6.0
+	map.position = Vector2(18, below)
+	if map.visible:
+		below += map.wide() + 8.0
+	_toast.position.y = maxf(below + 32.0, 90.0)
+	_talkers.position = Vector2(18, below + 4.0)
 
 	var show_board := (Input.is_action_pressed("scoreboard") and not client.typing) or client.phase == Protocol.Phase.ENDED
 	if show_board != _board.visible:

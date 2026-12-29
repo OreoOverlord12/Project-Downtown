@@ -161,7 +161,6 @@ var tally: MatchTally ## what we did in this match, for the pay
 var host_state := 0
 var host_varies := false
 var host_port := 0
-var host_address := ""
 var host_code := "" ## what friends type to join
 var host_reached := 0 ## how many meeting points know about this game
 
@@ -175,6 +174,10 @@ var class_index := 0
 var next_class := 0
 var kit: ClassDef ## our class with the guns we have in this life
 var is_burning := false
+var spawn_pick := 0 ## the spawn we have picked, see SpawnHome. 0: the game picks the safest one
+var _spawn_team := -1 ## the team that was for
+var _spawn_homes: Array[Array] = []
+var _radar := 0.0 ## meters
 var squad_marks: Dictionary[int, SquadMark] = {} ## player -> the spot they last pointed at
 var is_marked := false ## a ping grenade found us: the other team sees where we are
 var dazed := 0.0 ## seconds left of a concussion grenade
@@ -517,7 +520,7 @@ func _connect_step() -> void:
 				_attempt_at = Time.get_ticks_msec()
 			return
 		if caller.is_hopeless():
-			_close("\"%s\" is not a valid address." % _address)
+			_close("Couldn't connect to this match.")
 			return
 		if not _is_local and _way_port == 0 and not _asked_code and now - _began_at > 5000:
 			_asked_code = true
@@ -527,7 +530,7 @@ func _connect_step() -> void:
 			limit = (18000 if hurry else 32000) if caller.tried_doors else 13000
 		if now - _began_at > limit:
 			NetLog.add("Nobody answered")
-			_close("Nobody answered at %s." % _address)
+			_close("Nobody answered. Is the match still running?")
 	elif status == Status.GREETING and now - _attempt_at > (45000 if _patient else 12000): # the host may still be loading the next map
 		NetLog.add("The host stopped answering")
 		_close("The host doesn't respond.")
@@ -740,7 +743,54 @@ func deploy(index: int) -> void:
 	deployed = true
 	var b := Wire.message(Protocol.C.DEPLOY)
 	b.put_u8(index)
+	b.put_u8(spawn_pick)
 	_send(GameConst.CH_CONTROL, b)
+
+
+## A house where a team starts, as people see it on the map.
+class SpawnHome:
+	var which := 0 ## the number the server knows it by, from 1
+	var at := Vector3.ZERO
+	var letter := ""
+	var title := ""
+
+
+## Whoever changes the team starts with a spawn that the server picks.
+func check_spawn_pick() -> void:
+	if _spawn_team != my_team():
+		_spawn_team = my_team()
+		spawn_pick = 0
+
+
+## From north to south, so A is always at the top of the map.
+func spawns_of(team: int) -> Array[SpawnHome]:
+	if _spawn_homes.is_empty() and map != null:
+		for t in 2:
+			var list: Array[SpawnHome] = []
+			var homes := map.get_homes(t)
+			for i in homes.size():
+				var h := SpawnHome.new()
+				h.which = i + 1
+				for spot: Transform3D in homes[i]:
+					h.at += spot.origin / homes[i].size()
+				list.append(h)
+			list.sort_custom(func(a: SpawnHome, b: SpawnHome) -> bool: return a.at.z < b.at.z)
+			for i in list.size():
+				list[i].letter = String.chr(65 + i)
+				list[i].title = "%s - %s" % [list[i].letter, ["North", "Middle", "South"][i]] if list.size() == 3 else list[i].letter
+			_spawn_homes.append(list)
+	return _spawn_homes[team] if team < _spawn_homes.size() else [] as Array[SpawnHome]
+
+
+## The spawn radar: an enemy this close to where we start shows on our maps, so nobody can lie in wait there.
+func near_our_spawn(at: Vector3) -> bool:
+	if _radar == 0.0:
+		var plan := MapPlan.of(map_path)
+		_radar = plan.area.size.x * GameConst.SPAWN_RADAR if plan != null else -1.0
+	for h in spawns_of(my_team()):
+		if Vector2(h.at.x - at.x, h.at.z - at.z).length() < _radar:
+			return true
+	return false
 
 
 ## The server waits with our respawn for as long as the class screen is open.
@@ -854,7 +904,7 @@ func _on_message(data: PackedByteArray) -> void:
 			host_state = b.get_u8()
 			host_varies = b.get_u8() == 1
 			host_port = b.get_u16()
-			host_address = Wire.get_text(b)
+			Wire.get_text(b) # an address, only shown up to 0.9.94
 			host_code = Wire.get_text(b)
 			host_reached = b.get_u8()
 			host_info_changed.emit()
@@ -1014,8 +1064,18 @@ func mark_for_squad() -> void:
 	var from := camera.global_position
 	if not world.ray_sight(from, from - camera.global_basis.z * 400.0, seq + tick_offset):
 		return # the sky
+	_send_mark(world.ray_pos)
+
+
+## The same with a click on the big map: on the ground there, or on the roof.
+func mark_on_map(at: Vector3) -> void:
+	var ground := world.ray_floor(Vector3(at.x, 30.0, at.z), Vector3(at.x, -4.0, at.z))
+	_send_mark(world.ray_pos if ground else at)
+
+
+func _send_mark(at: Vector3) -> void:
 	var b := Wire.message(Protocol.C.MARK)
-	Wire.put_place(b, world.ray_pos)
+	Wire.put_place(b, at)
 	_send(GameConst.CH_CONTROL, b)
 
 
@@ -1630,7 +1690,10 @@ func _show_bang(kind: int, pos: Vector3, radius: float, owner: int) -> void:
 			Sfx.play_at("concussion", pos, 6.0, 1.0, 0.05)
 			_shake = minf(_shake + 0.5 * clampf(1.6 - camera.global_position.distance_to(pos) / radius, 0.0, 1.0), 1.0)
 		Protocol.Bang.PING:
-			effects.ping(pos, radius, GameConst.team_color(roster[owner].team) if roster.has(owner) else Color.WHITE)
+			var color := GameConst.team_color(roster[owner].team) if roster.has(owner) else Color.WHITE
+			effects.ping(pos, radius, color)
+			if pos.y > 3.0 and world.ray_floor(Vector3(pos.x, 1.5, pos.z), Vector3(pos.x, -4.0, pos.z)): # from a roof it finds those below as well
+				effects.ping(world.ray_pos + Vector3(0.0, 0.1, 0.0), radius, color)
 			Sfx.play_at("ping", pos, 4.0, 1.0, 0.0)
 		Protocol.Bang.BOTTLE when pos.y < world.water_at(pos) + 0.03: # out before it could burn
 			water.splash(Vector3(pos.x, world.water_at(pos), pos.z), 0.35)
@@ -2417,8 +2480,9 @@ func _on_death(b: StreamPeerBuffer) -> void:
 
 
 func _make_packs() -> void:
-	for t in map.get_health_packs():
-		_packs.append(_first_aid(t.origin))
+	for spots in map.get_health_places():
+		_packs.append(_first_aid(spots[0]))
+		_packs[-1].visible = false # until the server says in which room
 
 
 ## A first aid kit with a green ring around it. Returns the part that turns.
@@ -2496,12 +2560,14 @@ func _show_drops(dt: float, view: float) -> void:
 func _on_pack(b: StreamPeerBuffer) -> void:
 	var i := b.get_u8()
 	var there := b.get_u8() == 1
+	var at := Wire.get_place(b)
 	if i >= _packs.size():
 		return
 	var spin := _packs[i]
 	if spin.visible and not there:
 		effects.sparkle(spin.global_position - Vector3(0, 0.1, 0), Color(0.35, 0.95, 0.5))
 		Sfx.play_at("pickup", spin.global_position, -4.0)
+	(spin.get_parent() as Node3D).position = at
 	spin.visible = there
 
 

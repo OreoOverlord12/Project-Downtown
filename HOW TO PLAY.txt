@@ -118,7 +118,7 @@ GOOD TO KNOW
 IF JOINING DOESN'T WORK
   1. Make sure you both have the same version. The number is on the start page. If not, close
      the game and start it again.
-  2. Use the game code (five letters and numbers), not the address. It gets through more often.
+  2. Check the game code: five letters and numbers.
      Joining can take a few seconds longer if your internet is one of the stricter kinds.
   3. If it says that both routers are strict, let somebody else host.
   4. Click "Copy connection report" (on the join page, or in the Esc menu when you host) and
@@ -143,7 +143,8 @@ CONTROLS                 KEYBOARD AND MOUSE        CONTROLLER
   Quick melee            F                         Right stick click
   Next weapon            Mouse wheel               Y (main gun and second weapon)
   Squad mark             Middle mouse              D-pad left
-  Change class           C                         D-pad up
+  Map                    M                         D-pad right
+  Class and spawn        C                         D-pad up
   Scores                 Tab                       Back / View
   Chat                   T
   Talk (voice)           V (hold)                  D-pad down (hold)
@@ -158,10 +159,13 @@ CONTROLS                 KEYBOARD AND MOUSE        CONTROLLER
   Chat: type, then press Enter. Everybody sees it. Press Tab while typing to write only to your
   own team. Settings > Sound and more > "Text chat" hides it.
 
-MINIMAP AND SQUAD MARKS
+MAPS AND SQUAD MARKS
   The minimap at the upper left shows about a quarter of the map: your team in blue, your squad in
-  green. Enemies only show while a ping grenade has found them. Settings > Picture changes its shape
+  green. Enemies only show while a ping grenade has found them, or when they are close to one of the
+  spots where your team starts (a tenth of the map's width). That way nobody can wait for you there
+  unseen. Settings > Picture changes its shape
   and size, whether north stays up or it turns with you, or turns it off.
+  M opens the whole map. A click on it is a squad mark, and M closes it again.
   A squad mark shows your squad the spot you're looking at, on the minimap and in the view, for 10
   seconds. Nobody else sees it.
 
@@ -221,12 +225,14 @@ THE CLASSES
          the way: the lines on its sight are for 20, 35 and 50 meters. Molotov: the floor burns
          for 6 seconds, 7 meters wide. Standing in it costs 40 health per second, and people burn
          for 3 more seconds after they get out. It hurts Carl half as much, and never his team.
-  The Info button on each class shows all its numbers.
+  The Info button on the class screen shows all the numbers of the class you picked.
   A match starts with the whole cooldown of your special (Jim: half of it). Dying doesn't reset
   it: what's left goes on in your next life, minus 5 seconds. Every class has its own cooldown.
   Every kill takes 3 seconds off it. Its bar sits under your health, and flashes and chimes when the
   special is ready.
   You only hear your own RC car and the ones that are after you, not your teammates' cars.
+  Every house has a first aid kit in one of its rooms. It gives you half of your full health. A minute
+  after somebody took it, it's back in another room of the same house.
   Whoever gets killed drops a little first aid kit: 35 health for the first one who's hurt and
   walks over it. It's gone after 5 seconds.
   A small line below the crosshair tells you when you killed somebody, and when a teammate
@@ -234,9 +240,10 @@ THE CLASSES
   Sliding: crouch while sprinting, or up to a second after letting go of sprint. A
   slide starts a bit faster than sprinting and lasts about a second. You can shoot, aim and jump
   out of it.
-  Click a class to select it, then press Deploy (or Enter). Double-clicking a class (controller:
-  press A twice) does both at once. Below the classes you pick your look: younger or older, a skin
-  color, and the number on your shirt.
+  Before every life you pick a class at the top and a spawn on the map or in the list below it, then
+  press Deploy (or Enter). Without a spawn picked you get the safest one. What you pick stays for your
+  next lives. Double-clicking a class (controller: press A twice) deploys at once.
+  Your skin color and shirt number are on the Weapons page, under Character.
   Name tags can be hidden or resized in Settings > Picture.
 
 WEAPONS
@@ -301,7 +308,8 @@ GRENADES
   Concussion  Almost everything goes white and your ears ring, for about 4 seconds, up to 7 meters
               away. Walls stop it. Looking away doesn't help.
   Ping        Your whole team sees markers above enemies within 20 meters for 5 seconds, also
-              through walls: red for players, yellow for decoys.
+              through walls: red for players, yellow for decoys. Height doesn't matter, so it
+              also works from a roof.
   A red sign on your screen points to an enemy grenade that's close to you.
 
 STATS
@@ -325,8 +333,8 @@ WINDOWS AND DOORS
   jump through them, upstairs too. Doors open by themselves.
   Each team has three houses at its end of the street, and their doors only open for that team.
   The middle one has an upstairs, with a balcony that looks down the street.
-  You start in the safest one: usually the middle one, or one next to it when enemies are close
-  to it, can see its doors, or just killed somebody there.
+  You pick where you start. On "Auto" it's the safest one: usually the middle one, or one next to it
+  when enemies are close to it, can see its doors, or just killed somebody there.
 
 BLACK SCREEN, OR IT CLOSES RIGHT AWAY?
   Just start it again. The game notices that the last start went wrong and switches from Vulkan

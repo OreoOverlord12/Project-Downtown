@@ -67,7 +67,7 @@ func quick_tests() -> void:
 	await tap(KEY_1); await wait(0.6); await tap(KEY_F); await tap(KEY_2); await wait(1.2); ok("another key during it wins", s().slot == 1 and main.client._quick_back == -1, s().slot); await tap(KEY_1); await wait(0.6)
 
 func controller() -> void:
-	print("controller"); await fresh(); pad(JOY_BUTTON_DPAD_RIGHT, true); pad(JOY_BUTTON_DPAD_RIGHT, false); await wait(0.1); ok("a controller", InputSetup.using_pad); var seen: Array[int] = []
+	print("controller"); await fresh(); pad(JOY_BUTTON_DPAD_LEFT, true); pad(JOY_BUTTON_DPAD_LEFT, false); await wait(0.1); ok("a controller", InputSetup.using_pad); var seen: Array[int] = []
 	for i in 4: await push(JOY_BUTTON_Y); await wait(0.15); seen.append(s().slot)
 	ok("Y goes back and forth between the two guns", seen == [1, 0, 1, 0], seen); saw_out = false; await push(JOY_BUTTON_RIGHT_STICK); await quick("the right stick", 0)
 	await push(JOY_BUTTON_Y); await wait(0.6); saw_out = false; await push(JOY_BUTTON_RIGHT_STICK); await quick("the same with the second weapon", 1); await push(JOY_BUTTON_RIGHT_STICK); await push(JOY_BUTTON_Y); await wait(1.0); ok("Y during it: the other gun", s().slot == 0, s().slot)

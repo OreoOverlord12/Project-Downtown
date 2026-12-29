@@ -52,11 +52,14 @@ func setup(server: GameServer) -> void:
 
 
 ## The spots in the house where somebody of this team should start right now.
-func pick(team: int) -> Array[Transform3D]:
+## "wanted" is the house they have picked themselves, from 1, or 0.
+func pick(team: int, wanted := 0) -> Array[Transform3D]:
 	var none: Array[Transform3D] = []
 	var homes := _homes[team]
 	if homes.is_empty():
 		return none
+	if wanted > 0 and wanted <= homes.size():
+		return (homes[wanted - 1] as Home).spots
 	if _server.map.homes_alike:
 		var safe: Array[Home] = []
 		for h: Home in homes:

@@ -11,7 +11,7 @@ func _ready() -> void:
 	Settings.put("host_bots", true); main._start_game(main.Mode.HOST)
 	while main.client == null or main.client.status != GameClient.Status.PLAYING or main.overlay == null: await wait(0.2)
 	await wait(0.6); await snap("picker")
-	for i in main.overlay._swatches.size(): if i == 3: main.overlay._swatches[i].pressed.emit()
+	Settings.put("look", 3)
 	await wait(1.5); await snap("picker2"); print("my look now ", main.client.my_look())
 	main._close_overlay(); await wait(0.5); main._open_pause(); await wait(0.6); await snap("pause"); main._close_overlay()
 	Settings.put("tag_size", 1.8); Settings.changed.emit(); await wait(0.5); await snap("tags_big"); Settings.put("tags", false); Settings.changed.emit(); await wait(0.4); await snap("tags_off")

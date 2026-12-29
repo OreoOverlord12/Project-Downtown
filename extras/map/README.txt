@@ -22,6 +22,7 @@ CREEKSIDE
    2. python3 creekside.py final     builds it and traces the light, twice. "draft" and "beta" are faster
    3. extras/tests/import_map.sh --name=creekside --title=Creekside --view=-34,24,58,4,0,-6
    4. extras/tests/import_shapes.gd -- --map=res://maps/creekside.tscn     finer hit boxes for bullets
+      Then where health packs can be: python3 creekside.py rooms, and extras/tests/find_rooms.gd, see its top
    5. the picture in the game when you pick where to start: extras/tests/plan_shot.gd, then plan.py, see its top
 
    Something moved, and only the hit boxes matter for now: "python3 creekside.py rules", then step 3 with

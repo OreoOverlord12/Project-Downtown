@@ -567,9 +567,12 @@ func show_join(message := "") -> void:
 	_clear("join")
 	var col := Kit.column(12)
 	_join_field = Kit.text_field(Settings.text("join_address"), "Game code, like K7PQ4", func(s: String) -> void: Settings.put("join_address", s.strip_edges()), 300)
+	_join_field.max_length = 12
+	if "." in _join_field.text: # an address from before 0.9.95
+		_join_field.text = ""
 	_join_field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_join_field.set_meta("keys", "code")
-	_join_field.set_meta("title", "Game code or address")
+	_join_field.set_meta("title", "Game code")
 	var go := Kit.button("Join", _join_typed, true)
 	go.custom_minimum_size.x = 100
 	go.set_meta("start", true)
@@ -587,10 +590,10 @@ func show_join(message := "") -> void:
 		box.add_child(inside)
 		col.add_child(box)
 	var paste := Kit.button("Paste", func() -> void:
-		_join_field.text = DisplayServer.clipboard_get().strip_edges().left(80)
+		_join_field.text = DisplayServer.clipboard_get().strip_edges().left(12)
 		Settings.put("join_address", _join_field.text))
 	var page := Kit.column(8)
-	page.add_child(Kit.label("A friend's game code or address", 21, Kit.TEXT, Kit.semi))
+	page.add_child(Kit.label("A friend's game code", 21, Kit.TEXT, Kit.semi))
 	page.add_child(Kit.line_of([_join_field, paste]))
 	page.add_child(Kit.spacer(6))
 	page.add_child(Kit.label("Open matches", 21, Kit.TEXT, Kit.semi))
@@ -615,6 +618,9 @@ func _join_typed() -> void:
 	var text := _join_field.text.strip_edges()
 	if text == "":
 		_join_field.grab_focus()
+		return
+	if not OpenListing.is_code(text) and not Squad.is_code(text):
+		show_join("\"%s\" is not a game code. It has five letters and numbers, like K7PQ4." % text.left(24))
 		return
 	Settings.put("join_address", text)
 	Settings.save_file()
@@ -745,23 +751,12 @@ func set_connecting_text(text: String) -> void:
 		_connect_text.text = text
 
 
-## The direct way in didn't work: show the code that lets the host open the door.
-func show_code(code: String, varies: bool) -> void:
+## It takes long. Usually a router is in the way.
+func show_trouble() -> void:
 	if _connect_help == null:
 		return
-	for c in _connect_help.get_children():
-		c.queue_free()
-	set_connecting_text("The host's router is blocking the connection")
-	if code == "":
-		_connect_help.add_child(Kit.note("Check that the address is right and the match is still running. Retrying..."))
-		return
-	_connect_help.add_child(Kit.note("Send this number to the host. The host pastes it in the match menu (Esc) under \"If the code doesn't work\". Keep this window open."))
-	var field := Kit.text_field(code, "", func(_s: String) -> void: pass, 240)
-	field.editable = false
-	field.add_theme_font_size_override("font_size", 28)
-	_connect_help.add_child(Kit.line_of([field, Kit.copy_button("Copy it", func() -> String: return code, true)]))
-	if varies:
-		_connect_help.add_child(Kit.note("Your router is strict, so an address rarely works. Use the host's 5-character game code instead.", Kit.ACCENT))
+	Kit.empty(_connect_help)
+	_connect_help.add_child(Kit.note("No answer yet. Still trying. If it doesn't work, let somebody else host."))
 
 
 # --- Server only ------------------------------------------------------------------------------------
@@ -779,7 +774,7 @@ func show_server(server: GameServer, stop: Callable) -> void:
 	_holder.add_child(col)
 	var lines: Array[String] = []
 	server.log_line.connect(func(t: String) -> void:
-		lines.append(t)
+		lines.append(NetLog.hide_addresses(t))
 		if lines.size() > 9:
 			lines.pop_front()
 		if is_instance_valid(log_box):
@@ -793,14 +788,8 @@ func show_server(server: GameServer, stop: Callable) -> void:
 		for p: GameServer.Player in server.players.values():
 			if not p.is_bot:
 				people.append("%s (%d ms)" % [p.name, p.ping_ms])
-		var home: Array[String] = []
-		for ip in IP.get_local_addresses():
-			if ip.count(".") == 3 and RouterHelper._is_private(ip) and not ip.begins_with("127.") and not ip.begins_with("169."):
-				home.append("%s:%d" % [ip, server.opts.port])
-		info.text = "Game code:  %s%s\n\nOr by address. At home:  %s\nFrom the internet:  %s\n%s\n\nPlayers: %s" % [
+		info.text = "Game code:  %s%s\n%s\n\nPlayers: %s" % [
 			server.code, "" if server.listing != null and server.listing.reached() > 0 else "  (home network only so far)",
-			" or ".join(home) if not home.is_empty() else "localhost",
-			server.join_address() if server.join_address() != "" else "(not found)",
 			server.router.status_text() if server.router != null else "",
 			", ".join(people) if not people.is_empty() else "nobody yet"])
 	Kit.focus_soon(b, not InputSetup.using_pad)

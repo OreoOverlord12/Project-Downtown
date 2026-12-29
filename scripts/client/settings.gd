@@ -13,7 +13,7 @@ enum Sync { OFF, NO_TEARING, WAIT }
 const DEFAULTS := {
 	"player_name": "",
 	"class_index": 0,
-	"look": -1, ## skin color and age, -1 = pick one on the first start
+	"look": -1, ## skin color, -1 = pick one on the first start
 	"number": -1, ## on the shirt, -1 = pick one on the first start
 	"sights": {}, ## what is on which gun, see Sights
 	"gear": {}, ## which guns and grenade, see MyGear
@@ -143,7 +143,9 @@ func load_file() -> void:
 		values.news_seen = News.BEFORE if have else str(ProjectSettings.get_setting("application/config/version"))
 	if values.player_name == "":
 		values.player_name = "Player"
-	if int(values.look) < 0 or int(values.look) >= GameConst.LOOKS:
+	if int(values.look) >= GameConst.LOOKS: # up to 0.9.94 there were older faces too
+		values.look = int(values.look) % GameConst.LOOKS
+	if int(values.look) < 0:
 		values.look = randi() % GameConst.LOOKS
 	# Everybody has a shirt number. In older versions you could go without, and then the saved
 	# one was the same for everyone.

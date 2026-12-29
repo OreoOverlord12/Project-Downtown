@@ -1,7 +1,9 @@
 class_name ClassPicker
 extends Control
-## The "choose your class" screen. Works with the mouse, the number keys, or a controller.
-## Picking a class only selects it; the Deploy button puts you in the match.
+## The screen before every start: the classes at the top, the map with the own spawns below, and what the picked
+## class has on the right. Works with the mouse, the number keys, or a controller.
+## Picking a class or a spawn only selects it; the Deploy button puts you in the match. Without a spawn picked
+## the server takes the safest one.
 ##
 ## Before the first finished match there's only Jim. The others are there to look at, see Progress.
 
@@ -9,25 +11,34 @@ signal deployed(index: int)
 signal cancelled
 signal look_changed ## or the guns, or what is on them
 
+const CARD := Vector2(200, 100)
+const SIDE := 398.0 ## how wide the right side is
+
+var client: GameClient ## for the map, before this gets added
+
 var _defs: Array[ClassDef]
 var _team := 0
 var _current := 0
 var _look := 0 ## the player's own look, the same one the others see
 var _first := false ## not in the match yet
 var _deploy: Button
+var _info: Button
 var _hint: Label
 var _how := ""
 var _for_pad := false ## whether that is about a controller
 var _seconds := -1 ## until we could be back, while dead
-var _number_field: LineEdit
+var _map: MapSheet
+var _spawns: OptionButton
+var _facts: Dictionary[String, Label] = {} ## about the picked class, on the right
+var _bars: Dictionary[String, ProgressBar] = {}
+var _row: HBoxContainer
 var _models: Array[CharacterModel] = []
 var _cards: Array[Button] = []
-var _swatches: Array[Button] = []
 var _gun_names: Array[Label] = []
 var _gun_types: Array[Label] = []
 var _views: Array[SubViewport] = []
 var _pose := CharacterModel.Pose.new()
-var _center := CenterContainer.new()
+var _center := Control.new()
 var _on_top: Control ## the weapons page or a class's numbers
 var _locks: Dictionary[int, Control] = {} ## what covers the classes that aren't unlocked yet
 var _locked_note: Control
@@ -53,52 +64,113 @@ func _ready() -> void:
 	shade.color = Color(Kit.INK, 0.72)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(shade)
-	var center := _center
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
-	var col := Kit.column(14)
-	center.add_child(col)
-	var title := Kit.label("Choose your class", 38, Kit.TEXT, Kit.bold)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	col.add_child(title)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
-	col.add_child(row)
+	_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_center)
+	var room := MarginContainer.new()
+	room.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for side: String in ["left", "right", "top", "bottom"]:
+		room.add_theme_constant_override("margin_" + side, 22 if side in ["left", "right"] else 16)
+	_center.add_child(room)
+	var col := Kit.column(12)
+	room.add_child(col)
+	_row = HBoxContainer.new()
+	_row.add_theme_constant_override("separation", 14)
+	_row.set_meta("tabs", _current)
+	_row.set_meta("tabs_only", true)
+	col.add_child(_row)
 	for i in _defs.size():
-		row.add_child(_card(i))
+		_row.add_child(_card(i))
 	if not _locks.is_empty():
-		title.text = "Your first match"
 		_locked_note = Kit.line_of([Kit.lock(22, Kit.ACCENT), Kit.label("Complete your first match to unlock all characters.", 23, Kit.ACCENT, Kit.semi)], 10)
 		(_locked_note as HBoxContainer).alignment = BoxContainer.ALIGNMENT_CENTER
 		col.add_child(_locked_note)
-		col.move_child(_locked_note, 1)
-		Progress.characters_unlocked.connect(_unlock_all.bind(title))
-	col.add_child(_look_row())
-	_deploy = Kit.button("Deploy", _go, true)
-	_deploy.custom_minimum_size = Vector2(320, 62)
-	_deploy.add_theme_font_size_override("font_size", 32)
-	var weapons := Kit.button("Weapons", _open_weapons)
-	weapons.custom_minimum_size = Vector2(150, 62)
-	weapons.add_theme_font_size_override("font_size", 26)
-	var balance := Kit.spacer(62) # keeps Deploy in the middle
-	balance.size_flags_horizontal = Control.SIZE_FILL
-	balance.custom_minimum_size.x = 150
-	var line := Kit.line_of([balance, _deploy, weapons], 14)
-	line.alignment = BoxContainer.ALIGNMENT_CENTER
-	col.add_child(line)
+		Progress.characters_unlocked.connect(_unlock_all)
+	var body := HBoxContainer.new()
+	body.add_theme_constant_override("separation", 14)
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	col.add_child(body)
+	body.add_child(_map_side())
+	body.add_child(_class_side())
 	_hint = Kit.label("", 20, Kit.DIM)
 	_explain()
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(_hint)
-	Kit.keep_inside(center, col)
+	Kit.keep_inside(_center, room)
 	_current = Progress.class_or_first(_defs, clampi(_current, 0, _cards.size() - 1))
 	_select(_current)
-	_cards[_current].grab_focus.call_deferred(not InputSetup.using_pad)
+	_pick_spawn(client.spawn_pick if client != null else 0)
+	if InputSetup.using_pad:
+		_cards[_current].grab_focus.call_deferred()
+	else:
+		_deploy.grab_focus.call_deferred(true)
+
+
+func _map_side() -> Control:
+	var frame := PanelContainer.new()
+	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	frame.add_theme_stylebox_override("panel", Kit.box(Color(0.04, 0.055, 0.075, 0.96), 8, 3, 3, Kit.LINE))
+	_map = MapSheet.new()
+	_map.client = client
+	_map.with_spawns = true
+	_map.custom_minimum_size = Vector2(560, 380)
+	_map.spawn_clicked.connect(func(which: int) -> void:
+		Sfx.play("ui_click")
+		_pick_spawn(which))
+	frame.add_child(_map)
+	return frame
+
+
+func _class_side() -> Control:
+	var side := Kit.column(10)
+	side.custom_minimum_size.x = SIDE
+	side.size_flags_horizontal = Control.SIZE_FILL
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", Kit.box(Color(Kit.PANEL, 0.96), 8, 18, 14, Kit.LINE))
+	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	side.add_child(panel)
+	var facts := Kit.column(5)
+	panel.add_child(facts)
+	_info = Kit.button("Info", func() -> void: _open_info(_current))
+	var weapons := Kit.button("Weapons", _open_weapons)
+	_facts.name = Kit.label("", 32, Kit.TEXT, Kit.bold)
+	facts.add_child(Kit.line_of([_facts.name, Kit.spacer(), _info, weapons], 8))
+	facts.add_child(_meter("Health"))
+	facts.add_child(_meter("Speed"))
+	facts.add_child(Kit.spacer(2))
+	for what: String in ["Primary", "Secondary", "Melee", "Grenade", "Special"]:
+		var title := Kit.label(what, 20, Kit.DIM)
+		title.custom_minimum_size.x = 88
+		_facts[what] = Kit.label("", 21, Kit.TEXT, Kit.semi)
+		_facts[what + " type"] = Kit.label("", 19, Kit.DIM)
+		facts.add_child(Kit.line_of([title, _facts[what], _facts[what + " type"]], 10))
+	_facts.about = Kit.note("", Kit.DIM, 18)
+	facts.add_child(_facts.about)
+	side.add_child(Kit.label("Spawn", 20, Kit.DIM, Kit.semi))
+	_spawns = OptionButton.new()
+	_spawns.custom_minimum_size.y = 44
+	_spawns.add_item("Auto (safest)", 0)
+	if client != null:
+		for h in client.spawns_of(_team):
+			_spawns.add_item(h.title, h.which)
+	_spawns.item_selected.connect(func(i: int) -> void:
+		Sfx.play("ui_click")
+		_pick_spawn(_spawns.get_item_id(i)))
+	side.add_child(_spawns)
+	_deploy = Kit.button("Deploy", _go, true)
+	_deploy.custom_minimum_size.y = 84
+	_deploy.add_theme_font_size_override("font_size", 36)
+	side.add_child(_deploy)
+	return side
+
+
+## 0: the server picks. It counts from the next Deploy on, and stays for every life after that.
+func _pick_spawn(which: int) -> void:
+	_map.picked = which
+	_spawns.select(maxi(_spawns.get_item_index(which), 0))
 
 
 ## The match that unlocks them can end while this is open.
-func _unlock_all(title: Label) -> void:
-	title.text = "Choose your class"
+func _unlock_all() -> void:
 	_locked_note.visible = false
 	for i in _locks:
 		_locks[i].queue_free()
@@ -125,18 +197,36 @@ func _select(i: int) -> void:
 		_cards[k].add_theme_stylebox_override("normal", normal)
 		for state: String in ["hover", "pressed"]:
 			_cards[k].add_theme_stylebox_override(state, hover)
-	_name_button()
+	_row.set_meta("tabs", i)
+	_show_facts()
+
+
+func _show_facts() -> void:
+	var d := _defs[_current]
+	var kit := MyGear.outfit(_defs, _current)
+	_facts.name.text = d.display_name
+	_bars.Health.value = clampf(d.health / 220.0, 0.04, 1.0)
+	_facts.Health.text = str(d.health)
+	_bars.Speed.value = clampf((d.sprint_speed - 4.4) / 5.1, 0.04, 1.0)
+	_facts.Speed.text = "%.1f" % d.sprint_speed
+	for pair: Array in [["Primary", kit.primary], ["Secondary", kit.secondary], ["Melee", kit.melee]]:
+		var g := pair[1] as WeaponDef
+		_facts[pair[0]].text = g.display_name if g != null else "-"
+		_facts[pair[0] + " type"].text = g.type_name if g != null and pair[0] != "Melee" else ""
+	_facts.Grenade.text = kit.grenade.display_name if kit.grenade != null else "-"
+	_facts.Special.text = d.ability_name
+	_facts.about.text = d.ability_text
 
 
 func _name_button() -> void:
-	_deploy.text = "Deploy as %s" % _defs[_current].display_name + ("  (%d)" % _seconds if _seconds > 0 else "")
+	_deploy.text = "Deploy" + ("  (%d)" % _seconds if _seconds > 0 else "")
 
 
 ## What the buttons do. Changes with what the player is using.
 func _explain() -> void:
 	_for_pad = InputSetup.using_pad
-	_how = "Click: pick. Double-click or Enter: deploy." if not _for_pad else "A: pick, twice to deploy. X: deploy. Y: info."
-	_how += " %s: switch class later." % InputSetup.hint("pick_class") if _first else " Changes at once in your base, otherwise on respawn."
+	_how = "1-5: class. Click a spawn or pick it from the list. Enter: deploy." if not _for_pad else "LB/RB: class. X: deploy. Y: weapons. Spawn: in the list."
+	_how += " %s opens this again." % InputSetup.hint("pick_class") if _first else " Changes at once in your base, otherwise on respawn."
 	if _seconds < 0:
 		_hint.text = _how
 
@@ -167,13 +257,17 @@ func _quick_deploy(i: int) -> void:
 
 
 func _go() -> void:
+	if client != null:
+		client.spawn_pick = _map.picked
 	deployed.emit(_current)
 
 
 func _card(i: int) -> Control:
 	var d := _defs[i]
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(234, 420)
+	b.custom_minimum_size = CARD
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.clip_contents = true
 	b.pressed.connect(func() -> void:
 		if not _locks.has(i):
 			Sfx.play("ui_click")
@@ -186,44 +280,33 @@ func _card(i: int) -> Control:
 	b.mouse_entered.connect(func() -> void: Sfx.play("ui_hover"))
 	_cards.append(b)
 
-	var m := MarginContainer.new()
-	m.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	for side: String in ["left", "right", "top", "bottom"]:
-		m.add_theme_constant_override("margin_" + side, 14)
-	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var m := HBoxContainer.new()
+	m.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 3)
+	m.offset_right = -9
+	m.add_theme_constant_override("separation", 6)
 	b.add_child(m)
-	var v := Kit.column(5)
-	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	m.add_child(_portrait(i))
+	var v := Kit.column(0)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	m.add_child(v)
-
-	var head := Kit.line_of([Kit.label(d.display_name, 32, Kit.TEXT, Kit.bold), Kit.spacer(), Kit.label(str(i + 1), 24, Kit.DIM, Kit.semi)])
-	v.add_child(head)
-	v.add_child(_portrait(i, d))
-	v.add_child(_meter("Health", d.health / 220.0, str(d.health)))
-	v.add_child(_meter("Speed", (d.sprint_speed - 4.4) / 5.1, "%.1f" % d.sprint_speed))
-	v.add_child(Kit.spacer(2))
-	var gun := Kit.label("", 20, Color(Kit.TEXT, 0.85), Kit.semi)
+	v.add_child(Kit.line_of([Kit.label(d.display_name, 26, Kit.TEXT, Kit.bold), Kit.spacer(), Kit.label(str(i + 1), 21, Kit.DIM, Kit.semi)]))
+	var gun := Kit.label("", 18, Color(Kit.TEXT, 0.9), Kit.semi)
 	_gun_names.append(gun)
-	var kind := Kit.label("", 17, Kit.DIM)
+	var kind := Kit.label("", 16, Kit.DIM)
+	kind.clip_text = true
+	kind.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	kind.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_gun_types.append(kind)
-	v.add_child(Kit.line_of([gun, kind], 8))
+	v.add_child(Kit.line_of([gun, kind], 6))
 	_name_gun(i)
-	var info := Kit.button("Info", func() -> void: _open_info(i))
-	info.custom_minimum_size = Vector2(62, 28)
-	info.add_theme_font_size_override("font_size", 18)
-	for state: String in ["normal", "hover", "pressed"]:
-		info.add_theme_stylebox_override(state, Kit.box(Kit.FIELD_HOVER if state == "normal" else Kit.LINE, 14, 12, 1, Color(Kit.DIM, 0.6)))
-	v.add_child(Kit.line_of([Kit.label(d.ability_name, 20, Kit.TEXT, Kit.semi), Kit.spacer(), info]))
-	var n := Kit.note(d.ability_text, Kit.DIM, 18)
-	n.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	n.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	v.add_child(n)
-	for c in v.find_children("*", "Control", true, false):
+	var bar := _bar()
+	bar.value = clampf(d.health / 220.0, 0.04, 1.0)
+	v.add_child(Kit.line_of([Kit.label("HP", 17, Kit.DIM), bar, Kit.label(str(d.health), 17, Kit.TEXT, Kit.semi)], 8))
+	for c in b.find_children("*", "Control", true, false):
 		(c as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
-	info.mouse_filter = Control.MOUSE_FILTER_STOP
 	if not Progress.has_character(d):
 		m.modulate = Color(0.62, 0.66, 0.74, 0.42)
-		info.modulate.a = 2.0 # still there to be read
 		_locks[i] = _cover()
 		b.add_child(_locks[i])
 	return b
@@ -232,24 +315,14 @@ func _card(i: int) -> Control:
 func _name_gun(i: int) -> void:
 	var g := MyGear.outfit(_defs, i).primary
 	_gun_names[i].text = g.display_name
-	_gun_types[i].text = g.type_name
+	_gun_types[i].text = g.type_name.replace("Grenade launcher", "Launcher")
 
 
 ## Lies over a class that isn't unlocked yet.
 func _cover() -> Control:
-	var sign := Kit.column(4)
-	sign.alignment = BoxContainer.ALIGNMENT_CENTER
-	var lock := Kit.lock(58, Kit.TEXT)
-	lock.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	sign.add_child(lock)
-	var word := Kit.label("Locked", 22, Kit.TEXT, Kit.semi)
-	word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sign.add_child(word)
-	sign.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	sign.offset_top = 58
-	sign.offset_bottom = -190
+	var sign := Kit.lock(44, Kit.TEXT)
+	sign.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT, Control.PRESET_MODE_MINSIZE, 24)
 	sign.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	word.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return sign
 
 
@@ -278,7 +351,8 @@ func _open_weapons() -> void:
 	page.saved.connect(func() -> void:
 		for i in _defs.size():
 			_name_gun(i)
-		_set_look(_look))
+		_show_facts()
+		_new_look())
 	page.finished.connect(_close_top)
 	room.add_child(page)
 	_put_on_top(back)
@@ -294,73 +368,15 @@ func _put_on_top(page: Control) -> void:
 func _close_top() -> void:
 	if _on_top != null:
 		_center.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_INHERITED
-		var back: Control = _cards[_current] if _on_top is ClassInfo else _deploy
+		var back := _info if _on_top is ClassInfo else _deploy
 		_on_top.queue_free()
 		_on_top = null
 		back.grab_focus(not InputSetup.using_pad)
 
 
-## Younger or older, the skin color and the number on the shirt. The same for every class.
-func _look_row() -> Control:
-	var six := CharacterModel.SKINS.size()
-	var line := HBoxContainer.new()
-	line.alignment = BoxContainer.ALIGNMENT_CENTER
-	line.add_theme_constant_override("separation", 10)
-	line.add_child(Kit.choice(["Younger", "Older"], 1 if CharacterModel.is_older(_look) else 0, func(i: int) -> void: _set_look(_look % six + i * six)))
-	line.add_child(Kit.spacer(6))
-	for i in six:
-		var b := Button.new()
-		b.custom_minimum_size = Vector2(40, 40)
-		b.tooltip_text = "Skin color %d" % (i + 1)
-		b.pressed.connect(func() -> void:
-			Sfx.play("ui_click")
-			_set_look(i + (six if CharacterModel.is_older(_look) else 0)))
-		_swatches.append(b)
-		line.add_child(b)
-	_paint_swatches()
-	line.add_child(Kit.spacer(6))
-	_number_field = Kit.text_field(str(int(Settings.num("number"))), "0-99", _typed_number, 62)
-	_number_field.max_length = 2
-	_number_field.set_meta("keys", "digits")
-	_number_field.set_meta("title", "Shirt number")
-	_number_field.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_number_field.text_submitted.connect(func(_t: String) -> void: _number_field.release_focus())
-	# Left empty? Then it stays the number you had.
-	_number_field.focus_exited.connect(func() -> void:
-		if _number_field.text == "":
-			_number_field.text = str(GameClient.wanted_number()))
-	line.add_child(Kit.label("Shirt number", 19, Kit.TEXT))
-	line.add_child(_number_field)
-	return line
-
-
-func _typed_number(text: String) -> void:
-	var digits := ""
-	for c in text:
-		if c >= "0" and c <= "9":
-			digits += c
-	if digits != text:
-		var at := _number_field.caret_column
-		_number_field.text = digits
-		_number_field.caret_column = maxi(at - 1, 0)
-	if digits != "":
-		Settings.put("number", int(digits))
-		_set_look(_look)
-
-
-func _paint_swatches() -> void:
-	for i in _swatches.size():
-		var here := i == _look % _swatches.size()
-		for state: String in ["normal", "hover", "pressed"]:
-			var box := Kit.box(CharacterModel.SKINS[i], 20, 0, 0, Kit.ACCENT if here else (Kit.TEXT if state == "hover" else Color(Kit.LINE, 0.8)))
-			box.set_border_width_all(4 if here else 2)
-			_swatches[i].add_theme_stylebox_override(state, box)
-
-
-func _set_look(look: int) -> void:
-	_look = look
-	Settings.put("look", look)
-	_paint_swatches()
+## They changed something on the Weapons page.
+func _new_look() -> void:
+	_look = int(Settings.num("look"))
 	for i in _models.size():
 		var old := _models[i]
 		var m := CharacterModel.create(i, MyGear.outfit(_defs, i), _team, _look, GameClient.wanted_number(), MySights.all(), MyCosmetics.all())
@@ -371,28 +387,33 @@ func _set_look(look: int) -> void:
 	look_changed.emit()
 
 
-func _meter(title: String, amount: float, value: String) -> Control:
+func _meter(title: String) -> Control:
+	var bar := _bar()
+	_bars[title] = bar
+	var a := Kit.label(title, 20, Kit.DIM)
+	a.custom_minimum_size.x = 88
+	_facts[title] = Kit.label("", 20, Kit.TEXT, Kit.semi)
+	_facts[title].custom_minimum_size.x = 34
+	_facts[title].horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	return Kit.line_of([a, bar, _facts[title]], 10)
+
+
+func _bar() -> ProgressBar:
 	var bar := ProgressBar.new()
 	bar.max_value = 1.0
-	bar.value = clampf(amount, 0.04, 1.0)
 	bar.show_percentage = false
 	bar.custom_minimum_size = Vector2(0, 8)
 	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	bar.add_theme_stylebox_override("background", Kit.box(Color(0.20, 0.24, 0.30), 4, 0, 0))
 	bar.add_theme_stylebox_override("fill", Kit.box(Kit.TEXT, 4, 0, 0))
-	var a := Kit.label(title, 18, Kit.DIM)
-	a.custom_minimum_size.x = 52
-	var c := Kit.label(value, 18, Kit.TEXT, Kit.semi)
-	c.custom_minimum_size.x = 30
-	c.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	return Kit.line_of([a, bar, c], 8)
+	return bar
 
 
-func _portrait(i: int, d: ClassDef) -> Control:
+func _portrait(i: int) -> Control:
 	var holder := SubViewportContainer.new()
 	holder.stretch = true
-	holder.custom_minimum_size = Vector2(0, 172)
+	holder.custom_minimum_size = Vector2(78, 0)
 	var vp := SubViewport.new()
 	vp.own_world_3d = true
 	vp.transparent_bg = true
@@ -404,7 +425,7 @@ func _portrait(i: int, d: ClassDef) -> Control:
 	var cam := Camera3D.new()
 	cam.fov = 26.0
 	world.add_child(cam)
-	cam.look_at_from_position(Vector3(0.0, 1.35, -4.1), Vector3(0.0, 0.93, 0.0))
+	cam.look_at_from_position(Vector3(0.0, 1.52, -2.15), Vector3(0.0, 1.42, 0.0))
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-38, 150, 0)
 	sun.light_energy = 1.3
@@ -445,12 +466,12 @@ func _input(event: InputEvent) -> void:
 		return
 	var go := false
 	if event is InputEventKey and event.pressed and not event.echo:
-		go = (event as InputEventKey).keycode in [KEY_ENTER, KEY_KP_ENTER] and not _number_field.has_focus()
+		go = (event as InputEventKey).keycode in [KEY_ENTER, KEY_KP_ENTER]
 	elif event is InputEventJoypadButton and event.pressed:
 		go = (event as InputEventJoypadButton).button_index == JOY_BUTTON_X
 		if (event as InputEventJoypadButton).button_index == JOY_BUTTON_Y:
 			get_viewport().set_input_as_handled()
-			_open_info(_current)
+			_open_weapons()
 			return
 	if go:
 		get_viewport().set_input_as_handled()
@@ -472,5 +493,3 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel") or event.is_action_pressed("pick_class") or event.is_action_pressed("menu"):
 		get_viewport().set_input_as_handled()
 		cancelled.emit()
-	elif event is InputEventMouseButton and event.pressed and _number_field.has_focus():
-		_number_field.release_focus()

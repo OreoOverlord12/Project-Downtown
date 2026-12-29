@@ -289,7 +289,14 @@ def treehouse(seed):
 def playground():
     r,b,y=M('plain','c9402f'),M('plain','2f6f9f'),M('plain','e3a52c'); w=M('wood','c49a68')
     with s.at(-2.6,0,-.6): s.box((2.2,.12,2.2),(0,1.5,0),w,0,solid='wood'); [s.box((.14,2.9,.14),(x,1.45,z),b,0,solid='wood') for x in (-1.03,1.03) for z in (-1.03,1.03)]; gable(s,-1.1,-1.1,1.1,1.1,'x',2.85,2.8,.7,M('plain','c9402f'),y,.15); s.box((.06,.8,2.2),(-1.07,1.96,0),y,0,solid='wood'); s.box((2.2,.8,.06),(0,1.96,-1.07),y,0,solid='wood'); stairs(s,0,0,3.05,.95,1.5,1.95,0,w,w); s.box((.80,.06,3.1),(2.50,.80,.2),r,0,90,26); s.solid((2.50,.78,.2),(.80,.10,3.1),90,26,surf='metal')
-    with s.at(3.6,0,-2.2): [s.box((.10,2.5,.10),(x*1.7,1.25,z*.7),b,0,pitch=z*-14) for x in (-1,1) for z in (-1,1)]; s.box((3.6,.10,.10),(0,2.42,0),b,0,solid='metal'); [(s.box((.5,.04,.24),(x,.55,0),BLACK,0),[s.box((.015,1.85,.015),(x+k*.22,1.48,0),IRON,0) for k in (-1,1)]) for x in (-.8,.8)]; [s.solid((x*1.7,1.25,0),(.12,2.5,.5),surf='metal') for x in (-1,1)]
+    with s.at(3.6,0,-2.2):     # the swings: two pairs of legs that meet at the bar, chains on hooks, seats of rubber
+        s.tube([(q,2.46,0) for q in (-1.92,-1.3,-.4,.4,1.3,1.92)],.055,b,10); s.solid((0,2.46,0),(3.84,.11,.11),surf='metal'); a=math.degrees(math.atan(.92/2.44))
+        for x in (-1.7,1.7):
+            for z in (-1,1): s.tube([(x,2.44-2.44*t,z*(.03+.89*t)) for t in (0,.05,.12,.3,.5,.7,.9,.97,1)],.045,b,9); s.cyl(.09,.03,(x,.015,z*.92),M('concrete','b9b3a6'),10); s.solid((x,1.22,z*.475),(.09,2.60,.09),pitch=-z*a,surf='metal')
+            s.tube([(x,.95,q) for q in (-.575,-.5,-.25,.25,.5,.575)],.026,b,7); s.cyl(.10,.13,(x,2.46,0),y,10)
+        for x in (-.8,.8):
+            for k in (-1,1): s.tube([(x+k*.25,2.42,0),(x+k*.25,.60,0)],.014,STEEL,5); s.box((.05,.07,.05),(x+k*.25,2.41,0),IRON,0); s.box((.03,.10,.05),(x+k*.25,.60,0),IRON,0)
+            s.box((.34,.035,.22),(x,.535,0),BLACK,.01); [s.box((.12,.035,.22),(x+k*.215,.556,0),BLACK,.01,roll=k*20) for k in (-1,1)]; s.solid((x,.54,0),(.52,.05,.22),surf='soft')
     with s.at(3.9,0,3.2): s.box((2.4,.35,2.4),(0,.175,0),w,0,solid='wood'); s.box((2.1,.02,2.1),(0,.352,0),M('dirt','ead7ae'),0)
 def barrier():
     for z_ in (-2.6,2.6):
@@ -782,6 +789,8 @@ def main(q='draft',only=None):
     creek.no_room(s,walk,[LineString([tuple(a),tuple(b)]) for a,b in J['footbridges']],ROCKS,LYING); return s
 from kit import tidy as kit_tidy
 if __name__=='__main__':
+    if sys.argv[1:]==['rooms']:      # for find_rooms.gd: every room of every house, where health packs can be
+        read_homes(); import json as j_; j_.dump([[h['i'],G+y,[list(map(float,c)) for c in place(h,box(*r[:4])).exterior.coords[:4]]] for h in HOMES for y,rs in ((F,h['plan']['rooms']),(F2,h['plan']['up'] or [])) for r in rs],open('/tmp/rooms.json','w')); sys.exit()
     q=sys.argv[1] if len(sys.argv)>1 else 'draft'; main('draft' if q in('plan','rules') else q)
     import collections; c=collections.Counter(); kd=collections.Counter()
     for n,ch in s.chunks.items():

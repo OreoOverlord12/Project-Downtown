@@ -5,13 +5,13 @@ extends RefCounted
 enum C { ## sent by players
 	HELLO = 1,
 	INPUT,
-	DEPLOY, ## picked a class and pressed Deploy
+	DEPLOY, ## picked a class and pressed Deploy, and from which spawn (0: the server picks)
 	CHOOSE_TEAM,
 	RESPAWN,
 	LET_IN, ## host only: open the router for a friend's address
 	RESTART, ## host only: start a new match
 	CLOSE_SERVER, ## host only
-	LOOK, ## face, age and skin color, the number on the shirt, sights and guns
+	LOOK, ## skin color, the number on the shirt, sights and guns
 	CHOOSING, ## opened (1) or closed (0) the class screen; nobody respawns while it's open
 	CHAT, ## wrote something, to everybody (0) or the own team (1)
 	VOICE, ## 40 ms of talking, see VoiceCode
@@ -40,7 +40,7 @@ enum S { ## sent by the server
 	DECOY, ## somebody sent out a copy of themselves
 	DECOY_END,
 	SLAM, ## Bob ran into someone
-	PACK,
+	PACK, ## a health pack is there or gone, and where
 	HOST_INFO,
 	BYE,
 	PANE, ## a window got hit, or broke

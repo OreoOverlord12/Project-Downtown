@@ -4,7 +4,7 @@ extends RefCounted
 ## and who plays with how many kills. The host sends this to whoever is next in line all the
 ## time, so it's already there when it's needed.
 
-const FORMAT := 8
+const FORMAT := 9
 const LONGEST := 3600 ## bytes; a message to a server can't be longer than 4000
 const MOST_SEATS := 40
 const MOST_BITS := 500 ## bytes for what is broken: a map can have 4000 things, windows and doors
@@ -18,6 +18,7 @@ class Seat:
 	var team := 0
 	var class_index := 0
 	var look := 0
+	var home := 0 ## the spawn they have picked, 0 to 15
 	var number := 0
 	var kills := 0
 	var deaths := 0
@@ -100,7 +101,7 @@ func to_bytes() -> PackedByteArray:
 			break
 		count += 1
 		b.put_u8(s.id)
-		b.put_u8((1 if s.is_bot else 0) | (2 if s.away else 0) | (4 if s.deployed else 0) | (8 if s.team == 1 else 0))
+		b.put_u8((1 if s.is_bot else 0) | (2 if s.away else 0) | (4 if s.deployed else 0) | (8 if s.team == 1 else 0) | (clampi(s.home, 0, 15) << 4))
 		b.put_u8(s.class_index)
 		b.put_u8(s.look)
 		b.put_u8(s.number)
@@ -175,6 +176,7 @@ static func from_bytes(raw: PackedByteArray) -> Baton:
 		s.away = (f & 2) != 0
 		s.deployed = (f & 4) != 0
 		s.team = 1 if (f & 8) else 0
+		s.home = f >> 4
 		s.class_index = b.get_u8()
 		s.look = b.get_u8() % GameConst.LOOKS
 		s.number = b.get_u8()

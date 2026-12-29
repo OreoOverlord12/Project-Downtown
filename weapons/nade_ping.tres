@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 display_name = "Ping"
-text = "Shows enemies within 20 meters to the whole team, also through walls."
+text = "Shows enemies within 20 meters to the whole team, through walls and at any height."
 kind = 3
 model = "nade_ping"
 count = 1

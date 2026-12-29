@@ -4,11 +4,11 @@ extends RefCounted
 ## Anything in here must be the same on both sides, so change it and re-export for everyone.
 
 ## Bump this whenever the network messages change, so old and new versions refuse to mix.
-const PROTOCOL_VERSION := 26
+const PROTOCOL_VERSION := 27
 ## What the game tells others. A beta and a normal version never play together, even if nothing about
 ## the messages has changed.
 static var NET_VERSION := PROTOCOL_VERSION + (30000 if About.is_beta() else 0)
-const LOOKS := 12 ## six skin colors, younger and older
+const LOOKS := 6 ## skin colors
 
 ## What somebody can have in their hands, with the keys 1 to 4.
 enum Slot { MAIN, SECOND, MELEE, GRENADE }
@@ -123,9 +123,10 @@ const SPAWN_PROTECT_TICKS := 120
 const MATCH_END_TICKS := 720
 const VOTE_TICKS := 900 ## the same when there's a vote on the next map
 const VOTE_CHOICES := 4 ## maps to choose from, at most
+const SPAWN_RADAR := 0.10 ## enemies this close to a spawn show on the maps of that team, as a part of the map's width
 const MARK_SECONDS := 10.0 ## how long a squad mark stays
 const SQUAD_SIZE := 8 ## friends who play together: a whole team on the smallest map
-const HEALTH_PACK_TICKS := 900
+const HEALTH_PACK_TICKS := 3600 ## until a health pack is back, in another room
 const DROP_HEAL := 35 ## the little first aid kit that somebody leaves behind when they get killed
 const DROP_TICKS := 300 ## how long it lies there
 const VOICE_REACH := 100.0 ## meters; who is further away doesn't get to hear you

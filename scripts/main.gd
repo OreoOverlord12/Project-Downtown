@@ -482,7 +482,7 @@ func _on_quick_found(games: Array[Dictionary], reached: bool) -> void:
 		elif why == "version":
 			_no_luck("Your version and the host's are different. Restart the game on both PCs to update. A beta and the normal version can't play together.")
 		elif not reached:
-			_no_luck("No connection to the game code service. Check your internet, or join with the host's address.")
+			_no_luck("No connection to the game code service. Check your internet.")
 		else:
 			_no_luck("No match found with this code.")
 		return
@@ -588,10 +588,10 @@ func _join(address: String) -> void:
 		return
 	var parts := GameClient.split_address(address)
 	if String(parts[0]) == "" or int(parts[1]) <= 0:
-		menu.show_home("\"%s\" is not a game code or an address." % address)
+		menu.show_home("\"%s\" is not a game code." % address)
 		return
 	_mode = Mode.JOIN
-	menu.show_connecting("Connecting to %s..." % parts[0])
+	menu.show_connecting("Connecting...")
 	_connect_to(parts[0], parts[1], "")
 
 
@@ -628,7 +628,7 @@ func _new_client(token: String, map_path := "") -> void:
 			menu.show_connecting("Loading %s..." % title))
 	client.need_code.connect(func(code: String, varies: bool) -> void:
 		if menu != null:
-			menu.show_code(code, varies))
+			menu.show_trouble())
 
 
 ## Keeps showing the menu scene until we're really in.
@@ -899,7 +899,7 @@ func _update_vote() -> void:
 	if on == _voting:
 		return
 	_voting = on
-	if on and overlay is ClassPicker: # it would cover the maps
+	if on and (overlay is ClassPicker or overlay is BigMap): # they would cover the maps to vote for
 		_close_overlay()
 	if not on and overlay == null and hud != null and _cover == null and _changing == "" and not client.deployed:
 		_open_picker() # they hadn't picked a class yet when the vote began
@@ -937,18 +937,24 @@ func _close_overlay() -> void:
 ## Before the first Deploy this is the way into the match, so closing it leads to the menu.
 func _open_picker() -> void:
 	var first := not client.deployed
+	client.check_spawn_pick()
+	var spawn_before := client.spawn_pick
 	var p := ClassPicker.create(client.defs, client.my_team(), client.next_class if not first else int(Settings.num("class_index")), int(Settings.num("look")), first)
+	p.client = client
 	p.deployed.connect(func(i: int) -> void:
 		Settings.put("class_index", i)
 		Settings.save_file()
-		var wait := client.alive and MyGear.outfit(client.defs, i) != client.kit
+		var armed := MyGear.outfit(client.defs, i) != client.kit
+		var moved := client.spawn_pick != spawn_before
+		var wait := client.alive and (armed or moved)
+		var life := client.spawn_count
 		client.deploy(i)
 		_close_overlay()
 		if wait:
 			# If we're still at the base the switch happens right away and this never shows.
 			await get_tree().create_timer(0.7).timeout
-			if client != null and hud != null and client.alive and MyGear.outfit(client.defs, i) != client.kit and client.next_class == i:
-				hud.say("%s after respawn" % (client.defs[i].display_name if client.class_index != i else "New weapons"), "", 2.5))
+			if client != null and hud != null and client.alive and client.spawn_count == life and client.next_class == i:
+				hud.say("%s after respawn" % (client.defs[i].display_name if client.class_index != i else ("New weapons" if armed else "New spawn")), "", 2.5))
 	p.look_changed.connect(func() -> void:
 		Settings.save_file()
 		client.send_look())
@@ -982,6 +988,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("chat") and hud != null and Settings.flag("chat"):
 		get_viewport().set_input_as_handled()
 		hud.chat.open()
+	elif event.is_action_pressed("big_map") and hud != null and not _voting:
+		get_viewport().set_input_as_handled()
+		var big := BigMap.new()
+		big.client = client
+		big.closed.connect(_close_overlay)
+		_open_overlay(big)
 	elif event.is_action_pressed("pick_class"):
 		get_viewport().set_input_as_handled()
 		_open_picker()

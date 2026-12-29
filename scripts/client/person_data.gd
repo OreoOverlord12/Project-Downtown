@@ -69,19 +69,15 @@ func hold(key: String) -> Hold:
 	return _holds[key]
 
 
-static func of(d: ClassDef, older := false) -> PersonData:
+static func of(d: ClassDef) -> PersonData:
 	# the name comes from the host, so only ever use it to pick one of our own characters
 	var who := d.body if d.body.is_valid_ascii_identifier() else "jim"
-	if older:
-		who += "_old"
 	if not _loaded.has(who):
 		var path := "res://models/%s.res" % who
 		_loaded[who] = (load(path) as PersonData) if ResourceLoader.exists(path) else null
 		if _loaded[who] != null:
-			(_loaded[who] as PersonData).who = who.trim_suffix("_old")
-	if _loaded[who] == null:
-		return of(d) if older else load("res://models/jim.res") as PersonData
-	return _loaded[who]
+			(_loaded[who] as PersonData).who = who
+	return _loaded[who] if _loaded[who] != null else load("res://models/jim.res") as PersonData
 
 
 func skin() -> Skin:

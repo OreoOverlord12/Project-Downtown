@@ -101,11 +101,6 @@ var _swim := 0.0
 var _stroke := randf() ## how far along a stroke is, 0..1
 
 
-## A look is a number: which of the six skin colors, plus six for the older face.
-static func is_older(look: int) -> bool:
-	return look >= SKINS.size()
-
-
 static func create(p_class: int, d: ClassDef, team: int, look := 2, number := Protocol.NO_NUMBER, sights := PackedByteArray(), worn := PackedByteArray()) -> CharacterModel:
 	var m := CharacterModel.new()
 	m._sights = sights
@@ -118,7 +113,7 @@ static func create(p_class: int, d: ClassDef, team: int, look := 2, number := Pr
 func _build(d: ClassDef, team: int, look: int, number: int) -> void:
 	_def = d
 	_team = team
-	_make_bones(PersonData.of(d, is_older(look)))
+	_make_bones(PersonData.of(d))
 	_mesh = MeshInstance3D.new()
 	_mesh.mesh = _data.body
 	_mesh.skin = _data.skin()
