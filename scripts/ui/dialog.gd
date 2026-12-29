@@ -8,16 +8,19 @@ signal closed
 const GUARD := 350 ## milliseconds in which its buttons don't react yet, so a double click can't answer the question
 
 var box := Kit.column(12)
+var beside: Control ## opens to the right of this, instead of in the middle of the screen
 
 var _page: Control
+var _page_was := Control.FOCUS_BEHAVIOR_INHERITED
 var _panel := PanelContainer.new()
 var _focus: Control ## what had the focus before
 var _ready_at := 0
 
 
 ## "page" is what it covers. It can sit in a container, that doesn't matter.
-static func open(page: Control, title: String, width := 420.0) -> Dialog:
+static func open(page: Control, title: String, width := 420.0, next_to: Control = null) -> Dialog:
 	var d := Dialog.new()
+	d.beside = next_to
 	d._page = page
 	d.box.custom_minimum_size.x = width
 	if title != "":
@@ -33,19 +36,44 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	focus_behavior_recursive = Control.FOCUS_BEHAVIOR_ENABLED # the page behind it is off, but not this
 	_focus = get_viewport().gui_get_focus_owner()
+	_page_was = _page.focus_behavior_recursive # the page can be another window
 	_page.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
 	var shade := ColorRect.new()
 	shade.color = Color(Kit.INK, 0.78)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(shade)
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
+	if beside != null: # more like a menu: a click next to it closes it
+		shade.color.a = 0.35
+		shade.gui_input.connect(func(e: InputEvent) -> void:
+			if e is InputEventMouseButton and e.pressed:
+				close())
 	_panel.add_theme_stylebox_override("panel", Kit.box(Color(Kit.PANEL, 1.0), 10, 26, 22, Color(Kit.ACCENT, 0.55)))
 	_panel.add_child(box)
-	center.add_child(_panel)
-	Kit.keep_inside(center, _panel)
+	if beside != null:
+		add_child(_panel)
+		_panel.resized.connect(_stand_beside)
+		get_viewport().size_changed.connect(_stand_beside)
+		_stand_beside.call_deferred()
+	else:
+		var center := CenterContainer.new()
+		center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		add_child(center)
+		center.add_child(_panel)
+		Kit.keep_inside(center, _panel)
 	guard()
+
+
+## As high up as the button that opened it, as far as there's room.
+func _stand_beside() -> void:
+	if not is_instance_valid(beside) or not beside.is_inside_tree() or _panel.get_parent() != self:
+		return
+	var whole := get_viewport_rect().size
+	var from := beside.get_global_rect()
+	_panel.pivot_offset = Vector2.ZERO
+	_panel.reset_size() # it only grows by itself
+	_panel.scale = Vector2.ONE * minf(1.0, minf((whole.y - 16.0) / maxf(_panel.size.y, 1.0), (whole.x - 16.0) / maxf(_panel.size.x, 1.0)))
+	var room := (whole - _panel.size * _panel.scale - Vector2(8, 8)).max(Vector2(8, 8))
+	_panel.position = Vector2(clampf(from.end.x + 12.0, 8.0, room.x), clampf(from.position.y - 20.0, 8.0, room.y))
 
 
 ## From now on for a moment nothing in here can be pressed.
@@ -94,7 +122,7 @@ func clear(title: String) -> void:
 func close() -> void:
 	if is_queued_for_deletion():
 		return
-	_page.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_INHERITED
+	_page.focus_behavior_recursive = _page_was
 	if is_instance_valid(_focus) and _focus.is_inside_tree():
 		_focus.grab_focus(not InputSetup.using_pad)
 	else:

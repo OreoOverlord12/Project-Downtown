@@ -1,5 +1,5 @@
 #!/bin/bash
-# Two people behind two pretend routers press Quick Match. $1=sym for a difficult router at Ben's. SA and SB: more for each of them, like SA="--set=quick_map:creekside"
+# Two people behind two pretend routers press Quick Match. $1=sym for a difficult router at Ben's. SA and SB: more for each of them, like SA="--set=quick_off:city" (only Creekside)
 pkill -f "peerjs --port 9100"; pkill -f stun_server.py; /home/claude/tools/nat_up.sh $1 >/dev/null 2>&1
 ip netns exec net python3 /home/claude/tools/stun_server.py 5.5.5.1:3478 6.6.6.1:3479 & SP=$!
 cd /home/claude/peertest; ip netns exec net npx peerjs --port 9100 --host 0.0.0.0 --key peerjs --path / > /tmp/peer2.txt 2>&1 & PP=$!

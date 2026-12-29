@@ -138,6 +138,7 @@ def read_homes():
     n=[0,0]
     for i,q in enumerate(J['houses']):
         t={'red':0,'blue':1}.get(q['team']); p=PLAN[CLIMB[i][0] if i in CLIMB else q['plan']]; p=mirror(p) if q['mirror'] else p; name='home%02d'%i
+        if q.get('no_ramp'): p=dict(p,ext=[])      # the planks from next door need that end of the balcony
         if t is not None: n[t]+=1; name=['red','blue'][t]+'home%d'%n[t]
         HOMES.append(dict(q,plan=p,kind=q['plan'],team=t,name=name,i=i,nr=n[t] if t is not None else 0))
     for h in HOMES:
@@ -155,21 +156,23 @@ def houses(only=None):
             if h['team'] is not None:
                 spots=h['plan']['spots']; outs=[(d[0],d[1]) for d in h['plan']['doors'] if d[3] in('F','F2','S','M','B','G')]; grp=['RedSpawns','BlueSpawns'][h['team']]+('' if h['nr']==1 else str(h['nr']))
                 for x,z in spots: ex=min(outs,key=lambda o:math.dist(o,(x,z))); s.spot(grp,x,F+.02,z,math.degrees(math.atan2(x-ex[0],z-ex[1])))
+PW=1.07      # how wide the planks between two balconies are
 def planks():
-    """from one balcony to the next"""
+    """from one balcony to the next. The railings are open exactly as wide as the planks need it there"""
     for n_,(a,b) in enumerate(J['planks']):
-        l=LineString([a,b]); ends=[]
+        l=LineString([a,b]); way=l.buffer(PW/2+.07,cap_style=2); ends=0
         for h in HOMES:
+            if h['plan']['up'] and place(h,area(h['plan'],True).buffer(TW/2,join_style=2)).intersects(l.buffer(PW/2,cap_style=2)): print('  !! planks',n_,'go through the wall of',h['name'])
             for d in h['plan']['decks']:
-                q=place(h,box(*d['r'])); hit=l.intersection(q.exterior)
-                if not hit.is_empty and q.distance(Point(*a))<.01 or not hit.is_empty and q.distance(Point(*b))<.01: p=hit if hit.geom_type=='Point' else list(hit.geoms)[0]; h.setdefault('gaps',[]).append((home_of(h,p.x,p.y),1.5)); ends.append(p)
-        if len(ends)!=2: print('  !! a plank that leads nowhere',a,b,len(ends)); continue
+                q=place(h,box(*d['r']))
+                if q.distance(Point(*a))<.01 or q.distance(Point(*b))<.01: h.setdefault('gaps',[]).append(Polygon([home_of(h,*c) for c in way.exterior.coords])); ends+=1
+        if ends!=2: print('  !! a plank that leads nowhere',a,b,ends); continue
         L=l.length; yaw=math.degrees(math.atan2(-(b[1]-a[1]),b[0]-a[0])); mx,mz=(a[0]+b[0])/2,(a[1]+b[1])/2
         g=np.random.default_rng(60+n_)
         with yard(mx,mz), s.at(mx,G+DK+.03,mz,yaw):
-            for i in range(5): s.box((L+g.uniform(-.05,.35),.05,.262),(g.uniform(-.10,.10),.004*(i%2),-.54+.27*i),war.old(g),0,yaw=g.uniform(-.5,.5),cell=1.4)
-            for x_ in np.arange(-L/2+.7,L/2-.3,1.5): s.box((.11,.04,1.30),(x_,-.045,0),war.old(g),0,yaw=g.uniform(-3,3))
-            s.solid((0,0,0),(L,.07,1.34),surf='wood')
+            for i in range(4): s.box((L+g.uniform(-.05,.30),.05,.262),(g.uniform(-.08,.08),.004*(i%2),-.405+.27*i),war.old(g),0,yaw=g.uniform(-.5,.5),cell=1.4)
+            for x_ in np.arange(-L/2+1.7,L/2-1.4,1.5): s.box((.11,.04,1.03),(x_,-.045,0),war.old(g),0,yaw=g.uniform(-3,3))
+            s.solid((0,0,0),(L,.07,PW),surf='wood')
 # ================================================================= yards and streets
 def climbs(gap=.35,before=1.5):
     """the way up to the balconies, with room in front of it"""

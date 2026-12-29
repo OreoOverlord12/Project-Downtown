@@ -1,7 +1,8 @@
 class_name MapList
 extends RefCounted
-## The maps people can pick. Quick Match plays all of them, unless somebody wants just one. The menu shows the first
-## one in the background.
+## The maps people can pick, and the game modes. The menu shows the first map in the background.
+
+const MODES: Array[String] = ["Team Deathmatch"]
 
 class Entry:
 	var id := ""
@@ -26,6 +27,10 @@ class Entry:
 	func goal_for(per_team: int) -> int:
 		return big_goal if per_team > usual else goal
 
+	func picture() -> Texture2D:
+		var p := "res://textures/map_%s.webp" % id
+		return load(p) if ResourceLoader.exists(p) else null
+
 	## Some settings are kept for each map. The city uses the names from before there was a second one.
 	func setting(name: String) -> String:
 		return name if path == GameConst.CITY else "%s_%s" % [name, id]
@@ -40,6 +45,14 @@ static func all() -> Array[Entry]:
 			Entry.new("creekside", "Creekside", "A suburb on both sides of a creek. Five times as big.", 16, 12, 100, 150),
 		]
 	return _all
+
+
+## The one after "last", so that they take turns.
+static func after(list: Array[Entry], last: String) -> Entry:
+	for i in list.size():
+		if list[i].id == last:
+			return list[(i + 1) % list.size()]
+	return list[0]
 
 
 ## The map with that path or that name, or the first one.

@@ -4,7 +4,7 @@ extends RefCounted
 ## and who plays with how many kills. The host sends this to whoever is next in line all the
 ## time, so it's already there when it's needed.
 
-const FORMAT := 6
+const FORMAT := 7
 const LONGEST := 3600 ## bytes; a message to a server can't be longer than 4000
 const MOST_SEATS := 40
 const MOST_BITS := 500 ## bytes for what is broken: a map can have 4000 things, windows and doors
@@ -44,6 +44,7 @@ var open_to_all := false
 var gen := 0 ## how many times it has moved already
 var code := ""
 var game_id := ""
+var places := "" ## maps that take turns, see GameServer.Place
 var tick := 0
 var phase := 0
 var phase_end_tick := 0
@@ -77,6 +78,7 @@ func to_bytes() -> PackedByteArray:
 	b.put_u16(time_limit_minutes)
 	Wire.put_text(b, code)
 	Wire.put_text(b, game_id)
+	Wire.put_text(b, places)
 	b.put_u32(tick)
 	b.put_u8(phase)
 	b.put_u32(phase_end_tick)
@@ -141,6 +143,7 @@ static func from_bytes(raw: PackedByteArray) -> Baton:
 	t.time_limit_minutes = b.get_u16()
 	t.code = Wire.get_text(b)
 	t.game_id = Wire.get_text(b)
+	t.places = Wire.get_text(b).left(200)
 	if b.get_available_bytes() < 23:
 		return null
 	t.tick = b.get_u32() & 0x3FFFFFFF

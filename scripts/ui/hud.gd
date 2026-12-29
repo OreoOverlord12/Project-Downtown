@@ -538,8 +538,11 @@ func _show_weapons(d: ClassDef, s: PlayerState) -> void:
 			continue
 		var other := d.weapon(i)
 		var key := InputSetup.hint("weapon_%d" % (i + 1)) if not InputSetup.using_pad else ""
-		if InputSetup.using_pad and i == (s.slot if s.holding else (s.slot + 1) % 3):
-			key = InputSetup.hint("swap_gun")
+		if InputSetup.using_pad:
+			if i == (s.slot if s.holding else GameClient.next_on_pad(s.slot)):
+				key = InputSetup.hint("swap_gun")
+			elif i == GameConst.Slot.MELEE and not s.holding and not InputSetup.binds("quick_melee", InputSetup.PAD).is_empty():
+				key = InputSetup.hint("quick_melee")
 		l.text = other.display_name if key == "" else "%s  %s" % [key, other.display_name]
 		if other.kind != WeaponDef.Kind.SWING:
 			l.text += "  %d" % (s.ammo if i == GameConst.Slot.MAIN else s.pistol_ammo)

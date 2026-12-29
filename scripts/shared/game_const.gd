@@ -4,7 +4,7 @@ extends RefCounted
 ## Anything in here must be the same on both sides, so change it and re-export for everyone.
 
 ## Bump this whenever the network messages change, so old and new versions refuse to mix.
-const PROTOCOL_VERSION := 24
+const PROTOCOL_VERSION := 25
 ## What the game tells others. A beta and a normal version never play together, even if nothing about
 ## the messages has changed.
 static var NET_VERSION := PROTOCOL_VERSION + (30000 if About.is_beta() else 0)
@@ -121,6 +121,9 @@ const DEATH_DISCOUNT := 300
 const KILL_HASTE := 3 * TICK_RATE ## every kill takes this many ticks off what is left until your special
 const SPAWN_PROTECT_TICKS := 120
 const MATCH_END_TICKS := 720
+const VOTE_TICKS := 900 ## the same when there's a vote on the next map
+const VOTE_CHOICES := 4 ## maps to choose from, at most
+const SQUAD_SIZE := 8 ## friends who play together: a whole team on the smallest map
 const HEALTH_PACK_TICKS := 900
 const DROP_HEAL := 35 ## the little first aid kit that somebody leaves behind when they get killed
 const DROP_TICKS := 300 ## how long it lies there

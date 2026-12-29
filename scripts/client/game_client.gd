@@ -7,8 +7,10 @@ signal joined
 signal closed(reason: String)
 signal need_code(code: String, varies: bool)
 signal place_known(title: String) ## the host told us which map it is; loading it takes a moment
+signal next_place(path: String) ## the match is over, and the next one is on this map. The host waits until we've loaded it
 signal roster_changed
 signal match_changed
+signal ballot_changed
 signal host_info_changed
 signal spawned
 signal died(killer: String, cause: int, killer_class: int)
@@ -49,6 +51,14 @@ class Entry:
 	var played := 0 ## seconds; only for real people
 	var ping := 0
 	var stat_code := "" ## see PlayerCode; only for the logbook
+	var squad := 0 ## only good for comparing
+
+## One of the maps in the vote.
+class Choice:
+	var map: MapList.Entry
+	var votes := 0
+	var seats := 0 ## real people who fit there
+	var fits := true
 
 class Shot:
 	var tick := 0
@@ -117,6 +127,11 @@ var game_id := "" ## the same for everybody in this game
 var bot_skill := 1
 var match_no := 0
 var match_began := 0
+var ballot: Array[Choice] = [] ## the maps to vote on, after a match
+var _patient := false
+var my_vote := -1
+var squad := 0 ## the same number for all friends in it, see Squad
+var party := 1 ## how many of them are coming in with us
 var match_waiting := 0 ## after a move: how many aren't here yet; nobody starts before then
 
 # If the host leaves, somebody else goes on with the match: see HostMove
@@ -390,7 +405,30 @@ func adopt(line: Caller, player_name: String, wanted_class: int, token := "", p_
 		Wire.put_text(b, token)
 		b.put_data(p_baton)
 		_send(GameConst.CH_CONTROL, b)
+	elif not _clear_mail():
+		return
 	_greet()
+
+
+## The next match is on another map. What is still on its way was about the old one, and would open doors and
+## break windows here. The host says nothing new before we say hello.
+func _clear_mail() -> bool:
+	_patient = true
+	for i in 6:
+		while true:
+			var event := _host.service(0)
+			var type: int = event[0]
+			if type == ENetConnection.EVENT_DISCONNECT:
+				_close.call_deferred("The host closed the connection.")
+				return false
+			if type != ENetConnection.EVENT_RECEIVE:
+				break
+			var data := _peer.get_packet()
+			if data.size() > 0 and data[0] == Protocol.S.BYE:
+				_on_message.call_deferred(data)
+				return false
+		OS.delay_msec(4)
+	return true
 
 
 ## What broke on our screen after the host wrote its last note for whoever goes on.
@@ -489,7 +527,7 @@ func _connect_step() -> void:
 		if now - _began_at > limit:
 			NetLog.add("Nobody answered")
 			_close("Nobody answered at %s." % _address)
-	elif status == Status.GREETING and now - _attempt_at > 12000:
+	elif status == Status.GREETING and now - _attempt_at > (45000 if _patient else 12000): # the host may still be loading the next map
 		NetLog.add("The host stopped answering")
 		_close("The host doesn't respond.")
 
@@ -536,6 +574,11 @@ func _close_log() -> void:
 
 ## The first word from the host. If we've only just learned which map it is, load that before saying hello.
 func _on_place(b: StreamPeerBuffer) -> void:
+	if map != null and got_in or status == Status.GREETING and map != null:
+		var next := Wire.get_text(b)
+		if next != map_path and MapList.has(next):
+			next_place.emit(next)
+		return
 	if map != null or status != Status.GREETING:
 		return
 	var path := Wire.get_text(b)
@@ -550,6 +593,17 @@ func _on_place(b: StreamPeerBuffer) -> void:
 		return
 	_build_view()
 	_greet()
+
+
+## Gives away the line to the host, for the one who goes on with the next map. After this, nothing here talks to them anymore.
+func hand_line() -> Caller:
+	var line := Caller.new()
+	line.host = _host
+	line.peer = _peer
+	line.address = _address
+	_host = null
+	_peer = null
+	return line
 
 
 ## Tells the host who we are.
@@ -572,6 +626,8 @@ func _greet() -> void:
 	MyGear.all(defs).write(b)
 	Wire.put_text(b, PlayerCode.mine())
 	Wire.put_text(b, secret())
+	b.put_u32(squad)
+	b.put_u8(party)
 	_send(GameConst.CH_CONTROL, b)
 
 
@@ -730,6 +786,7 @@ func _on_message(data: PackedByteArray) -> void:
 	match b.get_u8():
 		Protocol.S.WELCOME: _on_welcome(b)
 		Protocol.S.PLACE: _on_place(b)
+		Protocol.S.BALLOT: _on_ballot(b)
 		Protocol.S.REJECT: _close(Wire.get_text(b))
 		Protocol.S.BYE: _close(Wire.get_text(b))
 		Protocol.S.ROSTER: _on_roster(b)
@@ -858,6 +915,7 @@ func _on_roster(b: StreamPeerBuffer) -> void:
 		if not e.is_bot:
 			e.stat_code = PlayerCode.clean(Wire.get_text(b))
 			e.played = b.get_u32()
+			e.squad = b.get_u8()
 		roster[e.id] = e
 		seen[e.id] = true
 	for id: int in roster.keys():
@@ -873,6 +931,7 @@ func _on_roster(b: StreamPeerBuffer) -> void:
 		if e.id != my_id:
 			_remote(e.id).set_look(e.look, e.number, e.sights, e.worn)
 			_remote(e.id).set_info(e.name, e.team, e.team == my_team())
+			_remote(e.id).set_mate(is_mate(e))
 	if alive:
 		_show_gun()
 	roster_changed.emit()
@@ -939,6 +998,11 @@ func _remote(id: int) -> RemotePlayer:
 	return remotes[id]
 
 
+## Somebody from our own squad.
+func is_mate(e: Entry) -> bool:
+	return e.squad != 0 and e.id != my_id and roster.has(my_id) and roster[my_id].squad == e.squad
+
+
 func my_look() -> int:
 	return roster[my_id].look if roster.has(my_id) else 0
 
@@ -987,11 +1051,44 @@ func _on_match(b: StreamPeerBuffer) -> void:
 	match_no = number
 	match_began = b.get_u32()
 	match_waiting = b.get_u8()
+	if phase == Protocol.Phase.PLAYING and not ballot.is_empty():
+		ballot.clear()
+		my_vote = -1
+		ballot_changed.emit()
 	_log_match()
 	_tally_match()
 	if phase == Protocol.Phase.ENDED and before == Protocol.Phase.PLAYING:
 		Sfx.play("win" if winner == my_team() else "lose")
 	match_changed.emit()
+
+
+func _on_ballot(b: StreamPeerBuffer) -> void:
+	ballot.clear()
+	for i in b.get_u8():
+		var c := Choice.new()
+		c.map = MapList.of(Wire.get_text(b))
+		c.votes = b.get_u8()
+		c.seats = b.get_u8()
+		c.fits = b.get_u8() == 1
+		ballot.append(c)
+	if my_vote >= ballot.size() or (my_vote >= 0 and not ballot[my_vote].fits):
+		my_vote = -1
+	ballot_changed.emit()
+
+
+## There's something to choose from.
+func can_vote() -> bool:
+	return status == Status.PLAYING and phase == Protocol.Phase.ENDED and ballot.size() > 1
+
+
+func vote(i: int) -> void:
+	if not can_vote() or i < 0 or i >= ballot.size() or not ballot[i].fits or i == my_vote:
+		return
+	my_vote = i
+	var b := Wire.message(Protocol.C.VOTE)
+	b.put_u8(i)
+	_send(GameConst.CH_CONTROL, b)
+	ballot_changed.emit()
 
 
 # --- What the match pays -------------------------------------------------------------------
@@ -2587,8 +2684,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		var back := event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_WHEEL_UP
 		if state.holding or _want == GameConst.Slot.GRENADE: # first back to what was in the hands before
 			_take_out(state.slot)
+		elif event is InputEventJoypadButton or event is InputEventJoypadMotion:
+			_take_out(next_on_pad(_want))
 		else:
 			_take_out(posmod(_want + (-1 if back else 1), GameConst.Slot.GRENADE))
+
+
+## A controller only goes back and forth between the two guns. For the melee weapon it has quick melee.
+static func next_on_pad(slot: int) -> int:
+	return GameConst.Slot.SECOND if slot == GameConst.Slot.MAIN else GameConst.Slot.MAIN
 
 
 ## What the player wants in their hands from now on. If a claymore came out with the other key, the gun behind it is

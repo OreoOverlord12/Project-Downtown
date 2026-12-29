@@ -61,9 +61,11 @@ const DEFAULTS := {
 	"tags": true,
 	"name_size": 1.0,
 	"host_port": GameConst.DEFAULT_PORT,
-	"host_map": "city", ## see MapList; for practice too
-	"quick_map": "", ## the only map they want to play in Quick Match, or empty for any
-	"quick_last": "", ## the last one we hosted there: the maps take turns
+	"host_map": "city", ## the one for practice, see MapList
+	"host_off": "", ## maps that aren't played when we host, like "city,creekside"
+	"host_last": "", ## the last one we hosted: they take turns
+	"quick_off": "", ## the same two for Quick Match
+	"quick_last": "",
 	"host_team_size": 8,
 	"host_bot_fill": 6, ## bots fill each team up to this many, 0 = no bots
 	"practice_bots": 6,
@@ -186,6 +188,13 @@ func flag(key: String) -> bool:
 
 func text(key: String) -> String:
 	return String(values.get(key, ""))
+
+
+## The maps that are left on. The setting has the ones that are off, so a new map is on for everybody.
+func maps_on(key: String) -> Array[MapList.Entry]:
+	var off := text(key).split(",", false)
+	var on: Array[MapList.Entry] = MapList.all().filter(func(e: MapList.Entry) -> bool: return e.id not in off)
+	return on if not on.is_empty() else MapList.all()
 
 
 ## How big the window really is, in pixels.

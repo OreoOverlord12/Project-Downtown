@@ -160,10 +160,7 @@ func _fill_info() -> void:
 	_info.add_child(status)
 	if client.host_varies:
 		_info.add_child(Kit.note("Your router is strict. If a friend's is strict too, somebody else has to host.", Kit.ACCENT, 19))
-	var report: Button
-	report = Kit.button("Copy connection report", func() -> void:
-		DisplayServer.clipboard_set(NetLog.report())
-		report.text = "Copied")
+	var report := Kit.copy_button("Copy connection report", NetLog.report)
 	report.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_info.add_child(report)
 
@@ -173,11 +170,7 @@ func _copy_row(text: String, label: String) -> Control:
 	field.editable = false
 	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	field.add_theme_font_size_override("font_size", 26)
-	var b: Button
-	b = Kit.button(label, func() -> void:
-		DisplayServer.clipboard_set(text)
-		b.text = "Copied")
-	return Kit.line_of([field, b])
+	return Kit.line_of([field, Kit.copy_button(label, func() -> String: return text)])
 
 
 func _show_settings() -> void:

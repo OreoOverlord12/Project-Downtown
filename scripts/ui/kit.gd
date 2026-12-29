@@ -137,6 +137,13 @@ static func note(text: String, color := DIM, size := 20) -> Label:
 	return l
 
 
+## Puts something on the clipboard, and says so.
+static func copy_button(title: String, what: Callable, strong := false) -> Button:
+	var b := button(title, func() -> void: DisplayServer.clipboard_set(what.call()), strong)
+	b.pressed.connect(func() -> void: b.text = "Copied")
+	return b
+
+
 static func button(text: String, action: Callable, main := false) -> Button:
 	var b := Button.new()
 	b.text = text

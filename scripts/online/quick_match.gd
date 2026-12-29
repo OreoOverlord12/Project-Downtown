@@ -16,7 +16,9 @@ const HOME_MS := 1800
 const CODE_MS := 13000 ## how long to look for a game code
 
 var code := "" ## the game code to look for, or empty for any open game
-var map := "" ## path of the only map they want to play, or empty for any
+var maps: Array[String] = [] ## paths of the maps they want to play
+var squad := 0 ## see Squad.tag()
+var party := 1 ## how many of us need a place
 var would_host := "" ## and of the map we would host on, if there is no game
 var refusal := "" ## why a game that answered said no: "full" or "version"
 var local_port := 0 ## the port the game must join from, because hosts open their router for it
@@ -122,7 +124,7 @@ func _on_lost(p: RefCounted, title: String) -> void:
 
 
 func _question() -> Dictionary:
-	return {"t": "ask", "from": _id, "version": GameConst.NET_VERSION, "map": MapList.check(), "address": seen_as, "six": seen_six, "varies": varies, "strict": strict}
+	return {"t": "ask", "from": _id, "version": GameConst.NET_VERSION, "map": MapList.check(), "address": seen_as, "six": seen_six, "varies": varies, "strict": strict, "squad": squad, "party": party}
 
 
 func _ask(p: RefCounted) -> void:
@@ -240,9 +242,9 @@ func _soon_note() -> Dictionary:
 	return {"t": "answer", "ok": false, "soon": true, "place": would_host}
 
 
-## Is that game on a map we want to play?
+## Is that game on one of the maps we want to play?
 func _suits(data: Dictionary) -> bool:
-	return map == "" or code != "" or str(data.get("place", map)) == map
+	return code != "" or maps.is_empty() or str(data.get("place", maps[0])) in maps
 
 
 func _yield_to_other() -> void:
@@ -261,7 +263,7 @@ func _on_lan(g: Dictionary) -> void:
 	if g.version != GameConst.NET_VERSION or g.map != MapList.check():
 		refusal = "version"
 		return
-	if g.people >= g.seats:
+	if code == "" and g.people + party > g.seats: # with a code, the host knows better
 		refusal = "full"
 		return
 	var spot := "%s:%d" % [g.ip, g.port]

@@ -1,5 +1,5 @@
 extends SceneTree
-# Stand-in dedicated server for tests: --port= --bots= --size= --secs= --skill=
+# Stand-in dedicated server for tests: --port= --bots= --size= --secs= --skill= --places= (people vote on them)
 var sv: GameServer
 var o := GameServer.Options.new()
 var secs := 60.0
@@ -17,6 +17,7 @@ func _initialize() -> void:
 			"--score": o.score_limit = int(v)
 			"--map": o.map_path = v
 			"--cd": cd = float(v)
+			"--places": for t in v.split(","): o.places.append(GameServer.Place.read(t)) # city:8:4:1,creekside:16:8:1
 	o.use_internet = false
 	sv = GameServer.new()
 	get_root().add_child(sv)

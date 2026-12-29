@@ -219,5 +219,17 @@
   "Controller: menus never lose the selection. Hold a direction to keep going, and lists go around at both ends. A white frame shows where you are.",
   "Controller: LB and RB change tabs, the right stick scrolls, Start presses the main button, and there's a keyboard on the screen.",
   "Shotguns: the pellets always land in the same pattern. Running or jumping moves where it goes, not how wide it is.",
-  "Settings say again which action lost its key when you use that key for something else."]}
+  "Settings say again which action lost its key when you use that key for something else."]},
+ {"version": "0.9.93", "title": "Squads and map votes", "news": [
+  "Squads: one of you makes a squad and sends the code, up to 7 friends enter it. When the leader starts a match, everybody lands in it on the same team.",
+  "Everybody votes on the next map after a match. The game goes there with everybody in it, and nobody has to join again.",
+  "The arrow on Quick Match opens the game mode and the maps you want to play, with pictures. Host a game has the same.",
+  "The scoreboard shows the names of your squad in green, and so do the names over their heads.",
+  "Creekside: the planks between houses no longer go through walls, and you get on and off at both ends.",
+  "Creekside: the gaps between the ground floor and the terraces above are closed on every house.",
+  "Creekside: the iron spiral stairs have a landing at the top, and no railing in the way.",
+  "Controller: on the class screen only the class you picked is highlighted.",
+  "Controller: Y only switches between your main gun and your second weapon. The melee weapon is there for the quick melee, right stick click.",
+  "Copy buttons say \"Copied\" now."
+ ]}
 ]

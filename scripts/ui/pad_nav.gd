@@ -48,6 +48,7 @@ var _start: Button
 var _signs_shown := false
 var _shield := Control.new() ## while the mouse pointer is put away, nothing below it lights up
 var _mouse := false ## the mouse has moved since a controller was used
+var _was_caught := -10000 ## when the mouse was last used to look around in a match
 var _late := 0 ## clicks that only get to the page at the end of this frame
 var _sending := false
 
@@ -129,6 +130,8 @@ func _input(event: InputEvent) -> void:
 		return
 	InputSetup.notice_device(event)
 	if event is InputEventMouseMotion:
+		if InputSetup.using_pad and Time.get_ticks_msec() - _was_caught < 400:
+			return # that was the system, which puts the pointer into the middle of the window after a match
 		if (event as InputEventMouseMotion).relative.length() > 1.5:
 			_bring_pointer()
 		return
@@ -355,9 +358,18 @@ static func _buttons_in(row: Control) -> Array[Button]:
 
 ## The mouse pointer is out of the way while a controller is used, and back as soon as the mouse moves.
 func _put_pointer_away() -> void:
-	_shield.visible = true
+	if not _shield.visible:
+		_shield.visible = true
+		_forget_pointer.call_deferred()
 	if Input.mouse_mode == Input.MOUSE_MODE_VISIBLE:
 		Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+
+
+## What the pointer rests on only notices that something is above it now when the pointer moves. Until then it
+## would stay lit up.
+func _forget_pointer() -> void:
+	if _shield.visible:
+		get_viewport().update_mouse_cursor_state()
 
 
 ## Whatever was below the shield only notices the pointer again now.
@@ -384,6 +396,7 @@ func _bring_pointer() -> void:
 
 func _process(dt: float) -> void:
 	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		_was_caught = Time.get_ticks_msec()
 		_clip.visible = false
 		_shield.visible = false
 		_held = Vector2i.ZERO
@@ -560,7 +573,7 @@ static func _scope(c: Control) -> int:
 
 
 static func _page_of(c: Control) -> Control:
-	while c.get_parent() is Control:
+	while c.get_parent() is Control and not c is Dialog:
 		c = c.get_parent()
 	return c
 

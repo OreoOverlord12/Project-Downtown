@@ -179,7 +179,9 @@ func _answer(data: Dictionary, by_code: bool) -> Dictionary:
 	_answered += 1.0
 	if _answered > 40.0:
 		return {} # somebody is flooding us
-	var full := server.human_count() + server.missing() >= server.seats() and not server.has_empty_seats()
+	var party := clampi(Wire.whole(data, "party"), 1, GameConst.SQUAD_SIZE)
+	var free := server.seats() - server.human_count() - server.missing() - server.held_seats(Wire.whole(data, "squad"))
+	var full := free < party and (party > 1 or not server.has_empty_seats())
 	var same: bool = Wire.whole(data, "version") == GameConst.NET_VERSION and Wire.whole(data, "map") == MapList.check()
 	if same and not full:
 		for key: String in ["address", "six"]:

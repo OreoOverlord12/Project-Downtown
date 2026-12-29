@@ -24,15 +24,16 @@ def torn_rail(s,x,y,z,yaw,side,mat,h=.95,seed=0):
     """where a railing has been broken out: the last bit of it hangs down. side: which way it points from here"""
     g=np.random.default_rng(seed)
     with s.at(x,y,z,yaw): s.box((.62,.05,.05),(side*.26,h-.20,.02),mat,0,roll=-side*g.uniform(28,44)); s.box((.44,.035,.035),(side*.18,.07,.05),mat,0,roll=-side*g.uniform(5,16),yaw=side*20); [s.box((.016,g.uniform(.25,.62),.016),(side*q,.24,.0),mat,0,faces='xXzZ',roll=side*g.uniform(-9,18)) for q in (.05,.24)]
-def spiral(s,rise,r=1.32,n=16,sweep=400,top=0.0,sg=1):
-    """an iron spiral staircase. It gets to the top at the angle "top" (0 = towards +x, turning towards -z), sg = which way around"""
+def spiral(s,rise,r=1.32,n=16,sweep=400,top=0.0,sg=1,landing=None):
+    """an iron spiral staircase. It gets to the top at the angle "top" (0 = towards +x, turning towards -z), sg = which way around.
+    landing = (how far to the balcony, how wide): a platform next to the last step, level with the balcony. People step onto it and turn towards the balcony"""
     I=M('metal','34383c',gloss=.35); T_=M('metal','474c51',gloss=.3); h=rise/n; da=math.radians(sweep/n)*sg; a0=math.radians(top)-da*n; P=lambda a,q,y: (q*math.cos(a),y,-q*math.sin(a)); r0=.10
     s.cyl(.065,rise+1.02,(0,0,0),I,10); s.ball(.095,(0,rise+1.06,0),I,10,6); s.lathe([(.26,0),(.26,.02),(.09,.05)],(0,0,0),I,12); s.solid((0,rise/2+.5,0),(.15,rise+1.0,.15),surf='metal')
     rim=[]
     for i in range(n):
         a,b=a0+da*i,a0+da*(i+1); y=h*(i+1); m=(a+b)/2
         # the tread: flat, with a lip in front, and holes that are only painted on
-        q=[P(a-.03*sg,r0,y),P(a-.03*sg,r,y),P(m,r*1.005,y),P(b+.10*sg,r,y),P(b+.10*sg,r0,y)]; q=q if sg>0 else q[::-1]; k=len(q)
+        lip=0 if landing and i==n-1 else .10; q=[P(a-.03*sg,r0,y),P(a-.03*sg,r,y),P(m,r*1.005,y),P(b+lip*sg,r,y),P(b+lip*sg,r0,y)]; q=q if sg>0 else q[::-1]; k=len(q)
         for up in (1,-1):
             v=[(p[0],p[1]-(0 if up>0 else .035),p[2]) for p in q]; s.tris(v,[(0,up,0)]*k,[(p[0]/T_.m,p[2]/T_.m) for p in v],[(0,j,j+1) if up>0 else (0,j+1,j) for j in range(1,k-1)],T_ if up>0 else I)
         for j in range(k): c,d=q[j],q[(j+1)%k]; s.quad([(c[0],c[1]-.035,c[2]),(d[0],d[1]-.035,d[2]),d,c],I)
@@ -41,7 +42,20 @@ def spiral(s,rise,r=1.32,n=16,sweep=400,top=0.0,sg=1):
         s.hull([P(u,q_,v-o) for u,v in ((a,h*i),(b,h*(i+1))) for q_ in (r0,r+.02) for o in (-.004,.11)],surf='metal')
         c=P(m,r-.03,0); s.box((.018,.93,.018),(c[0],y+.465,c[2]),I,0,faces='xXzZ',yaw=math.degrees(m)); rim.append(P(m,r-.03,y+.94))
         # nobody falls off the side
-        if i<n-1: c=P(m,r+.04,0); s.solid((c[0],y+.40,c[2]),(.06,1.25,2*r*math.sin(abs(da)/2)+.06),math.degrees(m),layer=CLIP)
+        if i<n-1 or landing: c=P(m,r+.04,0); s.solid((c[0],y+.40,c[2]),(.06,1.25,2*r*math.sin(abs(da)/2)+.06),math.degrees(m),layer=CLIP)
+    if landing:
+        # its edge towards the stairs is slanted: whoever walks up below it needs the room for their head
+        D,W=landing; m=-sg; up=rise+.94; c0,c1=.10,.55; q=[(m*c0,0),(m*D,0),(m*D,W),(m*c1,W)]; q=q if sg>0 else q[::-1]; e=(m*(c1-c0),W); E_=math.hypot(*e); yw=math.degrees(math.atan2(-e[1],e[0])); at=lambda t,o=0.: (m*c0+e[0]*t-m*o*W/E_,e[1]*t+o*abs(e[0])/E_)
+        for t in (1,-1):
+            v=[(x,rise-(0 if t>0 else .05),z) for x,z in q]; f=[(0,1,2),(0,2,3)]; n=np.cross(np.subtract(v[1],v[0]),np.subtract(v[2],v[0]))[1]; s.tris(v,[(0,t,0)]*4,[(x/T_.m,z/T_.m) for x,z in q],[a if n*t>0 else a[::-1] for a in f],T_ if t>0 else I)
+        s.hull([(x,rise-y,z) for x,z in q for y in (0,.11)],surf='metal')
+        for (ax,az),(bx,bz) in ((q[k],q[(k+1)%4]) for k in range(4)):      # the frame it lies on
+            L=math.hypot(bx-ax,bz-az); s.box((L,.09,.05),((ax+bx)/2,rise-.053,(az+bz)/2),I,0,yaw=math.degrees(math.atan2(-(bz-az),bx-ax)))
+        for i in range(5): z=W*(.16+.17*i); a=c0+(c1-c0)*z/W+.10; s.box((D-a-.12,.004,.03),(m*(a+D-.12)/2,rise+.002,z),I,0,faces='Y')
+        x1=m*(D-.05); rim+=[P(math.radians(top),r-.03,up),(x1,up,0)]; k_=6; bars=[(m*(r-.03+(D-.05-r+.03)*k/2),.0) for k in range(3)]+[at(k/k_) for k in range(1,k_)]+[(at(1)[0],W-.03)]
+        for x_,z_ in bars: b=.018 if (x_,z_)!=bars[2] and (x_,z_)!=bars[-1] else .04; s.box((b,.94,b),(x_,rise+.47,z_),I,0,faces='xXzZ')
+        for y_,b in ((up,.024),(rise+.48,.010)): s.tube([(0,y_,0),(m*c0,y_,0),(at(1)[0],y_,W-.03)],b,I,6 if b>.02 else 4)
+        c=at(.5,.02); s.solid((c[0],rise+.60,c[1]),(E_,1.25,.06),yw,layer=CLIP); s.solid((m*(r+D)/2,rise+.60,-.03),(D-r,1.25,.06),layer=CLIP)
     s.tube(rim,.024,I,6); s.tube([(p[0],p[1]-.46,p[2]) for p in rim],.010,I,4,False)
 # ================================================================= the ground
 def crater_ring(x,z,r,seed,k=11):

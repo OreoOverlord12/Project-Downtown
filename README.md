@@ -33,7 +33,7 @@ If you played a version before 0.8.0 on your PC and never started your progress 
 
 ## Playing with friends
 
-One of you clicks **Host a game**, presses Esc in the match, and reads out the game code. The others click **Join a friend** and type it in. **Quick Match** finds an open game, or starts one with bots. If the host leaves, somebody else takes over and the match goes on. All the controls are in `HOW TO PLAY.txt`, which comes with the game.
+One of you clicks **Host a game**, presses Esc in the match, and reads out the game code. The others click **Join a friend** and type it in. **Quick Match** finds an open game, or starts one with bots. To stay on the same team, one of you makes a **Squad** and sends the others its code: whatever match the leader goes into, everybody comes along. After a match everybody votes on the next map. If the host leaves, somebody else takes over and the match goes on. All the controls are in `HOW TO PLAY.txt`, which comes with the game.
 
 If joining doesn't work, click "Copy connection report" on the join page and send that to whoever hosts.
 

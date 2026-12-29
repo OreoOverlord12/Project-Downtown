@@ -95,6 +95,12 @@ func set_info(p_name: String, p_team: int, friendly: bool, is_decoy := false) ->
 			_car = null
 
 
+## Friends from our own squad have a green name.
+func set_mate(on: bool) -> void:
+	if on:
+		_label.modulate = Color(Kit.GOOD.lightened(0.25), 0.95)
+
+
 static func _tag_size() -> float:
 	return Settings.num("name_size") if Settings.flag("tags") else 0.0
 

@@ -12,9 +12,13 @@ signal start_update(what: Updater.Get)
 signal stop_update
 signal look_again ## for a new version
 signal home_shown
+signal join_squad ## the match that the leader is in
 
 const WIDTH := 560.0
 
+var squad: Squad
+var _friends: PanelContainer ## who is in the squad, at the top right of the start page
+var _squad_button: Button
 var _root := Control.new()
 var _holder := MarginContainer.new()
 var _page := ""
@@ -26,7 +30,9 @@ var _lan_games := {}
 var _lan_list: VBoxContainer
 var _lan_timer := 0.0
 var _join_field: LineEdit
-var _goals: HBoxContainer ## on the page for hosting
+var _goals: Dictionary[String, HBoxContainer] = {} ## map -> kills to win, on the page for hosting
+var _sizes: VBoxContainer ## the same for everything that every map has of its own
+var _playing: Label ## the maps for Quick Match, beside its button
 var new_version := "" ## set when there is one
 var new_beta := "" ## a newer one than this beta
 var _getting := Updater.Get.UPDATE
@@ -72,11 +78,14 @@ func _ready() -> void:
 		_holder.add_theme_constant_override("margin_" + side, 48)
 	_holder.add_theme_constant_override("margin_right", 0)
 	_root.add_child(_holder)
+	if squad != null:
+		squad.changed.connect(_show_friends)
 	show_home()
 
 
 func _clear(page: String) -> void:
 	_page = page
+	_show_friends()
 	_widen(false)
 	_backing.visible = page != "home"
 	_stop_lan()
@@ -113,7 +122,7 @@ func show_home(message := "") -> void:
 	# With large menu text there's less room, so everything moves closer together.
 	var room := get_viewport().get_visible_rect().size.y - (110.0 if message != "" else 0.0) - (70.0 if not Progress.notices.is_empty() else 0.0) \
 			- (66.0 if new_version != "" or new_beta != "" else 0.0)
-	var tight := clampf((room - 500.0) / 260.0, 0.0, 1.0)
+	var tight := clampf((room - 545.0) / 270.0, 0.0, 1.0)
 	var col := Kit.column(roundi(lerpf(3, 12, tight)))
 	for side: String in ["top", "bottom"]:
 		_holder.add_theme_constant_override("margin_" + side, roundi(lerpf(10, 48, tight)))
@@ -158,6 +167,7 @@ func show_home(message := "") -> void:
 	buttons.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	var list := [
 		["Quick Match", func() -> void: quick.emit(), true],
+		["Squad", func() -> void: open_squad(), false],
 		["Host a game", show_host, false],
 		["Join a friend", func() -> void: show_join(), false],
 		["Practice against bots", show_practice, false],
@@ -175,7 +185,9 @@ func show_home(message := "") -> void:
 		b.custom_minimum_size.x = 340
 		b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		rows.append(b)
-		buttons.add_child(b if rows.size() > 1 else Kit.line_of([b, _quick_map(lerpf(31, 46, tight))], 14))
+		if item[0] == "Squad":
+			_squad_button = b
+		buttons.add_child(b if rows.size() > 1 else _split(b, lerpf(31, 46, tight)))
 	col.add_child(buttons)
 	col.add_child(_no_answer_gaps[1])
 	var name_row := _name_row()
@@ -189,6 +201,7 @@ func show_home(message := "") -> void:
 			box.content_margin_top = lerpf(2, 8, tight)
 			box.content_margin_bottom = box.content_margin_top
 			b.add_theme_stylebox_override(state, box)
+	_show_friends()
 	show_no_answer(_no_answer)
 	Kit.focus_first(rows[0])
 	if InputSetup.using_pad: # back to where they came from
@@ -200,21 +213,116 @@ func show_home(message := "") -> void:
 	home_shown.emit()
 
 
-## Which map they want to play in Quick Match.
-func _quick_map(high: float) -> Control:
-	var maps := MapList.all()
-	var names: Array = ["Any map"]
-	var now := 0
-	for i in maps.size():
-		names.append(maps[i].title)
-		if maps[i].id == Settings.text("quick_map"):
-			now = i + 1
-	var c := Kit.choice(names, now, func(i: int) -> void: Settings.put("quick_map", "" if i == 0 else maps[i - 1].id))
-	for b: Button in c.get_children():
-		b.custom_minimum_size.y = minf(high, 36.0)
-		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		b.add_theme_font_size_override("font_size", 19)
-	return c
+## The Squad window, beside its button.
+func open_squad() -> void:
+	if squad == null or _page != "home":
+		return
+	var d := Dialog.open(_root, "Squad", 400, _squad_button)
+	var p := SquadPanel.create(squad)
+	p.join_them.connect(func() -> void:
+		d.close()
+		join_squad.emit())
+	d.box.add_child(p)
+	Kit.focus_first(p)
+
+
+## Quick Match was pressed by somebody who doesn't lead.
+func say_who_leads() -> void:
+	var l := squad.leader()
+	var d := Dialog.open(_root, "%s leads the squad" % (l.name if l != null else "Somebody else"), 440)
+	d.box.add_child(Kit.note("Quick Match starts for everybody when the leader presses it.", Kit.TEXT, 21))
+	var list: Array = [["OK", d.close, true], ["Leave the squad", func() -> void:
+		d.close()
+		squad.leave(), false]]
+	if squad.match_to_join() != null:
+		list.push_front(["Join their match", func() -> void:
+			d.close()
+			join_squad.emit(), true])
+		list[1][2] = false
+	d.answers(list)
+
+
+## At the top right of the start page, as long as there's room for it.
+func _show_friends() -> void:
+	if _friends != null:
+		_friends.queue_free()
+		_friends = null
+	if _squad_button != null and is_instance_valid(_squad_button) and squad != null:
+		_squad_button.text = "Squad" if not squad.active() else "Squad  (%d)" % squad.members().size()
+	if squad == null or not squad.active() or _page != "home" or _root.get_viewport_rect().size.x < 1000.0:
+		return
+	_friends = PanelContainer.new()
+	_friends.add_theme_stylebox_override("panel", Kit.box(Color(Kit.INK, 0.82), 10, 18, 14, Color(Kit.LINE, 0.9)))
+	var col := Kit.column(8)
+	col.custom_minimum_size.x = 250
+	col.add_child(Kit.line_of([Kit.label("Squad", 24, Kit.TEXT, Kit.bold), Kit.spacer(), Kit.label(squad.code, 24, Kit.ACCENT, Kit.bold)]))
+	col.add_child(SquadPanel.people(squad, 20))
+	_friends.add_child(col)
+	for c: Control in _friends.find_children("*", "Control", true, false):
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_friends.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_friends)
+	_root.move_child(_friends, _holder.get_index()) # windows open on top of it
+	_friends.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 0)
+	_friends.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_friends.offset_right = -28
+	_friends.offset_left = -28
+	_friends.offset_top = 40
+
+
+## The Quick Match button with an arrow at its end, which opens what to play.
+func _split(b: Button, high: float) -> Control:
+	b.custom_minimum_size.x = 294
+	var arrow := Kit.button("", func() -> void: pass, true)
+	arrow.custom_minimum_size = Vector2(44, high)
+	arrow.tooltip_text = "Game mode and maps"
+	arrow.pressed.connect(func() -> void: _open_play(arrow))
+	arrow.draw.connect(func() -> void:
+		var m := arrow.size * 0.5
+		var k := minf(high, 40.0) / 40.0
+		arrow.draw_colored_polygon(PackedVector2Array([m + Vector2(-5, -9) * k, m + Vector2(8, 0) * k, m + Vector2(-5, 9) * k]), Kit.INK))
+	# They look like one button with a line in it.
+	for pair: Array in [[b, true], [arrow, false]]:
+		for state: String in ["normal", "hover", "pressed"]:
+			var box := (pair[0] as Button).get_theme_stylebox(state).duplicate() as StyleBoxFlat
+			box.corner_radius_top_right = 0 if pair[1] else box.corner_radius_top_right
+			box.corner_radius_bottom_right = box.corner_radius_top_right
+			box.corner_radius_top_left = box.corner_radius_top_left if pair[1] else 0
+			box.corner_radius_bottom_left = box.corner_radius_top_left
+			(pair[0] as Button).add_theme_stylebox_override(state, box)
+	var line := Kit.line_of([b, arrow, _what_to_play()], 2)
+	return line
+
+
+## Beside the button: what is picked, if it isn't everything.
+func _what_to_play() -> Control:
+	_playing = Kit.label("", 19, Kit.DIM)
+	_say_what_to_play()
+	var m := MarginContainer.new()
+	m.add_theme_constant_override("margin_left", 12)
+	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	m.add_child(_playing)
+	return m
+
+
+func _say_what_to_play() -> void:
+	if _playing != null and is_instance_valid(_playing):
+		var on := Settings.maps_on("quick_off")
+		_playing.text = "" if on.size() == MapList.all().size() else ", ".join(on.map(func(m: MapList.Entry) -> String: return m.title))
+
+
+## The game mode and the maps for Quick Match.
+func _open_play(from: Control) -> void:
+	var d := Dialog.open(_root, "", 420, from)
+	d.box.add_child(Kit.label("Game mode", 21, Kit.DIM, Kit.semi))
+	d.box.add_child(Kit.choice(Array(MapList.MODES), 0, func(_i: int) -> void: pass))
+	d.box.add_child(Kit.spacer(2))
+	d.box.add_child(Kit.label("Maps", 21, Kit.DIM, Kit.semi))
+	var picks := MapPicks.create("quick_off")
+	picks.changed.connect(_say_what_to_play)
+	d.box.add_child(picks)
+	d.closed.connect(func() -> void: Settings.save_file())
+	Kit.focus_first(picks)
 
 
 func _beta_sign() -> Control:
@@ -351,17 +459,19 @@ func show_host() -> void:
 	col.add_child(_header("Host a game", go))
 	var page := Kit.column(6)
 	page.add_child(_name_row())
-	var map := MapList.of(Settings.text("host_map"))
-	page.add_child(_map_row(show_host))
+	page.add_child(Kit.spacer(2))
+	page.add_child(Kit.label("Maps", 21))
+	var picks := MapPicks.create("host_off")
+	picks.changed.connect(func() -> void: _draw_sizes())
+	page.add_child(picks)
 	page.add_child(Kit.setting_row("Who can join", Kit.choice(["Friends only", "Anyone"], 1 if Settings.flag("host_open") else 0, func(i: int) -> void: Settings.put("host_open", i == 1)), "Friends join with the game code. Anyone also opens it to Quick Match. Players can find out the host's internet address."))
-	page.add_child(Kit.setting_row("Match size", _per_team(map, "host_team_size", 1)))
-	page.add_child(Kit.setting_row("Bots fill up to", _per_team(map, "host_bot_fill", 0), "Players replace bots."))
 	page.add_child(Kit.setting_row("Bot skill", Kit.choice(["Easy", "Normal", "Hard"], int(Settings.num("host_bot_skill")), func(i: int) -> void: Settings.put("host_bot_skill", i))))
-	_goals = HBoxContainer.new()
-	_draw_goals(map)
-	page.add_child(Kit.setting_row("Kills to win", _goals))
 	var times := [5, 10, 15, 30, 0]
 	page.add_child(Kit.setting_row("Minutes per match", Kit.choice(["5", "10", "15", "30", "No limit"], maxi(0, times.find(int(Settings.num("host_minutes")))), func(i: int) -> void: Settings.put("host_minutes", times[i]))))
+	_sizes = Kit.column(6)
+	_draw_sizes()
+	page.add_child(_sizes)
+	page.add_child(Kit.spacer(4))
 	var port := Kit.text_field(str(int(Settings.num("host_port"))), str(GameConst.DEFAULT_PORT), func(s: String) -> void:
 		if s.is_valid_int() and int(s) > 1023 and int(s) < 65536:
 			Settings.put("host_port", int(s)), 110)
@@ -377,6 +487,22 @@ func show_host() -> void:
 	col.add_child(Kit.scroller(page))
 	_holder.add_child(col)
 	Kit.focus_soon(go, not InputSetup.using_pad)
+
+
+## Every map that's on has a size of its own.
+func _draw_sizes() -> void:
+	Kit.empty(_sizes)
+	_goals.clear()
+	var on := Settings.maps_on("host_off")
+	for map in on:
+		if on.size() > 1:
+			_sizes.add_child(Kit.spacer(4))
+			_sizes.add_child(Kit.label(map.title, 23, Kit.ACCENT, Kit.semi))
+		_sizes.add_child(Kit.setting_row("Match size", _per_team(map, "host_team_size", 1)))
+		_sizes.add_child(Kit.setting_row("Bots fill up to", _per_team(map, "host_bot_fill", 0), "Players replace bots."))
+		_goals[map.id] = HBoxContainer.new()
+		_draw_goals(map)
+		_sizes.add_child(Kit.setting_row("Kills to win", _goals[map.id]))
 
 
 func show_practice() -> void:
@@ -408,11 +534,10 @@ func _map_row(again: Callable) -> Control:
 
 ## How many kills it takes to win.
 func _draw_goals(map: MapList.Entry) -> void:
-	for n in _goals.get_children():
-		n.queue_free()
+	Kit.empty(_goals[map.id])
 	var key := map.setting("host_score")
 	var list := [25, 50, 75, 100, 150, 0] if map.big_goal > 100 else [25, 50, 75, 100, 0]
-	_goals.add_child(Kit.choice(list.map(func(n: int) -> String: return str(n) if n > 0 else "No limit"), maxi(0, list.find(int(Settings.num(key)))), func(i: int) -> void: Settings.put(key, list[i])))
+	_goals[map.id].add_child(Kit.choice(list.map(func(n: int) -> String: return str(n) if n > 0 else "No limit"), maxi(0, list.find(int(Settings.num(key)))), func(i: int) -> void: Settings.put(key, list[i])))
 
 
 ## With more people than usual a match takes more kills, unless somebody has picked a number of their own.
@@ -451,10 +576,7 @@ func show_join(message := "") -> void:
 		box.add_theme_stylebox_override("panel", Kit.box(Color(Kit.BAD, 0.16), 8, 16, 10, Color(Kit.BAD, 0.7)))
 		var inside := Kit.column(8)
 		inside.add_child(Kit.note(message, Kit.TEXT, 21))
-		var report: Button
-		report = Kit.button("Copy connection report", func() -> void:
-			DisplayServer.clipboard_set(NetLog.report())
-			report.text = "Copied")
+		var report := Kit.copy_button("Copy connection report", NetLog.report)
 		report.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		inside.add_child(report)
 		box.add_child(inside)
@@ -522,6 +644,11 @@ func ask_name(go: Callable) -> void:
 ## Nobody is in the middle of something here.
 func is_idle() -> bool:
 	return _page in ["home", "update"] or (_page == "news" and _news_from >= 0)
+
+
+## Could be taken along into a match right now. Nobody loses what they were changing in the settings.
+func may_follow() -> bool:
+	return _page in ["home", "host", "join", "practice", "news", "stats"]
 
 
 func on_home() -> bool:
@@ -622,11 +749,7 @@ func show_code(code: String, varies: bool) -> void:
 	var field := Kit.text_field(code, "", func(_s: String) -> void: pass, 240)
 	field.editable = false
 	field.add_theme_font_size_override("font_size", 28)
-	var copy: Button
-	copy = Kit.button("Copy it", func() -> void:
-		DisplayServer.clipboard_set(code)
-		copy.text = "Copied", true)
-	_connect_help.add_child(Kit.line_of([field, copy]))
+	_connect_help.add_child(Kit.line_of([field, Kit.copy_button("Copy it", func() -> String: return code, true)]))
 	if varies:
 		_connect_help.add_child(Kit.note("Your router is strict, so an address rarely works. Use the host's 5-character game code instead.", Kit.ACCENT))
 

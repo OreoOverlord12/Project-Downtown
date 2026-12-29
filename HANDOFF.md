@@ -4,11 +4,11 @@
 
 | | |
 |---|---|
-| **Version this describes** | 0.9.2 on `main`, released 28 December 2026, and the beta 0.9.92 on `beta` |
+| **Version this describes** | 0.9.2 on `main`, released 28 December 2026, and the beta 0.9.93 on `beta` |
 | **Last updated** | 29 December 2026 |
-| **Protocol** | 21 on `main`, 24 on `beta` |
-| **Newest beta** | 0.9.91 is out since 29 December 2026. 0.9.92 is ready on `beta` and out once the owner has pressed Run workflow: look under Releases |
-| **Being worked on** | 0.10.0, the second map, "Creekside". All six stages are done. Next, the owner plays 0.9.92 and says what should change before 0.10.0 |
+| **Protocol** | 21 on `main`, 25 on `beta` |
+| **Newest beta** | 0.9.92 is out since 29 December 2026. 0.9.93 is ready on `beta` and out once the owner has pressed Run workflow: look under Releases |
+| **Being worked on** | 0.10.0, the second map, "Creekside". All six stages are done. Next, the owner plays 0.9.93 with a friend (squads and the map vote need two real PCs) and says what should change before 0.10.0 |
 | **Engine** | Godot 4.8-stable, GDScript only |
 
 This file is the same on `main` and `beta`. Change it on both.
@@ -29,11 +29,20 @@ Player-facing rules and controls are in `READ ME FIRST.txt` and `HOW TO PLAY.txt
 
 - Larger suburban map with a creek through the middle and bridges, about 5 times the ground of the city, with many two-story houses.
 - **All of it is on the branch `beta`.** `main` has nothing of it. It goes out as betas from 0.9.90 on.
-- Stages, all **done**: (1) tools and a game with more than one map, (2) plain version, 0.9.90, (3) one finished corner, 0.9.91, (4) everything in full detail, (5) final light and sounds, (6) Quick Match with both maps, all three 0.9.92.
-- **What's left for 0.10.0:** he plays 0.9.92, and what he finds gets fixed, if it's much in another beta. Then 0.10.0 goes out from `main` as a normal version. On that day the beta pages in `whats_new.json` become one page for 0.10.0, because normal players have seen none of them.
+- Stages, all **done**: (1) tools and a game with more than one map, (2) plain version, 0.9.90, (3) one finished corner, 0.9.91, (4) everything in full detail, (5) final light and sounds, (6) Quick Match with both maps, all three 0.9.92. 0.9.93 adds the map vote and squads.
+- **What's left for 0.10.0:** he plays 0.9.93, and what he finds gets fixed, if it's much in another beta. Then 0.10.0 goes out from `main` as a normal version. On that day the beta pages in `whats_new.json` become one page for 0.10.0, because normal players have seen none of them.
 - Creekside in 0.9.91 ran "exceptionally well" on a handheld PC (ROG Ally X), even at 10 watts. On a laptop with integrated graphics, the city runs above 60 pictures per second on low.
+- He likes Creekside "from my playing" and says 16 v 16 against bots feels good (0.9.92).
+- New in 0.9.93, all asked for by him: the window next to Quick Match with the game mode and the maps, a vote on the next map after each match, squads with a code, planks that clear the houses, no gaps below the terraces, landings at the top of the spiral stairs, only the picked class is highlighted, and Y on a controller only switches between the main gun and the second weapon ("quick melee is enough for controllers").
+- Decided without him in 0.9.93: the vote ends early once everybody has voted (at least 8 seconds after the match), whoever takes longer than 14 seconds to load the next map comes in later, at most four maps to choose from, and house 21 lost its ramp because the plank next door ends there.
 - New in 0.9.92, all asked for by him: a room in every camper with windows to shoot out, real water in the pools, trampolines that bounce, six roofs near the middle that people can get onto, rounded banks, no sliding on slopes, menus that work with a controller from end to end, shotguns whose pattern never changes when somebody moves (movement only shifts the point of aim), and the battle that was fought in Creekside (see the rules below).
 - Decided without him. Ask him about these after he has played: no shooting while swimming, 100 kills to win at 12 v 12 and 150 above that, 12 against 12 as the usual size, one vehicle's explosion practically never sets off another any more, which six roofs, and that Quick Match takes turns between the maps when somebody has to host.
+
+**Agreed for later**
+
+- The next map is **random instead of voted** once there are more maps. He sees the vote as something for now.
+- For that, a match with more than 16 people has to **split in two** when the next map is a small one: somebody else becomes the second host, and squads stay together. Until then a map that's too small can't be voted for.
+- A real **friends list** (who is online, invite with one click) needs a service that knows who is online. Squads with a code are the way until then. Ask him before picking one.
 
 **Ideas nobody has approved yet.** Ask before building any of them.
 
@@ -167,9 +176,23 @@ Player-facing rules and controls are in `READ ME FIRST.txt` and `HOW TO PLAY.txt
 - `scripts/shared/map_list.gd` has the maps, with the size of the teams and the kills to win. Settings that differ per map have its name at the end, like `practice_bots_creekside`.
 - The very first message of a server says which map it is (`Protocol.S.PLACE`). The client loads that one.
 - The city stays the first map: the menu shows it in the background.
-- Quick Match joins open games on any map, or only on the one somebody has picked (`quick_map`). If there's none, the maps take turns when it hosts.
+- `quick_off` and `host_off` have the maps somebody has taken off, so a new map is on for everybody (`Settings.maps_on`). Quick Match only joins games on maps that are on. When it hosts, the maps take turns for the first match, and after that people vote.
+- A new map needs a line in `MapList`, a picture `textures/map_<id>.webp` (480 x 270), and settings with its name at the end. Every list of maps in the menus comes from there, and so do the game modes (`MapList.MODES`, only one so far).
 - With `homes_alike`, a team starts in any of its houses that's safe. In the city the middle one is preferred.
 - Everything that draws needs room for the largest map, see `Effects.EVERYWHERE`. `Wire.put_place` reaches 255 m from the middle.
+
+**The next map** (on `beta`)
+
+- `GameServer.opts.places` has the maps of this match with their sizes. With two or more, `_open_vote` sends the list (`S.BALLOT`) when a match ends. Counting is done by the server only.
+- `_change_map` throws the old `SimWorld` away and loads the new one, while everybody stays connected. The clients get `S.PLACE` again: `main.gd` builds a new `GameClient` and hands it the old connection (`hand_line`, `adopt`). Id, team, squad and settings stay, the rest starts anew.
+- Whatever the server keeps about a map has to be cleared in `_drop_map`. Doors of the old map once opened on the new one.
+- The next host gets the list too (`Baton.places`).
+
+**Squads** (on `beta`)
+
+- `scripts/online/squad.gd`. There's no server for them: everybody says every few seconds on the public MQTT boards that they're there. The place is made from the code, so nobody else finds it. The one with the lowest number leads, and everybody follows into the leader's match by its game code.
+- The host only learns a number for the squad and how many are coming (`HELLO`). It puts them on one team and keeps places for 90 seconds (`_team_for`, `_held`).
+- `GameConst.SQUAD_SIZE` is 8, a whole team in the city.
 
 **Creekside** (on `beta`)
 
@@ -178,6 +201,7 @@ Player-facing rules and controls are in `READ ME FIRST.txt` and `HOW TO PLAY.txt
 - `with s.thing('chair'):` around what draws something makes it breakable. `broken.py` turns that into hit boxes, pieces and the light behind them.
 - The end of a chunk's name says how far away it's drawn, see `map_look.gd`: `_in` rooms, `_in_near` small things in them, `_near` small things outside, `_mid` what stands in the gardens. Put new things into the right one. On low, medium and high, 320,000, 430,000 and 550,000 triangles are in view on average, and never more than about a million.
 - `CLIMB` in `creekside.py` has the six houses with a way onto the roof. `t_roofs` walks up all of them.
+- Planks between houses are the `planks` in the json, from the middle of one end to the other. `creekside.py` opens the railings there and says "!!" when one goes through a wall. The landing of the spiral stairs has a slanted edge, because people walk up below it. `t_planks` walks over all of it.
 - `war.py` has everything the battle left: planks, spiral stairs, shell holes, holes in walls and roofs, sandbags, wrecks. Where it all is: the lists in `creekside.json` (`battle.py` looks for places) and `HITS` in `creekside.py` for the houses. The houses people start in stay whole.
 - `s.soot.append(...)` burns a place into the light, `build.py` does the rest. `s.smolder` puts thin smoke there. The smoke behind the roofs is part of the sky (`sky.gdshader`), for maps whose `background` is `suburb`.
 - A shell hole has to be cut out of the ground first (`land.gone` in `build_ground`), so its place has to be known before anything is built.
@@ -221,9 +245,12 @@ A file that starts with the name of another test, like `t_090`, runs the same wa
 | Tokenz and shop | `t_progress`, `t_shop`, `t_economy`, `t_090shop` |
 | Betas | `t_beta` |
 | Footbridges (on `beta`) | `t_bridge` |
-| Pools, trampolines, slopes, roofs (on `beta`) | `t_pool`, `t_roofs` |
+| Pools, trampolines, slopes, roofs, planks, spiral stairs (on `beta`) | `t_pool`, `t_roofs`, `t_planks` |
 | Shotguns (on `beta`) | `t_pellets`: the pattern stays the same, whatever somebody does |
-| Menus with a controller (on `beta`) | `t_pad` for the start page and everything behind it, `t_pad2` for the menus in a match. Both press thousands of random buttons too |
+| Menus with a controller (on `beta`) | `t_pad` for the start page and everything behind it, `t_pad2` for the menus in a match. Both press thousands of random buttons too. `t_pad3` for the Quick Match window, squads and the vote, `t_hover` for the highlights when switching between mouse and controller. All with a window |
+| Votes and map changes (on `beta`) | `vote_test.sh 2 120`: a host and 2 guests vote after each match for 120 seconds, in turns for another map |
+| Squads (on `beta`) | `t_squads` for the rules. Over pretend routers: `move_test.sh` with `--squad=make:3` and `--squad=join:2`, see `move.gd` |
+| Pictures of those menus (on `beta`) | `shots_093 --out=folder`, with a window |
 | How long the game stands still when a match begins (on `beta`) | `t_first`, with a window |
 | Many people (on `beta`) | `t_sync75` and `t_bytes` with `--map=creekside --size=16`, `t_big` for the menus and the scoreboard |
 | After a map change | `check`, `t_doors`, `t_windows`, `t_homes`, `t_keepout`, `t_ways`, `t_leftover`. On `beta`, `t_doors`, `t_windows`, `t_keepout`, `t_topple` and `t_cars` take `--map=creekside` |
@@ -231,7 +258,7 @@ A file that starts with the name of another test, like `t_090`, runs the same wa
 | What it sounds like when nobody shoots (on `beta`) | `t_sounds`, with a window |
 | Water (on `beta`) | `t_swim`, and `t_clumsy` with `--creek=1` |
 | Crossing the creek (on `beta`) | `t_cross` walks straight over everything, `t_exposed` counts from where people can be seen on the way |
-| Quick Match | `quick_test.sh`: two people behind pretend routers. `SA="--set=quick_map:creekside"` in front of it says what the first one wants, `SB` the same for the second |
+| Quick Match | `quick_test.sh`: two people behind pretend routers. `SA="--set=quick_off:city"` in front of it says which maps the first one doesn't want, `SB` the same for the second |
 | Balance | `t_balance` with `bal81.py`, `t_compare` for two versions, `t_secondaries` |
 
 - Balance runs need at least 1500 seconds of match time. Short ones say nothing.
@@ -269,7 +296,7 @@ A file that starts with the name of another test, like `t_090`, runs the same wa
 - Somebody who joins late doesn't see grenades in the air or dropped first aid kits.
 - With a high ping, a shot can hit glass that already looked broken. Windows aren't rewound.
 - The programs aren't signed, so Windows warns about an unknown publisher.
-- `game_server.gd` (3,400 lines) and `game_client.gd` (2,900) are very big.
+- `game_server.gd` (3,784 lines) and `game_client.gd` (3,067) are very big.
 - Creekside, in matches with only bots: 0.7 to 0.8 deaths per person and minute, half as many as in the city. They spend 14% of their time upstairs.
 - 16 v 16 on Creekside: the host sends 235 kbit/s to every player (12 v 12: 180, city 8 v 8: 130), and its work per tick is 4 ms on average, 18 at worst, on the slow test machine. Nobody has tried it with more than a few real players.
 - Nobody has measured the frame rate of Creekside on a real graphics card. It draws about as many triangles as the city but needs more draw calls: up to 420 per picture, against 144.
@@ -293,6 +320,7 @@ A file that starts with the name of another test, like `t_090`, runs the same wa
 
 | Version | Protocol | In short |
 |---|---|---|
+| 0.9.93 (beta) | 25 | Squads, a vote on the next map without anybody leaving, maps and game mode next to Quick Match, planks and gaps on Creekside fixed |
 | 0.9.92 (beta) | 24 | All of Creekside in full detail, with the battle that was fought there. Roofs, campers to hide in, pools, trampolines, its own sounds, Quick Match on both maps, menus with a controller, shotgun patterns |
 | 0.9.91 (beta) | 23 | Creekside: one finished corner, everything breaks and burns, footbridges fall, up to 16 against 16. Tougher vehicles everywhere |
 | 0.9.90 (beta) | 22 | Creekside, plain version: a second map, water and swimming, up to 12 against 12 |

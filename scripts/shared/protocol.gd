@@ -21,6 +21,7 @@ enum C { ## sent by players
 	MOVE_READY, ## connected to the next host (1), or can't be the next host (0)
 	GUESTS, ## to the next host's server, from their own game: who will come over
 	BATON, ## the same: how the match stands
+	VOTE, ## for the next map: which one on the list
 }
 
 enum S { ## sent by the server
@@ -61,7 +62,8 @@ enum S { ## sent by the server
 	PROP, ## fences, lamps, crates and so on got hit, or broke
 	PROPS, ## all of those that aren't like new, for someone who just joined or a new match
 	VEHICLES, ## parked cars, the truck and the bus: what state each is in, see CarState
-	PLACE, ## the very first message, before anybody says hello: which map this is
+	PLACE, ## the very first message, before anybody says hello: which map this is. Later on: load this one, the next match is there
+	BALLOT, ## after a match: the maps to vote on, and how many votes each one has
 }
 
 ## A host says this to somebody who wants in at the wrong moment. The game looks again by itself then.

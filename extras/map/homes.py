@@ -73,7 +73,7 @@ PLAN={
    up=[(-3,-1,3,6.5,'hall'),(-10,-1,-3,6.5,'bed'),(3,-1,10,6.5,'bed'),(-10,-6.5,-1,-1,'bed'),(-1,-6.5,3,-1,'bath'),(3,-6.5,10,-1,'study')],
    updoors=[(-3,4.9,'v','D',1.15),(3,4.9,'v','D',1.15),(-2,-1,'h','D',1.15),(1.9,-1,'h','D',1.0),(6.5,-1,'h','D',1.15),(0,6.5,'h','S',1.7),(-6,-6.5,'h','B',1.4)],
    stair=(0,4.0,1.72,3.70,0),hole=(-.89,.30,.89,4.05),holerail=[[(-.86,.32),(-.86,4.02),(.86,4.02),(.86,.32)]],
-   porch=[(-4,6.5,4,8.8)],decks=[dict(r=(-4,6.5,4,8.8),posts=True),dict(r=(-10,-9,-2,-6.5),posts=True)],spiral=(-.60,-7.72),roofs=[(-10,-6.5,10,6.5,'x',1,2.9)],
+   porch=[(-4,6.5,4,8.8)],decks=[dict(r=(-4,6.5,4,8.8),posts=True),dict(r=(-10,-9,-2,-6.5),posts=True)],spiral=(-.25,-8.0),roofs=[(-10,-6.5,10,6.5,'x',1,2.9)],
    furn=[('sofa',-6.4,5.3,180),('coffee',-6.4,4.0,0),('tv',-5.0,-.62,0),('armchair',-8.7,4.6,120),('shelf',-9.72,.0,90),('sofa',1.5,-1.62,180),('coffee',1.5,-3.0,0),('shelf',-3.72,-2.25,90),('desk',-7.4,-4.6,0),('shelf',-9.74,-3.0,90),('shelf',-9.74,-4.4,90),('armchair',-5.0,-5.8,30),('dresser',9.64,2.8,-90)]+dining(6.5,2.9,2.6,1.1,4)+
         kitchen(-6.06,0,('c',4.0),('c',4.8),('s',5.6),('c',6.4),('o',7.15),('c',7.9),('c',8.7))+[('fridge',9.54,-1.7,-90),('island',6.3,-3.7,0),('island',7.9,-3.7,0)],
    upfurn=[('bed',-8.86,3.2,90),('dresser',-6.4,-.62,0),('wardrobe',-3.36,1.8,-90),('sofa',-6.2,5.8,180),('bed',8.86,3.2,-90),('dresser',8.6,-.62,0),('wardrobe',3.36,1.8,90),('desk',6.3,6.05,180),('bed',-8.86,-3.7,90),('dresser',-3.6,-6.12,0),('wardrobe',-1.32,-4.0,-90),('tub',1.9,-6.05,0),('toilet',-.55,-5.4,90),('vanity',2.62,-3.4,-90),('desk',6.4,-5.9,0),('shelf',9.74,-3.6,-90),('shelf',9.74,-5.0,-90),('armchair',4.0,-5.6,40)]),
@@ -106,11 +106,14 @@ def mirror(p):
     if 'roofway' in p: q['roofway']=(st(p['roofway'][0]),p['roofway'][1])
     if 'spiral' in p: q['spiral']=(-p['spiral'][0],p['spiral'][1])
     return q
+def spiral_way(p):
+    """the landing at the top of the spiral stairs: from the pole to the balcony, and up against the wall of the house"""
+    x,z=p['spiral']; d=[d['r'] for d in p['decks'] if d['r'][1]<z<d['r'][3]][0]; e=d[2] if abs(d[2]-x)<abs(d[0]-x) else d[0]; return box(min(x,e),z,max(x,e),d[3]-TW/2)
 def area(p,up=False): return unary_union([box(*a[:4]) for a in (p['up'] if up else p['rooms'])])
 def outline(p,porch=True):
     """everything the house covers on the ground"""
     r=[area(p)]
-    if porch: r+=[box(*a) for a in p['porch']]+[box(*d['r']) for d in p['decks']]+[LineString([(x,z),(x-math.sin(math.radians(yaw))*run,z-math.cos(math.radians(yaw))*run)]).buffer(w/2,cap_style=2) for x,z,w,run,yaw in p['ext']]+([Point(*p['spiral']).buffer(1.45)] if 'spiral' in p else [])
+    if porch: r+=[box(*a) for a in p['porch']]+[box(*d['r']) for d in p['decks']]+[LineString([(x,z),(x-math.sin(math.radians(yaw))*run,z-math.cos(math.radians(yaw))*run)]).buffer(w/2,cap_style=2) for x,z,w,run,yaw in p['ext']]+([Point(*p['spiral']).buffer(1.45),spiral_way(p)] if 'spiral' in p else [])
     return unary_union(r)
 def as_list(a): return [] if a is None else (a if isinstance(a,list) else [a])
 # ================================================================= from a plan to a house
@@ -233,7 +236,8 @@ class House:
         for x,z,w,run,yaw in p['ext']:
             with s.at(x,0,z,yaw): war.planks_up(s,w,DK,run,h.i)
         if 'spiral' in p:
-            with s.at(p['spiral'][0],0,p['spiral'][1]): war.spiral(s,DK,sweep=460,top=192 if p['spiral'][0]<0 else -12,sg=1 if p['spiral'][0]<0 else -1)
+            x0,z0,x1,z1=spiral_way(p).bounds; sg=1 if p['spiral'][0]<0 else -1
+            with s.at(p['spiral'][0],0,p['spiral'][1]): war.spiral(s,DK,sweep=390,top=180 if sg>0 else 0,sg=sg,landing=(x1-x0,z1-z0))
     def porches(h):
         s,p=h.s,h.p
         for x0,z0,x1,z1 in p['porch']: s.box((x1-x0,F,z1-z0),((x0+x1)/2,F/2,(z0+z1)/2),PLANK,.012,solid='wood')
@@ -255,19 +259,33 @@ class House:
                 for x,z,w,run,yaw in p['ext']:
                     t=math.radians(yaw); tx,tz=x-math.sin(t)*run,z-math.cos(t)*run
                     if abs((tx-ax)*out[0]+(tz-az)*out[1])<.15 and -.1<at(tx,tz)<L+.1: cut.append((at(tx,tz)-w/2,at(tx,tz)+w/2))
-                if 'spiral' in p and abs((p['spiral'][0]-ax)*out[0]+(p['spiral'][1]-az)*out[1]-1.4)<.2: q=at(*p['spiral']); cut.append((q-.66,q+.66))
-                torn=[(u0-.12,u1+.12) for u0,u1 in cut] if not roof and 'spiral' not in p else []; cut=torn or cut
-                for (x,z),w in h.gaps:
-                    if abs((x-ax)*out[0]+(z-az)*out[1])<.35 and -.1<at(x,z)<L+.1: cut.append((at(x,z)-w/2,at(x,z)+w/2))
+                if 'spiral' in p:
+                    g_=spiral_way(p).bounds; l_=LineString([(ax,az),(bx,bz)]).intersection(box(*g_).buffer(.01))
+                    if l_.length>.5: q=sorted(at(*c) for c in l_.coords); cut.append((q[0],q[1]+.2) if q[1]>L/2 else (q[0]-.2,q[1]))
+                torn=[(u0-.12,u1+.12) for u0,u1 in cut] if not roof and 'spiral' not in p else []; cut=list(torn) or cut
+                for g_ in h.gaps:      # planks that lead over to the next house: open exactly where they lie
+                    l_=LineString([(ax,az),(bx,bz)]).intersection(g_)
+                    if l_.length>.3:
+                        q=sorted(at(*c) for c in l_.coords); cut.append((q[0],q[1]))
+                        if not roof: torn.append((q[0],q[1]))
                 for u0,u1 in torn:      # the railing has been broken out where the planks lie
                     for u,sd in ((u0,1),(u1,-1)):
                         if .25<u<L-.25: war.torn_rail(s,ax+e[0]*u-out[0]*.07,DK,az+e[1]*u-out[1]*.07,math.degrees(math.atan2(-e[1],e[0])),sd,TRIM,seed=h.i*7+int(u*9))
                 free=[(.0,L)]
                 for u0,u1 in cut: free=[q for f0,f1 in free for q in ((f0,min(f1,u0)),(max(f0,u1),f1)) if q[1]-q[0]>.12]
+                inside=lambda q: up.distance(Point(q))<.02      # does the terrace end against the house here?
+                if roof: wall(s,(ax,az),(bx,bz),RY,DK,TW,h.look['out'],None,surf=h.look.get('surf','wood'),ext=tuple(-TW/2 if inside(q) else TW/2 for q in ((ax,az),(bx,bz))))      # up to where the terrace is
                 for f0,f1 in free:
                     i=.07; A=(ax+e[0]*f0-out[0]*i,az+e[1]*f0-out[1]*i); B=(ax+e[0]*f1-out[0]*i,az+e[1]*f1-out[1]*i)
-                    if roof: yaw=math.degrees(math.atan2(-e[1],e[0])); m=((A[0]+B[0])/2,(A[1]+B[1])/2); s.box((f1-f0+.02,.72,.20),(m[0],DK+.36,m[1]),h.look['out'],.01,yaw,solid='concrete'); s.box((f1-f0+.08,.07,.28),(m[0],DK+.75,m[1]),TRIM,.01,yaw)
+                    if roof:      # the wall of the house goes on as a low wall around the terrace
+                        end=[(None if inside(q) else True) if t else False for q,t in (((ax,az),f0<.01),((bx,bz),f1>L-.01))]; tt=TW/2; ex=tuple(0 if q is False else (tt if q else -tt) for q in end); O_=h.look['out']
+                        P0,P1=(ax+e[0]*f0,az+e[1]*f0),(ax+e[0]*f1,az+e[1]*f1); wall(s,P0,P1,DK,DK+.72,TW,O_,O_,surf='concrete',ext=ex,inx=tuple(0 if q is False else -tt for q in end))
+                        yaw=math.degrees(math.atan2(-e[1],e[0])); g0,g1=f0-ex[0],f1+ex[1]
+                        for q,t,sd in ((end[0],f0,1),(end[1],f1,-1)):
+                            if q is False: s.box((.02,.72,TW),(ax+e[0]*(t+sd*.011),DK+.36,az+e[1]*(t+sd*.011)),O_,0,yaw)
+                        g0-=.04 if end[0] is not None else 0; g1+=.04 if end[1] is not None else 0; m=(g0+g1)/2; s.box((g1-g0,.07,TW+.08),(ax+e[0]*m,DK+.75,az+e[1]*m),TRIM,.01,yaw)
                     else: rail(s,[A,B],DK,TRIM,.95,gap=BARS,post=.05,soft=False)
+                if roof and h.look.get('corners',True) and not inside((ax,az)): pv={(0,-1):(-1,0),(1,0):(0,-1),(0,1):(1,0),(-1,0):(0,1)}[out]; s.box((.14,DK+.72-RY,.14),(ax+(out[0]+pv[0])*.065,(RY+DK+.72)/2,az+(out[1]+pv[1])*.065),TRIM,.01)   # the board on the corner goes on too
             if not roof:   # an apron, so the edge doesn't look like paper
                 for (ax,az),(bx,bz) in (((x0,z0),(x1,z0)),((x1,z0),(x1,z1)),((x1,z1),(x0,z1)),((x0,z1),(x0,z0))):
                     L=math.dist((ax,az),(bx,bz)); yaw=math.degrees(math.atan2(-(bz-az),bx-ax)); s.box((L+.04,.24,.04),((ax+bx)/2,DK-.13,(az+bz)/2),TRIM,0,yaw)

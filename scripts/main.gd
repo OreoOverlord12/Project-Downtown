@@ -22,6 +22,7 @@ var _practice_port := 0
 var _quitting := false
 var _mode := Mode.PRACTICE
 var _quick: QuickMatch ## while looking for an open game
+var _changing := "" ## the title of the next map, while we load it
 var _quick_games: Array[Dictionary] = [] ## found games that weren't tried yet
 var _quick_port := 0
 var _quick_six := 0
@@ -38,6 +39,10 @@ var _quick_note := ""
 var _move: HostMove ## the match is moving to another host
 var _cover: MoveCover
 var updater: Updater ## only in finished copies of the game
+var squad := Squad.new() ## friends who play together
+var _pending_follow := false ## as soon as we're back on the start page
+var _following := false ## we're joining the match of our squad's leader
+var _voting := false ## on the next map, after a match
 var _not_now := false ## no automatic update anymore until the next start
 var _checked_at := -1
 var _city: PackedScene ## kept loaded so matches start faster
@@ -61,6 +66,8 @@ func _ready() -> void:
 	get_tree().auto_accept_quit = false
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(PadNav.new()) # before all pages, so that they get to see every button first
+	add_child(squad)
+	squad.follow.connect(func(_c: String) -> void: _follow_squad())
 	Settings.apply()
 	Sfx.preload_all()
 	overlay_layer.layer = 8
@@ -138,6 +145,7 @@ func _run_dedicated(args: PackedStringArray) -> void:
 			"--bot-skill": o.bot_skill = clampi(int(value), 0, 2)
 			"--score": o.score_limit = maxi(int(value), 0)
 			"--minutes": o.time_limit_minutes = maxi(int(value), 0)
+			"--places": o.places = GameServer.Place.read_all(value)
 			"--map": o.map_path = value if value.begins_with("res://maps/") else MapList.of(value).path
 			"--local": o.local_only = true
 			"--open": o.open_to_all = true
@@ -171,8 +179,10 @@ func _options() -> GameServer.Options:
 	var quick := _mode == Mode.QUICK_HOST
 	o.port = _practice_port if practice else int(Settings.num("host_port"))
 	o.server_name = Wire.clean_name(Settings.text("player_name") + "'s game")
-	var place := _quick_place() if quick else MapList.of(Settings.text("host_map"))
+	var place := MapList.of(Settings.text("host_map")) if practice else _first_place(quick)
 	o.map_path = place.path
+	if not practice:
+		o.places = _places(quick)
 	o.team_size = place.most if practice or quick else clampi(int(Settings.num(place.setting("host_team_size"))), 1, place.most)
 	o.bot_fill = place.usual if quick else clampi(int(Settings.num(place.setting("practice_bots" if practice else "host_bot_fill"))), 0, place.most)
 	o.bots = o.bot_fill > 0
@@ -187,15 +197,22 @@ func _options() -> GameServer.Options:
 	return o
 
 
-## The map for a Quick Match that we host ourselves: the one they want to play, or else the maps take turns.
-static func _quick_place() -> MapList.Entry:
-	if Settings.text("quick_map") != "":
-		return MapList.of(Settings.text("quick_map"))
-	var maps := MapList.all()
-	for i in maps.size():
-		if maps[i].id == Settings.text("quick_last"):
-			return maps[(i + 1) % maps.size()]
-	return maps[0]
+## All the maps that people can vote on after a match, with their rules.
+func _places(quick: bool) -> Array[GameServer.Place]:
+	var out: Array[GameServer.Place] = []
+	for e in Settings.maps_on("quick_off" if quick else "host_off"):
+		var p := GameServer.Place.new()
+		p.path = e.path
+		p.team_size = e.most if quick else clampi(int(Settings.num(e.setting("host_team_size"))), 1, e.most)
+		p.bot_fill = e.usual if quick else clampi(int(Settings.num(e.setting("host_bot_fill"))), 0, e.most)
+		p.score_limit = e.goal_for(p.bot_fill) if quick else int(Settings.num(e.setting("host_score")))
+		out.append(p)
+	return out
+
+
+## The map for the first match when we host: those that are on take turns.
+static func _first_place(quick: bool) -> MapList.Entry:
+	return MapList.after(Settings.maps_on("quick_off" if quick else "host_off"), Settings.text("quick_last" if quick else "host_last"))
 
 
 ## Extra settings for automatic tests, given on the command line.
@@ -220,6 +237,8 @@ func _server_args(o: GameServer.Options) -> PackedStringArray:
 	args.append_array(["--log-file", ProjectSettings.globalize_path("user://logs/server.log"), "--", "--server"])
 	args.append("--port=%d" % o.port)
 	args.append("--map=%s" % o.map_path)
+	if not o.places.is_empty():
+		args.append("--places=%s" % GameServer.Place.all_text(o.places))
 	args.append("--name=%s" % o.server_name.uri_encode())
 	args.append("--team-size=%d" % o.team_size)
 	args.append("--bots=%d" % (1 if o.bots else 0))
@@ -263,7 +282,13 @@ func _open_menu(message := "") -> void:
 		stage.take_camera()
 	if menu == null:
 		menu = MainMenu.new()
-		menu.quick.connect(func() -> void: _named(_quick_search))
+		menu.squad = squad
+		menu.join_squad.connect(_follow_squad)
+		menu.quick.connect(func() -> void:
+			if squad.active() and not squad.i_lead():
+				menu.say_who_leads()
+			else:
+				_named(_quick_search))
 		menu.practice.connect(func() -> void: _named(_start_game.bind(Mode.PRACTICE)))
 		menu.host.connect(func(only: bool) -> void:
 			if only:
@@ -282,6 +307,8 @@ func _open_menu(message := "") -> void:
 			updater.cancel()
 			menu.show_home())
 		menu.home_shown.connect(func() -> void:
+			if _pending_follow:
+				_follow_squad.call_deferred()
 			# Found while they were on another page of the menu.
 			if updater != null and updater.version != "" and not _not_now and not updater.tried_before and not updater.busy:
 				_offer_update.call_deferred())
@@ -348,8 +375,8 @@ func _start_game(mode: Mode) -> void:
 	_practice_port = randi_range(41000, 48999)
 	var started := _token
 	var o := _options()
-	if mode == Mode.QUICK_HOST:
-		Settings.put("quick_last", MapList.of(o.map_path).id)
+	if mode != Mode.PRACTICE:
+		Settings.put("quick_last" if mode == Mode.QUICK_HOST else "host_last", MapList.of(o.map_path).id)
 	if mode == Mode.HOST:
 		# The match we just left may still be on its way to its next host, from the same port.
 		var mine := _token
@@ -414,6 +441,7 @@ func _serve_only() -> void:
 ## Looks for an open game. Joins the fullest one it can get into, or hosts one with bots.
 func _quick_search(message := "Looking for a match...", code := "", again := false) -> void:
 	_mode = Mode.QUICK_JOIN if code == "" else Mode.CODE_JOIN
+	_following = _following and code != ""
 	_code = code
 	_again = again
 	_moving_on = false
@@ -426,8 +454,11 @@ func _quick_search(message := "Looking for a match...", code := "", again := fal
 		_quick.queue_free()
 	_quick = QuickMatch.new()
 	_quick.code = code
-	_quick.map = MapList.of(Settings.text("quick_map")).path if code == "" and Settings.text("quick_map") != "" else ""
-	_quick.would_host = _quick_place().path
+	if code == "":
+		_quick.maps.assign(Settings.maps_on("quick_off").map(func(e: MapList.Entry) -> String: return e.path))
+	_quick.would_host = _first_place(true).path
+	_quick.squad = squad.tag()
+	_quick.party = squad.party() if code == "" else 1
 	add_child(_quick)
 	_quick.finished.connect(_on_quick_found)
 	_quick.start(_test_option("--broker=").uri_decode(), _stun())
@@ -503,11 +534,52 @@ func _try_next_game() -> void:
 ## Joining didn't work: back to the join page, with the reason.
 func _no_luck(message: String) -> void:
 	_drop_client()
+	if _following:
+		_following = false
+		_open_menu("Couldn't join your squad's match. %s" % message)
+		return
 	_open_menu()
 	menu.show_join(message)
 
 
+## The leader of our squad is in a match, so off we go. In the middle of something else it's only a note.
+func _follow_squad() -> void:
+	var l := squad.match_to_join()
+	_pending_follow = false
+	if l == null or _quitting:
+		return
+	if client != null or server != null or _quick != null:
+		if hud != null and client.game_id != l.game:
+			hud.say("Your squad is in another match", "Leave this one to join them", 6.0)
+		return
+	if menu == null or not menu.may_follow() or (updater != null and updater.busy):
+		_pending_follow = true
+		return
+	_following = true
+	_quick_search("Joining your squad...", l.code)
+
+
+## Lets the squad know what we're doing.
+func _tell_squad() -> void:
+	if not squad.active() or _changing != "" or _move != null:
+		return # it's still the same match
+	if client != null and client.status == GameClient.Status.PLAYING:
+		if not client.can_move: # practice
+			squad.tell(Squad.Doing.PLAYING)
+		elif not client.is_host or client.host_reached > 0:
+			squad.tell(Squad.Doing.PLAYING, client.game_id, client.game_code, MapList.of(client.map_path).id)
+	elif client != null or _quick != null:
+		squad.tell(Squad.Doing.SEARCHING)
+	else:
+		squad.tell(Squad.Doing.MENU)
+
+
 func _join(address: String) -> void:
+	if Squad.is_code(address.strip_edges()):
+		menu.show_home()
+		menu.open_squad()
+		squad.enter(address)
+		return
 	if OpenListing.is_code(address.strip_edges()):
 		_quick_search("Searching for code %s..." % address.strip_edges().to_upper(), address.strip_edges().to_upper())
 		return
@@ -540,10 +612,13 @@ func _new_client(token: String, map_path := "") -> void:
 	client.map_path = map_path
 	client.mode = ["practice", "host", "quick", "quick", "join", "join"][_mode]
 	client.visible = stage == null
+	client.squad = squad.tag()
+	client.party = squad.party() if _move == null and _changing == "" else 1
 	add_child(client)
 	client.joined.connect(_on_joined)
 	client.closed.connect(_on_closed)
 	client.moving.connect(_on_moving)
+	client.next_place.connect(_on_next_place)
 	client.host_lost.connect(_on_host_lost)
 	client.place_known.connect(func(title: String) -> void:
 		if menu != null:
@@ -561,6 +636,7 @@ func _keep_stage() -> void:
 
 
 func _on_joined() -> void:
+	_following = false
 	if stage != null:
 		stage.queue_free()
 		stage = null
@@ -573,10 +649,12 @@ func _on_joined() -> void:
 	if _move != null:
 		_after_move()
 		return
-	var cover := _loading_cover()
+	var cover := _loading_cover() if _changing == "" else null
 	Graphics.match_shown()
 	await client.warm_up()
-	cover.queue_free()
+	_changing = ""
+	if cover != null:
+		cover.queue_free()
 	if client == null or client.status != GameClient.Status.PLAYING:
 		return
 	hud = Hud.new()
@@ -586,8 +664,39 @@ func _on_joined() -> void:
 	_on_host_info()
 	if client.deployed: # back in a match they were in before
 		_grab_mouse()
-	else:
+	elif not client.can_vote(): # then it opens after that
 		_open_picker()
+
+
+## The next match is on another map. The line to the host stays as it is, everything else is set up anew.
+func _on_next_place(path: String) -> void:
+	var old := client
+	if old == null or _move != null or _changing != "" or _quitting:
+		return
+	_changing = MapList.of(path).title
+	if old.got_in:
+		_show_cover()
+	elif menu != null:
+		menu.show_connecting("Loading %s..." % _changing)
+	_close_overlay()
+	var wanted := old.next_class if old.deployed else _my_class()
+	var line := old.hand_line()
+	var token := _token if _local else "" # only the one who hosts has one
+	client = null
+	old.leave()
+	old.queue_free()
+	if hud != null:
+		hud.queue_free()
+		hud = null
+	# So that the text is on the screen, and the old map is gone before the new one takes its place.
+	for i in 3:
+		await get_tree().process_frame
+	if _quitting or client != null or _move != null or _changing == "":
+		line.close()
+		return
+	_new_client(token, path)
+	client.adopt(line, Settings.text("player_name"), wanted, token)
+	_keep_stage()
 
 
 func _loading_cover() -> CanvasLayer:
@@ -645,6 +754,7 @@ func _after_quick(was_in: bool) -> void:
 
 func _drop_client() -> void:
 	_end_move()
+	_changing = ""
 	_close_overlay()
 	if _quick != null:
 		_quick.queue_free()
@@ -764,13 +874,15 @@ func _process(_dt: float) -> void:
 	# The menu tune also plays under the final score.
 	var in_match := client != null and hud != null and client.status == GameClient.Status.PLAYING and client.phase != Protocol.Phase.ENDED
 	Sfx.music("match" if in_match else "menu")
+	_tell_squad()
 	if client == null:
 		return
 	var picker := overlay as ClassPicker
 	client.say_choosing(picker != null and client.deployed)
 	if picker != null and client.deployed:
 		picker.show_waiting(not client.alive, client.respawn_seconds())
-	client.controls_on = overlay == null and hud != null and _cover == null
+	client.controls_on = overlay == null and hud != null and _cover == null and not client.can_vote()
+	_update_vote()
 	if client.is_host and server_pid > 0 and _move == null and client.status == GameClient.Status.PLAYING and not _server_alive():
 		client.server_died()
 	_update_cover()
@@ -778,7 +890,28 @@ func _process(_dt: float) -> void:
 		client._close("The server stopped. Details: server.log")
 
 
+## After a match the mouse pointer is there for the vote on the next map.
+func _update_vote() -> void:
+	var on := client.can_vote() and hud != null and _cover == null
+	if on == _voting:
+		return
+	_voting = on
+	if on and overlay is ClassPicker: # it would cover the maps
+		_close_overlay()
+	if not on and overlay == null and hud != null and _cover == null and _changing == "" and not client.deployed:
+		_open_picker() # they hadn't picked a class yet when the vote began
+	if overlay != null or _cover != null:
+		return
+	if on:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	else:
+		_grab_mouse()
+
+
 func _grab_mouse() -> void:
+	if client != null and client.can_vote() and hud != null:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		return
 	if DisplayServer.window_is_focused() and _cover == null:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -824,7 +957,7 @@ func _open_pause() -> void:
 	var p := PauseMenu.new()
 	p.client = client
 	p.resume.connect(func() -> void:
-		if client.deployed:
+		if client.deployed or client.can_vote():
 			_close_overlay()
 		else:
 			_open_picker())
@@ -849,7 +982,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("pick_class"):
 		get_viewport().set_input_as_handled()
 		_open_picker()
-	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not _voting:
 		_grab_mouse()
 
 
@@ -927,6 +1060,7 @@ func _take_over(m: HostMove) -> bool:
 	o.port = m.local_port
 	o.server_name = t.server_name
 	o.map_path = t.map_path
+	o.places = GameServer.Place.read_all(t.places)
 	o.team_size = t.team_size
 	o.bot_fill = t.bot_fill
 	o.bots = t.bots
@@ -1114,7 +1248,9 @@ func _show_cover() -> void:
 func _update_cover() -> void:
 	if _cover == null:
 		return
-	if _move != null:
+	if _changing != "":
+		_cover.say("Next map: %s" % _changing, "Loading...")
+	elif _move != null:
 		var title := "The host is gone" if _move.why == HostMove.Why.LOST else "The host left"
 		if _move.why == HostMove.Why.RETURN:
 			_cover.say("Found the others", "Joining them...")
