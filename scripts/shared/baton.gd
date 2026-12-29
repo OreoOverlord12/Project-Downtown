@@ -4,7 +4,7 @@ extends RefCounted
 ## and who plays with how many kills. The host sends this to whoever is next in line all the
 ## time, so it's already there when it's needed.
 
-const FORMAT := 7
+const FORMAT := 8
 const LONGEST := 3600 ## bytes; a message to a server can't be longer than 4000
 const MOST_SEATS := 40
 const MOST_BITS := 500 ## bytes for what is broken: a map can have 4000 things, windows and doors
@@ -39,6 +39,7 @@ var bot_skill := 1
 var score_limit := 50
 var time_limit_minutes := 15
 var open_to_all := false
+var listed := false
 
 # The match
 var gen := 0 ## how many times it has moved already
@@ -72,7 +73,7 @@ func to_bytes() -> PackedByteArray:
 	Wire.put_text(b, map_path)
 	b.put_u8(team_size)
 	b.put_u8(bot_fill)
-	b.put_u8((1 if bots else 0) | (2 if open_to_all else 0))
+	b.put_u8((1 if bots else 0) | (2 if open_to_all else 0) | (4 if listed else 0))
 	b.put_u8(bot_skill)
 	b.put_u16(score_limit)
 	b.put_u16(time_limit_minutes)
@@ -138,6 +139,7 @@ static func from_bytes(raw: PackedByteArray) -> Baton:
 	var flags := b.get_u8()
 	t.bots = (flags & 1) != 0
 	t.open_to_all = (flags & 2) != 0
+	t.listed = (flags & 4) != 0
 	t.bot_skill = clampi(b.get_u8(), 0, 2)
 	t.score_limit = b.get_u16()
 	t.time_limit_minutes = b.get_u16()

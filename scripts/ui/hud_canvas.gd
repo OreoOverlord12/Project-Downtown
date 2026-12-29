@@ -90,6 +90,7 @@ func _draw() -> void:
 	var blind := client.daze_strength() > 0.5 # then these don't help either
 	if not blind:
 		_marks()
+		_squad_marks()
 	var under := client.under_water()
 	if under > 0.0:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.21, 0.23, 0.80 * under))
@@ -257,6 +258,35 @@ func _marks() -> void:
 		shape.append(shape[0])
 		draw_polyline(shape, Color(0.08, 0.04, 0.0, 0.85), 2.4 * k, true)
 		draw_circle(p + Vector2(0, -2) * k, 2.6 * k, Color(1.0, 0.96, 0.85))
+
+
+## Where somebody in our squad points, with the distance. Out of view it stays at the edge of the screen.
+func _squad_marks() -> void:
+	var cam := client.camera
+	var c := size * 0.5
+	for id: int in client.squad_marks.keys():
+		var m := client.squad_marks[id]
+		var a := m.strength()
+		if a <= 0.0 or not client.roster.has(id):
+			client.squad_marks.erase(id)
+			continue
+		var local := cam.global_transform.affine_inverse() * m.at
+		var p := cam.unproject_position(m.at) if local.z < -0.05 else c + Vector2(local.x, -local.y).normalized() * size.length()
+		var room := size * 0.5 - Vector2(70, 200)
+		var off := p - c
+		var over := maxf(absf(off.x) / room.x, absf(off.y) / room.y)
+		if local.z >= -0.05 and over < 1.0:
+			over = 0.0001
+		if over > 1.0 or local.z >= -0.05:
+			p = c + off / maxf(over, 0.0001)
+		var color := Color(Kit.GOOD.lightened(0.12), a)
+		var pin := PackedVector2Array([p, p + Vector2(-8, -13), p + Vector2(0, -26), p + Vector2(8, -13)])
+		draw_colored_polygon(pin, color)
+		pin.append(pin[0])
+		draw_polyline(pin, Color(0.02, 0.06, 0.03, 0.9 * a), 2.0, true)
+		var text := "%s   %d m" % [client.roster[id].name if id != client.my_id else "You", roundi(cam.global_position.distance_to(m.at))]
+		draw_string_outline(Kit.semi, p + Vector2(-110, -33), text, HORIZONTAL_ALIGNMENT_CENTER, 220, 17, 5, Color(0, 0, 0, 0.7 * a))
+		draw_string(Kit.semi, p + Vector2(-110, -33), text, HORIZONTAL_ALIGNMENT_CENTER, 220, 17, color)
 
 
 func _car_sight(c: Vector2, d: ClassDef, s: PlayerState) -> void:

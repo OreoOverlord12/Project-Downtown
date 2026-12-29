@@ -82,7 +82,7 @@ func pages() -> Dictionary:
 	var m: MainMenu = main.menu
 	var u: Updater = main.updater
 	var list := {
-		"home": m.show_home, "news": m.show_news, "host": m.show_host, "practice": m.show_practice, "join": m.show_join, "join_failed": m.show_join.bind("The host isn't there."), "name": m.ask_name.bind(func() -> void: pass),
+		"home": m.show_home, "news": m.show_news, "host": m.show_host, "join": m.show_join, "join_failed": m.show_join.bind("The host isn't there."), "name": m.ask_name.bind(func() -> void: pass),
 		"update": m.show_update.bind("0.9.92", Updater.Get.BETA), "update_failed": func() -> void: m.show_update("0.9.92"); m.update_failed("No internet."), "connecting": m.show_connecting.bind("Connecting..."), "weapons": m.show_weapons, "stats": m.show_stats}
 	for i in SettingsPage.TABS.size(): list["settings%d" % i] = func() -> void: SettingsPage._tab = i; m.show_settings()
 	for i in StatsPage.TABS.size(): list["stats%d" % i] = func() -> void: StatsPage._tab = i; m.show_stats()

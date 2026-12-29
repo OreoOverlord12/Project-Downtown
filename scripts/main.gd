@@ -149,6 +149,7 @@ func _run_dedicated(args: PackedStringArray) -> void:
 			"--map": o.map_path = value if value.begins_with("res://maps/") else MapList.of(value).path
 			"--local": o.local_only = true
 			"--open": o.open_to_all = true
+			"--listed": o.listed = true
 			"--broker": o.broker = value.uri_decode()
 			"--no-internet": o.use_internet = false
 			"--host-pid": o.host_pid = int(value)
@@ -179,18 +180,18 @@ func _options() -> GameServer.Options:
 	var quick := _mode == Mode.QUICK_HOST
 	o.port = _practice_port if practice else int(Settings.num("host_port"))
 	o.server_name = Wire.clean_name(Settings.text("player_name") + "'s game")
-	var place := MapList.of(Settings.text("host_map")) if practice else _first_place(quick)
+	var place := _first_place(quick)
 	o.map_path = place.path
-	if not practice:
-		o.places = _places(quick)
-	o.team_size = place.most if practice or quick else clampi(int(Settings.num(place.setting("host_team_size"))), 1, place.most)
-	o.bot_fill = place.usual if quick else clampi(int(Settings.num(place.setting("practice_bots" if practice else "host_bot_fill"))), 0, place.most)
+	o.places = _places(quick)
+	o.team_size = place.most if quick else clampi(int(Settings.num(place.setting("host_team_size"))), 1, place.most)
+	o.bot_fill = place.usual if quick else clampi(int(Settings.num(place.setting("host_bot_fill"))), 0, place.most)
 	o.bots = o.bot_fill > 0
 	o.bot_skill = int(Settings.num("host_bot_skill")) if not quick else 1
-	o.score_limit = place.goal_for(o.bot_fill) if practice or quick else int(Settings.num(place.setting("host_score")))
-	o.time_limit_minutes = (0 if practice else 15) if practice or quick else int(Settings.num("host_minutes"))
+	o.score_limit = place.goal_for(o.bot_fill) if quick else int(Settings.num(place.setting("host_score")))
+	o.time_limit_minutes = 15 if quick else int(Settings.num("host_minutes"))
 	o.local_only = practice
-	o.open_to_all = quick or (_mode == Mode.HOST and Settings.flag("host_open"))
+	o.open_to_all = quick
+	o.listed = _mode == Mode.HOST and int(Settings.num("host_who")) == 2
 	o.broker = _test_option("--broker=").uri_decode()
 	o.stun_servers = _stun()
 	o.host_token = _token
@@ -252,6 +253,8 @@ func _server_args(o: GameServer.Options) -> PackedStringArray:
 		args.append("--local")
 	if o.open_to_all:
 		args.append("--open")
+	if o.listed:
+		args.append("--listed")
 	if o.broker != "":
 		args.append("--broker=%s" % o.broker.uri_encode())
 	if _test_option("--boards=") != "":
@@ -283,6 +286,7 @@ func _open_menu(message := "") -> void:
 	if menu == null:
 		menu = MainMenu.new()
 		menu.squad = squad
+		menu.broker = _test_option("--broker=").uri_decode()
 		menu.join_squad.connect(_follow_squad)
 		menu.quick.connect(func() -> void:
 			if squad.active() and not squad.i_lead():
@@ -375,8 +379,7 @@ func _start_game(mode: Mode) -> void:
 	_practice_port = randi_range(41000, 48999)
 	var started := _token
 	var o := _options()
-	if mode != Mode.PRACTICE:
-		Settings.put("quick_last" if mode == Mode.QUICK_HOST else "host_last", MapList.of(o.map_path).id)
+	Settings.put("quick_last" if mode == Mode.QUICK_HOST else "host_last", MapList.of(o.map_path).id)
 	if mode == Mode.HOST:
 		# The match we just left may still be on its way to its next host, from the same port.
 		var mine := _token
@@ -722,7 +725,7 @@ func _on_host_info() -> void:
 		hud.toast("%sYou are the host. Players join through Quick Match." % ("No open matches found.\n" if _quick_note == "" else _quick_note + "\n"))
 	elif client.host_reached > 0:
 		_told_host = true
-		hud.toast("Game code:  %s\nFriends enter it under \"Join a friend\"." % client.host_code)
+		hud.toast("Game code:  %s\nFriends enter it under \"Custom Match\"." % client.host_code)
 
 
 func _on_closed(reason: String) -> void:
@@ -730,7 +733,7 @@ func _on_closed(reason: String) -> void:
 		_not_there.call_deferred() # the next host didn't work out, so on to the one after
 		return
 	if server_pid > 0 and not _server_alive() and _server_exit == 3:
-		reason = "Port %d is already in use on this PC. Close the other program, or change the port under \"Host a game\"." % int(Settings.num("host_port"))
+		reason = "Port %d is already in use on this PC. Close the other program, or change the port under Custom Match > Host." % int(Settings.num("host_port"))
 	var was_in := client != null and client.got_in
 	_moving_on = _moving_on or reason == Protocol.MOVING
 	if _mode == Mode.CODE_JOIN and not was_in and not _quitting:
@@ -1068,6 +1071,7 @@ func _take_over(m: HostMove) -> bool:
 	o.score_limit = t.score_limit
 	o.time_limit_minutes = t.time_limit_minutes
 	o.open_to_all = t.open_to_all
+	o.listed = t.listed
 	o.broker = m.broker
 	o.stun_servers = m.stun
 	o.host_token = m.token

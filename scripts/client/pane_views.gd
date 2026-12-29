@@ -9,12 +9,15 @@ class View:
 	var color := Color.WHITE
 	var damage := 0.0 ## as shown right now, which can be a moment behind
 	var broken := false
+	var rooms := "" ## what is behind it, see MapLook
+	var counted := false ## and whether that knows it's broken
 	var waiting: Array[Array] = [] ## changes to show once the match clock gets there
 
 const BROKEN := 255
 
 var _views: Array[View] = []
 var _world: SimWorld
+var _look: MapLook
 var _effects: Effects
 var _glass := MultiMesh.new()
 var _bars := MultiMesh.new()
@@ -26,11 +29,15 @@ func setup(map: GameMap, world: SimWorld, effects: Effects) -> void:
 	_effects = effects
 	if world.panes.is_empty():
 		return
+	for n in map.get_children():
+		if n is MapLook:
+			_look = n
 	var list := map.solids.panes
 	var colors := PackedColorArray()
 	for i in world.panes.size():
 		var v := View.new()
 		v.pane = world.panes[i]
+		v.rooms = _look.rooms_at(v.pane.pos) if _look != null else ""
 		var o := i * MapSolids.PANE
 		v.color = Color(list[o + 9], list[o + 10], list[o + 11])
 		v.bars.x = _bar_at.size()
@@ -83,6 +90,9 @@ func _add(mm: MultiMesh, mesh: Mesh, mat: Material, count: int, colors: bool) ->
 ## Makes a window look the way it is now.
 func _show(v: View) -> void:
 	var p := v.pane
+	if _look != null and v.counted != v.broken:
+		v.counted = v.broken
+		_look.window_broke(v.rooms, 1 if v.broken else -1)
 	var state := 2.0 if v.broken else v.damage * 0.98
 	_glass.set_instance_custom_data(p.id - 1, Color(p.spot.x * 0.5 + 0.5, p.spot.y * 0.5 + 0.5, state, fposmod(p.id * 0.37, 1.0)))
 	for k in v.bars.y:

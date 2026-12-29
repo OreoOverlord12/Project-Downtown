@@ -18,10 +18,12 @@ WAYS TO PLAY
   Squad                  Play with friends on the same team, up to 8 of you. One presses "Make a
                          squad" and sends the code, the others enter it. When the leader (the one
                          who made it) starts or joins a match, everybody comes along.
-  Host a game            Press Esc in the match to see your game code, like K7PQ4, and tell it
-                         to your friends. You can also open it to anyone.
-  Join a friend          Type the game code. Games in your own home show up there by themselves.
-  Practice against bots  Nobody else can join.
+  Custom Match > Join    Pick a match from the list, or type a friend's game code. Games in your own
+                         home show up there too.
+  Custom Match > Host    Your own rules. "Only me" is for practice against bots and works without
+                         internet. For "Friends", press Esc in the match to see your game code, like
+                         K7PQ4, and tell it to them. "Anyone" puts the match on the list under Join.
+                         Quick Match never leads into a custom match.
   Bots fill both teams up to 6 players. Real players take a bot's place, up to 8 on a team.
   Your own team is always blue on your screen, and the others are red.
   First team to 50 kills wins. When you host you can change all of that.
@@ -83,7 +85,7 @@ WHEN THE HOST LEAVES
 GOOD TO KNOW
   Windows may ask about its firewall when you play online for the first time. Click "Allow
   access", or nobody can join you when you're the host.
-  Quick Match, and a game that's open to anyone, let strangers in.
+  Quick Match, and a custom match that "Anyone" can join, let strangers in.
   In an online match all the players' games are connected directly to each other, because anybody
   could be the next host. So the people you play with could find out your home's internet
   address, like with any game hosted at home.
@@ -115,6 +117,7 @@ CONTROLS                 KEYBOARD AND MOUSE        CONTROLLER
   Melee weapon           3
   Quick melee            F                         Right stick click
   Next weapon            Mouse wheel               Y (main gun and second weapon)
+  Squad mark             Middle mouse              D-pad left
   Change class           C                         D-pad up
   Scores                 Tab                       Back / View
   Chat                   T
@@ -126,6 +129,13 @@ CONTROLS                 KEYBOARD AND MOUSE        CONTROLLER
   down, and your aim follows them. Settings > Controller turns it off.
   Chat: type, then press Enter. Everybody sees it. Press Tab while typing to write only to your
   own team. Settings > Sound and more > "Text chat" hides it.
+
+MINIMAP AND SQUAD MARKS
+  The minimap at the upper left shows about a quarter of the map: your team in blue, your squad in
+  green. Enemies only show while a ping grenade has found them. Settings > Picture changes its shape
+  and size, whether north stays up or it turns with you, or turns it off.
+  A squad mark shows your squad the spot you're looking at, on the minimap and in the view, for 10
+  seconds. Nobody else sees it.
 
 VOICE CHAT
   Hold V and talk. Everybody within about 100 meters hears you, friend or enemy, quieter the

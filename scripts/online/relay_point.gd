@@ -31,6 +31,11 @@ static func open_topic() -> String:
 	return "clshoot/o/" + ("v%d-%d" % [GameConst.NET_VERSION, MapList.check()]).sha256_text().left(16)
 
 
+## Where matches are listed that anyone may join by hand. Quick Match never looks there.
+static func list_topic() -> String:
+	return "clshoot/l/" + ("v%d-%d" % [GameConst.NET_VERSION, MapList.check()]).sha256_text().left(16)
+
+
 static func code_topic(code: String) -> String:
 	return "clshoot/c/" + ("room " + code).sha256_text().left(16)
 

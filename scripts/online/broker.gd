@@ -25,6 +25,10 @@ static func lobby_name(slot: int) -> String:
 	return "classshooter-v%d-open-%d" % [GameConst.NET_VERSION, slot]
 
 
+static func list_name(slot: int) -> String:
+	return "classshooter-v%d-%d-list-%d" % [GameConst.NET_VERSION, MapList.check(), slot]
+
+
 static func code_name(code: String) -> String:
 	return "classshooter-room-%s" % code
 

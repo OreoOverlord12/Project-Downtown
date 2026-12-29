@@ -22,6 +22,7 @@ enum C { ## sent by players
 	GUESTS, ## to the next host's server, from their own game: who will come over
 	BATON, ## the same: how the match stands
 	VOTE, ## for the next map: which one on the list
+	MARK, ## "look there", for the own squad
 }
 
 enum S { ## sent by the server
@@ -63,6 +64,7 @@ enum S { ## sent by the server
 	PROPS, ## all of those that aren't like new, for someone who just joined or a new match
 	VEHICLES, ## parked cars, the truck and the bus: what state each is in, see CarState
 	PLACE, ## the very first message, before anybody says hello: which map this is. Later on: load this one, the next match is there
+	MARK, ## somebody in our squad points at a spot
 	BALLOT, ## after a match: the maps to vote on, and how many votes each one has
 }
 

@@ -64,7 +64,7 @@ func _draw_none() -> void:
 		if text == "":
 			field.grab_focus()
 		elif not Squad.is_code(text):
-			_problem = "That's a game code. It goes under \"Join a friend\"." if OpenListing.is_code(text) else "A squad code has %d letters and numbers." % Squad.LENGTH
+			_problem = "That's a game code. It goes under \"Custom Match\"." if OpenListing.is_code(text) else "A squad code has %d letters and numbers." % Squad.LENGTH
 			_shown = ""
 			_draw_again()
 		else:

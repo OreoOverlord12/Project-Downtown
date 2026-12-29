@@ -124,6 +124,11 @@ func _picture(page: Control) -> void:
 	_section(page, "Name tags")
 	_toggle(page, "Show name tags", "tags", "")
 	_slider(page, "Name size", "name_size", 0.5, 2.5, 0.1, _percent)
+	_section(page, "Minimap")
+	_toggle(page, "Show minimap", "minimap", "")
+	_choice(page, "Shape", ["Circle", "Square"], "minimap_shape")
+	page.add_child(Kit.setting_row("Direction", Kit.choice(["North up", "Turns with you"], int(Settings.flag("minimap_turns")), func(i: int) -> void: Settings.put("minimap_turns", i == 1))))
+	_slider(page, "Size", "minimap_size", 120.0, 400.0, 10.0, func(v: float) -> String: return "%d%%" % roundi(v / 2.0), "Shows the same part of the map at any size.")
 	_section(page, "Speed")
 	var limits := [60, 120, 144, 165, 240, 0]
 	page.add_child(Kit.setting_row("Frame rate limit", Kit.choice(["60", "120", "144", "165", "240", "None"], maxi(0, limits.find(int(Settings.num("fps_limit")))), func(i: int) -> void:

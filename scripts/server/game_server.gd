@@ -59,6 +59,7 @@ class Options:
 	var score_limit := 50
 	var time_limit_minutes := 15
 	var local_only := false ## practice: nobody else can join
+	var listed := false ## a custom match that's on the list for everybody. Quick Match leaves it alone
 	var open_to_all := false ## strangers can find this game with Quick Match
 	var use_internet := true ## ask the router to let friends in
 	var host_token := "" ## proves which player started this server
@@ -126,6 +127,7 @@ class Player:
 	var burn_until := 0
 	var burn_by := 0
 	var burns: GrenadeDef ## what set them on fire
+	var mark_at := -1000 ## when they last pointed at something for their squad
 	var marked_until := 0 ## a ping grenade found them
 	var dazed_until := 0
 	var dazed_for := 0 ## ticks: how long the whole thing takes
@@ -753,8 +755,23 @@ func _on_message(peer: ENetPacketPeer, data: PackedByteArray) -> void:
 			_on_links(p, b)
 		Protocol.C.VOTE:
 			_on_vote(p, b.get_u8())
+		Protocol.C.MARK:
+			_on_mark(p, Wire.get_place(b))
 		Protocol.C.MOVE_READY:
 			_movers_ready[p.id] = b.get_u8()
+
+
+## "Look there": for everybody in the same squad, and for whoever did it. Nobody else hears of it.
+func _on_mark(p: Player, at: Vector3) -> void:
+	if not p.alive or tick - p.mark_at < GameConst.TICK_RATE / 3:
+		return
+	p.mark_at = tick
+	var b := Wire.message(Protocol.S.MARK)
+	b.put_u8(p.id)
+	Wire.put_place(b, at)
+	for o: Player in players.values():
+		if o.peer != null and (o == p or (p.squad != 0 and o.squad == p.squad and o.team == p.team)):
+			_send(o, GameConst.CH_CONTROL, b)
 
 
 ## Passes on what somebody wrote. A few messages in a row are fine, a flood isn't.
@@ -3565,6 +3582,7 @@ func _make_baton() -> Baton:
 	t.score_limit = opts.score_limit
 	t.time_limit_minutes = opts.time_limit_minutes
 	t.open_to_all = opts.open_to_all
+	t.listed = opts.listed
 	t.code = code
 	t.game_id = game_id
 	t.places = Place.all_text(opts.places)

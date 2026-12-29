@@ -6,7 +6,7 @@ func _ready() -> void:
 	Engine.max_fps = 60
 	main = load("res://main.tscn").instantiate(); add_child(main); await wait(0.3)
 	var act := OS.get_cmdline_user_args()[1].trim_prefix("--do=")
-	Settings.put("player_name", act.capitalize()); Settings.put("host_bots", false); Settings.put("host_port", 24777); Settings.put("host_map", "creekside" if act == "serve" else "city")
+	Settings.put("player_name", act.capitalize()); Settings.put("host_bots", false); Settings.put("host_port", 24777); Settings.put("host_off", "city" if act == "serve" else "creekside")
 	if act == "serve":
 		main._serve_only(); await wait(9.0); print("[serve] ", labels()); main._stop_server(); main._open_menu(); await wait(0.3); print("[serve] stopped, page=", main.menu._page)
 	else:

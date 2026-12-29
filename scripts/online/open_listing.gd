@@ -1,7 +1,7 @@
 class_name OpenListing
 extends Node
-## Makes a hosted game findable. Friends find it with its game code; if it's open to anyone,
-## Quick Match finds it too. Listens at PeerJS and at the message boards at the same time, so
+## Makes a hosted game findable. Friends find it with its game code. A game that Quick Match has started is
+## found by Quick Match too, and a custom one that's open to anyone is on the list, see MatchBrowser. Listens at PeerJS and at the message boards at the same time, so
 ## it doesn't matter if one of them is down.
 
 const SLOTS := 12
@@ -12,12 +12,13 @@ var code := ""
 var game_id := "" ## the same game found in two ways is still one game
 var slot := 0
 
-var _brokers: Array[Broker] = [] ## [for the code, for Quick Match]
+var _brokers: Array[Broker] = [] ## [for the code, for Quick Match or the list]
 var _boards: Array[RelayPoint] = []
 var _addresses: Array[String] = []
 var _retry := {} ## meeting point -> when to try again
 var _try := 1
 var _answered := 0.0
+var _cards := 0.0 ## the same for the list
 var _reached := -1
 var _me := Crypto.new().generate_random_bytes(8).hex_encode()
 var _tell_until := 0 ## the same match may be running somewhere else too
@@ -45,7 +46,7 @@ func setup(p_server: GameServer, p_code: String, p_game_id: String) -> void:
 	server = p_server
 	code = p_code
 	game_id = p_game_id
-	for i in (2 if server.opts.open_to_all else 1):
+	for i in (2 if server.opts.open_to_all or server.opts.listed else 1):
 		var b := Broker.new()
 		if server.opts.broker != "":
 			b.address = server.opts.broker
@@ -54,7 +55,7 @@ func setup(p_server: GameServer, p_code: String, p_game_id: String) -> void:
 		b.closed.connect(func() -> void: _retry[b] = Time.get_ticks_msec() + 8000)
 		b.note.connect(func(type: String, from: String, data: Dictionary) -> void:
 			if type == "OFFER" and from != "":
-				var a := _answer(data, i == 0)
+				var a := _answer(data, i == 0) if i == 0 or not server.opts.listed else _card()
 				if not a.is_empty():
 					b.send("ANSWER", from, a))
 		_brokers.append(b)
@@ -108,11 +109,13 @@ func _on_same(data: Dictionary) -> void:
 func _begin(p: RefCounted) -> void:
 	_retry.erase(p)
 	if p is Broker:
-		(p as Broker).open(Broker.code_name(code) if _brokers.find(p) <= 0 else Broker.lobby_name(_try))
+		(p as Broker).open(Broker.code_name(code) if _brokers.find(p) <= 0 else (Broker.list_name(_try) if server.opts.listed else Broker.lobby_name(_try)))
 	else:
 		var topics: Array[String] = [RelayPoint.code_topic(code)]
 		if server.opts.open_to_all:
 			topics.append(RelayPoint.open_topic())
+		if server.opts.listed:
+			topics.append(RelayPoint.list_topic())
 		(p as RelayPoint).open(_addresses[_boards.find(p)], topics)
 
 
@@ -121,7 +124,7 @@ func _on_opened(i: int) -> void:
 		server.say("Findable at PeerJS.")
 	else:
 		slot = _try
-		server.say("Open to Quick Match at PeerJS (place %d)." % slot)
+		server.say("%s at PeerJS (place %d)." % ["On the list" if server.opts.listed else "Open to Quick Match", slot])
 
 
 func _on_taken(b: Broker, i: int) -> void:
@@ -146,6 +149,7 @@ func reached() -> int:
 
 func _process(dt: float) -> void:
 	_answered = maxf(0.0, _answered - dt * 5.0)
+	_cards = maxf(0.0, _cards - dt * 12.0)
 	var now := Time.get_ticks_msec()
 	for b in _brokers:
 		b.poll()
@@ -167,12 +171,27 @@ func _on_board_note(topic: String, data: Dictionary, r: RelayPoint) -> void:
 	if str(data.get("t", "")) == "same" and topic == RelayPoint.code_topic(code):
 		_on_same(data)
 		return
+	if server.opts.listed and topic == RelayPoint.list_topic():
+		if str(data.get("t", "")) == "list" and from.length() == 16 and from.is_valid_hex_number():
+			var card := _card()
+			if not card.is_empty():
+				card["t"] = "card"
+				r.send(RelayPoint.reply_topic(from), card)
+		return
 	if str(data.get("t", "")) != "ask" or from.length() != 16 or not from.is_valid_hex_number():
 		return
 	var a := _answer(data, topic == RelayPoint.code_topic(code))
 	if not a.is_empty():
 		a["t"] = "answer"
 		r.send(RelayPoint.reply_topic(from), a)
+
+
+## What the list says about this match. No address: whoever wants in asks again with the code.
+func _card() -> Dictionary:
+	_cards += 1.0
+	if _cards > 60.0:
+		return {}
+	return {"game": game_id, "gen": server.gen, "name": server.opts.server_name, "place": server.opts.map_path, "people": server.people_here(), "seats": server.seats(), "code": code}
 
 
 func _answer(data: Dictionary, by_code: bool) -> Dictionary:

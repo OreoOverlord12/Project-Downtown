@@ -8,7 +8,7 @@ func arg(k: String, d: String) -> String:
 func _ready() -> void:
 	main = load("res://main.tscn").instantiate(); add_child(main)
 	Settings.put("host_port", 24791); Settings.put("player_name", "Tester")
-	if arg("map", "") != "": Settings.put("host_map", arg("map", ""))
+	if arg("map", "") != "": Settings.put("host_off", "city" if arg("map", "") == "creekside" else "creekside")
 	for i in 10: await get_tree().process_frame
 	var t0 := Time.get_ticks_msec()
 	main._start_game(main.Mode.PRACTICE)

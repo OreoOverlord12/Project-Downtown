@@ -28,6 +28,10 @@ const SMOKE_FAR: Array[float] = [1.0, 60.0, 95.0]
 const ACROSS: Array[String] = ["redhouse_in", "bluehouse_in"]
 
 var _environment: Environment
+## The same for houses with a broken window: you really look into those.
+const OPEN_FAR: Array[float] = [85.0, 120.0, 260.0]
+
+var _open: Dictionary[String, int] = {} ## rooms -> how many windows are broken there
 var _swapped := false
 var _settings: Node ## missing when a tool shows the map without the game
 
@@ -62,8 +66,7 @@ func apply_settings() -> void:
 		if n is MeshInstance3D and String(n.name).ends_with("_in"):
 			# Measured to the middle of the building, so add half its size. From one balcony you
 			# can look through a broken window of the house at the other end of the street.
-			var across := quality == 2 and String(n.name) in ACROSS
-			(n as MeshInstance3D).visibility_range_end = 115.0 if across else inside_far(quality)
+			(n as MeshInstance3D).visibility_range_end = _rooms_far(n, quality)
 		elif n is MeshInstance3D and String(n.name).ends_with("_mid"):
 			(n as MeshInstance3D).visibility_range_end = MIDDLE_FAR[quality]
 		elif n is MeshInstance3D and String(n.name).ends_with("_in_near"):
@@ -83,6 +86,30 @@ func apply_settings() -> void:
 		RenderingServer.global_shader_parameter_set("glass_far", Vector2(far * 0.62, far))
 	if _environment != null:
 		_environment.adjustment_brightness = brightness
+
+
+func _rooms_far(n: Node, quality: int) -> float:
+	if _open.get(String(n.name), 0) > 0:
+		return OPEN_FAR[quality]
+	return 115.0 if quality == 2 and String(n.name) in ACROSS else inside_far(quality)
+
+
+## The rooms behind a window, or "".
+func rooms_at(at: Vector3) -> String:
+	for n in get_children():
+		if n is MeshInstance3D and String(n.name).ends_with("_in") and ((n as MeshInstance3D).global_transform * (n as MeshInstance3D).get_aabb()).grow(0.4).has_point(at):
+			return String(n.name)
+	return ""
+
+
+## A window there broke (1), or is whole again (-1).
+func window_broke(rooms: String, change: int) -> void:
+	var before: int = _open.get(rooms, 0)
+	_open[rooms] = maxi(before + change, 0)
+	if rooms != "" and (before > 0) != (_open[rooms] > 0):
+		var n := get_node_or_null(rooms) as MeshInstance3D
+		if n != null:
+			n.visibility_range_end = _rooms_far(n, clampi(int(_settings.num("quality")), 0, 2) if _settings != null else 2)
 
 
 func swap_houses(on: bool) -> void:

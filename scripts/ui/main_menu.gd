@@ -17,6 +17,9 @@ signal join_squad ## the match that the leader is in
 const WIDTH := 560.0
 
 var squad: Squad
+var broker := "" ## for tests
+static var _hosts := false ## which side of the Custom Match page was open last
+var _browser: MatchBrowser
 var _friends: PanelContainer ## who is in the squad, at the top right of the start page
 var _squad_button: Button
 var _root := Control.new()
@@ -89,6 +92,9 @@ func _clear(page: String) -> void:
 	_widen(false)
 	_backing.visible = page != "home"
 	_stop_lan()
+	if _browser != null:
+		_browser.queue_free()
+		_browser = null
 	_connect_text = null
 	_connect_help = null
 	_lan_list = null
@@ -168,9 +174,7 @@ func show_home(message := "") -> void:
 	var list := [
 		["Quick Match", func() -> void: quick.emit(), true],
 		["Squad", func() -> void: open_squad(), false],
-		["Host a game", show_host, false],
-		["Join a friend", func() -> void: show_join(), false],
-		["Practice against bots", show_practice, false],
+		["Custom Match", func() -> void: show_custom(), false],
 		["Weapons", show_weapons, false],
 		["Stats", show_stats, false],
 		["Settings", show_settings, false],
@@ -208,7 +212,7 @@ func show_home(message := "") -> void:
 		if from == "news":
 			news.grab_focus()
 		for b in rows:
-			if b.text == {"host": "Host a game", "join": "Join a friend", "practice": "Practice against bots", "weapons": "Weapons", "stats": "Stats", "settings": "Settings"}.get(from, ""):
+			if b.text == {"host": "Custom Match", "join": "Custom Match", "weapons": "Weapons", "stats": "Stats", "settings": "Settings"}.get(from, ""):
 				b.grab_focus()
 	home_shown.emit()
 
@@ -449,14 +453,41 @@ func _widen(on: bool) -> void:
 	_holder.add_theme_constant_override("margin_right", 28 if on else 0)
 
 
+## Joining and hosting are two sides of one page.
+func show_custom() -> void:
+	if _hosts:
+		show_host()
+	else:
+		show_join()
+
+
+func _custom_tabs(on: int) -> Control:
+	_hosts = on == 1
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 5)
+	row.set_meta("tabs", on)
+	for i in 2:
+		var b := Kit.button(["Join", "Host"][i], [func() -> void: show_join(), show_host][i])
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		for state: String in ["normal", "hover", "pressed"]:
+			b.add_theme_stylebox_override(state, Kit.box(Kit.FIELD_HOVER, 6, 6, 8, Kit.ACCENT) if i == on else Kit.box(Kit.FIELD if state == "normal" else Kit.FIELD_HOVER, 6, 6, 8))
+		row.add_child(b)
+	return row
+
+
 func show_host() -> void:
 	_clear("host")
 	var col := Kit.column(12)
-	var go := Kit.button("Start hosting", func() -> void:
+	var go := Kit.button("Start", func() -> void:
 		Settings.save_file()
-		host.emit(false), true)
+		if int(Settings.num("host_who")) == 0:
+			practice.emit()
+		else:
+			host.emit(false), true)
+	go.custom_minimum_size.x = 100
 	go.set_meta("start", true)
-	col.add_child(_header("Host a game", go))
+	col.add_child(_header("Custom Match", go))
+	col.add_child(_custom_tabs(1))
 	var page := Kit.column(6)
 	page.add_child(_name_row())
 	page.add_child(Kit.spacer(2))
@@ -464,7 +495,7 @@ func show_host() -> void:
 	var picks := MapPicks.create("host_off")
 	picks.changed.connect(func() -> void: _draw_sizes())
 	page.add_child(picks)
-	page.add_child(Kit.setting_row("Who can join", Kit.choice(["Friends only", "Anyone"], 1 if Settings.flag("host_open") else 0, func(i: int) -> void: Settings.put("host_open", i == 1)), "Friends join with the game code. Anyone also opens it to Quick Match. Players can find out the host's internet address."))
+	page.add_child(Kit.setting_row("Who can join", Kit.choice(["Only me", "Friends", "Anyone"], int(Settings.num("host_who")), func(i: int) -> void: Settings.put("host_who", i)), "Only me: also without internet. Friends: with the game code. Anyone: on the list under Join. Players can find out the host's internet address."))
 	page.add_child(Kit.setting_row("Bot skill", Kit.choice(["Easy", "Normal", "Hard"], int(Settings.num("host_bot_skill")), func(i: int) -> void: Settings.put("host_bot_skill", i))))
 	var times := [5, 10, 15, 30, 0]
 	page.add_child(Kit.setting_row("Minutes per match", Kit.choice(["5", "10", "15", "30", "No limit"], maxi(0, times.find(int(Settings.num("host_minutes")))), func(i: int) -> void: Settings.put("host_minutes", times[i]))))
@@ -505,33 +536,6 @@ func _draw_sizes() -> void:
 		_sizes.add_child(Kit.setting_row("Kills to win", _goals[map.id]))
 
 
-func show_practice() -> void:
-	_clear("practice")
-	var col := Kit.column(12)
-	var go := Kit.button("Start", func() -> void:
-		Settings.save_file()
-		practice.emit(), true)
-	go.custom_minimum_size.x = 110
-	go.set_meta("start", true)
-	col.add_child(_header("Practice against bots", go))
-	var page := Kit.column(6)
-	page.add_child(_map_row(show_practice))
-	page.add_child(Kit.setting_row("Match size", _per_team(MapList.of(Settings.text("host_map")), "practice_bots", 1)))
-	page.add_child(Kit.setting_row("Bot skill", Kit.choice(["Easy", "Normal", "Hard"], int(Settings.num("host_bot_skill")), func(i: int) -> void: Settings.put("host_bot_skill", i))))
-	col.add_child(Kit.scroller(page))
-	_holder.add_child(col)
-	Kit.focus_soon(go, not InputSetup.using_pad)
-
-
-## Draws the page again after picking another map, because how many people fit depends on it.
-func _map_row(again: Callable) -> Control:
-	var maps := MapList.all()
-	var map := MapList.of(Settings.text("host_map"))
-	return Kit.setting_row("Map", Kit.choice(maps.map(func(m: MapList.Entry) -> String: return m.title), maps.find(map), func(i: int) -> void:
-		Settings.put("host_map", maps[i].id)
-		again.call_deferred()), map.about)
-
-
 ## How many kills it takes to win.
 func _draw_goals(map: MapList.Entry) -> void:
 	Kit.empty(_goals[map.id])
@@ -570,7 +574,8 @@ func show_join(message := "") -> void:
 	go.custom_minimum_size.x = 100
 	go.set_meta("start", true)
 	_join_field.text_submitted.connect(func(_s: String) -> void: _join_typed())
-	col.add_child(_header("Join a friend", go))
+	col.add_child(_header("Custom Match", go))
+	col.add_child(_custom_tabs(0))
 	if message != "":
 		var box := PanelContainer.new()
 		box.add_theme_stylebox_override("panel", Kit.box(Color(Kit.BAD, 0.16), 8, 16, 10, Color(Kit.BAD, 0.7)))
@@ -581,19 +586,24 @@ func show_join(message := "") -> void:
 		inside.add_child(report)
 		box.add_child(inside)
 		col.add_child(box)
-	col.add_child(_name_row())
-	col.add_child(Kit.spacer(4))
-	col.add_child(Kit.label("Game code or address from the host", 21, Kit.TEXT, Kit.semi))
 	var paste := Kit.button("Paste", func() -> void:
 		_join_field.text = DisplayServer.clipboard_get().strip_edges().left(80)
 		Settings.put("join_address", _join_field.text))
-	col.add_child(Kit.line_of([_join_field, paste]))
-	col.add_child(Kit.spacer(12))
-	col.add_child(Kit.label("Games on your home network", 21, Kit.TEXT, Kit.semi))
-	_lan_list = Kit.column(8)
+	var page := Kit.column(8)
+	page.add_child(Kit.label("A friend's game code or address", 21, Kit.TEXT, Kit.semi))
+	page.add_child(Kit.line_of([_join_field, paste]))
+	page.add_child(Kit.spacer(6))
+	page.add_child(Kit.label("Open matches", 21, Kit.TEXT, Kit.semi))
+	_lan_list = Kit.column(6)
 	_lan_list.add_child(Kit.note("Looking..."))
-	col.add_child(_lan_list)
+	page.add_child(_lan_list)
+	page.add_child(Kit.spacer(6))
+	page.add_child(_name_row())
+	col.add_child(Kit.scroller(page))
 	_holder.add_child(col)
+	_browser = MatchBrowser.new()
+	add_child(_browser)
+	_browser.start(broker)
 	if InputSetup.using_pad and _join_field.text == "":
 		_join_field.grab_focus.call_deferred()
 	else:
@@ -648,7 +658,7 @@ func is_idle() -> bool:
 
 ## Could be taken along into a match right now. Nobody loses what they were changing in the settings.
 func may_follow() -> bool:
-	return _page in ["home", "host", "join", "practice", "news", "stats"]
+	return _page in ["home", "host", "join", "news", "stats"]
 
 
 func on_home() -> bool:
@@ -796,7 +806,7 @@ func show_server(server: GameServer, stop: Callable) -> void:
 	Kit.focus_soon(b, not InputSetup.using_pad)
 
 
-# --- Finding games at home ----------------------------------------------------------------------------
+# --- Finding games ----------------------------------------------------------------------------
 
 func _start_lan() -> void:
 	_lan_games.clear()
@@ -840,7 +850,7 @@ func _process(dt: float) -> void:
 			var is_new := not _lan_games.has(key)
 			# The same game may answer on several addresses; prefer a real one.
 			if is_new or String(_lan_games[key].ip).begins_with("127."):
-				_lan_games[key] = {"ip": ip, "port": int(parts[2]), "name": Wire.clean_name(parts[1]), "people": int(parts[3]), "seen": 0,
+				_lan_games[key] = {"ip": ip, "port": int(parts[2]), "name": Wire.clean_name(parts[1]), "people": int(parts[3]), "seen": 0, "seats": int(parts[7]) if parts.size() > 7 else 0, "game": parts[8] if parts.size() > 8 else "",
 					"map": MapList.of(parts[11]).title if parts.size() > 11 and MapList.has(parts[11]) else ""}
 			_lan_games[key].people = int(parts[3])
 			_lan_games[key].seen = Time.get_ticks_msec()
@@ -848,26 +858,63 @@ func _process(dt: float) -> void:
 				_draw_lan()
 
 
+## Matches at home first, then those from the internet.
 func _draw_lan() -> void:
-	var signature := str(_lan_games.keys()) + str(_lan_games.values().map(func(g: Dictionary) -> int: return g.people))
+	var rows: Array[Array] = [] # name, map, people, seats, where to
+	var home := {}
+	for g: Dictionary in _lan_games.values():
+		home[g.game] = true
+		rows.append(["%s  (home network)" % g.name, g.map, g.people, g.seats, "%s:%d" % [g.ip, g.port]])
+	if _browser != null:
+		for l in _browser.games():
+			if not home.has(l.game):
+				rows.append([l.name, MapList.of(l.map).title, l.people, l.seats, l.code])
+	var empty := ""
+	if rows.is_empty():
+		empty = "Looking..." if _browser == null or not _browser.settled() else ("No open matches right now. This list updates by itself." if _browser.reached() else "No connection to the list. A game code may still work.")
+	var signature := str(rows) + empty
 	if _lan_list.has_meta("shown") and _lan_list.get_meta("shown") == signature:
 		return
 	_lan_list.set_meta("shown", signature)
-	for c in _lan_list.get_children():
-		c.queue_free()
-	if _lan_games.is_empty():
-		_lan_list.add_child(Kit.note("None found. Searching..."))
-	for g: Dictionary in _lan_games.values():
-		var b := Kit.button("%s   ·   %s%d playing" % [g.name, g.map + "   ·   " if g.map != "" else "", g.people], func() -> void:
-			Settings.save_file()
-			join.emit("%s:%d" % [g.ip, g.port]))
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		_lan_list.add_child(b)
+	var on := Kit.focus_place(_lan_list)
+	Kit.empty(_lan_list)
+	if rows.is_empty():
+		_lan_list.add_child(Kit.note(empty))
+	for r in rows:
+		_lan_list.add_child(_match_row(r))
+	if on >= 0:
+		Kit.focus_again(_lan_list, on)
+
+
+func _match_row(r: Array) -> Button:
+	var full: bool = r[3] > 0 and r[2] >= r[3]
+	var b := Kit.button("", func() -> void:
+		Settings.save_file()
+		join.emit(r[4]))
+	b.tooltip_text = "This match is full" if full else "Join %s" % r[0]
+	b.disabled = full
+	var name := Kit.label(r[0], 21, Kit.DIM if full else Kit.TEXT, Kit.semi)
+	name.clip_text = true
+	name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var map := Kit.label(r[1], 20, Kit.DIM)
+	map.custom_minimum_size.x = 100
+	var people := Kit.label("%d / %d" % [r[2], r[3]] if not full else "Full", 21, Kit.DIM if full else Kit.ACCENT, Kit.semi)
+	people.custom_minimum_size.x = 74
+	people.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	var line := Kit.line_of([name, map, people], 12)
+	for c: Control in [line, name, map, people]:
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(line)
+	line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	line.offset_left = 14
+	line.offset_right = -14
+	return b
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
-		if _page in ["host", "join", "name", "practice"]:
+		if _page in ["host", "join", "name"]:
 			get_viewport().set_input_as_handled()
 			show_home()
 		elif _page == "news":

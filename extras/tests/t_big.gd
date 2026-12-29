@@ -28,7 +28,7 @@ func _ready() -> void:
 	await frames(4)
 	await shot("host_16")
 	print("biggest: ", Settings.num(map.setting("host_team_size")), " v, bots up to ", Settings.num(map.setting("host_bot_fill")), ", ", Settings.num(map.setting("host_score")), " kills")
-	main.menu.show_practice()
+	Settings.put("host_who", 0); Settings.put("host_off", "city"); main.menu.show_host()
 	await frames(4)
 	for s: HSlider in main.menu.find_children("*", "HSlider", true, false):
 		if s.max_value == 16:

@@ -100,6 +100,7 @@ var _stuck_count := 0
 var _run_until := 0
 var _run_yaw := 0.0
 
+static var THROW_GUESS: Array[float] = [0.34, 0.26, 0.16] ## how far off, for every meter of the way
 var _next_throw := 0 ## when to think about a grenade again
 var _throw_until := 0
 var _throw_look := Vector2.ZERO
@@ -403,6 +404,11 @@ func _think_about_throwing(d: ClassDef, enemy: GameServer.Player, tick: int) -> 
 	var far := Vector2(_throw_goal.x - eye.x, _throw_goal.z - eye.z).length()
 	if far < _throw_def.radius + 3.0 and _throw_def.kind != GrenadeDef.Kind.PING or far > 27.0:
 		return
+	# Nobody knows exactly where that is. The further away, the more they're off.
+	if _throw_def.kind != GrenadeDef.Kind.PING:
+		var guess := Vector2.from_angle(_rng.randf() * TAU) * sqrt(_rng.randf()) * far * THROW_GUESS[skill]
+		_throw_goal += Vector3(guess.x, 0.0, guess.y)
+		far = Vector2(_throw_goal.x - eye.x, _throw_goal.z - eye.z).length()
 	# Which heights would come down about there? Those get a closer look, one every tick.
 	var list: Array[Vector2] = []
 	for i in 14:

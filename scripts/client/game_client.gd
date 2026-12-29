@@ -175,6 +175,7 @@ var class_index := 0
 var next_class := 0
 var kit: ClassDef ## our class with the guns we have in this life
 var is_burning := false
+var squad_marks: Dictionary[int, SquadMark] = {} ## player -> the spot they last pointed at
 var is_marked := false ## a ping grenade found us: the other team sees where we are
 var dazed := 0.0 ## seconds left of a concussion grenade
 var _dazed_in := 0.0 ## it takes a moment to come on
@@ -787,6 +788,7 @@ func _on_message(data: PackedByteArray) -> void:
 		Protocol.S.WELCOME: _on_welcome(b)
 		Protocol.S.PLACE: _on_place(b)
 		Protocol.S.BALLOT: _on_ballot(b)
+		Protocol.S.MARK: _on_squad_mark(b)
 		Protocol.S.REJECT: _close(Wire.get_text(b))
 		Protocol.S.BYE: _close(Wire.get_text(b))
 		Protocol.S.ROSTER: _on_roster(b)
@@ -999,6 +1001,33 @@ func _remote(id: int) -> RemotePlayer:
 
 
 ## Somebody from our own squad.
+class SquadMark:
+	var at := Vector3.ZERO
+	var until := 0.0 ## see ViewClock
+
+	func strength() -> float:
+		return clampf(until - ViewClock.now(), 0.0, 1.0)
+
+
+## Shows the squad the spot we're looking at.
+func mark_for_squad() -> void:
+	var from := camera.global_position
+	if not world.ray_sight(from, from - camera.global_basis.z * 400.0, seq + tick_offset):
+		return # the sky
+	var b := Wire.message(Protocol.C.MARK)
+	Wire.put_place(b, world.ray_pos)
+	_send(GameConst.CH_CONTROL, b)
+
+
+func _on_squad_mark(b: StreamPeerBuffer) -> void:
+	var m := SquadMark.new()
+	var id := b.get_u8()
+	m.at = Wire.get_place(b)
+	m.until = ViewClock.now() + GameConst.MARK_SECONDS
+	squad_marks[id] = m
+	Sfx.play("pickup", -9.0, 1.5)
+
+
 func is_mate(e: Entry) -> bool:
 	return e.squad != 0 and e.id != my_id and roster.has(my_id) and roster[my_id].squad == e.squad
 
@@ -2676,6 +2705,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_take_out(GameConst.Slot.MELEE)
 	elif event.is_action_pressed("weapon_4"):
 		_take_out(GameConst.Slot.GRENADE)
+	elif event.is_action_pressed("squad_mark"):
+		mark_for_squad()
 	elif event.is_action_pressed("quick_melee"):
 		_quick_melee()
 	elif event.is_action_pressed("swap_gun"):

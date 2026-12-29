@@ -231,5 +231,14 @@
   "Controller: on the class screen only the class you picked is highlighted.",
   "Controller: Y only switches between your main gun and your second weapon. The melee weapon is there for the quick melee, right stick click.",
   "Copy buttons say \"Copied\" now."
+ ]},
+ {"version": "0.9.94", "title": "Custom matches and a minimap", "news": [
+  "Custom Match is one button for joining, hosting and practicing. Under Join there's a list of all matches that anyone can join.",
+  "Hosting has \"Only me\", \"Friends\" and \"Anyone\". Quick Match no longer leads into matches somebody has hosted.",
+  "Minimap: your team, your squad, and enemies that a ping grenade has found. Shape, size and direction are in Settings > Picture.",
+  "Squad mark: middle mouse, or D-pad left. Your squad sees the spot you're looking at, on the minimap and in the view.",
+  "Shattered windows and glass doors are really open now, also from far away. They used to look solid light blue.",
+  "Bots aren't as precise with grenades, and less so the further they throw.",
+  "Kills and assists show up in the upper middle of the screen."
  ]}
 ]

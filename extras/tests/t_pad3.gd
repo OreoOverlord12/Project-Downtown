@@ -24,7 +24,7 @@ func go() -> void:
 	ok("left it, on: %s" % called(on()), not main.squad.active() and on() != null)
 	if dialog() != null: await tap(JOY_BUTTON_B, 8)
 	ok("back on: %s" % called(on()), dialog() == null and main.menu.on_home() and on() is Button and (on() as Button).text.begins_with("Squad"))
-	btn("Host a game").grab_focus(); await frames(2); await tap(JOY_BUTTON_A, 10); await look_at("host", 500); card("city").grab_focus(); await frames(2); await tap(JOY_BUTTON_A, 6); ok("City off: '%s', on: %s" % [Settings.values["host_off"], called(on())], Settings.values["host_off"] == "city" and on() == card("city")); await tap(JOY_BUTTON_A, 6); ok("and on again: '%s'" % Settings.values["host_off"], Settings.values["host_off"] == "")
+	btn("Custom Match").grab_focus(); await frames(2); await tap(JOY_BUTTON_A, 10); await look_at("join", 300); await tap(JOY_BUTTON_RIGHT_SHOULDER, 8); ok("RB: the other side (%s)" % main.menu._page, main.menu._page == "host"); await look_at("host", 500); card("city").grab_focus(); await frames(2); await tap(JOY_BUTTON_A, 6); ok("City off: '%s', on: %s" % [Settings.values["host_off"], called(on())], Settings.values["host_off"] == "city" and on() == card("city")); await tap(JOY_BUTTON_A, 6); ok("and on again: '%s'" % Settings.values["host_off"], Settings.values["host_off"] == "")
 	await tap(JOY_BUTTON_START, 6)
 	for i in 600:
 		if main.client != null and main.client.status == GameClient.Status.PLAYING and main.overlay is ClassPicker: break

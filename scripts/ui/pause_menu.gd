@@ -122,7 +122,7 @@ func _fill_info() -> void:
 		c.queue_free()
 		_info.remove_child(c)
 	_info.add_child(Kit.label("Invite a friend", 30, Kit.TEXT, Kit.bold))
-	_info.add_child(Kit.note("Game code for \"Join a friend\":"))
+	_info.add_child(Kit.note("Game code for \"Custom Match\":"))
 	_info.add_child(_copy_row(client.host_code, "Copy code"))
 	if client.host_reached > 0:
 		_info.add_child(Kit.note("Code active.", Kit.GOOD, 19))

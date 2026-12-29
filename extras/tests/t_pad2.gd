@@ -3,9 +3,9 @@ extends "res://extras/tests/t_pad.gd"
 func go() -> void:
 	quick()
 	main = load("res://main.tscn").instantiate(); add_child(main); await frames(8); nav = PadNav.live
-	Settings.values["player_name"] = "Tester"; Settings.values["news_seen"] = About.version(); Settings.values["fps_limit"] = 0; Settings.values["sync"] = 0; Settings.values["quality"] = 0; Settings.values["shadows"] = 0; Settings.values["practice_bots"] = 2; Settings.apply(); main.menu.show_home(); await frames(3)
-	await tap(JOY_BUTTON_DPAD_DOWN); for i in 4: await tap(JOY_BUTTON_DPAD_DOWN)
-	ok("on the way: %s" % called(on()), on() is Button and (on() as Button).text == "Practice against bots"); await tap(JOY_BUTTON_A, 8); ok("the page: %s" % called(on()), on() is Button and (on() as Button).text == "Start"); await tap(JOY_BUTTON_START)
+	Settings.values["player_name"] = "Tester"; Settings.values["news_seen"] = About.version(); Settings.values["fps_limit"] = 0; Settings.values["sync"] = 0; Settings.values["quality"] = 0; Settings.values["shadows"] = 0; Settings.values["host_bot_fill"] = 2; Settings.values["host_who"] = 0; Settings.values["host_off"] = "creekside"; Settings.values["host_minutes"] = 0; Settings.apply(); main.menu.show_home(); await frames(3)
+	await tap(JOY_BUTTON_DPAD_DOWN); for i in 2: await tap(JOY_BUTTON_DPAD_DOWN)
+	ok("on the way: %s" % called(on()), on() is Button and (on() as Button).text == "Custom Match"); await tap(JOY_BUTTON_A, 8); await tap(JOY_BUTTON_RIGHT_SHOULDER, 8); btn("Start").grab_focus(); await frames(2); ok("the page: %s" % called(on()), on() is Button and (on() as Button).text == "Start"); await tap(JOY_BUTTON_START)
 	for i in 400:
 		if main.client != null and main.client.status == GameClient.Status.PLAYING and main.overlay != null: break
 		await get_tree().create_timer(0.1).timeout

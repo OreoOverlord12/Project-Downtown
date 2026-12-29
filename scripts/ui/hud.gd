@@ -44,6 +44,7 @@ var _center_until := 0.0
 var _target_name: Label
 var _net: Label
 var _talkers := TalkList.new()
+var map := Minimap.new()
 var _warn: Label
 var _toast: PanelContainer
 var _toast_label: Label
@@ -81,6 +82,8 @@ func _ready() -> void:
 	_root.add_child(chat)
 	_talkers.client = client
 	_root.add_child(_talkers)
+	map.client = client
+	_root.add_child(map)
 	_board = Scoreboard.new()
 	_board.client = client
 	_board.visible = false
@@ -232,9 +235,15 @@ func _build_center() -> void:
 	_center.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_center_small = shadow_label("", 22, Kit.TEXT, Kit.semi)
 	_center_small.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var col := Kit.column(0)
-	col.add_child(_center)
-	col.add_child(_center_small)
+	var said := Kit.column(0)
+	said.add_child(_center)
+	said.add_child(_center_small)
+	said.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_notes = Kit.column(-2) # kills and assists
+	_notes.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var col := Kit.column(2)
+	col.add_child(said)
+	col.add_child(_notes)
 	_root.add_child(col)
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.anchor_left = 0.0
@@ -249,14 +258,6 @@ func _build_center() -> void:
 	_target_name.anchor_right = 1.0
 	_target_name.anchor_top = 0.555
 	_target_name.anchor_bottom = 0.555
-
-	_notes = Kit.column(-2)
-	_root.add_child(_notes)
-	_notes.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_notes.anchor_left = 0.0
-	_notes.anchor_right = 1.0
-	_notes.anchor_top = 0.60
-	_notes.anchor_bottom = 0.60
 
 	_warn = shadow_label("", 26, Kit.BAD.lightened(0.15), Kit.bold)
 	_warn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -303,9 +304,9 @@ func say(text: String, small := "", time := 3.0) -> void:
 	_center_until = ViewClock.now() + time
 
 
-## A small line under the crosshair that goes away by itself, newest on top.
+## A small line in the upper middle that goes away by itself, newest on top.
 func _note(text: String, color: Color) -> void:
-	var l := shadow_label(text, 20, color, Kit.semi)
+	var l := shadow_label(text, 23, color, Kit.semi)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_notes.add_child(l)
 	_notes.move_child(l, 0)
@@ -503,6 +504,10 @@ func _process(dt: float) -> void:
 		_net.text = "%d FPS   %d ms" % [Engine.get_frames_per_second(), client.ping_ms]
 	else:
 		_net.text = ""
+	map.visible = map.shown() and _top.visible and not covered
+	map.position = Vector2(18, 16)
+	_net.position.y = 12.0 if not map.visible else map.position.y + map.wide() + 6.0
+	_toast.position.y = 90.0 if not map.visible else _net.position.y + 40.0
 	_talkers.position = Vector2(18, _net.position.y + (_net.get_minimum_size().y + 10.0 if _net.text != "" else 6.0))
 
 	var show_board := (Input.is_action_pressed("scoreboard") and not client.typing) or client.phase == Protocol.Phase.ENDED

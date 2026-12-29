@@ -15,6 +15,8 @@ func go() -> void:
 	var world := SimWorld.new(); world.setup(get_viewport().find_world_3d()); map.add_doors(world); map.add_windows(world); map.add_props(world)
 	var effects := Effects.new(); add_child(effects); effects.world = world
 	var doors := DoorViews.new(); add_child(doors); doors.setup(map, world, effects); var panes := PaneViews.new(); add_child(panes); panes.setup(map, world, effects)
+	if arg("broken") != "": # --broken=1: every window is broken
+		for v: PaneViews.View in panes._views: v.broken = true; v.damage = 1.0; panes._show(v)
 	var cam := Camera3D.new(); add_child(cam); cam.near = 0.04; cam.far = 420.0; cam.make_current(); DirAccess.make_dir_recursive_absolute(arg("out", "/tmp/shots"))
 	var cams: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(arg("cams", "/tmp/cams.json")))
 	for i in 4: await get_tree().physics_frame

@@ -13,7 +13,7 @@ func _ready() -> void:
 	Settings.put("host_port", int(arg("port", "24777"))); Settings.put("player_name", arg("name", "Host"))
 	Settings.put("host_bot_fill", 4 if arg("bots", "0") == "1" else 0)
 	if arg("map", "") != "":
-		Settings.put("host_map", arg("map", "")); Settings.put("host_off", ",".join(MapList.all().filter(func(e: MapList.Entry) -> bool: return e.id != arg("map", "")).map(func(e: MapList.Entry) -> String: return e.id))); Settings.put("host_bot_fill_creekside", int(arg("fill", "0")))
+		Settings.put("host_off", ",".join(MapList.all().filter(func(e: MapList.Entry) -> bool: return e.id != arg("map", "")).map(func(e: MapList.Entry) -> String: return e.id))); Settings.put("host_bot_fill_creekside", int(arg("fill", "0")))
 	for q in arg("set", "").split(",", false): Settings.put(q.get_slice(":", 0), int(q.get_slice(":", 1)) if q.get_slice(":", 1).is_valid_int() else q.get_slice(":", 1)) # --set=quick_off:city
 	await wait(0.3)
 	var act := arg("do", "practice"); var t := now()

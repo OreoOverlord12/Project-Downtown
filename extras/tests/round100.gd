@@ -31,8 +31,8 @@ func _ready() -> void:
 	ProgressLab.everything()
 	await shot("menu_before")
 	for map: String in ["creekside", "city"]:
-		Settings.put("host_map", map)
-		press(main.menu, "Practice against bots")
+		Settings.put("host_who", 0); Settings.put("host_off", "city" if "creekside" in map else "creekside")
+		main.menu.show_host()
 		await frames(4)
 		press(main.menu, "Start")
 		await frames(4)
