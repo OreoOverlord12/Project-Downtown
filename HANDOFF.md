@@ -4,11 +4,11 @@
 
 | | |
 |---|---|
-| **Version this describes** | 0.9.2 on `main`, released 28 December 2026, and the beta 0.9.91 on `beta` |
-| **Last updated** | 28 December 2026 |
-| **Protocol** | 21 on `main`, 23 on `beta` |
-| **Newest beta** | 0.9.90 is out since 28 December 2026. 0.9.91 is ready on `beta` and out once the owner has pressed Run workflow: look under Releases |
-| **Being worked on** | 0.10.0, the second map, "Creekside". Stages 1 to 3 are done, and parts of 5 and 6. Next, the owner plays 0.9.91 |
+| **Version this describes** | 0.9.2 on `main`, released 28 December 2026, and the beta 0.9.92 on `beta` |
+| **Last updated** | 29 December 2026 |
+| **Protocol** | 21 on `main`, 24 on `beta` |
+| **Newest beta** | 0.9.91 is out since 29 December 2026. 0.9.92 is ready on `beta` and out once the owner has pressed Run workflow: look under Releases |
+| **Being worked on** | 0.10.0, the second map, "Creekside". All six stages are done. Next, the owner plays 0.9.92 and says what should change before 0.10.0 |
 | **Engine** | Godot 4.8-stable, GDScript only |
 
 This file is the same on `main` and `beta`. Change it on both.
@@ -27,15 +27,13 @@ Player-facing rules and controls are in `READ ME FIRST.txt` and `HOW TO PLAY.txt
 
 **In progress: 0.10.0, Creekside**
 
-- Larger suburban map with a creek through the middle and bridges, about 5 times the ground of the city, with many two-story houses. In the end it needs the same level of detail as the city.
+- Larger suburban map with a creek through the middle and bridges, about 5 times the ground of the city, with many two-story houses.
 - **All of it is on the branch `beta`.** `main` has nothing of it. It goes out as betas from 0.9.90 on.
-- Stages: (1) tools, and a game that can handle more than one map: **done**. (2) Plain block version: **done**. (3) One finished corner, to judge the look: **done**, that's 0.9.91. (4) All houses and yards like that. (5) Final light, sounds. (6) Quick Match. The owner plays it after stages 2, 3, 4 and 6.
-- **Don't begin stage 4 before he has played 0.9.91, said what should change, and said "go".** For most of it, put more houses into `FINE` and widen `FINE_AREA` in `creekside.py`.
-- The finished corner is Orchard Road around the creek: houses 8, 14 and 15, their yards and the street.
-- Also in 0.9.91: furniture, fences and other small things break on Creekside, 42 vehicles burn there, vehicles on every map take twice as much, the four wooden footbridges can be destroyed (6 direct hits; he said 15 is excessive), more cover along the creek, up to 16 v 16, and bots that use upstairs windows and avoid deadly crossings.
-- Not in it yet: details outside of that corner, sounds of its own.
-- His wishes so far: start houses have to look like they belong where they stand (the middle ones close a dead-end street now). The creek should be deep: people wade in shallow places and swim slowly everywhere else.
-- Decided without him. Ask him about these after he has played: no shooting while swimming, 100 kills to win at 12 v 12 and 150 above that, 12 against 12 as the usual size, one vehicle's explosion practically never sets off another any more (it follows from their double health), and Quick Match still hosts in the city (it does find games on both maps).
+- Stages, all **done**: (1) tools and a game with more than one map, (2) plain version, 0.9.90, (3) one finished corner, 0.9.91, (4) everything in full detail, (5) final light and sounds, (6) Quick Match with both maps, all three 0.9.92.
+- **What's left for 0.10.0:** he plays 0.9.92, and what he finds gets fixed, if it's much in another beta. Then 0.10.0 goes out from `main` as a normal version. On that day the beta pages in `whats_new.json` become one page for 0.10.0, because normal players have seen none of them.
+- Creekside in 0.9.91 ran "exceptionally well" on a handheld PC (ROG Ally X), even at 10 watts. On a laptop with integrated graphics, the city runs above 60 pictures per second on low.
+- New in 0.9.92, all asked for by him: a room in every camper with windows to shoot out, real water in the pools, trampolines that bounce, six roofs near the middle that people can get onto, rounded banks, no sliding on slopes, menus that work with a controller from end to end, shotguns whose pattern never changes when somebody moves (movement only shifts the point of aim), and the battle that was fought in Creekside (see the rules below).
+- Decided without him. Ask him about these after he has played: no shooting while swimming, 100 kills to win at 12 v 12 and 150 above that, 12 against 12 as the usual size, one vehicle's explosion practically never sets off another any more, which six roofs, and that Quick Match takes turns between the maps when somebody has to host.
 
 **Ideas nobody has approved yet.** Ask before building any of them.
 
@@ -52,7 +50,7 @@ Player-facing rules and controls are in `READ ME FIRST.txt` and `HOW TO PLAY.txt
 **Working together**
 
 - Agree on a plan first. **Build nothing until he says "go".**
-- Show him pictures while you work, not only at the end.
+- Show him pictures while you work, not only at the end. **Whenever you put test pictures together into one sheet for yourself, send him that sheet as a file too.** On his phone he can't open what you only look at yourself. No extra pictures are needed for him.
 - Always start from the newest version on GitHub, not from a copy an older chat still has. More than one chat may be working on the game.
 - **Only he releases.** Push, wait for the green check, then tell him to press Run workflow.
 - Say plainly what wasn't tested.
@@ -69,6 +67,7 @@ Player-facing rules and controls are in `READ ME FIRST.txt` and `HOW TO PLAY.txt
 - Own team is always blue and on the left. Camos must never make a team hard to tell.
 - The scoreboard never shows which classes the enemies play.
 - He likes the city's lighting as it is. Don't change it.
+- **Creekside is a nice suburb where a battle was fought**, and it should look like a real war went through. Whatever doesn't belong to a nice house has to look like somebody put it there in a hurry: planks lead up to balconies, never proper wooden stairs. Only a few of the biggest houses have something finer, like the iron spiral staircase.
 - It has to run on weak PCs, including laptops with integrated graphics.
 
 **Unlocking**
@@ -79,6 +78,7 @@ Player-facing rules and controls are in `READ ME FIRST.txt` and `HOW TO PLAY.txt
 **Interface and texts**
 
 - The mouse wheel always scrolls the page and never changes a value under it. Controls from `Kit` do this already.
+- Every page has to work with a controller from end to end: the selection never gets lost, holding a direction keeps going, lists go around at both ends, and what's selected stands out on every color. See "Menus with a controller" below.
 - Save buttons go at the top of settings pages.
 - Texts are short and factual, with details behind Info buttons.
 - Weapon names hint at the real gun without using its real name or a trademark.
@@ -141,6 +141,7 @@ Player-facing rules and controls are in `READ ME FIRST.txt` and `HOW TO PLAY.txt
 
 - Players connect directly. They find each other by LAN, PeerJS, two public MQTT brokers and game codes. These are free services of others and could go away.
 - Two players who both have strict routers can't connect.
+- A slow PC can stand still for a long time while it loads a map and draws it for the first time. The host waits 35 to 45 seconds for it then, and 15 to 30 later (`_set_patience`, on `beta`).
 - When the host leaves, `Baton` carries the score, clock, seats, broken things, damage and vehicles to the next one. Positions, mines, fire and grenades are lost.
 
 **Breaking things and vehicles**
@@ -155,20 +156,33 @@ Player-facing rules and controls are in `READ ME FIRST.txt` and `HOW TO PLAY.txt
 - `extras/map/README.txt` says which tools run in which order.
 - Some files those tools need were never put on GitHub, so the city can't be fully rebuilt from here. **Save the sources of every new map in this repository.**
 
+**Menus with a controller** (on `beta`)
+
+- `scripts/ui/pad_nav.gd` moves the selection, draws the white frame and scrolls. It works by itself for every button, slider, list and text box, so new pages need nothing special. `pad_keys.gd` is the keyboard on the screen.
+- A page can help it with `set_meta`: `"tabs"` on a row of tabs (LB and RB), `"start"` on the main button (Start presses it), `"first"` where to begin, `"reading"` for long texts, and `"keys"` for what a text box takes (`"digits"`, `"code"`, `"name"`).
+- When a page builds itself anew, `PadNav` finds the place again. Never call `grab_focus` with the mouse in use.
+
 **More than one map** (on `beta`)
 
 - `scripts/shared/map_list.gd` has the maps, with the size of the teams and the kills to win. Settings that differ per map have its name at the end, like `practice_bots_creekside`.
 - The very first message of a server says which map it is (`Protocol.S.PLACE`). The client loads that one.
-- The city stays the first map: the menu shows it, and Quick Match hosts there.
+- The city stays the first map: the menu shows it in the background.
+- Quick Match joins open games on any map, or only on the one somebody has picked (`quick_map`). If there's none, the maps take turns when it hosts.
 - With `homes_alike`, a team starts in any of its houses that's safe. In the city the middle one is preferred.
 - Everything that draws needs room for the largest map, see `Effects.EVERYWHERE`. `Wire.put_place` reaches 255 m from the middle.
 
 **Creekside** (on `beta`)
 
 - Made by `extras/map/creekside.py` out of `creekside.json`, which has every road, house, fence and tree. `extras/map/setup.sh` sets the tools up, and `README.txt` there has the steps. Nothing is missing on GitHub.
-- `PLAIN = True` at the top of it gives the simple look everywhere except in `FINE_AREA`. Houses, yards and streets there get their details from `fine.py`, which works from the floor plan, so it fits every house.
+- `fine.py` gives houses, gardens and streets their details. It works from the floor plan, so it fits every house. `FINE` and `FINE_AREA` at the top of `creekside.py` say where; that's everything now. Beyond the edge of the map things stay simple.
 - `with s.thing('chair'):` around what draws something makes it breakable. `broken.py` turns that into hit boxes, pieces and the light behind them.
-- Triangles in view are 200,000 to 700,000, like in the city. When adding detail, leave out sides that nobody sees (`faces=`), and put tiny things into `near()`.
+- The end of a chunk's name says how far away it's drawn, see `map_look.gd`: `_in` rooms, `_in_near` small things in them, `_near` small things outside, `_mid` what stands in the gardens. Put new things into the right one. On low, medium and high, 320,000, 430,000 and 550,000 triangles are in view on average, and never more than about a million.
+- `CLIMB` in `creekside.py` has the six houses with a way onto the roof. `t_roofs` walks up all of them.
+- `war.py` has everything the battle left: planks, spiral stairs, shell holes, holes in walls and roofs, sandbags, wrecks. Where it all is: the lists in `creekside.json` (`battle.py` looks for places) and `HITS` in `creekside.py` for the houses. The houses people start in stay whole.
+- `s.soot.append(...)` burns a place into the light, `build.py` does the rest. `s.smolder` puts thin smoke there. The smoke behind the roofs is part of the sky (`sky.gdshader`), for maps whose `background` is `suburb`.
+- A shell hole has to be cut out of the ground first (`land.gone` in `build_ground`), so its place has to be known before anything is built.
+- Pools are in `GameMap.pools`, with their own water level: always ask `SimWorld.water_at()`, never `GameMap.water`. Things with `bouncy` in `Breakable.KINDS` throw people up.
+- `MapSounds` plays the surroundings. `GameMap.background` says which ones. The sounds are made by `extras/tests/make_audio_100.py`.
 - `screens` in the json are the hedges, walls and trucks that cut long views. `screens.py` finds places for them.
 
 **Water** (on `beta`)
@@ -207,11 +221,17 @@ A file that starts with the name of another test, like `t_090`, runs the same wa
 | Tokenz and shop | `t_progress`, `t_shop`, `t_economy`, `t_090shop` |
 | Betas | `t_beta` |
 | Footbridges (on `beta`) | `t_bridge` |
+| Pools, trampolines, slopes, roofs (on `beta`) | `t_pool`, `t_roofs` |
+| Shotguns (on `beta`) | `t_pellets`: the pattern stays the same, whatever somebody does |
+| Menus with a controller (on `beta`) | `t_pad` for the start page and everything behind it, `t_pad2` for the menus in a match. Both press thousands of random buttons too |
+| How long the game stands still when a match begins (on `beta`) | `t_first`, with a window |
 | Many people (on `beta`) | `t_sync75` and `t_bytes` with `--map=creekside --size=16`, `t_big` for the menus and the scoreboard |
 | After a map change | `check`, `t_doors`, `t_windows`, `t_homes`, `t_keepout`, `t_ways`, `t_leftover`. On `beta`, `t_doors`, `t_windows`, `t_keepout`, `t_topple` and `t_cars` take `--map=creekside` |
 | A whole map (on `beta`) | `t_mapbots` with `map_report.py` for numbers and pictures, `t_clumsy` for places to get stuck, `map_shots` for pictures |
+| What it sounds like when nobody shoots (on `beta`) | `t_sounds`, with a window |
 | Water (on `beta`) | `t_swim`, and `t_clumsy` with `--creek=1` |
 | Crossing the creek (on `beta`) | `t_cross` walks straight over everything, `t_exposed` counts from where people can be seen on the way |
+| Quick Match | `quick_test.sh`: two people behind pretend routers. `SA="--set=quick_map:creekside"` in front of it says what the first one wants, `SB` the same for the second |
 | Balance | `t_balance` with `bal81.py`, `t_compare` for two versions, `t_secondaries` |
 
 - Balance runs need at least 1500 seconds of match time. Short ones say nothing.
@@ -273,6 +293,7 @@ A file that starts with the name of another test, like `t_090`, runs the same wa
 
 | Version | Protocol | In short |
 |---|---|---|
+| 0.9.92 (beta) | 24 | All of Creekside in full detail, with the battle that was fought there. Roofs, campers to hide in, pools, trampolines, its own sounds, Quick Match on both maps, menus with a controller, shotgun patterns |
 | 0.9.91 (beta) | 23 | Creekside: one finished corner, everything breaks and burns, footbridges fall, up to 16 against 16. Tougher vehicles everywhere |
 | 0.9.90 (beta) | 22 | Creekside, plain version: a second map, water and swimming, up to 12 against 12 |
 | 0.9.2 | 21 | Betas by choice |
