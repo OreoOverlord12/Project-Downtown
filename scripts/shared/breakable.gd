@@ -4,7 +4,7 @@ extends RefCounted
 ## bullets, and how it goes down. To make something new breakable, give it a line in KINDS, and its
 ## name to extras/map/breakables.py.
 
-enum Stuff { WOOD, METAL, SOFT, PAPER, PLANT }
+enum Stuff { WOOD, METAL, SOFT, PAPER, PLANT, TIMBER }
 
 ## How hard each cause is on each material. The damage of the gun, blast or bat gets multiplied by this.
 enum Cause { BULLET, BLAST, BAT, CHARGE, FIRE }
@@ -14,8 +14,9 @@ const HARM := {
 	Stuff.SOFT: [0.75, 1.0, 0.8, 1.0, 1.4],
 	Stuff.PAPER: [1.0, 1.0, 1.5, 1.0, 2.5],
 	Stuff.PLANT: [1.0, 1.0, 1.5, 1.0, 1.5],
+	Stuff.TIMBER: [0.08, 1.0, 0.5, 0.3, 0.2], ## beams as thick as a leg: that's a job for explosions
 }
-const SURFACE := {Stuff.WOOD: MapSolids.Surface.WOOD, Stuff.METAL: MapSolids.Surface.METAL, Stuff.SOFT: MapSolids.Surface.SOFT, Stuff.PAPER: MapSolids.Surface.SOFT, Stuff.PLANT: MapSolids.Surface.DIRT}
+const SURFACE := {Stuff.WOOD: MapSolids.Surface.WOOD, Stuff.METAL: MapSolids.Surface.METAL, Stuff.SOFT: MapSolids.Surface.SOFT, Stuff.PAPER: MapSolids.Surface.SOFT, Stuff.PLANT: MapSolids.Surface.DIRT, Stuff.TIMBER: MapSolids.Surface.WOOD}
 
 class Kind:
 	var name := ""
@@ -35,6 +36,10 @@ class Kind:
 	var fragile := 1.0
 	## You can see through it, and hardly hold back a bullet with it: chain-link.
 	var sheer := false
+	## People and bots walk over it, see BotNav. It falls apart in many big pieces, and doesn't lean before.
+	var bridge := false
+	## Whoever lands on it goes up again.
+	var bouncy := false
 
 
 #                      material       health stops thick  light  falls  group
@@ -88,6 +93,15 @@ const KINDS := {
 	"sofa":           [Stuff.SOFT,     320.0, 0.70, 0.88, false, false, "furniture"],
 	"booth_seat":     [Stuff.WOOD,     240.0, 0.80, 0.50, false, false, "furniture"],
 	"plant":          [Stuff.PLANT,     35.0, 0.25, 0.32, true,  false, "plants"],
+	"picnic_table":   [Stuff.WOOD,     170.0, 0.55, 0.70, true,  false, "furniture"],
+	"trampoline":     [Stuff.METAL,    150.0, 0.50, 0.30, false, false, "garden"],
+	"hoop":           [Stuff.METAL,    170.0, 1.50, 0.12, true,  true,  "signs"],
+	"postbox":        [Stuff.METAL,     55.0, 0.70, 0.22, true,  true,  "street"],
+	"barrier":        [Stuff.WOOD,      80.0, 0.35, 0.12, true,  false, "street"],
+	"cone":           [Stuff.SOFT,      25.0, 0.10, 0.20, true,  true,  "street"],
+	"laundry":        [Stuff.SOFT,      70.0, 0.08, 0.05, true,  false, "garden"],
+	# Six grenades, launcher rounds or toy cars right on it bring a bridge down.
+	"footbridge":     [Stuff.TIMBER,  1050.0, 1.60, 0.12, false, false, "bridges"],
 }
 
 ## Glass and thin housings: shooting at the head brings these down sooner than shooting at the pole.
@@ -103,6 +117,8 @@ const METAL_DOOR_HEALTH := 480.0
 
 ## How much damage shows: from the first number on it's battered, from the second one on it's nearly done.
 const STAGES: Array[float] = [0.0, 0.34, 0.68, 1.0]
+## A bridge shows the very first hit, and after four of six it looks like the next one could be the last.
+const BRIDGE_STAGES: Array[float] = [0.0, 0.14, 0.64, 1.0]
 const BROKEN := 3
 
 static var _kinds: Dictionary[String, Kind] = {}
@@ -122,12 +138,15 @@ static func kind(name: String) -> Kind:
 		k.group = v[6]
 		k.fragile = FRAGILE.get(name, 1.0)
 		k.sheer = name in SHEER
+		k.bridge = k.group == "bridges"
+		k.bouncy = k.name == "trampoline"
 		_kinds[name] = k
 	return _kinds[name]
 
 
-static func stage(damage: float) -> int:
+static func stage(damage: float, bridge := false) -> int:
+	var steps := BRIDGE_STAGES if bridge else STAGES
 	for i in [3, 2, 1]:
-		if damage >= STAGES[i] - 0.0001:
+		if damage >= steps[i] - 0.0001:
 			return i
 	return 0

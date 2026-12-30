@@ -1,0 +1,11 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/world.gdshader" id="1_mrnex"]
+[ext_resource type="Texture2D" path="res://maps/creekside/light.res" id="2_wmavg"]
+[ext_resource type="Texture2DArray" path="res://textures/surfaces.res" id="3_udqtc"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_mrnex")
+shader_parameter/surfaces = ExtResource("3_udqtc")
+shader_parameter/light_map = ExtResource("2_wmavg")

@@ -175,8 +175,9 @@ for n,w,s in [('facade_red','93503f',110),('facade_tan','c2a37a',111),('facade_g
 S=2048
 class Sheet:
     def __init__(s): s.im=Image.new('RGB',(S,S),(128,128,128)); s.rects={}; s.x=0; s.y=0; s.row=0
-    def put(s,name,im):
+    def put(s,name,im,at=None):
         w,h=im.size
+        if at: s.im.paste(im,at); s.rects[name]=[*at,w,h]; [s.im.paste(im.crop(a).resize(z),p) for a,z,p in (((w-1,0,w,h),(4,h),(at[0]+w,at[1])),((0,h-1,w,h),(w,4),(at[0],at[1]+h)))]; return
         if s.x+w+8>S: s.x=0; s.y+=s.row+8; s.row=0
         assert s.y+h<=S,(name,'sheet full'); s.im.paste(im,(s.x,s.y)); s.rects[name]=[s.x,s.y,w,h]
         # smear edges so mipmaps don't bleed
@@ -191,8 +192,9 @@ def text(d,xy,s,f,size,fill,anchor='mm',maxw=None):
         if maxw is None or d.textlength(s,font=ft)<=maxw*2: break
         size*=.95
     d.text((xy[0]*2,xy[1]*2),s,font=ft,fill='#'+fill,anchor=anchor)
+AT={}   # signs with a fixed place on the sheet
 def done(name,im,grain=6):
-    im=im.resize((im.width//2,im.height//2),Image.LANCZOS); a=np.asarray(im).astype(np.float32); r=np.random.default_rng(len(name)); a+=r.normal(0,grain*.5,a.shape[:2])[...,None]; sheet.put(name,Image.fromarray(np.clip(a,0,255).astype(np.uint8)))
+    im=im.resize((im.width//2,im.height//2),Image.LANCZOS); a=np.asarray(im).astype(np.float32); r=np.random.default_rng(len(name)); a+=r.normal(0,grain*.5,a.shape[:2])[...,None]; sheet.put(name,Image.fromarray(np.clip(a,0,255).astype(np.uint8)),AT.get(name))
 def box(d,x0,y0,x1,y1,fill=None,outline=None,w=0,r=0): d.rounded_rectangle([x0*2,y0*2,x1*2,y1*2],r*2,fill=None if fill is None else '#'+fill,outline=None if outline is None else '#'+outline,width=w*2)
 def ell(d,x0,y0,x1,y1,fill): d.ellipse([x0*2,y0*2,x1*2,y1*2],fill='#'+fill)
 # menu board above the diner counter
@@ -269,6 +271,16 @@ def keys(d,w,h):
 poster('keyboard',240,86,'1d2025',keys)
 def billboard(d,w,h): ell(d,w*.62,h*.12,w*.94,h*.12+w*.32,'f5d262'); text(d,(w*.34,h*.36),'TASTE THE','anton',54,'fff6e0',maxw=w*.55); text(d,(w*.34,h*.66),'SUNSHINE','alfa-slab-one',72,'f5d262',maxw=w*.6); text(d,(w*.78,h*.44),'FIZZ','righteous',72,'d6402f')
 poster('billboard',640,250,'1f7a8c',billboard)
+# The suburb's own, in the room that's left next to it. Nothing above may move: every map uses this sheet.
+AT.update(st_creek=(656,1688),st_orchard=(656,1758),st_willow=(656,1828),st_maple=(964,1688),st_mill=(964,1758),st_heron=(964,1828),speed=(1272,1688),dead_end=(1440,1688),art_lake=(1650,1688),yard_sale=(1272,1886),for_sale=(1480,1946),slow=(656,1946),mill_market=(860,1946))
+for n,t in (('st_creek','CREEK ROAD'),('st_orchard','ORCHARD ROAD'),('st_willow','WILLOW LANE'),('st_maple','MAPLE LANE'),('st_mill','MILL LANE'),('st_heron','HERON COURT')): plate(n,300,62,'1f6b45','ffffff',t)
+plate('speed',150,190,'f4f2ec','2b2f35','SPEED\nLIMIT\n25'); plate('dead_end',190,190,'f0b52c','23262b','DEAD\nEND','anton'); plate('yard_sale',200,94,'f4e3b0','a8322a','YARD SALE\nSATURDAY','anton'); plate('for_sale',200,94,'2f6f9f','ffffff','FOR SALE','anton'); plate('slow',196,94,'f0b52c','23262b','SLOW\nKIDS PLAYING','anton'); plate('mill_market',400,94,'2f5a45','f7f0dc','CREEKSIDE MARKET','alfa-slab-one')
+def lake(d,w,h):
+    box(d,0,0,w,h*.45,'f2c98a'); ell(d,w*.62,h*.14,w*.62+46,h*.14+46,'fbeecb'); d.polygon([(0,h*.95),(w*.45,h*.38),(w*.9,h*.86),(w*1.3,h*.46),(w*2,h*.95)],fill='#5f7f8f'); d.polygon([(0,h*.95),(w*.3,h*.72),(w*.8,h*.9),(w*1.5,h*.68),(w*2,h*.92)],fill='#3f5f58'); box(d,0,h*.46,w,h,'7fa9b4'); r=np.random.default_rng(6)
+    for i in range(26): y=h*.5+r.random()*h*.48; x=r.random()*w; box(d,x,y,x+r.uniform(18,70),y+2,'c6dadb')
+    for x in (.12,.16,.21,.86,.92): d.polygon([(w*2*x-16,h*1.02),(w*2*x+16,h*1.02),(w*2*x,h*.42)],fill='#28453c')
+    d.polygon([(w*.9,h*1.42),(w*1.2,h*1.42),(w*1.14,h*1.52),(w*.96,h*1.52)],fill='#8a3b2f'); d.polygon([(w*1.04,h*1.40),(w*1.04,h*.98),(w*1.22,h*1.38)],fill='#f7f0dc')
+poster('art_lake',350,250,'7fa9b4',lake)
 def main():
     meta={'layers':[],'signs':sheet.rects,'sheet':S}
     for i,(n,me,im,gl) in enumerate(L):

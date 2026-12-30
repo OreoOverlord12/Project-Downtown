@@ -1,0 +1,2761 @@
+[gd_scene format=4]
+
+[ext_resource type="Script" path="res://scripts/shared/game_map.gd" id="1_gt02w"]
+[ext_resource type="Resource" path="res://maps/creekside/solids.res" id="2_7onwc"]
+[ext_resource type="Resource" path="res://maps/creekside/props.res" id="3_7lknl"]
+[ext_resource type="Resource" path="res://maps/creekside/vehicles.res" id="4_yw3m0"]
+[ext_resource type="NavigationMesh" path="res://maps/creekside/walk_red.res" id="5_qhk0k"]
+[ext_resource type="NavigationMesh" path="res://maps/creekside/walk_blue.res" id="6_npuub"]
+[ext_resource type="NavigationMesh" path="res://maps/creekside/walk_wade.res" id="7_g614r"]
+[ext_resource type="NavigationMesh" path="res://maps/creekside/walk_swim.res" id="8_fljok"]
+[ext_resource type="Script" path="res://scripts/shared/map_door.gd" id="9_m4h1k"]
+
+[node name="Creekside" type="Node3D" unique_id=1730269053]
+script = ExtResource("1_gt02w")
+display_name = "Creekside"
+solids = ExtResource("2_7onwc")
+props = ExtResource("3_7lknl")
+vehicles = ExtResource("4_yw3m0")
+homes_alike = true
+background = "suburb"
+water = -0.95
+pools = PackedFloat32Array(-74.68, 0, -51.29, 1.75, 3.3, 0.116937056, 0, 1.73, 24.49, 0, -62.47, 1.75, 3.3, 1.4905112, 0, 1.73, -52.97, 0.99, -5.67, 2.22, 2.22, 0, 1, 0.82, -65.59, 0.99, 61.57, 2.22, 2.22, -0.3996804, 1, 0.82, 50.5, 0, 55.01, 1.75, 3.3, -1.415462, 0, 1.73, -83.89, 0.99, 15.53, 2.22, 2.22, -0.3996804, 1, 0.82)
+wet = PackedVector2Array(-45.454, -79.153, -44.942, -77.701, -36.47, -80.875, -36.956, -82.26, -44.942, -77.701, -44.421, -76.226, -35.971, -79.52, -36.47, -80.875, -44.421, -76.226, -43.868, -74.729, -35.444, -78.204, -35.971, -79.52, -43.868, -74.729, -43.274, -73.227, -34.882, -76.922, -35.444, -78.204, -43.274, -73.227, -42.64, -71.741, -34.28, -75.657, -34.882, -76.922, -42.64, -71.741, -41.96, -70.279, -33.643, -74.406, -34.28, -75.657, -41.96, -70.279, -41.233, -68.846, -32.976, -73.167, -33.643, -74.406, -41.233, -68.846, -40.458, -67.447, -32.285, -71.933, -32.976, -73.167, -40.458, -67.447, -39.639, -66.086, -31.575, -70.7, -32.285, -71.933, -39.639, -66.086, -38.786, -64.761, -30.849, -69.463, -31.575, -70.7, -38.786, -64.761, -37.907, -63.472, -30.11, -68.217, -30.849, -69.463, -37.907, -63.472, -37.017, -62.213, -29.356, -66.959, -30.11, -68.217, -37.017, -62.213, -36.13, -60.978, -28.587, -65.688, -29.356, -66.959, -36.13, -60.978, -35.26, -59.758, -27.803, -64.399, -28.587, -65.688, -35.26, -59.758, -34.425, -58.554, -27.001, -63.085, -27.803, -64.399, -34.425, -58.554, -33.636, -57.355, -26.183, -61.744, -27.001, -63.085, -33.636, -57.355, -32.902, -56.155, -25.357, -60.372, -26.183, -61.744, -32.902, -56.155, -32.24, -54.957, -24.535, -58.951, -25.357, -60.372, -32.24, -54.957, -31.662, -53.786, -23.715, -57.448, -24.535, -58.951, -31.662, -53.786, -31.151, -52.595, -22.945, -55.901, -23.715, -57.448, -31.151, -52.595, -30.776, -51.406, -22.202, -54.273, -22.945, -55.901, -30.776, -51.406, -30.582, -50.23, -21.447, -52.557, -22.202, -54.273, -30.582, -50.23, -30.43, -49.092, -20.866, -50.73, -21.447, -52.557, -30.43, -49.092, -30.325, -48.135, -20.569, -48.629, -20.866, -50.73, -30.325, -48.135, -30.315, -47.16, -20.536, -46.512, -20.569, -48.629, -30.315, -47.16, -30.415, -46.07, -20.76, -44.545, -20.536, -46.512, -30.415, -46.07, -30.509, -44.949, -21.281, -42.653, -20.76, -44.545, -30.509, -44.949, -30.715, -43.697, -21.906, -40.971, -21.281, -42.653, -30.715, -43.697, -31.129, -42.436, -22.51, -39.372, -21.906, -40.971, -31.129, -42.436, -31.633, -41.145, -23.129, -37.854, -22.51, -39.372, -31.633, -41.145, -32.204, -39.795, -23.741, -36.436, -23.129, -37.854, -32.204, -39.795, -32.813, -38.393, -24.323, -35.083, -23.741, -36.436, -32.813, -38.393, -33.44, -36.914, -24.847, -33.799, -24.323, -35.083, -33.44, -36.914, -34.041, -35.358, -25.298, -32.556, -24.847, -33.799, -34.041, -35.358, -34.594, -33.645, -25.638, -31.423, -25.298, -32.556, -34.594, -33.645, -35.027, -31.837, -25.883, -30.326, -25.638, -31.423, -35.027, -31.837, -35.271, -29.847, -25.995, -29.357, -25.883, -30.326, -35.271, -29.847, -35.288, -27.762, -26.001, -28.461, -25.995, -29.357, -35.288, -27.762, -35.075, -25.623, -25.77, -27.654, -26.001, -28.461, -35.075, -25.623, -34.545, -23.493, -25.463, -26.923, -25.77, -27.654, -34.545, -23.493, -33.736, -21.706, -25.077, -25.97, -25.463, -26.923, -33.736, -21.706, -32.806, -20.106, -24.575, -24.942, -25.077, -25.97, -32.806, -20.106, -31.793, -18.595, -23.994, -23.917, -24.575, -24.942, -31.793, -18.595, -30.694, -17.266, -23.371, -22.791, -23.994, -23.917, -30.694, -17.266, -29.536, -16.04, -22.705, -21.634, -23.371, -22.791, -29.536, -16.04, -28.441, -14.809, -21.892, -20.547, -22.705, -21.634, -28.441, -14.809, -27.378, -13.582, -20.977, -19.513, -21.892, -20.547, -27.378, -13.582, -26.31, -12.383, -20.008, -18.503, -20.977, -19.513, -26.31, -12.383, -25.237, -11.209, -18.992, -17.516, -20.008, -18.503, -25.237, -11.209, -24.158, -10.058, -17.94, -16.547, -18.992, -17.516, -24.158, -10.058, -23.069, -8.932, -16.86, -15.592, -17.94, -16.547, -23.069, -8.932, -21.97, -7.833, -15.762, -14.641, -16.86, -15.592, -21.97, -7.833, -20.858, -6.76, -14.654, -13.688, -15.762, -14.641, -20.858, -6.76, -19.735, -5.714, -13.544, -12.724, -14.654, -13.688, -19.735, -5.714, -18.603, -4.691, -12.436, -11.745, -13.544, -12.724, -18.603, -4.691, -17.465, -3.687, -11.332, -10.748, -12.436, -11.745, -17.465, -3.687, -16.327, -2.696, -10.234, -9.733, -11.332, -10.748, -16.327, -2.696, -15.195, -1.713, -9.138, -8.702, -10.234, -9.733, -15.195, -1.713, -14.073, -0.732, -8.043, -7.657, -9.138, -8.702, -14.073, -0.732, -12.967, 0.251, -6.945, -6.603, -8.043, -7.657, -12.967, 0.251, -11.88, 1.239, -5.84, -5.544, -6.945, -6.603, -11.88, 1.239, -10.815, 2.232, -4.725, -4.479, -5.84, -5.544, -10.815, 2.232, -9.763, 3.239, -3.609, -3.417, -4.725, -4.479, -9.763, 3.239, -8.619, 4.32, -2.551, -2.438, -3.609, -3.417, -8.619, 4.32, -7.38, 5.42, -1.51, -1.545, -2.551, -2.438, -7.38, 5.42, -6.119, 6.455, -0.418, -0.679, -1.51, -1.545, -6.119, 6.455, -4.84, 7.429, 0.714, 0.166, -0.418, -0.679, -4.84, 7.429, -3.545, 8.346, 1.877, 0.998, 0.714, 0.166, -3.545, 8.346, -2.239, 9.215, 3.062, 1.824, 1.877, 0.998, -2.239, 9.215, -0.926, 10.043, 4.265, 2.649, 3.062, 1.824, -0.926, 10.043, 0.387, 10.843, 5.481, 3.479, 4.265, 2.649, 0.387, 10.843, 1.694, 11.624, 6.709, 4.314, 5.481, 3.479, 1.694, 11.624, 2.986, 12.4, 7.948, 5.156, 6.709, 4.314, 2.986, 12.4, 4.258, 13.18, 9.201, 6.004, 7.948, 5.156, 4.258, 13.18, 5.504, 13.975, 10.466, 6.857, 9.201, 6.004, 5.504, 13.975, 6.719, 14.789, 11.746, 7.716, 10.466, 6.857, 6.719, 14.789, 7.898, 15.627, 13.039, 8.585, 11.746, 7.716, 7.898, 15.627, 9.036, 16.489, 14.345, 9.472, 13.039, 8.585, 9.036, 16.489, 10.132, 17.37, 15.661, 10.388, 14.345, 9.472, 10.132, 17.37, 11.179, 18.267, 16.983, 11.349, 15.661, 10.388, 11.179, 18.267, 12.164, 19.167, 18.31, 12.383, 16.983, 11.349, 12.164, 19.167, 13.093, 20.076, 19.618, 13.502, 18.31, 12.383, 13.093, 20.076, 13.952, 20.984, 20.897, 14.736, 19.618, 13.502, 13.952, 20.984, 14.724, 21.892, 22.121, 16.115, 20.897, 14.736, 14.724, 21.892, 15.344, 22.825, 23.289, 17.647, 22.121, 16.115, 15.344, 22.825, 15.701, 23.675, 24.471, 19.454, 23.289, 17.647, 15.701, 23.675, 15.978, 24.477, 25.368, 21.496, 24.471, 19.454, 15.978, 24.477, 16.157, 25.187, 25.834, 23.808, 25.368, 21.496, 16.157, 25.187, 16.246, 26.001, 25.938, 26.066, 25.834, 23.808, 16.246, 26.001, 16.197, 26.958, 25.711, 28.155, 25.938, 26.066, 16.197, 26.958, 16.138, 28.02, 25.192, 30.084, 25.711, 28.155, 16.138, 28.02, 15.934, 29.233, 24.575, 31.785, 25.192, 30.084, 15.934, 29.233, 15.531, 30.457, 24.005, 33.42, 24.575, 31.785, 15.531, 30.457, 15.037, 31.75, 23.444, 34.948, 24.005, 33.42, 15.037, 31.75, 14.494, 33.097, 22.893, 36.401, 23.444, 34.948, 14.494, 33.097, 13.931, 34.502, 22.369, 37.795, 22.893, 36.401, 13.931, 34.502, 13.37, 35.98, 21.888, 39.127, 22.369, 37.795, 13.37, 35.98, 12.839, 37.524, 21.453, 40.414, 21.888, 39.127, 12.839, 37.524, 12.371, 39.147, 21.086, 41.657, 21.453, 40.414, 12.371, 39.147, 11.972, 40.895, 20.801, 42.799, 21.086, 41.657, 11.972, 40.895, 11.622, 42.698, 20.653, 43.916, 20.801, 42.799, 11.622, 42.698, 11.353, 44.575, 20.682, 44.982, 20.653, 43.916, 11.353, 44.575, 11.345, 46.582, 20.739, 45.912, 20.682, 44.982, 11.345, 46.582, 11.612, 48.587, 20.823, 46.823, 20.739, 45.912, 11.612, 48.587, 12.027, 50.417, 21.044, 47.883, 20.823, 46.823, 12.027, 50.417, 12.571, 52.133, 21.361, 49.011, 21.044, 47.883, 12.571, 52.133, 13.293, 53.773, 21.666, 50.167, 21.361, 49.011, 13.293, 53.773, 14.034, 55.329, 22.097, 51.359, 21.666, 50.167, 14.034, 55.329, 14.721, 56.863, 22.708, 52.524, 22.097, 51.359, 14.721, 56.863, 15.446, 58.344, 23.394, 53.69, 22.708, 52.524, 15.446, 58.344, 16.201, 59.774, 24.128, 54.866, 23.394, 53.69, 16.201, 59.774, 16.981, 61.158, 24.896, 56.058, 24.128, 54.866, 16.981, 61.158, 17.78, 62.496, 25.683, 57.272, 24.896, 56.058, 17.78, 62.496, 18.59, 63.789, 26.481, 58.516, 25.683, 57.272, 18.59, 63.789, 19.407, 65.049, 27.277, 59.79, 26.481, 58.516, 19.407, 65.049, 20.224, 66.284, 28.063, 61.094, 27.277, 59.79, 20.224, 66.284, 21.031, 67.502, 28.837, 62.426, 28.063, 61.094, 21.031, 67.502, 21.822, 68.711, 29.597, 63.785, 28.837, 62.426, 21.822, 68.711, 22.587, 69.918, 30.344, 65.164, 29.597, 63.785, 22.587, 69.918, 23.32, 71.13, 31.08, 66.561, 30.344, 65.164, 23.32, 71.13, 24.017, 72.349, 31.807, 67.97, 31.08, 66.561, 24.017, 72.349, 24.677, 73.579, 32.526, 69.39, 31.807, 67.97, 24.677, 73.579, 25.3, 74.818, 33.238, 70.82, 32.526, 69.39, 25.3, 74.818, 25.883, 76.054, 33.944, 72.271, 33.238, 70.82, 25.883, 76.054, 26.439, 77.301, 34.632, 73.731, 33.944, 72.271, 26.439, 77.301, 26.972, 78.559, 35.296, 75.203, 34.632, 73.731, 26.972, 78.559, 27.495, 79.848, 35.922, 76.67, 35.296, 75.203, 27.495, 79.848, 28.014, 81.174, 36.508, 78.126, 35.922, 76.67)
+wet_deep = PackedByteArray("AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQAAAAAAAQEBAQEBAQEBAQEBAAAAAAABAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEAAAAAAAEBAQEBAQEBAQEBAAAAAAEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=")
+crossings = PackedVector3Array(-25.792246, -1.15, -47.81163, -28.98669, -1.15, -22.907118, 20.798828, -1.15, 25.03125, 16, -1.15, 48, -31.62, 0.24, -62.045, -19.895, 0.24, -12.335, 12.945, 0.24, 13.865, 21.4, 0.24, 59.21, -29.886343, 0.02, -33.832012, -4.917615, 0.02, 0.9812589, 18.035706, 0.02, 35.995396)
+creek = PackedVector2Array(-56, -128, -55.32, -125.85, -54.64, -123.7, -53.97, -121.55, -53.31, -119.4, -52.65, -117.25, -51.99, -115.1, -51.33, -112.94, -50.67, -110.79, -50.02, -108.63, -49.36, -106.48, -48.7, -104.32, -48.04, -102.17, -47.38, -100.02, -46.71, -97.87, -46.04, -95.72, -45.36, -93.57, -44.67, -91.43, -43.97, -89.29, -43.26, -87.15, -42.54, -85.02, -41.79, -82.89, -41.03, -80.77, -40.25, -78.66, -39.42, -76.56, -38.53, -74.5, -37.56, -72.46, -36.53, -70.46, -35.43, -68.49, -34.29, -66.55, -33.12, -64.63, -31.93, -62.72, -30.74, -60.8, -29.59, -58.87, -28.51, -56.89, -27.54, -54.86, -26.73, -52.76, -26.13, -50.59, -25.82, -48.36, -25.9, -46.12, -26.3, -43.9, -26.94, -41.74, -27.71, -39.63, -28.54, -37.53, -29.35, -35.43, -30.05, -33.29, -30.56, -31.1, -30.74, -28.86, -30.49, -26.62, -29.78, -24.49, -28.74, -22.5, -27.51, -20.61, -26.13, -18.83, -24.66, -17.12, -23.12, -15.48, -21.53, -13.89, -19.9, -12.33, -18.24, -10.81, -16.56, -9.31, -14.86, -7.83, -13.16, -6.35, -11.46, -4.88, -9.76, -3.4, -8.08, -1.9, -6.41, -0.38, -4.74, 1.13, -3.01, 2.57, -1.23, 3.95, 0.59, 5.28, 2.43, 6.57, 4.28, 7.85, 6.14, 9.13, 7.99, 10.41, 9.83, 11.71, 11.64, 13.04, 13.42, 14.43, 15.13, 15.9, 16.75, 17.46, 18.23, 19.16, 19.49, 21.02, 20.41, 23.07, 20.81, 25.28, 20.72, 27.53, 20.28, 29.73, 19.61, 31.88, 18.82, 33.99, 18, 36.09, 17.21, 38.2, 16.51, 40.34, 16, 42.53, 15.74, 44.77, 15.84, 47.01, 16.3, 49.22, 17.03, 51.35, 17.95, 53.4, 19, 55.39, 20.15, 57.33, 21.36, 59.23, 22.61, 61.1, 23.86, 62.98, 25.1, 64.86, 26.31, 66.75, 27.48, 68.68, 28.59, 70.64, 29.64, 72.63, 30.61, 74.66, 31.5, 76.73, 32.31, 78.84, 33.06, 80.96, 33.78, 83.09, 34.47, 85.24, 35.13, 87.39, 35.77, 89.55, 36.4, 91.71, 37.01, 93.88, 37.6, 96.05, 38.19, 98.23, 38.77, 100.4, 39.34, 102.58, 39.91, 104.76, 40.47, 106.94, 41.03, 109.12, 41.59, 111.31, 42.15, 113.49, 42.71, 115.67, 43.28, 117.85, 43.85, 120.03, 44.42, 122.21, 45.01, 124.38, 45.6, 126.55)
+lookouts = 0.35
+walk_maps = Array[NavigationMesh]([ExtResource("5_qhk0k"), ExtResource("6_npuub")])
+water_maps = Array[NavigationMesh]([ExtResource("7_g614r"), ExtResource("8_fljok")])
+look_path = "res://maps/creekside/look.tscn"
+pieces_path = "res://maps/creekside/pieces.res"
+bare_path = "res://maps/creekside/bare.res"
+view_from = Vector3(-34, 24, 58)
+view_to = Vector3(4, 0, -6)
+
+[node name="RedSpawns" type="Node3D" parent="." unique_id=1250861318]
+
+[node name="RedSpawn1" type="Marker3D" parent="RedSpawns" unique_id=1459775969]
+transform = Transform3D(-0.58123815, 0, 0.8137335, 0, 1, 0, -0.8137335, 0, -0.58123815, -112.6, 0.32, -48)
+
+[node name="RedSpawn2" type="Marker3D" parent="RedSpawns" unique_id=1037548095]
+transform = Transform3D(0.8804711, 0, 0.4740998, 0, 1, 0, -0.4740998, 0, 0.8804711, -112.6, 0.32, -44.4)
+
+[node name="RedSpawn3" type="Marker3D" parent="RedSpawns" unique_id=1175001131]
+transform = Transform3D(-0.23695621, 0, 0.9715203, 0, 1, 0, -0.9715203, 0, -0.23695621, -109.9, 0.32, -48)
+
+[node name="RedSpawn4" type="Marker3D" parent="RedSpawns" unique_id=1560098713]
+transform = Transform3D(-0.9037379, 0, -0.42808628, 0, 1, 0, 0.42808628, 0, -0.9037379, -109.9, 0.32, -44.4)
+
+[node name="RedSpawn5" type="Marker3D" parent="RedSpawns" unique_id=159349987]
+transform = Transform3D(-0.9554027, 0, 0.2953062, 0, 1, 0, -0.2953062, 0, -0.9554027, -107.3, 0.32, -48)
+
+[node name="RedSpawn6" type="Marker3D" parent="RedSpawns" unique_id=2115697907]
+transform = Transform3D(-0.7452414, 0, 0.6667948, 0, 1, 0, -0.6667948, 0, -0.7452414, -107.3, 0.32, -44.4)
+
+[node name="RedSpawn7" type="Marker3D" parent="RedSpawns" unique_id=1719561151]
+transform = Transform3D(-0.7739574, 0, 0.6332377, 0, 1, 0, -0.6332377, 0, -0.7739574, -104.5, 0.32, -48)
+
+[node name="RedSpawn8" type="Marker3D" parent="RedSpawns" unique_id=2096493708]
+transform = Transform3D(-0.3889721, 0, 0.9212495, 0, 1, 0, -0.9212495, 0, -0.3889721, -104.5, 0.32, -44.4)
+
+[node name="RedSpawn9" type="Marker3D" parent="RedSpawns" unique_id=493200]
+transform = Transform3D(-0.99071157, 0, -0.13597994, 0, 1, 0, 0.13597994, 0, -0.99071157, -99.7, 0.32, -47.6)
+
+[node name="RedSpawn10" type="Marker3D" parent="RedSpawns" unique_id=1075087403]
+transform = Transform3D(-0.19002189, 0, -0.9817799, 0, 1, 0, 0.9817799, 0, -0.19002189, -97.1, 0.32, -47.6)
+
+[node name="RedSpawn11" type="Marker3D" parent="RedSpawns" unique_id=624657959]
+transform = Transform3D(-0.91615736, 0, -0.4008188, 0, 1, 0, 0.4008188, 0, -0.91615736, -99.7, 0.32, -44.1)
+
+[node name="RedSpawn12" type="Marker3D" parent="RedSpawns" unique_id=416697790]
+transform = Transform3D(0.99478143, 0, 0.10202886, 0, 1, 0, -0.10202886, 0, 0.99478143, -110.6, 0.32, -53.6)
+
+[node name="RedSpawn13" type="Marker3D" parent="RedSpawns" unique_id=402114166]
+transform = Transform3D(0.5869676, 0, 0.8096104, 0, 1, 0, -0.8096104, 0, 0.5869676, -107, 0.32, -54.6)
+
+[node name="RedSpawn14" type="Marker3D" parent="RedSpawns" unique_id=1071172869]
+transform = Transform3D(0.41273043, 0, 0.9108532, 0, 1, 0, -0.9108532, 0, 0.41273043, -104.6, 0.32, -54.6)
+
+[node name="RedSpawn15" type="Marker3D" parent="RedSpawns" unique_id=1117110662]
+transform = Transform3D(0.6227458, 0, -0.7824242, 0, 1, 0, 0.7824242, 0, 0.6227458, -99.6, 0.32, -53.6)
+
+[node name="RedSpawn16" type="Marker3D" parent="RedSpawns" unique_id=694904197]
+transform = Transform3D(0.889567, 0, -0.4568047, 0, 1, 0, 0.4568047, 0, 0.889567, -96.6, 0.32, -53.8)
+
+[node name="RedSpawns2" type="Node3D" parent="." unique_id=927649550]
+
+[node name="RedSpawn2_1" type="Marker3D" parent="RedSpawns2" unique_id=791295342]
+transform = Transform3D(0.42905685, 0, -0.90327746, 0, 1, 0, 0.90327746, 0, 0.42905685, -107, 0.32, 4.4)
+
+[node name="RedSpawn2_2" type="Marker3D" parent="RedSpawns2" unique_id=2147101721]
+transform = Transform3D(0.756823, 0, -0.6536199, 0, 1, 0, 0.6536199, 0, 0.756823, -104.9, 0.32, 4.7)
+
+[node name="RedSpawn2_3" type="Marker3D" parent="RedSpawns2" unique_id=1667149751]
+transform = Transform3D(0.53464174, 0, -0.8450788, 0, 1, 0, 0.8450788, 0, 0.53464174, -107.9, 0.32, 5.6)
+
+[node name="RedSpawn2_4" type="Marker3D" parent="RedSpawns2" unique_id=168372967]
+transform = Transform3D(0.9094745, 0, -0.41575974, 0, 1, 0, 0.41575974, 0, 0.9094745, -104.6, 0.32, 6)
+
+[node name="RedSpawn2_5" type="Marker3D" parent="RedSpawns2" unique_id=513661822]
+transform = Transform3D(1.1924881e-08, 0, -1, 0, 1, 0, 1, 0, 1.1924881e-08, -107, 0.32, 2.5)
+
+[node name="RedSpawn2_6" type="Marker3D" parent="RedSpawns2" unique_id=847869145]
+transform = Transform3D(1.1924881e-08, 0, -1, 0, 1, 0, 1, 0, 1.1924881e-08, -104.7, 0.32, 2.5)
+
+[node name="RedSpawn2_7" type="Marker3D" parent="RedSpawns2" unique_id=702451841]
+transform = Transform3D(0.10202881, 0, 0.99478143, 0, 1, 0, -0.99478143, 0, 0.10202881, -110.1, 0.32, 6.4)
+
+[node name="RedSpawn2_8" type="Marker3D" parent="RedSpawns2" unique_id=949487467]
+transform = Transform3D(0.4678877, 0, 0.88378793, 0, 1, 0, -0.88378793, 0, 0.4678877, -112.3, 0.32, 6.9)
+
+[node name="RedSpawn2_9" type="Marker3D" parent="RedSpawns2" unique_id=1861685007]
+transform = Transform3D(-0.5355421, 0, 0.8445086, 0, 1, 0, -0.8445086, 0, -0.5355421, -109.9, 0.32, 3.4)
+
+[node name="RedSpawn2_10" type="Marker3D" parent="RedSpawns2" unique_id=149788075]
+transform = Transform3D(-0.88311577, 0, 0.46915513, 0, 1, 0, -0.46915513, 0, -0.88311577, -112.3, 0.32, 2.8)
+
+[node name="RedSpawn2_11" type="Marker3D" parent="RedSpawns2" unique_id=1054006874]
+transform = Transform3D(0.8995082, 0, 0.43690395, 0, 1, 0, -0.43690395, 0, 0.8995082, -109.8, 0.32, 1)
+
+[node name="RedSpawn2_12" type="Marker3D" parent="RedSpawns2" unique_id=770665211]
+transform = Transform3D(0.425797, 0, 0.9048187, 0, 1, 0, -0.9048187, 0, 0.425797, -109.8, 0.32, -1.7)
+
+[node name="RedSpawn2_13" type="Marker3D" parent="RedSpawns2" unique_id=1113730849]
+transform = Transform3D(0.3162278, 0, 0.94868326, 0, 1, 0, -0.94868326, 0, 0.3162278, -107.3, 0.32, -1.1)
+
+[node name="RedSpawn2_14" type="Marker3D" parent="RedSpawns2" unique_id=155530154]
+transform = Transform3D(-0.803098, 0, -0.59584695, 0, 1, 0, 0.59584695, 0, -0.803098, -105.3, 0.32, -0.6)
+
+[node name="RedSpawns3" type="Node3D" parent="." unique_id=1940384691]
+
+[node name="RedSpawn3_1" type="Marker3D" parent="RedSpawns3" unique_id=972359823]
+transform = Transform3D(0.7003406, 0, 0.7138088, 0, 1, 0, -0.7138088, 0, 0.7003406, -102.4, 0.32, 55.6)
+
+[node name="RedSpawn3_2" type="Marker3D" parent="RedSpawns3" unique_id=2080323685]
+transform = Transform3D(0.40147692, 0, 0.9158691, 0, 1, 0, -0.9158691, 0, 0.40147692, -101.4, 0.32, 54.6)
+
+[node name="RedSpawn3_3" type="Marker3D" parent="RedSpawns3" unique_id=315310439]
+transform = Transform3D(0.7211976, 0, 0.69272935, 0, 1, 0, -0.69272935, 0, 0.7211976, -101.4, 0.32, 56.8)
+
+[node name="RedSpawn3_4" type="Marker3D" parent="RedSpawns3" unique_id=57877167]
+transform = Transform3D(0.8766671, 0, 0.48109752, 0, 1, 0, -0.48109752, 0, 0.8766671, -102.8, 0.32, 57.1)
+
+[node name="RedSpawn3_5" type="Marker3D" parent="RedSpawns3" unique_id=1669787039]
+transform = Transform3D(0.9994194, 0, 0.034071352, 0, 1, 0, -0.034071352, 0, 0.9994194, -104.9, 0.32, 57.4)
+
+[node name="RedSpawn3_6" type="Marker3D" parent="RedSpawns3" unique_id=225222526]
+transform = Transform3D(0.9980526, 0, 0.06237824, 0, 1, 0, -0.06237824, 0, 0.9980526, -104.9, 0.32, 55.4)
+
+[node name="RedSpawn3_7" type="Marker3D" parent="RedSpawns3" unique_id=889266480]
+transform = Transform3D(-0.5021354, 0, 0.864789, 0, 1, 0, -0.864789, 0, -0.5021354, -100.4, 0.32, 59.4)
+
+[node name="RedSpawn3_8" type="Marker3D" parent="RedSpawns3" unique_id=962560770]
+transform = Transform3D(-0.697355, 0, 0.71672595, 0, 1, 0, -0.71672595, 0, -0.697355, -102.9, 0.32, 59.4)
+
+[node name="RedSpawn3_9" type="Marker3D" parent="RedSpawns3" unique_id=362471147]
+transform = Transform3D(-0.33282003, 0, 0.94299036, 0, 1, 0, -0.94299036, 0, -0.33282003, -99.8, 0.32, 60.6)
+
+[node name="RedSpawn3_10" type="Marker3D" parent="RedSpawns3" unique_id=1626856245]
+transform = Transform3D(-0.39691126, 0, 0.917857, 0, 1, 0, -0.917857, 0, -0.39691126, -102.9, 0.32, 61.4)
+
+[node name="RedSpawn3_11" type="Marker3D" parent="RedSpawns3" unique_id=1707275218]
+transform = Transform3D(-0.7893522, 0, 0.61394066, 0, 1, 0, -0.61394066, 0, -0.7893522, -104.5, 0.32, 60.3)
+
+[node name="RedSpawn3_12" type="Marker3D" parent="RedSpawns3" unique_id=1210150229]
+transform = Transform3D(-0.23162052, 0, 0.9728062, 0, 1, 0, -0.9728062, 0, -0.23162052, -108.3, 0.32, 59)
+
+[node name="RedSpawn3_13" type="Marker3D" parent="RedSpawns3" unique_id=40107294]
+transform = Transform3D(0.80640495, 0, 0.5913637, 0, 1, 0, -0.5913637, 0, 0.80640495, -108.3, 0.32, 56)
+
+[node name="RedSpawn3_14" type="Marker3D" parent="RedSpawns3" unique_id=760934488]
+transform = Transform3D(0.5881717, 0, -0.8087361, 0, 1, 0, 0.8087361, 0, 0.5881717, -112.7, 0.32, 54.6)
+
+[node name="BlueSpawns" type="Node3D" parent="." unique_id=1236167768]
+
+[node name="BlueSpawn1" type="Marker3D" parent="BlueSpawns" unique_id=892413995]
+transform = Transform3D(0.58123815, 0, -0.81373346, 0, 1, 0, 0.81373346, 0, 0.58123815, 112.6, 0.32, 47)
+
+[node name="BlueSpawn2" type="Marker3D" parent="BlueSpawns" unique_id=237226336]
+transform = Transform3D(-0.88047105, 0, -0.4740999, 0, 1, 0, 0.4740999, 0, -0.88047105, 112.6, 0.32, 43.4)
+
+[node name="BlueSpawn3" type="Marker3D" parent="BlueSpawns" unique_id=2100030439]
+transform = Transform3D(0.23695612, 0, -0.97152036, 0, 1, 0, 0.97152036, 0, 0.23695612, 109.9, 0.32, 47)
+
+[node name="BlueSpawn4" type="Marker3D" parent="BlueSpawns" unique_id=896537952]
+transform = Transform3D(0.9037379, 0, 0.4280862, 0, 1, 0, -0.4280862, 0, 0.9037379, 109.9, 0.32, 43.4)
+
+[node name="BlueSpawn5" type="Marker3D" parent="BlueSpawns" unique_id=1314856571]
+transform = Transform3D(0.9554026, 0, -0.29530627, 0, 1, 0, 0.29530627, 0, 0.9554026, 107.3, 0.32, 47)
+
+[node name="BlueSpawn6" type="Marker3D" parent="BlueSpawns" unique_id=1408248212]
+transform = Transform3D(0.74524134, 0, -0.66679484, 0, 1, 0, 0.66679484, 0, 0.74524134, 107.3, 0.32, 43.4)
+
+[node name="BlueSpawn7" type="Marker3D" parent="BlueSpawns" unique_id=1032109285]
+transform = Transform3D(0.7739573, 0, -0.6332378, 0, 1, 0, 0.6332378, 0, 0.7739573, 104.5, 0.32, 47)
+
+[node name="BlueSpawn8" type="Marker3D" parent="BlueSpawns" unique_id=1506860429]
+transform = Transform3D(0.388972, 0, -0.92124957, 0, 1, 0, 0.92124957, 0, 0.388972, 104.5, 0.32, 43.4)
+
+[node name="BlueSpawn9" type="Marker3D" parent="BlueSpawns" unique_id=576592099]
+transform = Transform3D(0.9907116, 0, 0.13597985, 0, 1, 0, -0.13597985, 0, 0.9907116, 99.7, 0.32, 46.6)
+
+[node name="BlueSpawn10" type="Marker3D" parent="BlueSpawns" unique_id=1460856252]
+transform = Transform3D(0.19002198, 0, 0.9817798, 0, 1, 0, -0.9817798, 0, 0.19002198, 97.1, 0.32, 46.6)
+
+[node name="BlueSpawn11" type="Marker3D" parent="BlueSpawns" unique_id=229626945]
+transform = Transform3D(0.9161573, 0, 0.40081894, 0, 1, 0, -0.40081894, 0, 0.9161573, 99.7, 0.32, 43.1)
+
+[node name="BlueSpawn12" type="Marker3D" parent="BlueSpawns" unique_id=2001719235]
+transform = Transform3D(-0.99478143, 0, -0.102028765, 0, 1, 0, 0.102028765, 0, -0.99478143, 110.6, 0.32, 52.6)
+
+[node name="BlueSpawn13" type="Marker3D" parent="BlueSpawns" unique_id=289347994]
+transform = Transform3D(-0.58696765, 0, -0.80961037, 0, 1, 0, 0.80961037, 0, -0.58696765, 107, 0.32, 53.6)
+
+[node name="BlueSpawn14" type="Marker3D" parent="BlueSpawns" unique_id=1478640251]
+transform = Transform3D(-0.4127304, 0, -0.91085327, 0, 1, 0, 0.91085327, 0, -0.4127304, 104.6, 0.32, 53.6)
+
+[node name="BlueSpawn15" type="Marker3D" parent="BlueSpawns" unique_id=1676626554]
+transform = Transform3D(-0.622746, 0, 0.7824241, 0, 1, 0, -0.7824241, 0, -0.622746, 99.6, 0.32, 52.6)
+
+[node name="BlueSpawn16" type="Marker3D" parent="BlueSpawns" unique_id=1657051123]
+transform = Transform3D(-0.889567, 0, 0.4568047, 0, 1, 0, -0.4568047, 0, -0.889567, 96.6, 0.32, 52.8)
+
+[node name="BlueSpawns2" type="Node3D" parent="." unique_id=2130949635]
+
+[node name="BlueSpawn2_1" type="Marker3D" parent="BlueSpawns2" unique_id=1904021288]
+transform = Transform3D(-0.429057, 0, 0.9032774, 0, 1, 0, -0.9032774, 0, -0.429057, 108, 0.32, -4.4)
+
+[node name="BlueSpawn2_2" type="Marker3D" parent="BlueSpawns2" unique_id=1829332087]
+transform = Transform3D(-0.756823, 0, 0.6536199, 0, 1, 0, -0.6536199, 0, -0.756823, 105.9, 0.32, -4.7)
+
+[node name="BlueSpawn2_3" type="Marker3D" parent="BlueSpawns2" unique_id=418588233]
+transform = Transform3D(-0.53464156, 0, 0.84507895, 0, 1, 0, -0.84507895, 0, -0.53464156, 108.9, 0.32, -5.6)
+
+[node name="BlueSpawn2_4" type="Marker3D" parent="BlueSpawns2" unique_id=1683218322]
+transform = Transform3D(-0.9094745, 0, 0.41575974, 0, 1, 0, -0.41575974, 0, -0.9094745, 105.6, 0.32, -6)
+
+[node name="BlueSpawn2_5" type="Marker3D" parent="BlueSpawns2" unique_id=1795813114]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 108, 0.32, -2.5)
+
+[node name="BlueSpawn2_6" type="Marker3D" parent="BlueSpawns2" unique_id=437614275]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 105.7, 0.32, -2.5)
+
+[node name="BlueSpawn2_7" type="Marker3D" parent="BlueSpawns2" unique_id=1802562113]
+transform = Transform3D(-0.1020289, 0, -0.99478143, 0, 1, 0, 0.99478143, 0, -0.1020289, 111.1, 0.32, -6.4)
+
+[node name="BlueSpawn2_8" type="Marker3D" parent="BlueSpawns2" unique_id=996372064]
+transform = Transform3D(-0.4678878, 0, -0.8837879, 0, 1, 0, 0.8837879, 0, -0.4678878, 113.3, 0.32, -6.9)
+
+[node name="BlueSpawn2_9" type="Marker3D" parent="BlueSpawns2" unique_id=353329656]
+transform = Transform3D(0.53554195, 0, -0.8445086, 0, 1, 0, 0.8445086, 0, 0.53554195, 110.9, 0.32, -3.4)
+
+[node name="BlueSpawn2_10" type="Marker3D" parent="BlueSpawns2" unique_id=295222803]
+transform = Transform3D(0.8831157, 0, -0.46915522, 0, 1, 0, 0.46915522, 0, 0.8831157, 113.3, 0.32, -2.8)
+
+[node name="BlueSpawn2_11" type="Marker3D" parent="BlueSpawns2" unique_id=445697607]
+transform = Transform3D(-0.8995082, 0, -0.43690392, 0, 1, 0, 0.43690392, 0, -0.8995082, 110.8, 0.32, -1)
+
+[node name="BlueSpawn2_12" type="Marker3D" parent="BlueSpawns2" unique_id=917527266]
+transform = Transform3D(-0.42579708, 0, -0.9048187, 0, 1, 0, 0.9048187, 0, -0.42579708, 110.8, 0.32, 1.7)
+
+[node name="BlueSpawn2_13" type="Marker3D" parent="BlueSpawns2" unique_id=699623221]
+transform = Transform3D(-0.31622776, 0, -0.9486833, 0, 1, 0, 0.9486833, 0, -0.31622776, 108.3, 0.32, 1.1)
+
+[node name="BlueSpawn2_14" type="Marker3D" parent="BlueSpawns2" unique_id=1880736173]
+transform = Transform3D(0.803098, 0, 0.5958469, 0, 1, 0, -0.5958469, 0, 0.803098, 106.3, 0.32, 0.6)
+
+[node name="BlueSpawns3" type="Node3D" parent="." unique_id=1724008635]
+
+[node name="BlueSpawn3_1" type="Marker3D" parent="BlueSpawns3" unique_id=924507697]
+transform = Transform3D(-0.70034057, 0, -0.71380883, 0, 1, 0, 0.71380883, 0, -0.70034057, 102.4, 0.32, -57.6)
+
+[node name="BlueSpawn3_2" type="Marker3D" parent="BlueSpawns3" unique_id=1609250981]
+transform = Transform3D(-0.40147683, 0, -0.9158692, 0, 1, 0, 0.9158692, 0, -0.40147683, 101.4, 0.32, -56.6)
+
+[node name="BlueSpawn3_3" type="Marker3D" parent="BlueSpawns3" unique_id=32444298]
+transform = Transform3D(-0.7211977, 0, -0.6927293, 0, 1, 0, 0.6927293, 0, -0.7211977, 101.4, 0.32, -58.8)
+
+[node name="BlueSpawn3_4" type="Marker3D" parent="BlueSpawns3" unique_id=461343181]
+transform = Transform3D(-0.8766669, 0, -0.48109782, 0, 1, 0, 0.48109782, 0, -0.8766669, 102.8, 0.32, -59.1)
+
+[node name="BlueSpawn3_5" type="Marker3D" parent="BlueSpawns3" unique_id=262740835]
+transform = Transform3D(-0.9994194, 0, -0.0340712, 0, 1, 0, 0.0340712, 0, -0.9994194, 104.9, 0.32, -59.4)
+
+[node name="BlueSpawn3_6" type="Marker3D" parent="BlueSpawns3" unique_id=529035514]
+transform = Transform3D(-0.9980526, 0, -0.062378325, 0, 1, 0, 0.062378325, 0, -0.9980526, 104.9, 0.32, -57.4)
+
+[node name="BlueSpawn3_7" type="Marker3D" parent="BlueSpawns3" unique_id=927140720]
+transform = Transform3D(0.50213546, 0, -0.86478895, 0, 1, 0, 0.86478895, 0, 0.50213546, 100.4, 0.32, -61.4)
+
+[node name="BlueSpawn3_8" type="Marker3D" parent="BlueSpawns3" unique_id=525319912]
+transform = Transform3D(0.697355, 0, -0.71672595, 0, 1, 0, 0.71672595, 0, 0.697355, 102.9, 0.32, -61.4)
+
+[node name="BlueSpawn3_9" type="Marker3D" parent="BlueSpawns3" unique_id=1744818091]
+transform = Transform3D(0.33282012, 0, -0.94299036, 0, 1, 0, 0.94299036, 0, 0.33282012, 99.8, 0.32, -62.6)
+
+[node name="BlueSpawn3_10" type="Marker3D" parent="BlueSpawns3" unique_id=1883051712]
+transform = Transform3D(0.3969111, 0, -0.91785705, 0, 1, 0, 0.91785705, 0, 0.3969111, 102.9, 0.32, -63.4)
+
+[node name="BlueSpawn3_11" type="Marker3D" parent="BlueSpawns3" unique_id=1618865563]
+transform = Transform3D(0.78935224, 0, -0.6139406, 0, 1, 0, 0.6139406, 0, 0.78935224, 104.5, 0.32, -62.3)
+
+[node name="BlueSpawn3_12" type="Marker3D" parent="BlueSpawns3" unique_id=267450263]
+transform = Transform3D(0.23162049, 0, -0.9728062, 0, 1, 0, 0.9728062, 0, 0.23162049, 108.3, 0.32, -61)
+
+[node name="BlueSpawn3_13" type="Marker3D" parent="BlueSpawns3" unique_id=1752722525]
+transform = Transform3D(-0.80640507, 0, -0.5913636, 0, 1, 0, 0.5913636, 0, -0.80640507, 108.3, 0.32, -58)
+
+[node name="BlueSpawn3_14" type="Marker3D" parent="BlueSpawns3" unique_id=2055837672]
+transform = Transform3D(-0.58817166, 0, 0.8087361, 0, 1, 0, -0.8087361, 0, -0.58817166, 112.7, 0.32, -56.6)
+
+[node name="HealthPacks" type="Node3D" parent="." unique_id=104418957]
+
+[node name="HealthPack1" type="Marker3D" parent="HealthPacks" unique_id=386499961]
+transform = Transform3D(0.9931707, 0, 0.116670735, 0, 1, 0, -0.116670735, 0, 0.9931707, -84.3895, 0.32, -39.728184)
+
+[node name="HealthPack2" type="Marker3D" parent="HealthPacks" unique_id=997038648]
+transform = Transform3D(0.9991944, 0, 0.040131792, 0, 1, 0, -0.040131792, 0, 0.9991944, 7.565394, 0.32, -59.126293)
+
+[node name="HealthPack3" type="Marker3D" parent="HealthPacks" unique_id=1885040164]
+transform = Transform3D(0.99744076, 0, -0.07149744, 0, 1, 0, 0.07149744, 0, 0.99744076, 40.935356, 0.32, -53.075848)
+
+[node name="HealthPack4" type="Marker3D" parent="HealthPacks" unique_id=631317972]
+transform = Transform3D(0.9978015, 0, 0.066273905, 0, 1, 0, -0.066273905, 0, 0.9978015, 54.025074, 0.32, -49.811302)
+
+[node name="HealthPack5" type="Marker3D" parent="HealthPacks" unique_id=955695240]
+transform = Transform3D(-0.9970527, 0, -0.076719075, 0, 1, 0, 0.076719075, 0, -0.9970527, -41.609394, 0.32, -15.628665)
+
+[node name="HealthPack6" type="Marker3D" parent="HealthPacks" unique_id=307342735]
+transform = Transform3D(-0.99677885, 0, 0.080199, 0, 1, 0, -0.080199, 0, -0.99677885, 26.257622, 0.32, -28.37912)
+
+[node name="HealthPack7" type="Marker3D" parent="HealthPacks" unique_id=721301325]
+transform = Transform3D(-0.9918944, 0, -0.1270647, 0, 1, 0, 0.1270647, 0, -0.9918944, -68.32121, 0.32, 54.5029)
+
+[node name="HealthPack8" type="Marker3D" parent="HealthPacks" unique_id=622105249]
+transform = Transform3D(-0.99050945, 0, 0.1374445, 0, 1, 0, -0.1374445, 0, -0.99050945, -19.513996, 0.32, 56.211143)
+
+[node name="HealthPack9" type="Marker3D" parent="HealthPacks" unique_id=1242076258]
+transform = Transform3D(-0.98795986, 0, -0.15471047, 0, 1, 0, 0.15471047, 0, -0.98795986, 44.033245, 0.32, 41.686897)
+
+[node name="HealthPack10" type="Marker3D" parent="HealthPacks" unique_id=735996054]
+transform = Transform3D(0.99978065, 0, -0.02094242, 0, 1, 0, 0.02094242, 0, 0.99978065, -43.5984, 0.32, 19.112278)
+
+[node name="HealthPack11" type="Marker3D" parent="HealthPacks" unique_id=869910226]
+transform = Transform3D(0.9845032, 0, 0.17536671, 0, 1, 0, -0.17536671, 0, 0.9845032, 34.465008, 0.32, 11.946798)
+
+[node name="HealthPack12" type="Marker3D" parent="HealthPacks" unique_id=1512574909]
+transform = Transform3D(-0.9986295, 0, -0.05233605, 0, 1, 0, 0.05233605, 0, -0.9986295, -73.145744, 0.32, 21.409548)
+
+[node name="HealthPack13" type="Marker3D" parent="HealthPacks" unique_id=2056978885]
+transform = Transform3D(0.99254614, 0, 0.12186935, 0, 1, 0, -0.12186935, 0, 0.99254614, 86.104614, 0.32, -15.114655)
+
+[node name="HealthPack14" type="Marker3D" parent="HealthPacks" unique_id=1765535259]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -28.98669, -0.75, -22.907118)
+
+[node name="HealthPack15" type="Marker3D" parent="HealthPacks" unique_id=1864038411]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20.798828, -0.75, 25.03125)
+
+[node name="HealthPack16" type="Marker3D" parent="HealthPacks" unique_id=1126408725]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 44.5, 0.14, -17)
+
+[node name="Doors" type="Node3D" parent="." unique_id=283366195]
+
+[node name="Door1" type="Marker3D" parent="Doors" unique_id=1547697723]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -111, 0.3, -57.5)
+script = ExtResource("9_m4h1k")
+width = 1.23
+height = 2.12
+style = 4
+color = Color(0.47843137, 0.5019608, 0.52156866, 1)
+keeps_out = 1
+
+[node name="Door2" type="Marker3D" parent="Doors" unique_id=558446969]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -94.7, 0.3, -57.5)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.12
+style = 4
+color = Color(0.47843137, 0.5019608, 0.52156866, 1)
+keeps_out = 1
+
+[node name="Door3" type="Marker3D" parent="Doors" unique_id=1542695559]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -94, 0.3, -47)
+script = ExtResource("9_m4h1k")
+width = 1.23
+height = 2.12
+style = 4
+color = Color(0.47843137, 0.5019608, 0.52156866, 1)
+keeps_out = 1
+
+[node name="Door4" type="Marker3D" parent="Doors" unique_id=1526354415]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -99, 0.3, -42.5)
+script = ExtResource("9_m4h1k")
+width = 1.88
+height = 2.1900000000000004
+style = 2
+double = true
+color = Color(0.76862746, 0.7882353, 0.8, 1)
+keeps_out = 1
+
+[node name="Door5" type="Marker3D" parent="Doors" unique_id=1908188354]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -109, 0.3, -42.5)
+script = ExtResource("9_m4h1k")
+width = 1.88
+height = 2.1900000000000004
+style = 2
+double = true
+color = Color(0.76862746, 0.7882353, 0.8, 1)
+keeps_out = 1
+
+[node name="Door6" type="Marker3D" parent="Doors" unique_id=2029946040]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -114, 0.3, -47)
+script = ExtResource("9_m4h1k")
+width = 1.23
+height = 2.12
+style = 4
+color = Color(0.47843137, 0.5019608, 0.52156866, 1)
+keeps_out = 1
+
+[node name="Door7" type="Marker3D" parent="Doors" unique_id=1526777047]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -101, 0.3, -54.4)
+script = ExtResource("9_m4h1k")
+width = 1.18
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door8" type="Marker3D" parent="Doors" unique_id=53957998]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -94, 3.35, -54)
+script = ExtResource("9_m4h1k")
+width = 1.18
+height = 2.12
+style = 1
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+keeps_out = 1
+
+[node name="Door9" type="Marker3D" parent="Doors" unique_id=152096940]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -99, 3.35, -47)
+script = ExtResource("9_m4h1k")
+width = 1.38
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+keeps_out = 1
+
+[node name="Door10" type="Marker3D" parent="Doors" unique_id=1885172664]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -109, 3.35, -47)
+script = ExtResource("9_m4h1k")
+width = 1.38
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+keeps_out = 1
+
+[node name="Door11" type="Marker3D" parent="Doors" unique_id=240010566]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -110, 3.35, -51)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door12" type="Marker3D" parent="Doors" unique_id=1704652898]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -98, 3.35, -51)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door13" type="Marker3D" parent="Doors" unique_id=1724002854]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -101, 3.35, -54)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door14" type="Marker3D" parent="Doors" unique_id=1531450651]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -114, 0.3, 6)
+script = ExtResource("9_m4h1k")
+width = 1.38
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+keeps_out = 1
+
+[node name="Door15" type="Marker3D" parent="Doors" unique_id=2135497841]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -111.5, 0.3, -2.5)
+script = ExtResource("9_m4h1k")
+width = 1.18
+height = 2.12
+style = 1
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+keeps_out = 1
+
+[node name="Door16" type="Marker3D" parent="Doors" unique_id=1497421474]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -103, 0.3, 2.5)
+script = ExtResource("9_m4h1k")
+width = 1.23
+height = 2.12
+style = 1
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+keeps_out = 1
+
+[node name="Door17" type="Marker3D" parent="Doors" unique_id=273144375]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -103.65, 0.3, 0.3)
+script = ExtResource("9_m4h1k")
+width = 1.08
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door18" type="Marker3D" parent="Doors" unique_id=1964164916]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -103, 3.35, 2.5)
+script = ExtResource("9_m4h1k")
+width = 1.28
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+keeps_out = 1
+
+[node name="Door19" type="Marker3D" parent="Doors" unique_id=921489644]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -111, 3.35, 2.3)
+script = ExtResource("9_m4h1k")
+width = 0.98
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door20" type="Marker3D" parent="Doors" unique_id=953363915]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -110, 3.35, 3.3)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door21" type="Marker3D" parent="Doors" unique_id=1340904161]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -105.9, 3.35, 3.3)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door22" type="Marker3D" parent="Doors" unique_id=383363212]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -109.9, 3.35, 0.3)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door23" type="Marker3D" parent="Doors" unique_id=112460526]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -103.65, 3.35, 0.3)
+script = ExtResource("9_m4h1k")
+width = 1.08
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door24" type="Marker3D" parent="Doors" unique_id=1992966284]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -112.5, 0.3, 60)
+script = ExtResource("9_m4h1k")
+width = 1.18
+height = 2.12
+style = 4
+color = Color(0.47843137, 0.5019608, 0.52156866, 1)
+keeps_out = 1
+
+[node name="Door25" type="Marker3D" parent="Doors" unique_id=837782452]
+transform = Transform3D(-1, 0, 8.742278e-08, 0, 1, 0, -8.742278e-08, 0, -1, -105.05, 0.3, 53)
+script = ExtResource("9_m4h1k")
+width = 1.23
+height = 2.12
+style = 1
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+keeps_out = 1
+
+[node name="Door26" type="Marker3D" parent="Doors" unique_id=641734216]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -106.6, 0.3, 63)
+script = ExtResource("9_m4h1k")
+width = 1.18
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+keeps_out = 1
+
+[node name="Door27" type="Marker3D" parent="Doors" unique_id=1862565660]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -107.5, 0.3, 53.75)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door28" type="Marker3D" parent="Doors" unique_id=1153351855]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -107.5, 3.35, 53.75)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+keeps_out = 1
+
+[node name="Door29" type="Marker3D" parent="Doors" unique_id=446973674]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -105, 3.35, 59.5)
+script = ExtResource("9_m4h1k")
+width = 0.98
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door30" type="Marker3D" parent="Doors" unique_id=273686931]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -104, 3.35, 58.85)
+script = ExtResource("9_m4h1k")
+width = 0.98
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door31" type="Marker3D" parent="Doors" unique_id=1817259711]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -104, 3.35, 55.2)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door32" type="Marker3D" parent="Doors" unique_id=2034095574]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 111, 0.3, 56.5)
+script = ExtResource("9_m4h1k")
+width = 1.23
+height = 2.12
+style = 4
+color = Color(0.47843137, 0.5019608, 0.52156866, 1)
+keeps_out = 0
+
+[node name="Door33" type="Marker3D" parent="Doors" unique_id=1612982671]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 94.7, 0.3, 56.5)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.12
+style = 4
+color = Color(0.47843137, 0.5019608, 0.52156866, 1)
+keeps_out = 0
+
+[node name="Door34" type="Marker3D" parent="Doors" unique_id=769629010]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 94, 0.3, 46)
+script = ExtResource("9_m4h1k")
+width = 1.23
+height = 2.12
+style = 4
+color = Color(0.47843137, 0.5019608, 0.52156866, 1)
+keeps_out = 0
+
+[node name="Door35" type="Marker3D" parent="Doors" unique_id=1717332188]
+transform = Transform3D(-1, 0, 8.742278e-08, 0, 1, 0, -8.742278e-08, 0, -1, 99, 0.3, 41.5)
+script = ExtResource("9_m4h1k")
+width = 1.88
+height = 2.1900000000000004
+style = 2
+double = true
+color = Color(0.76862746, 0.7882353, 0.8, 1)
+keeps_out = 0
+
+[node name="Door36" type="Marker3D" parent="Doors" unique_id=1444548996]
+transform = Transform3D(-1, 0, 8.742278e-08, 0, 1, 0, -8.742278e-08, 0, -1, 109, 0.3, 41.5)
+script = ExtResource("9_m4h1k")
+width = 1.88
+height = 2.1900000000000004
+style = 2
+double = true
+color = Color(0.76862746, 0.7882353, 0.8, 1)
+keeps_out = 0
+
+[node name="Door37" type="Marker3D" parent="Doors" unique_id=1650209943]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 114, 0.3, 46)
+script = ExtResource("9_m4h1k")
+width = 1.23
+height = 2.12
+style = 4
+color = Color(0.47843137, 0.5019608, 0.52156866, 1)
+keeps_out = 0
+
+[node name="Door38" type="Marker3D" parent="Doors" unique_id=759495050]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 101, 0.3, 53.4)
+script = ExtResource("9_m4h1k")
+width = 1.18
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door39" type="Marker3D" parent="Doors" unique_id=722307046]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 94, 3.35, 53)
+script = ExtResource("9_m4h1k")
+width = 1.18
+height = 2.12
+style = 1
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+keeps_out = 0
+
+[node name="Door40" type="Marker3D" parent="Doors" unique_id=1210688159]
+transform = Transform3D(-1, 0, 8.742278e-08, 0, 1, 0, -8.742278e-08, 0, -1, 99, 3.35, 46)
+script = ExtResource("9_m4h1k")
+width = 1.38
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+keeps_out = 0
+
+[node name="Door41" type="Marker3D" parent="Doors" unique_id=1630629053]
+transform = Transform3D(-1, 0, 8.742278e-08, 0, 1, 0, -8.742278e-08, 0, -1, 109, 3.35, 46)
+script = ExtResource("9_m4h1k")
+width = 1.38
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+keeps_out = 0
+
+[node name="Door42" type="Marker3D" parent="Doors" unique_id=826602337]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 110, 3.35, 50)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door43" type="Marker3D" parent="Doors" unique_id=1985553261]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 98, 3.35, 50)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door44" type="Marker3D" parent="Doors" unique_id=54690505]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 101, 3.35, 53)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door45" type="Marker3D" parent="Doors" unique_id=416709060]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 115, 0.3, -6)
+script = ExtResource("9_m4h1k")
+width = 1.38
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+keeps_out = 0
+
+[node name="Door46" type="Marker3D" parent="Doors" unique_id=893607463]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 112.5, 0.3, 2.5)
+script = ExtResource("9_m4h1k")
+width = 1.18
+height = 2.12
+style = 1
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+keeps_out = 0
+
+[node name="Door47" type="Marker3D" parent="Doors" unique_id=1670047327]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 104, 0.3, -2.5)
+script = ExtResource("9_m4h1k")
+width = 1.23
+height = 2.12
+style = 1
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+keeps_out = 0
+
+[node name="Door48" type="Marker3D" parent="Doors" unique_id=1428578205]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 104.65, 0.3, -0.3)
+script = ExtResource("9_m4h1k")
+width = 1.08
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door49" type="Marker3D" parent="Doors" unique_id=274918965]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 104, 3.35, -2.5)
+script = ExtResource("9_m4h1k")
+width = 1.28
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+keeps_out = 0
+
+[node name="Door50" type="Marker3D" parent="Doors" unique_id=1148398788]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 112, 3.35, -2.3)
+script = ExtResource("9_m4h1k")
+width = 0.98
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door51" type="Marker3D" parent="Doors" unique_id=346596937]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 111, 3.35, -3.3)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door52" type="Marker3D" parent="Doors" unique_id=635370325]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 106.9, 3.35, -3.3)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door53" type="Marker3D" parent="Doors" unique_id=1163488564]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 110.9, 3.35, -0.3)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door54" type="Marker3D" parent="Doors" unique_id=90194698]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 104.65, 3.35, -0.3)
+script = ExtResource("9_m4h1k")
+width = 1.08
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door55" type="Marker3D" parent="Doors" unique_id=469210177]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 112.5, 0.3, -62)
+script = ExtResource("9_m4h1k")
+width = 1.18
+height = 2.12
+style = 4
+color = Color(0.47843137, 0.5019608, 0.52156866, 1)
+keeps_out = 0
+
+[node name="Door56" type="Marker3D" parent="Doors" unique_id=1377532872]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 105.05, 0.3, -55)
+script = ExtResource("9_m4h1k")
+width = 1.23
+height = 2.12
+style = 1
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+keeps_out = 0
+
+[node name="Door57" type="Marker3D" parent="Doors" unique_id=498680092]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 106.6, 0.3, -65)
+script = ExtResource("9_m4h1k")
+width = 1.18
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+keeps_out = 0
+
+[node name="Door58" type="Marker3D" parent="Doors" unique_id=228854686]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 107.5, 0.3, -55.75)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door59" type="Marker3D" parent="Doors" unique_id=618228630]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 107.5, 3.35, -55.75)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+keeps_out = 0
+
+[node name="Door60" type="Marker3D" parent="Doors" unique_id=1191362606]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 105, 3.35, -61.5)
+script = ExtResource("9_m4h1k")
+width = 0.98
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door61" type="Marker3D" parent="Doors" unique_id=2099594894]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 104, 3.35, -60.85)
+script = ExtResource("9_m4h1k")
+width = 0.98
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door62" type="Marker3D" parent="Doors" unique_id=549884216]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 104, 3.35, -57.2)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door63" type="Marker3D" parent="Doors" unique_id=1306575557]
+transform = Transform3D(-0.9931706, 0, -0.11667075, 0, 1, 0, 0.11667075, 0, -0.9931706, -81.08185, 0.3, -45.855938)
+script = ExtResource("9_m4h1k")
+width = 1.38
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+
+[node name="Door64" type="Marker3D" parent="Doors" unique_id=427272152]
+transform = Transform3D(-0.9931706, 0, -0.11667075, 0, 1, 0, 0.11667075, 0, -0.9931706, -74.012985, 0.3, -45.679462)
+script = ExtResource("9_m4h1k")
+width = 1.18
+height = 2.12
+style = 4
+color = Color(0.47843137, 0.5019608, 0.52156866, 1)
+
+[node name="Door65" type="Marker3D" parent="Doors" unique_id=1166287286]
+transform = Transform3D(0.9931707, 0, 0.116670735, 0, 1, 0, -0.116670735, 0, 0.9931707, -84.00449, 0.3, -36.45072)
+script = ExtResource("9_m4h1k")
+width = 1.23
+height = 2.12
+style = 1
+color = Color(0.41568628, 0.27450982, 0.21176471, 1)
+
+[node name="Door66" type="Marker3D" parent="Doors" unique_id=1113733588]
+transform = Transform3D(-0.9931706, 0, -0.11667075, 0, 1, 0, 0.11667075, 0, -0.9931706, -87.509026, 0.3, -40.569977)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door67" type="Marker3D" parent="Doors" unique_id=273525239]
+transform = Transform3D(-0.9931706, 0, -0.11667075, 0, 1, 0, 0.11667075, 0, -0.9931706, -84.33088, 0.3, -40.94332)
+script = ExtResource("9_m4h1k")
+width = 0.98
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door68" type="Marker3D" parent="Doors" unique_id=1429567868]
+transform = Transform3D(-0.9931706, 0, -0.11667075, 0, 1, 0, 0.11667075, 0, -0.9931706, -80.15956, 0.3, -41.43334)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door69" type="Marker3D" parent="Doors" unique_id=1011487221]
+transform = Transform3D(-0.116670765, 0, 0.9931706, 0, 1, 0, -0.9931706, 0, -0.116670765, -77.9339, 0.3, -40.48654)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door70" type="Marker3D" parent="Doors" unique_id=1807033475]
+transform = Transform3D(0.9929655, 0, 0.11840397, 0, 1, 0, -0.11840397, 0, 0.9929655, -66.749825, 0.3, -39.33812)
+script = ExtResource("9_m4h1k")
+width = 1.23
+height = 2.12
+style = 1
+color = Color(0.24705882, 0.39215687, 0.5019608, 1)
+
+[node name="Door71" type="Marker3D" parent="Doors" unique_id=94494920]
+transform = Transform3D(0.11840392, 0, -0.9929655, 0, 1, 0, 0.9929655, 0, 0.11840392, -69.4817, 0.3, -45.356995)
+script = ExtResource("9_m4h1k")
+width = 1.08
+height = 2.12
+style = 1
+color = Color(0.24705882, 0.39215687, 0.5019608, 1)
+
+[node name="Door72" type="Marker3D" parent="Doors" unique_id=476474122]
+transform = Transform3D(-0.9929655, 0, -0.118403874, 0, 1, 0, 0.118403874, 0, -0.9929655, -65.01229, 0.3, -52.6374)
+script = ExtResource("9_m4h1k")
+width = 1.28
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+
+[node name="Door73" type="Marker3D" parent="Doors" unique_id=1759548543]
+transform = Transform3D(-0.9929655, 0, -0.118403874, 0, 1, 0, 0.118403874, 0, -0.9929655, -66.94857, 3.35, -52.406517)
+script = ExtResource("9_m4h1k")
+width = 1.38
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+
+[node name="Door74" type="Marker3D" parent="Doors" unique_id=1467786255]
+transform = Transform3D(-0.9929655, 0, -0.118403874, 0, 1, 0, 0.118403874, 0, -0.9929655, -68.69957, 3.35, -47.66584)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door75" type="Marker3D" parent="Doors" unique_id=527988278]
+transform = Transform3D(-0.9929655, 0, -0.118403874, 0, 1, 0, 0.118403874, 0, -0.9929655, -66.50738, 3.35, -44.90599)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door76" type="Marker3D" parent="Doors" unique_id=716092104]
+transform = Transform3D(-0.11840401, 0, 0.9929655, 0, 1, 0, -0.9929655, 0, -0.11840401, -65.6974, 3.35, -49.93729)
+script = ExtResource("9_m4h1k")
+width = 0.98
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door77" type="Marker3D" parent="Doors" unique_id=1518562548]
+transform = Transform3D(-0.9921147, 0, -0.1253332, 0, 1, 0, 0.1253332, 0, -0.9921147, -15.345676, 0.3, -58.43063)
+script = ExtResource("9_m4h1k")
+width = 1.38
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+
+[node name="Door78" type="Marker3D" parent="Doors" unique_id=152634552]
+transform = Transform3D(-0.1253332, 0, 0.9921147, 0, 1, 0, -0.9921147, 0, -0.1253332, -6.599369, 0.3, -57.01568)
+script = ExtResource("9_m4h1k")
+width = 1.18
+height = 2.12
+style = 1
+color = Color(0.18431373, 0.2901961, 0.36078432, 1)
+
+[node name="Door79" type="Marker3D" parent="Doors" unique_id=997288083]
+transform = Transform3D(0.9921147, 0, 0.12533323, 0, 1, 0, -0.12533323, 0, 0.9921147, -10.49461, 0.3, -47.956036)
+script = ExtResource("9_m4h1k")
+width = 1.23
+height = 2.12
+style = 1
+color = Color(0.18431373, 0.2901961, 0.36078432, 1)
+
+[node name="Door80" type="Marker3D" parent="Doors" unique_id=1284166612]
+transform = Transform3D(-0.1253332, 0, 0.9921147, 0, 1, 0, -0.9921147, 0, -0.1253332, -8.393424, 0.3, -48.876644)
+script = ExtResource("9_m4h1k")
+width = 1.08
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door81" type="Marker3D" parent="Doors" unique_id=1928754028]
+transform = Transform3D(0.9921147, 0, 0.12533323, 0, 1, 0, -0.12533323, 0, 0.9921147, -10.49461, 3.35, -47.956036)
+script = ExtResource("9_m4h1k")
+width = 1.28
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+
+[node name="Door82" type="Marker3D" parent="Doors" unique_id=1820903994]
+transform = Transform3D(-0.9921147, 0, -0.1253332, 0, 1, 0, 0.1253332, 0, -0.9921147, -11.298853, 3.35, -55.91802)
+script = ExtResource("9_m4h1k")
+width = 0.98
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door83" type="Marker3D" parent="Doors" unique_id=1711418429]
+transform = Transform3D(-0.1253332, 0, 0.9921147, 0, 1, 0, -0.9921147, 0, -0.1253332, -12.165634, 3.35, -54.80057)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door84" type="Marker3D" parent="Doors" unique_id=1504852349]
+transform = Transform3D(-0.1253332, 0, 0.9921147, 0, 1, 0, -0.9921147, 0, -0.1253332, -11.651768, 3.35, -50.732903)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door85" type="Marker3D" parent="Doors" unique_id=1377708298]
+transform = Transform3D(-0.1253332, 0, 0.9921147, 0, 1, 0, -0.9921147, 0, -0.1253332, -9.176757, 3.35, -55.077362)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door86" type="Marker3D" parent="Doors" unique_id=383658809]
+transform = Transform3D(-0.1253332, 0, 0.9921147, 0, 1, 0, -0.9921147, 0, -0.1253332, -8.393424, 3.35, -48.876644)
+script = ExtResource("9_m4h1k")
+width = 1.08
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door87" type="Marker3D" parent="Doors" unique_id=1863714118]
+transform = Transform3D(-0.9991944, 0, -0.040131908, 0, 1, 0, 0.040131908, 0, -0.9991944, 4.59148, 0.3, -60.908382)
+script = ExtResource("9_m4h1k")
+width = 1.78
+height = 2.1900000000000004
+style = 2
+double = true
+color = Color(0.76862746, 0.7882353, 0.8, 1)
+
+[node name="Door88" type="Marker3D" parent="Doors" unique_id=1550052789]
+transform = Transform3D(-0.0401318, 0, 0.9991944, 0, 1, 0, -0.9991944, 0, -0.0401318, 17.581417, 0.3, -58.928097)
+script = ExtResource("9_m4h1k")
+width = 1.18
+height = 2.12
+style = 1
+color = Color(0.3529412, 0.47843137, 0.3529412, 1)
+
+[node name="Door89" type="Marker3D" parent="Doors" unique_id=1283740551]
+transform = Transform3D(0.9991944, 0, 0.040131792, 0, 1, 0, -0.040131792, 0, 0.9991944, 8.010857, 0.3, -48.035236)
+script = ExtResource("9_m4h1k")
+width = 1.88
+height = 2.12
+style = 1
+double = true
+color = Color(0.3529412, 0.47843137, 0.3529412, 1)
+
+[node name="Door90" type="Marker3D" parent="Doors" unique_id=1418480158]
+transform = Transform3D(0.04013183, 0, -0.9991944, 0, 1, 0, 0.9991944, 0, 0.04013183, -2.1616805, 0.3, -52.130295)
+script = ExtResource("9_m4h1k")
+width = 1.18
+height = 2.12
+style = 1
+color = Color(0.3529412, 0.47843137, 0.3529412, 1)
+
+[node name="Door91" type="Marker3D" parent="Doors" unique_id=580787989]
+transform = Transform3D(-0.9991944, 0, -0.040131908, 0, 1, 0, 0.040131908, 0, -0.9991944, 0.71550745, 0.3, -55.248272)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door92" type="Marker3D" parent="Doors" unique_id=1414095050]
+transform = Transform3D(-0.0401318, 0, 0.9991944, 0, 1, 0, -0.9991944, 0, -0.0401318, 3.5926952, 0.3, -58.36625)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door93" type="Marker3D" parent="Doors" unique_id=442439784]
+transform = Transform3D(-0.9991944, 0, -0.040131908, 0, 1, 0, 0.040131908, 0, -0.9991944, 1.493977, 3.35, -60.783974)
+script = ExtResource("9_m4h1k")
+width = 1.38
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+
+[node name="Door94" type="Marker3D" parent="Doors" unique_id=225837907]
+transform = Transform3D(0.9991944, 0, 0.040131792, 0, 1, 0, -0.040131792, 0, 0.9991944, 8.010857, 3.35, -48.035236)
+script = ExtResource("9_m4h1k")
+width = 1.68
+height = 2.1900000000000004
+style = 2
+double = true
+color = Color(0.76862746, 0.7882353, 0.8, 1)
+
+[node name="Door95" type="Marker3D" parent="Doors" unique_id=2143312677]
+transform = Transform3D(-0.9991944, 0, -0.040131908, 0, 1, 0, 0.040131908, 0, -0.9991944, 5.711479, 3.35, -55.448933)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door96" type="Marker3D" parent="Doors" unique_id=648504286]
+transform = Transform3D(-0.9991944, 0, -0.040131908, 0, 1, 0, 0.040131908, 0, -0.9991944, 9.608337, 3.35, -55.605446)
+script = ExtResource("9_m4h1k")
+width = 0.98
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door97" type="Marker3D" parent="Doors" unique_id=1238485684]
+transform = Transform3D(-0.9991944, 0, -0.040131908, 0, 1, 0, 0.040131908, 0, -0.9991944, 14.204632, 3.35, -55.79005)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door98" type="Marker3D" parent="Doors" unique_id=1633453601]
+transform = Transform3D(-0.0401318, 0, 0.9991944, 0, 1, 0, -0.9991944, 0, -0.0401318, 4.949063, 3.35, -49.513554)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door99" type="Marker3D" parent="Doors" unique_id=1571325733]
+transform = Transform3D(-0.0401318, 0, 0.9991944, 0, 1, 0, -0.9991944, 0, -0.0401318, 10.944229, 3.35, -49.75434)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door100" type="Marker3D" parent="Doors" unique_id=744349141]
+transform = Transform3D(-0.99677885, 0, 0.080199, 0, 1, 0, -0.080199, 0, -0.99677885, 23.601847, 0.3, -57.488182)
+script = ExtResource("9_m4h1k")
+width = 1.28
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+
+[node name="Door101" type="Marker3D" parent="Doors" unique_id=1641828286]
+transform = Transform3D(0.08019893, 0, 0.9967789, 0, 1, 0, -0.9967789, 0, 0.08019893, 31.517656, 0.3, -51.13287)
+script = ExtResource("9_m4h1k")
+width = 1.18
+height = 2.12
+style = 1
+color = Color(0.9372549, 0.90588236, 0.84705883, 1)
+
+[node name="Door102" type="Marker3D" parent="Doors" unique_id=1896681744]
+transform = Transform3D(0.9967789, 0, -0.08019893, 0, 1, 0, 0.08019893, 0, 0.9967789, 24.275547, 0.3, -48.404892)
+script = ExtResource("9_m4h1k")
+width = 1.23
+height = 2.12
+style = 1
+color = Color(0.9372549, 0.90588236, 0.84705883, 1)
+
+[node name="Door103" type="Marker3D" parent="Doors" unique_id=1550690591]
+transform = Transform3D(-0.99677885, 0, 0.080199, 0, 1, 0, -0.080199, 0, -0.99677885, 23.639664, 0.3, -52.970596)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door104" type="Marker3D" parent="Doors" unique_id=2092397994]
+transform = Transform3D(-0.99677885, 0, 0.080199, 0, 1, 0, -0.080199, 0, -0.99677885, 26.929033, 0.3, -52.70594)
+script = ExtResource("9_m4h1k")
+width = 0.98
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door105" type="Marker3D" parent="Doors" unique_id=693699210]
+transform = Transform3D(-0.99677885, 0, 0.080199, 0, 1, 0, -0.080199, 0, -0.99677885, 29.819693, 0.3, -52.473362)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door106" type="Marker3D" parent="Doors" unique_id=1663293079]
+transform = Transform3D(0.99744076, 0, -0.07149744, 0, 1, 0, 0.07149744, 0, 0.99744076, 36.509106, 0.3, -45.873882)
+script = ExtResource("9_m4h1k")
+width = 1.23
+height = 2.12
+style = 1
+color = Color(0.7882353, 0.56078434, 0.18039216, 1)
+
+[node name="Door107" type="Marker3D" parent="Doors" unique_id=998828314]
+transform = Transform3D(-0.07149746, 0, -0.99744076, 0, 1, 0, 0.99744076, 0, -0.07149746, 34.964657, 0.3, -52.300755)
+script = ExtResource("9_m4h1k")
+width = 1.08
+height = 2.12
+style = 1
+color = Color(0.7882353, 0.56078434, 0.18039216, 1)
+
+[node name="Door108" type="Marker3D" parent="Doors" unique_id=2000452017]
+transform = Transform3D(-0.9974408, 0, 0.071497336, 0, 1, 0, -0.071497336, 0, -0.9974408, 40.730125, 0.3, -58.60467)
+script = ExtResource("9_m4h1k")
+width = 1.28
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+
+[node name="Door109" type="Marker3D" parent="Doors" unique_id=540425723]
+transform = Transform3D(-0.9974408, 0, 0.071497336, 0, 1, 0, -0.071497336, 0, -0.9974408, 38.78512, 3.35, -58.74409)
+script = ExtResource("9_m4h1k")
+width = 1.38
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+
+[node name="Door110" type="Marker3D" parent="Doors" unique_id=2085765391]
+transform = Transform3D(-0.9974408, 0, 0.071497336, 0, 1, 0, -0.071497336, 0, -0.9974408, 36.169266, 3.35, -54.42005)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door111" type="Marker3D" parent="Doors" unique_id=764761803]
+transform = Transform3D(-0.9974408, 0, 0.071497336, 0, 1, 0, -0.071497336, 0, -0.9974408, 37.800037, 3.35, -51.295456)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door112" type="Marker3D" parent="Doors" unique_id=1087527462]
+transform = Transform3D(0.07149749, 0, 0.99744076, 0, 1, 0, -0.99744076, 0, 0.07149749, 39.54679, 3.35, -56.08282)
+script = ExtResource("9_m4h1k")
+width = 0.98
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door113" type="Marker3D" parent="Doors" unique_id=515405887]
+transform = Transform3D(0.9978015, 0, 0.066273905, 0, 1, 0, -0.066273905, 0, 0.9978015, 53.911667, 0.3, -48.500908)
+script = ExtResource("9_m4h1k")
+width = 1.18
+height = 2.12
+style = 1
+color = Color(0.5411765, 0.23137255, 0.19607843, 1)
+
+[node name="Door114" type="Marker3D" parent="Doors" unique_id=1165187884]
+transform = Transform3D(0.9978015, 0, 0.066273905, 0, 1, 0, -0.066273905, 0, 0.9978015, 49.320675, 0.3, -43.686058)
+script = ExtResource("9_m4h1k")
+width = 1.23
+height = 2.12
+style = 1
+color = Color(0.5411765, 0.23137255, 0.19607843, 1)
+
+[node name="Door115" type="Marker3D" parent="Doors" unique_id=1018140896]
+transform = Transform3D(-0.9978015, 0, -0.06627387, 0, 1, 0, 0.06627387, 0, -0.9978015, 53.913513, 0.3, -56.017555)
+script = ExtResource("9_m4h1k")
+width = 1.38
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+
+[node name="Door116" type="Marker3D" parent="Doors" unique_id=941513539]
+transform = Transform3D(-0.9978015, 0, -0.06627387, 0, 1, 0, 0.06627387, 0, -0.9978015, 48.889893, 0.3, -50.17177)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door117" type="Marker3D" parent="Doors" unique_id=101612224]
+transform = Transform3D(-0.066273876, 0, 0.9978015, 0, 1, 0, -0.9978015, 0, -0.066273876, 55.43525, 0.3, -49.704525)
+script = ExtResource("9_m4h1k")
+width = 0.98
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door118" type="Marker3D" parent="Doors" unique_id=673806938]
+transform = Transform3D(-0.066273876, 0, 0.9978015, 0, 1, 0, -0.9978015, 0, -0.066273876, 56.174583, 0.3, -53.662228)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door119" type="Marker3D" parent="Doors" unique_id=208465340]
+transform = Transform3D(0.99488074, 0, 0.10105629, 0, 1, 0, -0.10105629, 0, 0.99488074, -81.85265, 0.3, -10.416628)
+script = ExtResource("9_m4h1k")
+width = 1.28
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+
+[node name="Door120" type="Marker3D" parent="Doors" unique_id=1744944192]
+transform = Transform3D(0.101056345, 0, -0.9948807, 0, 1, 0, 0.9948807, 0, 0.101056345, -90.78567, 0.3, -15.238575)
+script = ExtResource("9_m4h1k")
+width = 1.18
+height = 2.12
+style = 1
+color = Color(0.41568628, 0.27450982, 0.21176471, 1)
+
+[node name="Door121" type="Marker3D" parent="Doors" unique_id=564346351]
+transform = Transform3D(-0.99488074, 0, -0.10105631, 0, 1, 0, 0.10105631, 0, -0.99488074, -84.15499, 0.3, -19.229076)
+script = ExtResource("9_m4h1k")
+width = 1.23
+height = 2.12
+style = 1
+color = Color(0.41568628, 0.27450982, 0.21176471, 1)
+
+[node name="Door122" type="Marker3D" parent="Doors" unique_id=380835094]
+transform = Transform3D(0.99488074, 0, 0.10105629, 0, 1, 0, -0.10105629, 0, 0.99488074, -82.70536, 0.3, -14.8531685)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door123" type="Marker3D" parent="Doors" unique_id=2026447358]
+transform = Transform3D(0.99488074, 0, 0.10105629, 0, 1, 0, -0.10105629, 0, 0.99488074, -85.988464, 0.3, -14.519683)
+script = ExtResource("9_m4h1k")
+width = 0.98
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door124" type="Marker3D" parent="Doors" unique_id=421551050]
+transform = Transform3D(0.99488074, 0, 0.10105629, 0, 1, 0, -0.10105629, 0, 0.99488074, -88.87362, 0.3, -14.22662)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door125" type="Marker3D" parent="Doors" unique_id=978880256]
+transform = Transform3D(-0.9970527, 0, -0.076719075, 0, 1, 0, 0.076719075, 0, -0.9970527, -50.75562, 0.3, -23.048843)
+script = ExtResource("9_m4h1k")
+width = 1.18
+height = 2.12
+style = 1
+color = Color(0.24705882, 0.39215687, 0.5019608, 1)
+
+[node name="Door126" type="Marker3D" parent="Doors" unique_id=533976048]
+transform = Transform3D(-0.9970527, 0, -0.076719075, 0, 1, 0, 0.076719075, 0, -0.9970527, -46.468292, 0.3, -23.378736)
+script = ExtResource("9_m4h1k")
+width = 1.18
+height = 2.12
+style = 1
+color = Color(0.24705882, 0.39215687, 0.5019608, 1)
+
+[node name="Door127" type="Marker3D" parent="Doors" unique_id=2087687344]
+transform = Transform3D(0.9970527, 0, 0.07671903, 0, 1, 0, -0.07671903, 0, 0.9970527, -42.284256, 0.3, -12.668164)
+script = ExtResource("9_m4h1k")
+width = 1.38
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+
+[node name="Door128" type="Marker3D" parent="Doors" unique_id=1028067360]
+transform = Transform3D(0.9970527, 0, 0.07671903, 0, 1, 0, -0.07671903, 0, 0.9970527, -53.251835, 0.3, -11.824255)
+script = ExtResource("9_m4h1k")
+width = 1.38
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+
+[node name="Door129" type="Marker3D" parent="Doors" unique_id=464773952]
+transform = Transform3D(0.076719, 0, -0.9970527, 0, 1, 0, 0.9970527, 0, 0.076719, -47.9445, 0.3, -14.539432)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door130" type="Marker3D" parent="Doors" unique_id=659303068]
+transform = Transform3D(0.9970527, 0, 0.07671903, 0, 1, 0, -0.07671903, 0, 0.9970527, -42.78278, 3.35, -12.629805)
+script = ExtResource("9_m4h1k")
+width = 1.38
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+
+[node name="Door131" type="Marker3D" parent="Doors" unique_id=960106280]
+transform = Transform3D(0.9970527, 0, 0.07671903, 0, 1, 0, -0.07671903, 0, 0.9970527, -52.753307, 3.35, -11.862615)
+script = ExtResource("9_m4h1k")
+width = 1.38
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+
+[node name="Door132" type="Marker3D" parent="Doors" unique_id=1749184941]
+transform = Transform3D(0.9970527, 0, 0.07671903, 0, 1, 0, -0.07671903, 0, 0.9970527, -45.783253, 3.35, -17.21312)
+script = ExtResource("9_m4h1k")
+width = 0.98
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door133" type="Marker3D" parent="Doors" unique_id=1032005329]
+transform = Transform3D(0.9970527, 0, 0.07671903, 0, 1, 0, -0.07671903, 0, 0.9970527, -47.23895, 3.35, -17.10111)
+script = ExtResource("9_m4h1k")
+width = 0.93
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door134" type="Marker3D" parent="Doors" unique_id=752791418]
+transform = Transform3D(0.9970527, 0, 0.07671903, 0, 1, 0, -0.07671903, 0, 0.9970527, -49.033646, 3.35, -16.963017)
+script = ExtResource("9_m4h1k")
+width = 0.93
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door135" type="Marker3D" parent="Doors" unique_id=634978980]
+transform = Transform3D(0.9970527, 0, 0.07671903, 0, 1, 0, -0.07671903, 0, 0.9970527, -50.48934, 3.35, -16.851006)
+script = ExtResource("9_m4h1k")
+width = 0.98
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door136" type="Marker3D" parent="Doors" unique_id=1050713833]
+transform = Transform3D(0.076719, 0, -0.9970527, 0, 1, 0, 0.9970527, 0, 0.076719, -45.413654, 3.35, -20.751905)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door137" type="Marker3D" parent="Doors" unique_id=283656928]
+transform = Transform3D(0.076719, 0, -0.9970527, 0, 1, 0, 0.9970527, 0, 0.076719, -51.395973, 3.35, -20.29159)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door138" type="Marker3D" parent="Doors" unique_id=1279695075]
+transform = Transform3D(0.9929655, 0, 0.11840397, 0, 1, 0, -0.11840397, 0, 0.9929655, -0.5698817, 0.3, -16.113901)
+script = ExtResource("9_m4h1k")
+width = 1.38
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+
+[node name="Door139" type="Marker3D" parent="Doors" unique_id=776100024]
+transform = Transform3D(0.11840392, 0, -0.9929655, 0, 1, 0, 0.9929655, 0, 0.11840392, -9.306098, 0.3, -17.589882)
+script = ExtResource("9_m4h1k")
+width = 1.18
+height = 2.12
+style = 1
+color = Color(0.18431373, 0.2901961, 0.36078432, 1)
+
+[node name="Door140" type="Marker3D" parent="Doors" unique_id=1164341188]
+transform = Transform3D(-0.9929655, 0, -0.118403874, 0, 1, 0, 0.118403874, 0, -0.9929655, -5.3477044, 0.3, -26.622108)
+script = ExtResource("9_m4h1k")
+width = 1.23
+height = 2.12
+style = 1
+color = Color(0.18431373, 0.2901961, 0.36078432, 1)
+
+[node name="Door141" type="Marker3D" parent="Doors" unique_id=1798890509]
+transform = Transform3D(0.11840392, 0, -0.9929655, 0, 1, 0, 0.9929655, 0, 0.11840392, -7.455266, 0.3, -25.716192)
+script = ExtResource("9_m4h1k")
+width = 1.08
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door142" type="Marker3D" parent="Doors" unique_id=1688778801]
+transform = Transform3D(-0.9929655, 0, -0.118403874, 0, 1, 0, 0.118403874, 0, -0.9929655, -5.3477044, 3.35, -26.622108)
+script = ExtResource("9_m4h1k")
+width = 1.28
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+
+[node name="Door143" type="Marker3D" parent="Doors" unique_id=2052397285]
+transform = Transform3D(0.9929655, 0, 0.11840397, 0, 1, 0, -0.11840397, 0, 0.9929655, -4.599066, 3.35, -18.654703)
+script = ExtResource("9_m4h1k")
+width = 0.98
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door144" type="Marker3D" parent="Doors" unique_id=1549502692]
+transform = Transform3D(0.11840392, 0, -0.9929655, 0, 1, 0, 0.9929655, 0, 0.11840392, -3.7245045, 3.35, -19.766073)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door145" type="Marker3D" parent="Doors" unique_id=461032152]
+transform = Transform3D(0.11840392, 0, -0.9929655, 0, 1, 0, 0.9929655, 0, 0.11840392, -4.2099605, 3.35, -23.83723)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door146" type="Marker3D" parent="Doors" unique_id=371276821]
+transform = Transform3D(0.11840392, 0, -0.9929655, 0, 1, 0, 0.9929655, 0, 0.11840392, -6.7152414, 3.35, -19.510157)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door147" type="Marker3D" parent="Doors" unique_id=1430295753]
+transform = Transform3D(0.11840392, 0, -0.9929655, 0, 1, 0, 0.9929655, 0, 0.11840392, -7.455266, 3.35, -25.716192)
+script = ExtResource("9_m4h1k")
+width = 1.08
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door148" type="Marker3D" parent="Doors" unique_id=751523665]
+transform = Transform3D(-0.9998766, 0, -0.015707236, 0, 1, 0, 0.015707236, 0, -0.9998766, 12.537718, 0.3, -28.64276)
+script = ExtResource("9_m4h1k")
+width = 1.23
+height = 2.12
+style = 1
+color = Color(0.3529412, 0.47843137, 0.3529412, 1)
+
+[node name="Door149" type="Marker3D" parent="Doors" unique_id=1148686572]
+transform = Transform3D(-0.015707368, 0, 0.9998766, 0, 1, 0, -0.9998766, 0, -0.015707368, 14.636427, 0.3, -22.37495)
+script = ExtResource("9_m4h1k")
+width = 1.08
+height = 2.12
+style = 1
+color = Color(0.3529412, 0.47843137, 0.3529412, 1)
+
+[node name="Door150" type="Marker3D" parent="Doors" unique_id=1198578884]
+transform = Transform3D(0.9998766, 0, 0.015707318, 0, 1, 0, -0.015707318, 0, 0.9998766, 9.44232, 0.3, -15.592528)
+script = ExtResource("9_m4h1k")
+width = 1.28
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+
+[node name="Door151" type="Marker3D" parent="Doors" unique_id=1847502566]
+transform = Transform3D(0.9998766, 0, 0.015707318, 0, 1, 0, -0.015707318, 0, 0.9998766, 11.392079, 3.35, -15.623158)
+script = ExtResource("9_m4h1k")
+width = 1.38
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+
+[node name="Door152" type="Marker3D" parent="Doors" unique_id=165081760]
+transform = Transform3D(0.9998766, 0, 0.015707318, 0, 1, 0, -0.015707318, 0, 0.9998766, 13.621113, 3.35, -20.15873)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door153" type="Marker3D" parent="Doors" unique_id=1051509394]
+transform = Transform3D(0.9998766, 0, 0.015707318, 0, 1, 0, -0.015707318, 0, 0.9998766, 11.724218, 3.35, -23.129301)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door154" type="Marker3D" parent="Doors" unique_id=1199992004]
+transform = Transform3D(0.01570728, 0, -0.9998766, 0, 1, 0, 0.9998766, 0, 0.01570728, 10.401358, 3.35, -18.207914)
+script = ExtResource("9_m4h1k")
+width = 0.98
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door155" type="Marker3D" parent="Doors" unique_id=293716985]
+transform = Transform3D(0.9967789, 0, -0.08019893, 0, 1, 0, 0.08019893, 0, 0.9967789, 26.54063, 0.3, -19.427588)
+script = ExtResource("9_m4h1k")
+width = 1.18
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+
+[node name="Door156" type="Marker3D" parent="Doors" unique_id=1348828503]
+transform = Transform3D(-0.99677885, 0, 0.080199, 0, 1, 0, -0.080199, 0, -0.99677885, 25.797613, 0.3, -29.519686)
+script = ExtResource("9_m4h1k")
+width = 1.23
+height = 2.12
+style = 1
+color = Color(0.9372549, 0.90588236, 0.84705883, 1)
+
+[node name="Door157" type="Marker3D" parent="Doors" unique_id=85289769]
+transform = Transform3D(0.9967789, 0, -0.08019893, 0, 1, 0, 0.08019893, 0, 0.9967789, 32.662224, 0.3, -21.944752)
+script = ExtResource("9_m4h1k")
+width = 1.18
+height = 2.12
+style = 4
+color = Color(0.47843137, 0.5019608, 0.52156866, 1)
+
+[node name="Door158" type="Marker3D" parent="Doors" unique_id=1073242825]
+transform = Transform3D(-0.08019889, 0, -0.9967789, 0, 1, 0, 0.9967789, 0, -0.08019889, 28.179571, 0.3, -28.575615)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door159" type="Marker3D" parent="Doors" unique_id=811841099]
+transform = Transform3D(0.08019893, 0, 0.9967789, 0, 1, 0, -0.9967789, 0, 0.08019893, 28.179571, 3.35, -28.575615)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+
+[node name="Door160" type="Marker3D" parent="Doors" unique_id=2034496306]
+transform = Transform3D(0.9967789, 0, -0.08019893, 0, 1, 0, 0.08019893, 0, 0.9967789, 25.22648, 3.35, -23.044632)
+script = ExtResource("9_m4h1k")
+width = 0.98
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door161" type="Marker3D" parent="Doors" unique_id=569286047]
+transform = Transform3D(-0.08019889, 0, -0.9967789, 0, 1, 0, 0.9967789, 0, -0.08019889, 24.281832, 3.35, -23.772738)
+script = ExtResource("9_m4h1k")
+width = 0.98
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door162" type="Marker3D" parent="Doors" unique_id=2048787610]
+transform = Transform3D(-0.08019889, 0, -0.9967789, 0, 1, 0, 0.9967789, 0, -0.08019889, 24.574556, 3.35, -27.41098)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door163" type="Marker3D" parent="Doors" unique_id=234359201]
+transform = Transform3D(0.9912155, 0, 0.13225639, 0, 1, 0, -0.13225639, 0, 0.9912155, 78.105286, 0.3, -19.739202)
+script = ExtResource("9_m4h1k")
+width = 1.28
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+
+[node name="Door164" type="Marker3D" parent="Doors" unique_id=122564018]
+transform = Transform3D(0.13225633, 0, -0.9912155, 0, 1, 0, 0.9912155, 0, 0.13225633, 69.025215, 0.3, -24.278177)
+script = ExtResource("9_m4h1k")
+width = 1.18
+height = 2.12
+style = 1
+color = Color(0.7882353, 0.56078434, 0.18039216, 1)
+
+[node name="Door165" type="Marker3D" parent="Doors" unique_id=1417453097]
+transform = Transform3D(-0.9912155, 0, -0.1322564, 0, 1, 0, 0.1322564, 0, -0.9912155, 75.527275, 0.3, -28.474983)
+script = ExtResource("9_m4h1k")
+width = 1.23
+height = 2.12
+style = 1
+color = Color(0.7882353, 0.56078434, 0.18039216, 1)
+
+[node name="Door166" type="Marker3D" parent="Doors" unique_id=1037415134]
+transform = Transform3D(0.9912155, 0, 0.13225639, 0, 1, 0, -0.13225639, 0, 0.9912155, 77.11365, 0.3, -24.146769)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door167" type="Marker3D" parent="Doors" unique_id=1448343342]
+transform = Transform3D(0.9912155, 0, 0.13225639, 0, 1, 0, -0.13225639, 0, 0.9912155, 73.842636, 0.3, -23.710323)
+script = ExtResource("9_m4h1k")
+width = 0.98
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door168" type="Marker3D" parent="Doors" unique_id=970725087]
+transform = Transform3D(0.9912155, 0, 0.13225639, 0, 1, 0, -0.13225639, 0, 0.9912155, 70.96811, 0.3, -23.32678)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door169" type="Marker3D" parent="Doors" unique_id=1906702926]
+transform = Transform3D(0.9961947, 0, 0.08715574, 0, 1, 0, -0.08715574, 0, 0.9961947, -80.21206, 0.3, 59.257603)
+script = ExtResource("9_m4h1k")
+width = 1.38
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+
+[node name="Door170" type="Marker3D" parent="Doors" unique_id=901677887]
+transform = Transform3D(0.087155804, 0, -0.9961947, 0, 1, 0, 0.9961947, 0, 0.087155804, -88.897606, 0.3, 57.507942)
+script = ExtResource("9_m4h1k")
+width = 1.18
+height = 2.12
+style = 1
+color = Color(0.5411765, 0.23137255, 0.19607843, 1)
+
+[node name="Door171" type="Marker3D" parent="Doors" unique_id=1462290501]
+transform = Transform3D(-0.9961947, 0, -0.08715564, 0, 1, 0, 0.08715564, 0, -0.9961947, -84.657455, 0.3, 48.604507)
+script = ExtResource("9_m4h1k")
+width = 1.23
+height = 2.12
+style = 1
+color = Color(0.5411765, 0.23137255, 0.19607843, 1)
+
+[node name="Door172" type="Marker3D" parent="Doors" unique_id=1782754383]
+transform = Transform3D(0.087155804, 0, -0.9961947, 0, 1, 0, 0.9961947, 0, 0.087155804, -86.792435, 0.3, 49.443775)
+script = ExtResource("9_m4h1k")
+width = 1.08
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door173" type="Marker3D" parent="Doors" unique_id=2121431121]
+transform = Transform3D(-0.9961947, 0, -0.08715564, 0, 1, 0, 0.08715564, 0, -0.9961947, -84.657455, 3.35, 48.604507)
+script = ExtResource("9_m4h1k")
+width = 1.28
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+
+[node name="Door174" type="Marker3D" parent="Doors" unique_id=1143197292]
+transform = Transform3D(0.9961947, 0, 0.08715574, 0, 1, 0, -0.08715574, 0, 0.9961947, -84.15945, 3.35, 56.591496)
+script = ExtResource("9_m4h1k")
+width = 0.98
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door175" type="Marker3D" parent="Doors" unique_id=524527480]
+transform = Transform3D(0.087155804, 0, -0.9961947, 0, 1, 0, 0.9961947, 0, 0.087155804, -83.250404, 3.35, 55.508144)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door176" type="Marker3D" parent="Doors" unique_id=1880808498]
+transform = Transform3D(0.087155804, 0, -0.9961947, 0, 1, 0, 0.9961947, 0, 0.087155804, -83.60775, 3.35, 51.423748)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door177" type="Marker3D" parent="Doors" unique_id=1873644687]
+transform = Transform3D(0.087155804, 0, -0.9961947, 0, 1, 0, 0.9961947, 0, 0.087155804, -86.24771, 3.35, 55.669994)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door178" type="Marker3D" parent="Doors" unique_id=965818300]
+transform = Transform3D(0.087155804, 0, -0.9961947, 0, 1, 0, 0.9961947, 0, 0.087155804, -86.792435, 3.35, 49.443775)
+script = ExtResource("9_m4h1k")
+width = 1.08
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door179" type="Marker3D" parent="Doors" unique_id=751856150]
+transform = Transform3D(-0.9918944, 0, -0.1270647, 0, 1, 0, 0.1270647, 0, -0.9918944, -66.70143, 0.3, 44.71777)
+script = ExtResource("9_m4h1k")
+width = 1.18
+height = 2.12
+style = 1
+color = Color(0.41568628, 0.27450982, 0.21176471, 1)
+
+[node name="Door180" type="Marker3D" parent="Doors" unique_id=268845824]
+transform = Transform3D(-0.9918944, 0, -0.1270647, 0, 1, 0, 0.1270647, 0, -0.9918944, -62.436283, 0.3, 44.17139)
+script = ExtResource("9_m4h1k")
+width = 1.18
+height = 2.12
+style = 1
+color = Color(0.41568628, 0.27450982, 0.21176471, 1)
+
+[node name="Door181" type="Marker3D" parent="Doors" unique_id=685015094]
+transform = Transform3D(0.9918944, 0, 0.12706462, 0, 1, 0, -0.12706462, 0, 0.9918944, -57.715725, 0.3, 54.656563)
+script = ExtResource("9_m4h1k")
+width = 1.38
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+
+[node name="Door182" type="Marker3D" parent="Doors" unique_id=462921063]
+transform = Transform3D(0.9918944, 0, 0.12706462, 0, 1, 0, -0.12706462, 0, 0.9918944, -68.626564, 0.3, 56.054276)
+script = ExtResource("9_m4h1k")
+width = 1.38
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+
+[node name="Door183" type="Marker3D" parent="Doors" unique_id=1156286990]
+transform = Transform3D(0.12706463, 0, -0.9918944, 0, 1, 0, 0.9918944, 0, 0.12706463, -63.463394, 0.3, 53.074062)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door184" type="Marker3D" parent="Doors" unique_id=580150483]
+transform = Transform3D(0.9918944, 0, 0.12706462, 0, 1, 0, -0.12706462, 0, 0.9918944, -58.211674, 3.35, 54.720097)
+script = ExtResource("9_m4h1k")
+width = 1.38
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+
+[node name="Door185" type="Marker3D" parent="Doors" unique_id=1548169393]
+transform = Transform3D(0.9918944, 0, 0.12706462, 0, 1, 0, -0.12706462, 0, 0.9918944, -68.130615, 3.35, 55.99074)
+script = ExtResource("9_m4h1k")
+width = 1.38
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+
+[node name="Door186" type="Marker3D" parent="Doors" unique_id=1288399894]
+transform = Transform3D(0.9918944, 0, 0.12706462, 0, 1, 0, -0.12706462, 0, 0.9918944, -61.440186, 3.35, 50.294453)
+script = ExtResource("9_m4h1k")
+width = 0.98
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door187" type="Marker3D" parent="Doors" unique_id=218276904]
+transform = Transform3D(0.9918944, 0, 0.12706462, 0, 1, 0, -0.12706462, 0, 0.9918944, -62.88835, 3.35, 50.47997)
+script = ExtResource("9_m4h1k")
+width = 0.93
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door188" type="Marker3D" parent="Doors" unique_id=1851518438]
+transform = Transform3D(0.9918944, 0, 0.12706462, 0, 1, 0, -0.12706462, 0, 0.9918944, -64.67376, 3.35, 50.708683)
+script = ExtResource("9_m4h1k")
+width = 0.93
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door189" type="Marker3D" parent="Doors" unique_id=539224244]
+transform = Transform3D(0.9918944, 0, 0.12706462, 0, 1, 0, -0.12706462, 0, 0.9918944, -66.121925, 3.35, 50.8942)
+script = ExtResource("9_m4h1k")
+width = 0.98
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door190" type="Marker3D" parent="Doors" unique_id=282039952]
+transform = Transform3D(0.12706463, 0, -0.9918944, 0, 1, 0, 0.9918944, 0, 0.12706463, -61.2501, 3.35, 46.7415)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door191" type="Marker3D" parent="Doors" unique_id=620184974]
+transform = Transform3D(0.12706463, 0, -0.9918944, 0, 1, 0, 0.9918944, 0, 0.12706463, -67.20146, 3.35, 47.50389)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door192" type="Marker3D" parent="Doors" unique_id=773368089]
+transform = Transform3D(-0.9976843, 0, 0.06801539, 0, 1, 0, -0.06801539, 0, -0.9976843, -42.971375, 0.3, 43.707077)
+script = ExtResource("9_m4h1k")
+width = 1.23
+height = 2.12
+style = 1
+color = Color(0.24705882, 0.39215687, 0.5019608, 1)
+
+[node name="Door193" type="Marker3D" parent="Doors" unique_id=289780132]
+transform = Transform3D(0.068015315, 0, 0.9976843, 0, 1, 0, -0.9976843, 0, 0.068015315, -41.404503, 0.3, 50.128517)
+script = ExtResource("9_m4h1k")
+width = 1.08
+height = 2.12
+style = 1
+color = Color(0.24705882, 0.39215687, 0.5019608, 1)
+
+[node name="Door194" type="Marker3D" parent="Doors" unique_id=950279945]
+transform = Transform3D(0.9976843, 0, -0.06801529, 0, 1, 0, 0.06801529, 0, 0.9976843, -47.14793, 0.3, 56.45252)
+script = ExtResource("9_m4h1k")
+width = 1.28
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+
+[node name="Door195" type="Marker3D" parent="Doors" unique_id=574165581]
+transform = Transform3D(0.9976843, 0, -0.06801529, 0, 1, 0, 0.06801529, 0, 0.9976843, -45.202446, 3.35, 56.58515)
+script = ExtResource("9_m4h1k")
+width = 1.38
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+
+[node name="Door196" type="Marker3D" parent="Doors" unique_id=205455951]
+transform = Transform3D(0.9976843, 0, -0.06801529, 0, 1, 0, 0.06801529, 0, 0.9976843, -42.601704, 3.35, 52.252007)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door197" type="Marker3D" parent="Doors" unique_id=689509810]
+transform = Transform3D(0.9976843, 0, -0.06801529, 0, 1, 0, 0.06801529, 0, 0.9976843, -44.243374, 3.35, 49.133125)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door198" type="Marker3D" parent="Doors" unique_id=53808133]
+transform = Transform3D(-0.068015285, 0, -0.9976843, 0, 1, 0, 0.9976843, 0, -0.068015285, -45.973408, 3.35, 53.926556)
+script = ExtResource("9_m4h1k")
+width = 0.98
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door199" type="Marker3D" parent="Doors" unique_id=2023601]
+transform = Transform3D(0.99050945, 0, -0.13744454, 0, 1, 0, 0.13744454, 0, 0.99050945, -25.750912, 0.3, 59.6869)
+script = ExtResource("9_m4h1k")
+width = 1.78
+height = 2.1900000000000004
+style = 2
+double = true
+color = Color(0.76862746, 0.7882353, 0.8, 1)
+
+[node name="Door200" type="Marker3D" parent="Doors" unique_id=1361027940]
+transform = Transform3D(-0.1374445, 0, -0.99050945, 0, 1, 0, 0.99050945, 0, -0.1374445, -38.18487, 0.3, 55.43759)
+script = ExtResource("9_m4h1k")
+width = 1.18
+height = 2.12
+style = 1
+color = Color(0.18431373, 0.2901961, 0.36078432, 1)
+
+[node name="Door201" type="Marker3D" parent="Doors" unique_id=2020094760]
+transform = Transform3D(-0.99050945, 0, 0.1374445, 0, 1, 0, -0.1374445, 0, -0.99050945, -26.83661, 0.3, 46.41169)
+script = ExtResource("9_m4h1k")
+width = 1.88
+height = 2.12
+style = 1
+double = true
+color = Color(0.18431373, 0.2901961, 0.36078432, 1)
+
+[node name="Door202" type="Marker3D" parent="Doors" unique_id=900509149]
+transform = Transform3D(0.13744453, 0, 0.99050945, 0, 1, 0, -0.99050945, 0, 0.13744453, -17.550016, 0.3, 52.243427)
+script = ExtResource("9_m4h1k")
+width = 1.18
+height = 2.12
+style = 1
+color = Color(0.18431373, 0.2901961, 0.36078432, 1)
+
+[node name="Door203" type="Marker3D" parent="Doors" unique_id=635618106]
+transform = Transform3D(0.99050945, 0, -0.13744454, 0, 1, 0, 0.13744454, 0, 0.99050945, -20.933878, 0.3, 54.80262)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door204" type="Marker3D" parent="Doors" unique_id=351164355]
+transform = Transform3D(-0.1374445, 0, -0.99050945, 0, 1, 0, 0.99050945, 0, -0.1374445, -24.31774, 0.3, 57.361816)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door205" type="Marker3D" parent="Doors" unique_id=320629153]
+transform = Transform3D(0.99050945, 0, -0.13744454, 0, 1, 0, 0.13744454, 0, 0.99050945, -22.680332, 3.35, 60.11298)
+script = ExtResource("9_m4h1k")
+width = 1.38
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+
+[node name="Door206" type="Marker3D" parent="Doors" unique_id=489714225]
+transform = Transform3D(-0.99050945, 0, 0.1374445, 0, 1, 0, -0.1374445, 0, -0.99050945, -26.83661, 3.35, 46.41169)
+script = ExtResource("9_m4h1k")
+width = 1.68
+height = 2.1900000000000004
+style = 2
+double = true
+color = Color(0.76862746, 0.7882353, 0.8, 1)
+
+[node name="Door207" type="Marker3D" parent="Doors" unique_id=1623828297]
+transform = Transform3D(0.99050945, 0, -0.13744454, 0, 1, 0, 0.13744454, 0, 0.99050945, -25.886425, 3.35, 54.1154)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door208" type="Marker3D" parent="Doors" unique_id=652922643]
+transform = Transform3D(0.99050945, 0, -0.13744454, 0, 1, 0, 0.13744454, 0, 0.99050945, -29.749413, 3.35, 53.579365)
+script = ExtResource("9_m4h1k")
+width = 0.98
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door209" type="Marker3D" parent="Doors" unique_id=1905371422]
+transform = Transform3D(0.99050945, 0, -0.13744454, 0, 1, 0, 0.13744454, 0, 0.99050945, -34.305756, 3.35, 52.94712)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door210" type="Marker3D" parent="Doors" unique_id=1744771036]
+transform = Transform3D(-0.1374445, 0, -0.99050945, 0, 1, 0, 0.99050945, 0, -0.1374445, -24.084993, 3.35, 48.408836)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door211" type="Marker3D" parent="Doors" unique_id=1245240264]
+transform = Transform3D(-0.1374445, 0, -0.99050945, 0, 1, 0, 0.99050945, 0, -0.1374445, -30.02805, 3.35, 47.58417)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door212" type="Marker3D" parent="Doors" unique_id=1918876894]
+transform = Transform3D(0.9845032, 0, 0.17536671, 0, 1, 0, -0.17536671, 0, 0.9845032, 36.26646, 0.3, 51.574017)
+script = ExtResource("9_m4h1k")
+width = 1.28
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+
+[node name="Door213" type="Marker3D" parent="Doors" unique_id=1282065727]
+transform = Transform3D(0.17536677, 0, -0.98450315, 0, 1, 0, 0.98450315, 0, 0.17536677, 26.997044, 0.3, 47.43543)
+script = ExtResource("9_m4h1k")
+width = 1.18
+height = 2.12
+style = 1
+color = Color(0.3529412, 0.47843137, 0.3529412, 1)
+
+[node name="Door214" type="Marker3D" parent="Doors" unique_id=2142279045]
+transform = Transform3D(-0.98450315, 0, -0.17536674, 0, 1, 0, 0.17536674, 0, -0.98450315, 33.309856, 0.3, 42.959003)
+script = ExtResource("9_m4h1k")
+width = 1.23
+height = 2.12
+style = 1
+color = Color(0.3529412, 0.47843137, 0.3529412, 1)
+
+[node name="Door215" type="Marker3D" parent="Doors" unique_id=797709877]
+transform = Transform3D(0.9845032, 0, 0.17536671, 0, 1, 0, -0.17536671, 0, 0.9845032, 35.08351, 0.3, 47.2139)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door216" type="Marker3D" parent="Doors" unique_id=1135821647]
+transform = Transform3D(0.9845032, 0, 0.17536671, 0, 1, 0, -0.17536671, 0, 0.9845032, 31.834648, 0.3, 47.79261)
+script = ExtResource("9_m4h1k")
+width = 0.98
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door217" type="Marker3D" parent="Doors" unique_id=197295201]
+transform = Transform3D(0.9845032, 0, 0.17536671, 0, 1, 0, -0.17536671, 0, 0.9845032, 28.97959, 0.3, 48.301174)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door218" type="Marker3D" parent="Doors" unique_id=836638625]
+transform = Transform3D(0.98795986, 0, 0.1547104, 0, 1, 0, -0.1547104, 0, 0.98795986, 41.44176, 0.3, 47.76096)
+script = ExtResource("9_m4h1k")
+width = 1.18
+height = 2.12
+style = 4
+color = Color(0.47843137, 0.5019608, 0.52156866, 1)
+
+[node name="Door219" type="Marker3D" parent="Doors" unique_id=458639281]
+transform = Transform3D(-0.98795986, 0, -0.15471047, 0, 1, 0, 0.15471047, 0, -0.98795986, 47.71909, 0.3, 39.692646)
+script = ExtResource("9_m4h1k")
+width = 1.23
+height = 2.12
+style = 1
+color = Color(0.9372549, 0.90588236, 0.84705883, 1)
+
+[node name="Door220" type="Marker3D" parent="Doors" unique_id=1067369825]
+transform = Transform3D(0.98795986, 0, 0.1547104, 0, 1, 0, -0.1547104, 0, 0.98795986, 47.734856, 0.3, 49.812046)
+script = ExtResource("9_m4h1k")
+width = 1.18
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+
+[node name="Door221" type="Marker3D" parent="Doors" unique_id=1020431578]
+transform = Transform3D(0.1547104, 0, -0.98795986, 0, 1, 0, 0.98795986, 0, 0.1547104, 45.41462, 0.3, 40.812656)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door222" type="Marker3D" parent="Doors" unique_id=1232738764]
+transform = Transform3D(0.1547104, 0, -0.98795986, 0, 1, 0, 0.98795986, 0, 0.1547104, 45.41462, 3.35, 40.812656)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+
+[node name="Door223" type="Marker3D" parent="Doors" unique_id=1688620075]
+transform = Transform3D(0.98795986, 0, 0.1547104, 0, 1, 0, -0.1547104, 0, 0.98795986, 48.774105, 3.35, 46.10665)
+script = ExtResource("9_m4h1k")
+width = 0.98
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door224" type="Marker3D" parent="Doors" unique_id=911162858]
+transform = Transform3D(0.1547104, 0, -0.98795986, 0, 1, 0, 0.98795986, 0, 0.1547104, 49.661503, 3.35, 45.309765)
+script = ExtResource("9_m4h1k")
+width = 0.98
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door225" type="Marker3D" parent="Doors" unique_id=1459945427]
+transform = Transform3D(0.1547104, 0, -0.98795986, 0, 1, 0, 0.98795986, 0, 0.1547104, 49.09681, 3.35, 41.703712)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door226" type="Marker3D" parent="Doors" unique_id=209501346]
+transform = Transform3D(0.9978015, 0, 0.066273905, 0, 1, 0, -0.066273905, 0, 0.9978015, 68.22791, 0.3, 50.079086)
+script = ExtResource("9_m4h1k")
+width = 1.38
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+
+[node name="Door227" type="Marker3D" parent="Doors" unique_id=1509299965]
+transform = Transform3D(0.06627391, 0, -0.9978015, 0, 1, 0, 0.9978015, 0, 0.06627391, 59.580914, 0.3, 48.14791)
+script = ExtResource("9_m4h1k")
+width = 1.18
+height = 2.12
+style = 1
+color = Color(0.7882353, 0.56078434, 0.18039216, 1)
+
+[node name="Door228" type="Marker3D" parent="Doors" unique_id=1648942799]
+transform = Transform3D(-0.9978015, 0, -0.06627387, 0, 1, 0, 0.06627387, 0, -0.9978015, 64.00659, 0.3, 39.335228)
+script = ExtResource("9_m4h1k")
+width = 1.23
+height = 2.12
+style = 1
+color = Color(0.7882353, 0.56078434, 0.18039216, 1)
+
+[node name="Door229" type="Marker3D" parent="Doors" unique_id=656897251]
+transform = Transform3D(0.06627391, 0, -0.9978015, 0, 1, 0, 0.9978015, 0, 0.06627391, 61.854507, 0.3, 40.1296)
+script = ExtResource("9_m4h1k")
+width = 1.08
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door230" type="Marker3D" parent="Doors" unique_id=1161028965]
+transform = Transform3D(-0.9978015, 0, -0.06627387, 0, 1, 0, 0.06627387, 0, -0.9978015, 64.00659, 3.35, 39.335228)
+script = ExtResource("9_m4h1k")
+width = 1.28
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+
+[node name="Door231" type="Marker3D" parent="Doors" unique_id=9500555]
+transform = Transform3D(0.9978015, 0, 0.066273905, 0, 1, 0, -0.066273905, 0, 0.9978015, 64.33723, 3.35, 47.330894)
+script = ExtResource("9_m4h1k")
+width = 0.98
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door232" type="Marker3D" parent="Doors" unique_id=610360772]
+transform = Transform3D(0.06627391, 0, -0.9978015, 0, 1, 0, 0.9978015, 0, 0.06627391, 65.26875, 3.35, 46.26682)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door233" type="Marker3D" parent="Doors" unique_id=1467629957]
+transform = Transform3D(0.06627391, 0, -0.9978015, 0, 1, 0, 0.9978015, 0, 0.06627391, 64.997025, 3.35, 42.175835)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door234" type="Marker3D" parent="Doors" unique_id=1086036875]
+transform = Transform3D(0.06627391, 0, -0.9978015, 0, 1, 0, 0.9978015, 0, 0.06627391, 62.26872, 3.35, 46.36586)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door235" type="Marker3D" parent="Doors" unique_id=1224511399]
+transform = Transform3D(0.06627391, 0, -0.9978015, 0, 1, 0, 0.9978015, 0, 0.06627391, 61.854507, 3.35, 40.1296)
+script = ExtResource("9_m4h1k")
+width = 1.08
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door236" type="Marker3D" parent="Doors" unique_id=1482665486]
+transform = Transform3D(-0.9992629, 0, -0.03838779, 0, 1, 0, 0.03838779, 0, -0.9992629, 81.13937, 0.3, 37.02721)
+script = ExtResource("9_m4h1k")
+width = 1.23
+height = 2.12
+style = 1
+color = Color(0.5411765, 0.23137255, 0.19607843, 1)
+
+[node name="Door237" type="Marker3D" parent="Doors" unique_id=1499096645]
+transform = Transform3D(-0.0383878, 0, 0.9992629, 0, 1, 0, -0.9992629, 0, -0.0383878, 83.379745, 0.3, 43.24579)
+script = ExtResource("9_m4h1k")
+width = 1.08
+height = 2.12
+style = 1
+color = Color(0.5411765, 0.23137255, 0.19607843, 1)
+
+[node name="Door238" type="Marker3D" parent="Doors" unique_id=238959174]
+transform = Transform3D(0.9992629, 0, 0.03838781, 0, 1, 0, -0.03838781, 0, 0.9992629, 78.34085, 0.3, 50.144306)
+script = ExtResource("9_m4h1k")
+width = 1.28
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+
+[node name="Door239" type="Marker3D" parent="Doors" unique_id=2083787684]
+transform = Transform3D(0.9992629, 0, 0.03838781, 0, 1, 0, -0.03838781, 0, 0.9992629, 80.28941, 3.35, 50.06945)
+script = ExtResource("9_m4h1k")
+width = 1.38
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+
+[node name="Door240" type="Marker3D" parent="Doors" unique_id=1774725922]
+transform = Transform3D(0.9992629, 0, 0.03838781, 0, 1, 0, -0.03838781, 0, 0.9992629, 82.41497, 3.35, 45.484474)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door241" type="Marker3D" parent="Doors" unique_id=1742523286]
+transform = Transform3D(0.9992629, 0, 0.03838781, 0, 1, 0, -0.03838781, 0, 0.9992629, 80.45117, 3.35, 42.557705)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door242" type="Marker3D" parent="Doors" unique_id=1175211864]
+transform = Transform3D(0.038387835, 0, -0.9992629, 0, 1, 0, 0.9992629, 0, 0.038387835, 79.2403, 3.35, 47.507835)
+script = ExtResource("9_m4h1k")
+width = 0.98
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door243" type="Marker3D" parent="Doors" unique_id=660965089]
+transform = Transform3D(-0.99978065, 0, 0.0209425, 0, 1, 0, -0.0209425, 0, -0.99978065, -39.46998, 0.3, 17.798449)
+script = ExtResource("9_m4h1k")
+width = 1.18
+height = 2.12
+style = 4
+color = Color(0.47843137, 0.5019608, 0.52156866, 1)
+
+[node name="Door244" type="Marker3D" parent="Doors" unique_id=601535769]
+transform = Transform3D(0.99978065, 0, -0.02094242, 0, 1, 0, 0.02094242, 0, 0.99978065, -47.06494, 0.3, 24.640892)
+script = ExtResource("9_m4h1k")
+width = 1.23
+height = 2.12
+style = 1
+color = Color(0.41568628, 0.27450982, 0.21176471, 1)
+
+[node name="Door245" type="Marker3D" parent="Doors" unique_id=1577202118]
+transform = Transform3D(-0.99978065, 0, 0.0209425, 0, 1, 0, -0.0209425, 0, -0.99978065, -45.30586, 0.3, 14.675547)
+script = ExtResource("9_m4h1k")
+width = 1.18
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+
+[node name="Door246" type="Marker3D" parent="Doors" unique_id=1909266202]
+transform = Transform3D(0.020942425, 0, 0.99978065, 0, 1, 0, -0.99978065, 0, 0.020942425, -44.599773, 0.3, 23.942366)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door247" type="Marker3D" parent="Doors" unique_id=237439724]
+transform = Transform3D(0.020942425, 0, 0.99978065, 0, 1, 0, -0.99978065, 0, 0.020942425, -44.599773, 3.35, 23.942366)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+
+[node name="Door248" type="Marker3D" parent="Doors" unique_id=1334863197]
+transform = Transform3D(-0.99978065, 0, 0.0209425, 0, 1, 0, -0.0209425, 0, -0.99978065, -46.978806, 3.35, 18.141272)
+script = ExtResource("9_m4h1k")
+width = 0.98
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door249" type="Marker3D" parent="Doors" unique_id=402885775]
+transform = Transform3D(0.020942425, 0, 0.99978065, 0, 1, 0, -0.99978065, 0, 0.020942425, -47.9922, 3.35, 18.770185)
+script = ExtResource("9_m4h1k")
+width = 0.98
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door250" type="Marker3D" parent="Doors" unique_id=1419512292]
+transform = Transform3D(0.020942425, 0, 0.99978065, 0, 1, 0, -0.99978065, 0, 0.020942425, -48.068638, 3.35, 22.419386)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door251" type="Marker3D" parent="Doors" unique_id=2102030974]
+transform = Transform3D(0.99167114, 0, -0.1287956, 0, 1, 0, 0.1287956, 0, 0.99167114, -33.864677, 0.3, 27.39267)
+script = ExtResource("9_m4h1k")
+width = 1.23
+height = 2.12
+style = 1
+color = Color(0.24705882, 0.39215687, 0.5019608, 1)
+
+[node name="Door252" type="Marker3D" parent="Doors" unique_id=1045702617]
+transform = Transform3D(-0.1287956, 0, -0.99167114, 0, 1, 0, 0.99167114, 0, -0.1287956, -35.03661, 0.3, 20.88755)
+script = ExtResource("9_m4h1k")
+width = 1.08
+height = 2.12
+style = 1
+color = Color(0.24705882, 0.39215687, 0.5019608, 1)
+
+[node name="Door253" type="Marker3D" parent="Doors" unique_id=253695142]
+transform = Transform3D(-0.99167114, 0, 0.1287956, 0, 1, 0, -0.1287956, 0, -0.99167114, -28.91782, 0.3, 14.925969)
+script = ExtResource("9_m4h1k")
+width = 1.28
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+
+[node name="Door254" type="Marker3D" parent="Doors" unique_id=1030357397]
+transform = Transform3D(-0.99167114, 0, 0.1287956, 0, 1, 0, -0.1287956, 0, -0.99167114, -30.85158, 3.35, 14.674818)
+script = ExtResource("9_m4h1k")
+width = 1.38
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+
+[node name="Door255" type="Marker3D" parent="Doors" unique_id=1914984939]
+transform = Transform3D(-0.99167114, 0, 0.1287956, 0, 1, 0, -0.1287956, 0, -0.99167114, -33.712, 3.35, 18.841108)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door256" type="Marker3D" parent="Doors" unique_id=59068266]
+transform = Transform3D(-0.99167114, 0, 0.1287956, 0, 1, 0, -0.1287956, 0, -0.99167114, -32.263798, 3.35, 22.054394)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door257" type="Marker3D" parent="Doors" unique_id=1052195637]
+transform = Transform3D(0.12879564, 0, 0.99167114, 0, 1, 0, -0.99167114, 0, 0.12879564, -30.24436, 3.35, 17.375519)
+script = ExtResource("9_m4h1k")
+width = 0.98
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door258" type="Marker3D" parent="Doors" unique_id=904457517]
+transform = Transform3D(-0.9927573, 0, 0.12013688, 0, 1, 0, -0.12013688, 0, -0.9927573, -20.574759, 0.3, 17.824127)
+script = ExtResource("9_m4h1k")
+width = 1.28
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+
+[node name="Door259" type="Marker3D" parent="Doors" unique_id=358422773]
+transform = Transform3D(0.120136805, 0, 0.9927573, 0, 1, 0, -0.9927573, 0, 0.120136805, -12.920378, 0.3, 24.491993)
+script = ExtResource("9_m4h1k")
+width = 1.18
+height = 2.12
+style = 1
+color = Color(0.18431373, 0.2901961, 0.36078432, 1)
+
+[node name="Door260" type="Marker3D" parent="Doors" unique_id=50034722]
+transform = Transform3D(0.9927573, 0, -0.12013684, 0, 1, 0, 0.12013684, 0, 0.9927573, -20.26613, 0.3, 26.927134)
+script = ExtResource("9_m4h1k")
+width = 1.23
+height = 2.12
+style = 1
+color = Color(0.18431373, 0.2901961, 0.36078432, 1)
+
+[node name="Door261" type="Marker3D" parent="Doors" unique_id=1255578581]
+transform = Transform3D(-0.9927573, 0, 0.12013688, 0, 1, 0, -0.12013688, 0, -0.9927573, -20.718271, 0.3, 22.33959)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door262" type="Marker3D" parent="Doors" unique_id=1710392702]
+transform = Transform3D(-0.9927573, 0, 0.12013688, 0, 1, 0, -0.12013688, 0, -0.9927573, -17.442173, 0.3, 22.73604)
+script = ExtResource("9_m4h1k")
+width = 0.98
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door263" type="Marker3D" parent="Doors" unique_id=2023133283]
+transform = Transform3D(-0.9927573, 0, 0.12013688, 0, 1, 0, -0.12013688, 0, -0.9927573, -14.563176, 0.3, 23.084438)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door264" type="Marker3D" parent="Doors" unique_id=221567556]
+transform = Transform3D(0.9845032, 0, 0.17536671, 0, 1, 0, -0.17536671, 0, 0.9845032, 39.731197, 0.3, 21.267729)
+script = ExtResource("9_m4h1k")
+width = 1.18
+height = 2.12
+style = 1
+color = Color(0.3529412, 0.47843137, 0.3529412, 1)
+
+[node name="Door265" type="Marker3D" parent="Doors" unique_id=1166577695]
+transform = Transform3D(0.9845032, 0, 0.17536671, 0, 1, 0, -0.17536671, 0, 0.9845032, 35.497833, 0.3, 22.021807)
+script = ExtResource("9_m4h1k")
+width = 1.18
+height = 2.12
+style = 1
+color = Color(0.3529412, 0.47843137, 0.3529412, 1)
+
+[node name="Door266" type="Marker3D" parent="Doors" unique_id=2070465533]
+transform = Transform3D(-0.98450315, 0, -0.17536674, 0, 1, 0, 0.17536674, 0, -0.98450315, 30.270716, 0.3, 11.77975)
+script = ExtResource("9_m4h1k")
+width = 1.38
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+
+[node name="Door267" type="Marker3D" parent="Doors" unique_id=1649709280]
+transform = Transform3D(-0.98450315, 0, -0.17536674, 0, 1, 0, 0.17536674, 0, -0.98450315, 41.10025, 0.3, 9.850716)
+script = ExtResource("9_m4h1k")
+width = 1.38
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+
+[node name="Door268" type="Marker3D" parent="Doors" unique_id=1035843769]
+transform = Transform3D(-0.17536674, 0, 0.98450315, 0, 1, 0, -0.98450315, 0, -0.17536674, 36.088825, 0.3, 13.07959)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door269" type="Marker3D" parent="Doors" unique_id=461427575]
+transform = Transform3D(-0.98450315, 0, -0.17536674, 0, 1, 0, 0.17536674, 0, -0.98450315, 30.762966, 3.35, 11.692066)
+script = ExtResource("9_m4h1k")
+width = 1.38
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+
+[node name="Door270" type="Marker3D" parent="Doors" unique_id=1946644451]
+transform = Transform3D(-0.98450315, 0, -0.17536674, 0, 1, 0, 0.17536674, 0, -0.98450315, 40.607998, 3.35, 9.938399)
+script = ExtResource("9_m4h1k")
+width = 1.38
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+
+[node name="Door271" type="Marker3D" parent="Doors" unique_id=1680471152]
+transform = Transform3D(-0.98450315, 0, -0.17536674, 0, 1, 0, 0.17536674, 0, -0.98450315, 34.203815, 3.35, 15.954713)
+script = ExtResource("9_m4h1k")
+width = 0.98
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door272" type="Marker3D" parent="Doors" unique_id=335539701]
+transform = Transform3D(-0.98450315, 0, -0.17536674, 0, 1, 0, 0.17536674, 0, -0.98450315, 35.64119, 3.35, 15.698678)
+script = ExtResource("9_m4h1k")
+width = 0.93
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door273" type="Marker3D" parent="Doors" unique_id=1778294371]
+transform = Transform3D(-0.98450315, 0, -0.17536674, 0, 1, 0, 0.17536674, 0, -0.98450315, 37.413296, 3.35, 15.383018)
+script = ExtResource("9_m4h1k")
+width = 0.93
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door274" type="Marker3D" parent="Doors" unique_id=36633241]
+transform = Transform3D(-0.98450315, 0, -0.17536674, 0, 1, 0, 0.17536674, 0, -0.98450315, 38.85067, 3.35, 15.126983)
+script = ExtResource("9_m4h1k")
+width = 0.98
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door275" type="Marker3D" parent="Doors" unique_id=89731859]
+transform = Transform3D(-0.17536674, 0, 0.98450315, 0, 1, 0, -0.98450315, 0, -0.17536674, 34.18752, 3.35, 19.512709)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door276" type="Marker3D" parent="Doors" unique_id=858557653]
+transform = Transform3D(-0.17536674, 0, 0.98450315, 0, 1, 0, -0.98450315, 0, -0.17536674, 40.094536, 3.35, 18.460508)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door277" type="Marker3D" parent="Doors" unique_id=1997632442]
+transform = Transform3D(-0.9961947, 0, -0.08715564, 0, 1, 0, 0.08715564, 0, -0.9961947, -90.06926, 0.3, 19.763453)
+script = ExtResource("9_m4h1k")
+width = 1.28
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+
+[node name="Door278" type="Marker3D" parent="Doors" unique_id=1175770971]
+transform = Transform3D(-0.08715577, 0, 0.9961947, 0, 1, 0, -0.9961947, 0, -0.08715577, -81.20444, 0.3, 24.709656)
+script = ExtResource("9_m4h1k")
+width = 1.18
+height = 2.12
+style = 1
+color = Color(0.9372549, 0.90588236, 0.84705883, 1)
+
+[node name="Door279" type="Marker3D" parent="Doors" unique_id=430477181]
+transform = Transform3D(0.9961947, 0, 0.08715574, 0, 1, 0, -0.08715574, 0, 0.9961947, -87.89019, 0.3, 28.607187)
+script = ExtResource("9_m4h1k")
+width = 1.23
+height = 2.12
+style = 1
+color = Color(0.9372549, 0.90588236, 0.84705883, 1)
+
+[node name="Door280" type="Marker3D" parent="Doors" unique_id=1356833374]
+transform = Transform3D(-0.9961947, 0, -0.08715564, 0, 1, 0, 0.08715564, 0, -0.9961947, -89.27859, 0.3, 24.211468)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door281" type="Marker3D" parent="Doors" unique_id=709793234]
+transform = Transform3D(-0.9961947, 0, -0.08715564, 0, 1, 0, 0.08715564, 0, -0.9961947, -85.99114, 0.3, 23.923853)
+script = ExtResource("9_m4h1k")
+width = 0.98
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door282" type="Marker3D" parent="Doors" unique_id=1037812161]
+transform = Transform3D(-0.9961947, 0, -0.08715564, 0, 1, 0, 0.08715564, 0, -0.9961947, -83.10218, 0.3, 23.671103)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door283" type="Marker3D" parent="Doors" unique_id=918190776]
+transform = Transform3D(-0.9992629, 0, -0.03838779, 0, 1, 0, 0.03838779, 0, -0.9992629, 72.16976, 0.3, 9.653835)
+script = ExtResource("9_m4h1k")
+width = 1.28
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+
+[node name="Door284" type="Marker3D" parent="Doors" unique_id=681309]
+transform = Transform3D(-0.0383878, 0, 0.9992629, 0, 1, 0, -0.9992629, 0, -0.0383878, 80.78238, 0.3, 15.027177)
+script = ExtResource("9_m4h1k")
+width = 1.18
+height = 2.12
+style = 1
+color = Color(0.7882353, 0.56078434, 0.18039216, 1)
+
+[node name="Door285" type="Marker3D" parent="Doors" unique_id=2003676359]
+transform = Transform3D(0.9992629, 0, 0.03838781, 0, 1, 0, -0.03838781, 0, 0.9992629, 73.91422, 0.3, 18.593458)
+script = ExtResource("9_m4h1k")
+width = 1.23
+height = 2.12
+style = 1
+color = Color(0.7882353, 0.56078434, 0.18039216, 1)
+
+[node name="Door286" type="Marker3D" parent="Doors" unique_id=666931681]
+transform = Transform3D(-0.9992629, 0, -0.03838779, 0, 1, 0, 0.03838779, 0, -0.9992629, 72.74221, 0.3, 14.135163)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door287" type="Marker3D" parent="Doors" unique_id=1190181646]
+transform = Transform3D(-0.9992629, 0, -0.03838779, 0, 1, 0, 0.03838779, 0, -0.9992629, 76.03978, 0.3, 14.008484)
+script = ExtResource("9_m4h1k")
+width = 0.98
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door288" type="Marker3D" parent="Doors" unique_id=1299548515]
+transform = Transform3D(-0.9992629, 0, -0.03838779, 0, 1, 0, 0.03838779, 0, -0.9992629, 78.937645, 0.3, 13.897159)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door289" type="Marker3D" parent="Doors" unique_id=577243759]
+transform = Transform3D(0.052335974, 0, -0.9986295, 0, 1, 0, 0.9986295, 0, 0.052335974, -78.50567, 0.3, 16.58345)
+script = ExtResource("9_m4h1k")
+width = 1.08
+height = 2.12
+style = 1
+color = Color(0.5411765, 0.23137255, 0.19607843, 1)
+
+[node name="Door290" type="Marker3D" parent="Doors" unique_id=1567578036]
+transform = Transform3D(-0.9986295, 0, -0.05233605, 0, 1, 0, 0.05233605, 0, -0.9986295, -76.83813, 0.3, 10.187412)
+script = ExtResource("9_m4h1k")
+width = 1.23
+height = 2.12
+style = 1
+color = Color(0.5411765, 0.23137255, 0.19607843, 1)
+
+[node name="Door291" type="Marker3D" parent="Doors" unique_id=1662115976]
+transform = Transform3D(0.9986295, 0, 0.05233596, 0, 1, 0, -0.05233596, 0, 0.9986295, -72.86228, 0.3, 22.996887)
+script = ExtResource("9_m4h1k")
+width = 1.28
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+
+[node name="Door292" type="Marker3D" parent="Doors" unique_id=1161203009]
+transform = Transform3D(0.9986295, 0, 0.05233596, 0, 1, 0, -0.05233596, 0, 0.9986295, -74.80961, 3.35, 23.098942)
+script = ExtResource("9_m4h1k")
+width = 1.38
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+
+[node name="Door293" type="Marker3D" parent="Doors" unique_id=993488302]
+transform = Transform3D(0.9986295, 0, 0.05233596, 0, 1, 0, -0.05233596, 0, 0.9986295, -77.34197, 3.35, 18.725483)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door294" type="Marker3D" parent="Doors" unique_id=2077172092]
+transform = Transform3D(0.9986295, 0, 0.05233596, 0, 1, 0, -0.05233596, 0, 0.9986295, -75.65151, 3.35, 15.632772)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door295" type="Marker3D" parent="Doors" unique_id=557502599]
+transform = Transform3D(0.052335974, 0, -0.9986295, 0, 1, 0, 0.9986295, 0, 0.052335974, -73.99699, 3.35, 20.452785)
+script = ExtResource("9_m4h1k")
+width = 0.98
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door296" type="Marker3D" parent="Doors" unique_id=1531411329]
+transform = Transform3D(0.99254614, 0, 0.12186935, 0, 1, 0, -0.12186935, 0, 0.99254614, 85.80333, 0.3, -13.465646)
+script = ExtResource("9_m4h1k")
+width = 1.23
+height = 2.12
+style = 1
+color = Color(0.41568628, 0.27450982, 0.21176471, 1)
+
+[node name="Door297" type="Marker3D" parent="Doors" unique_id=1409183112]
+transform = Transform3D(0.121869326, 0, -0.99254614, 0, 1, 0, 0.99254614, 0, 0.121869326, 83.05046, 0.3, -19.474949)
+script = ExtResource("9_m4h1k")
+width = 1.08
+height = 2.12
+style = 1
+color = Color(0.41568628, 0.27450982, 0.21176471, 1)
+
+[node name="Door298" type="Marker3D" parent="Doors" unique_id=507491182]
+transform = Transform3D(-0.99254614, 0, -0.12186928, 0, 1, 0, 0.12186928, 0, -0.99254614, 87.49443, 0.3, -26.770914)
+script = ExtResource("9_m4h1k")
+width = 1.28
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+
+[node name="Door299" type="Marker3D" parent="Doors" unique_id=53350432]
+transform = Transform3D(-0.99254614, 0, -0.12186928, 0, 1, 0, 0.12186928, 0, -0.99254614, 85.55897, 3.35, -26.53327)
+script = ExtResource("9_m4h1k")
+width = 1.38
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+
+[node name="Door300" type="Marker3D" parent="Doors" unique_id=213305693]
+transform = Transform3D(-0.99254614, 0, -0.12186928, 0, 1, 0, 0.12186928, 0, -0.99254614, 83.824524, 3.35, -21.786512)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door301" type="Marker3D" parent="Doors" unique_id=1979209196]
+transform = Transform3D(-0.99254614, 0, -0.12186928, 0, 1, 0, 0.12186928, 0, -0.99254614, 86.026344, 3.35, -19.034332)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door302" type="Marker3D" parent="Doors" unique_id=533273997]
+transform = Transform3D(-0.12186929, 0, 0.99254614, 0, 1, 0, -0.99254614, 0, -0.12186929, 86.81875, 3.35, -24.068426)
+script = ExtResource("9_m4h1k")
+width = 0.98
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door303" type="Marker3D" parent="Doors" unique_id=1923367532]
+transform = Transform3D(-0.76604444, 0, -0.64278764, 0, 1, 0, 0.64278764, 0, -0.76604444, -106.99709, 0.3, -14.661722)
+script = ExtResource("9_m4h1k")
+width = 1.28
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+
+[node name="Door304" type="Marker3D" parent="Doors" unique_id=1664007495]
+transform = Transform3D(-0.64278764, 0, 0.76604444, 0, 1, 0, -0.76604444, 0, -0.64278764, -96.89843, 0.3, -15.694685)
+script = ExtResource("9_m4h1k")
+width = 1.18
+height = 2.12
+style = 1
+color = Color(0.24705882, 0.39215687, 0.5019608, 1)
+
+[node name="Door305" type="Marker3D" parent="Doors" unique_id=1457737261]
+transform = Transform3D(0.76604444, 0, 0.6427876, 0, 1, 0, -0.6427876, 0, 0.76604444, -100.13954, 0.3, -8.667225)
+script = ExtResource("9_m4h1k")
+width = 1.23
+height = 2.12
+style = 1
+color = Color(0.24705882, 0.39215687, 0.5019608, 1)
+
+[node name="Door306" type="Marker3D" parent="Doors" unique_id=69466376]
+transform = Transform3D(-0.76604444, 0, -0.64278764, 0, 1, 0, 0.64278764, 0, -0.76604444, -103.798134, 0.3, -11.471637)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door307" type="Marker3D" parent="Doors" unique_id=513769975]
+transform = Transform3D(-0.76604444, 0, -0.64278764, 0, 1, 0, 0.64278764, 0, -0.76604444, -101.27019, 0.3, -13.592836)
+script = ExtResource("9_m4h1k")
+width = 0.98
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door308" type="Marker3D" parent="Doors" unique_id=2133570707]
+transform = Transform3D(-0.76604444, 0, -0.64278764, 0, 1, 0, 0.64278764, 0, -0.76604444, -99.04866, 0.3, -15.456921)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door309" type="Marker3D" parent="Doors" unique_id=8844109]
+transform = Transform3D(0.7431448, 0, 0.6691306, 0, 1, 0, -0.6691306, 0, 0.7431448, 108.33778, 0.3, 13.869107)
+script = ExtResource("9_m4h1k")
+width = 1.28
+height = 2.12
+style = 2
+color = Color(0.9098039, 0.89411765, 0.85490197, 1)
+
+[node name="Door310" type="Marker3D" parent="Doors" unique_id=1331474140]
+transform = Transform3D(0.66913056, 0, -0.74314487, 0, 1, 0, 0.74314487, 0, 0.66913056, 98.28132, 0.3, 15.25388)
+script = ExtResource("9_m4h1k")
+width = 1.18
+height = 2.12
+style = 1
+color = Color(0.18431373, 0.2901961, 0.36078432, 1)
+
+[node name="Door311" type="Marker3D" parent="Doors" unique_id=1532415115]
+transform = Transform3D(-0.7431448, 0, -0.6691306, 0, 1, 0, 0.6691306, 0, -0.7431448, 101.2752, 0.3, 8.117587)
+script = ExtResource("9_m4h1k")
+width = 1.23
+height = 2.12
+style = 1
+color = Color(0.18431373, 0.2901961, 0.36078432, 1)
+
+[node name="Door312" type="Marker3D" parent="Doors" unique_id=212427164]
+transform = Transform3D(0.7431448, 0, 0.6691306, 0, 1, 0, -0.6691306, 0, 0.7431448, 105.029434, 0.3, 10.792608)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door313" type="Marker3D" parent="Doors" unique_id=1180010082]
+transform = Transform3D(0.7431448, 0, 0.6691306, 0, 1, 0, -0.6691306, 0, 0.7431448, 102.57706, 0.3, 13.000739)
+script = ExtResource("9_m4h1k")
+width = 0.98
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)
+
+[node name="Door314" type="Marker3D" parent="Doors" unique_id=1754692717]
+transform = Transform3D(0.7431448, 0, 0.6691306, 0, 1, 0, -0.6691306, 0, 0.7431448, 100.421936, 0.3, 14.941218)
+script = ExtResource("9_m4h1k")
+width = 1.13
+height = 2.0900000000000003
+color = Color(0.94509804, 0.9254902, 0.8784314, 1)

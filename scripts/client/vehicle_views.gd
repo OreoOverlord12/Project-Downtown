@@ -371,7 +371,7 @@ func _light_up(i: int) -> void:
 		var off := Vector3(randf_range(-0.18, 0.18), -0.12, randf_range(-0.18, 0.18))
 		mm.set_instance_transform(k, Transform3D(Basis.IDENTITY, at + off))
 		# Bigger ones burn with bigger flames.
-		var big := 1.0 if _data.kinds[i] < MapVehicles.Kind.TRUCK else (1.3 if _data.kinds[i] == MapVehicles.Kind.TRUCK else 1.55)
+		var big := minf(MapVehicles.BIG[_data.kinds[i]], 1.55)
 		mm.set_instance_custom_data(k, Color(randf(), randf_range(0.55, 1.15) * big, randf_range(0.5, 0.9) * big, at.length() * 0.6 / big))
 	c.fire = ShaderMaterial.new()
 	c.fire.shader = _flame
@@ -402,7 +402,7 @@ func _find_spots(i: int) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	var room := _data.room(i)
 	var xf := _data.place(i)
-	var want := 26 if _data.kinds[i] == MapVehicles.Kind.BUS else (18 if _data.kinds[i] == MapVehicles.Kind.TRUCK else 12)
+	var want := 26 if MapVehicles.BIG[_data.kinds[i]] > 1.5 else (18 if MapVehicles.BIG[_data.kinds[i]] > 1.0 else 12)
 	# The smoke of a hurt one comes from the front, where the engine is.
 	out.append(xf * Vector3(0, 1.05 if _data.kinds[i] < MapVehicles.Kind.TRUCK else 1.6, room.end.z - 0.7))
 	var found: PackedVector3Array = PackedVector3Array()

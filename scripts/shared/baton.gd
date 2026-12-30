@@ -4,9 +4,10 @@ extends RefCounted
 ## and who plays with how many kills. The host sends this to whoever is next in line all the
 ## time, so it's already there when it's needed.
 
-const FORMAT := 5
+const FORMAT := 9
 const LONGEST := 3600 ## bytes; a message to a server can't be longer than 4000
 const MOST_SEATS := 40
+const MOST_BITS := 500 ## bytes for what is broken: a map can have 4000 things, windows and doors
 
 class Seat:
 	var id := 0 ## the same number as before, so nobody's game gets confused
@@ -17,6 +18,7 @@ class Seat:
 	var team := 0
 	var class_index := 0
 	var look := 0
+	var home := 0 ## the spawn they have picked, 0 to 15
 	var number := 0
 	var kills := 0
 	var deaths := 0
@@ -38,11 +40,13 @@ var bot_skill := 1
 var score_limit := 50
 var time_limit_minutes := 15
 var open_to_all := false
+var listed := false
 
 # The match
 var gen := 0 ## how many times it has moved already
 var code := ""
 var game_id := ""
+var places := "" ## maps that take turns, see GameServer.Place
 var tick := 0
 var phase := 0
 var phase_end_tick := 0
@@ -70,12 +74,13 @@ func to_bytes() -> PackedByteArray:
 	Wire.put_text(b, map_path)
 	b.put_u8(team_size)
 	b.put_u8(bot_fill)
-	b.put_u8((1 if bots else 0) | (2 if open_to_all else 0))
+	b.put_u8((1 if bots else 0) | (2 if open_to_all else 0) | (4 if listed else 0))
 	b.put_u8(bot_skill)
 	b.put_u16(score_limit)
 	b.put_u16(time_limit_minutes)
 	Wire.put_text(b, code)
 	Wire.put_text(b, game_id)
+	Wire.put_text(b, places)
 	b.put_u32(tick)
 	b.put_u8(phase)
 	b.put_u32(phase_end_tick)
@@ -84,10 +89,10 @@ func to_bytes() -> PackedByteArray:
 	b.put_8(winner)
 	b.put_u16(match_no & 0xFFFF)
 	b.put_u32(match_began)
-	b.put_u8(mini(wreck.size(), 255))
-	b.put_data(wreck.slice(0, 255))
-	b.put_u8(mini(cars.size(), 255))
-	b.put_data(cars.slice(0, 255))
+	b.put_u16(mini(wreck.size(), MOST_BITS))
+	b.put_data(wreck.slice(0, MOST_BITS))
+	b.put_u16(mini(cars.size(), MOST_BITS))
+	b.put_data(cars.slice(0, MOST_BITS))
 	var count_at := b.get_position()
 	b.put_u8(0)
 	var count := 0
@@ -96,7 +101,7 @@ func to_bytes() -> PackedByteArray:
 			break
 		count += 1
 		b.put_u8(s.id)
-		b.put_u8((1 if s.is_bot else 0) | (2 if s.away else 0) | (4 if s.deployed else 0) | (8 if s.team == 1 else 0))
+		b.put_u8((1 if s.is_bot else 0) | (2 if s.away else 0) | (4 if s.deployed else 0) | (8 if s.team == 1 else 0) | (clampi(s.home, 0, 15) << 4))
 		b.put_u8(s.class_index)
 		b.put_u8(s.look)
 		b.put_u8(s.number)
@@ -135,11 +140,13 @@ static func from_bytes(raw: PackedByteArray) -> Baton:
 	var flags := b.get_u8()
 	t.bots = (flags & 1) != 0
 	t.open_to_all = (flags & 2) != 0
+	t.listed = (flags & 4) != 0
 	t.bot_skill = clampi(b.get_u8(), 0, 2)
 	t.score_limit = b.get_u16()
 	t.time_limit_minutes = b.get_u16()
 	t.code = Wire.get_text(b)
 	t.game_id = Wire.get_text(b)
+	t.places = Wire.get_text(b).left(200)
 	if b.get_available_bytes() < 23:
 		return null
 	t.tick = b.get_u32() & 0x3FFFFFFF
@@ -149,13 +156,13 @@ static func from_bytes(raw: PackedByteArray) -> Baton:
 	t.winner = clampi(b.get_8(), -1, 1)
 	t.match_no = b.get_u16()
 	t.match_began = b.get_u32() & 0x3FFFFFFF
-	var bits := b.get_u8()
-	if b.get_available_bytes() <= bits:
+	var bits := b.get_u16()
+	if bits > MOST_BITS or b.get_available_bytes() <= bits:
 		return null
 	if bits > 0:
 		t.wreck = b.get_data(bits)[1]
-	var cars_long := b.get_u8()
-	if b.get_available_bytes() <= cars_long:
+	var cars_long := b.get_u16()
+	if cars_long > MOST_BITS or b.get_available_bytes() <= cars_long:
 		return null
 	if cars_long > 0:
 		t.cars = b.get_data(cars_long)[1]
@@ -169,6 +176,7 @@ static func from_bytes(raw: PackedByteArray) -> Baton:
 		s.away = (f & 2) != 0
 		s.deployed = (f & 4) != 0
 		s.team = 1 if (f & 8) else 0
+		s.home = f >> 4
 		s.class_index = b.get_u8()
 		s.look = b.get_u8() % GameConst.LOOKS
 		s.number = b.get_u8()
@@ -186,6 +194,6 @@ static func from_bytes(raw: PackedByteArray) -> Baton:
 	var worn := b.get_u16() if b.get_available_bytes() >= 2 else 0
 	if worn > 0 and b.get_available_bytes() >= worn:
 		t.hurt = Wear.unpack(b.get_data(worn)[1])
-	if t.map_path != GameConst.CITY and not t.map_path.begins_with("res://maps/"):
+	if not MapList.has(t.map_path):
 		return null
 	return t if t.game_id.length() == 16 and t.game_id.is_valid_hex_number() else null

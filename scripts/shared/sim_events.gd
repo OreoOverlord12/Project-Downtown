@@ -6,6 +6,7 @@ extends RefCounted
 var jumped := false
 var landed := 0.0 ## fall speed, 0 if we didn't land
 var slid := false ## a slide began
+var bounced := 0.0 ## off a trampoline, this fast upwards
 
 var fired := false ## a shot, or a swing began
 var struck := false ## that swing lands now
@@ -37,12 +38,15 @@ var hellfire := false
 var car_started := false
 var car_boom := false
 var car_bump := 0.0
+var car_drowned := false ## it drove into deep water
+var car_at := Vector3.ZERO ## there
 
 
 func clear() -> void:
 	jumped = false
 	landed = 0.0
 	slid = false
+	bounced = 0.0
 	fired = false
 	struck = false
 	spread = 0.0
@@ -70,3 +74,4 @@ func clear() -> void:
 	car_started = false
 	car_boom = false
 	car_bump = 0.0
+	car_drowned = false

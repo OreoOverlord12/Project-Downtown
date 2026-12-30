@@ -39,8 +39,10 @@ void fragment() {
 		float a = min(jagged(p.y, now.w + (p.x < 0.0 ? 0.0 : 0.31)), most);
 		float b = min(jagged(p.x, now.w + (p.y < 0.0 ? 0.57 : 0.83)), most);
 		float gap = min(side.x - a, side.y - b);
-		there = 1.0 - smoothstep(-pixel, pixel, gap);
-		white = 0.75 * smoothstep(0.005 + pixel, 0.0, abs(gap + 0.004));
+		// From further away the pieces would only blur into something that looks like glass.
+		float near = 1.0 - smoothstep(16.0, 34.0, length(VERTEX));
+		there = (1.0 - smoothstep(-pixel, pixel, gap)) * near;
+		white = 0.75 * smoothstep(0.005 + pixel, 0.0, abs(gap + 0.004)) * near;
 		tint = random(floor(p.x * 6.5) + floor(p.y * 6.5) * 7.0) - 0.5;
 	} else if (now.z > 0.0) {
 		vec2 q = p - (now.xy - 0.5) * big;
@@ -72,7 +74,7 @@ void fragment() {
 	float cover = mix(clamp(0.07 + 0.62 * edge + 0.05 * streak + 0.10 * abs(tint), 0.0, 0.8), 0.97, far);
 	glass = mix(glass, vec3(0.93, 0.97, 1.0), white * (1.0 - far));
 	cover = max(cover, white * 0.85);
-	// Through a hole you see into the room, or, from far away, just a dark opening.
-	ALBEDO = mix(vec3(0.13, 0.15, 0.17), glass, there);
-	ALPHA = mix(far * 0.97, cover, there);
+	// A hole is a hole, however far away: somebody could stand behind it. MapLook draws the rooms there.
+	ALBEDO = glass;
+	ALPHA = max(cover * there, white * 0.85);
 }

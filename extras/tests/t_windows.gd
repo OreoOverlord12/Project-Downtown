@@ -1,5 +1,8 @@
 extends SceneTree
 # Checks every window: solid while whole, see-through but not shoot-through, open once broken, and big enough to jump through from both sides.
+func _which() -> String: # --map=creekside
+	for q in OS.get_cmdline_user_args(): if q.begins_with("--map="): return MapList.of(q.trim_prefix("--map=")).path
+	return GameConst.CITY
 var w: SimWorld
 var defs: Array[ClassDef]
 var ev := SimEvents.new()
@@ -7,7 +10,7 @@ var map: GameMap
 var vp: SubViewport
 func _initialize() -> void:
 	vp = SubViewport.new(); vp.own_world_3d = true; vp.render_target_update_mode = SubViewport.UPDATE_DISABLED; get_root().add_child(vp)
-	map = load(GameConst.CITY).instantiate(); vp.add_child(map); run.call_deferred()
+	map = load(_which()).instantiate(); vp.add_child(map); run.call_deferred()
 func cmd(seq: int, y: float, yaw: float, buttons := 0) -> PlayerCmd:
 	var c := PlayerCmd.new(); c.seq = seq; c.move_y = roundi(y * 127); c.set_look(yaw, 0); c.buttons = buttons; return c
 # runs at the window from "from" meters away on one side and jumps "at" meters before it. Returns how far it got past the glass.

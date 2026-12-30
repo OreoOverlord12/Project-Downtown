@@ -21,6 +21,7 @@ class View:
 const GIVE_UP := 90 ## ticks after its time is up without a bang: then it was a dud
 
 var _views: Array[View] = []
+var water: WaterViews
 var _world: SimWorld
 var _effects: Effects
 
@@ -131,6 +132,9 @@ func step_mine(tick: float) -> void:
 
 func _step(v: View, tick: float) -> void:
 	v.g.step(_world, tick)
+	var surface := _world.into_water(v.g.before, v.g.pos) if v.node.visible and not v.g.bursts else Vector3.INF
+	if surface != Vector3.INF:
+		water.plop(surface, -3.0, 0.35)
 	if v.g.bump > 1.2 and v.node.visible:
 		Sfx.play_at("grenade_bounce", v.g.pos, clampf(-19.0 + v.g.bump * 1.7, -15.0, 0.0), 1.0, 0.09)
 

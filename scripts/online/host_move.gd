@@ -48,7 +48,7 @@ var stun: Array[String] = []
 var _client: GameClient
 var _my_id := 0
 var _code := ""
-var _map_print := 0
+var map_path := "" ## the match goes on at the same place
 var _list: Array[int] = []
 var _first_gen := 1
 var _at := -1
@@ -78,7 +78,7 @@ func begin(p_why: Why, client: GameClient, list: Array[int], p_gen: int) -> void
 	_client = client
 	_my_id = client.my_id
 	_code = client.game_code
-	_map_print = client.map.fingerprint()
+	map_path = client.map_path
 	_list = list.duplicate()
 	_began_at = Time.get_ticks_msec()
 	gen = p_gen
@@ -335,7 +335,7 @@ func _look_for_it() -> void:
 	_search.code = _code
 	add_child(_search)
 	_search.finished.connect(_on_found)
-	_search.start(_map_print, broker, stun)
+	_search.start(broker, stun)
 
 
 func _on_found(games: Array[Dictionary], _reached: bool) -> void:

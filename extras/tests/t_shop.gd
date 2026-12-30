@@ -1,6 +1,6 @@
 extends Node
 # Buys guns and sights the way people do: with a pretend mouse, a pretend keyboard and a pretend controller, clicking far too fast,
-# changing their mind, leaving. And does the same with locked characters. Uses made-up progress in a folder for tests.
+# changing their mind, leaving. "d.guard()" stands for "right away": pictures can take half a second where this runs. And does the same with locked characters. Uses made-up progress in a folder for tests.
 #   xvfb-run godot --path . --script res://extras/tests/boot.gd -- --node=res://extras/tests/t_shop.gd --new=1
 const ProgressLab := preload("res://extras/tests/progress_lab.gd")
 var main: Node; var n := 0; var bad := 0
@@ -45,7 +45,7 @@ func start(tokenz: int, characters := true) -> void:
 
 func _ready() -> void:
 	RenderingServer.render_loop_enabled = false; Settings.values["window_mode"] = 0; Settings.values["ui_scale"] = 1.0; Settings.values["news_seen"] = ProjectSettings.get_setting("application/config/version"); Settings.values["player_name"] = "Tester"; Settings.values["volume"] = 0.0
-	Settings.apply(); main = load("res://main.tscn").instantiate(); add_child(main); await frames(20); get_viewport().disable_3d = true
+	Settings.apply(); main = load("res://main.tscn").instantiate(); add_child(main); await frames(20); get_viewport().disable_3d = true; if main.menu._lights != null: main.menu._lights.set_process(false) # December: without drawing, their pictures pile up
 	await mouse(); await keyboard(); await controller(); await trouble(); await starting_over(); await characters()
 	print("%d checks, %d failed" % [n, bad]); ProgressLab.wipe(); get_tree().quit(bad)
 
@@ -68,9 +68,9 @@ func mouse() -> void:
 func keyboard() -> void:
 	print("with the keyboard"); await start(1000); var p := page(); await key(KEY_TAB); ok("something has the focus", focus() != null and p.is_ancestor_of(focus())); ok("the arrow keys get to everything", reach(p).is_empty(), reach(p))
 	find(p, "Heavy AR").grab_focus(); await key(KEY_ENTER); ok("Enter looks at it, and the focus stays there", p._title.text == "Skar" and focus() != null and "Heavy AR" in words(focus())); ok("the button to buy can be reached", reach(p).is_empty(), reach(p)); find(p, "Buy").grab_focus(); await key(KEY_ENTER); var d := dialog(); ok("Enter asks", d != null and focus() != null and d.is_ancestor_of(focus()))
-	await key(KEY_ENTER); ok("Enter twice right away doesn't buy", not Progress.owns("weapon/rifle_heavy")); await guard(); for k in 6: await key(KEY_TAB)
+	d.guard(); await key(KEY_ENTER); ok("Enter twice right away doesn't buy", not Progress.owns("weapon/rifle_heavy")); await guard(); for k in 6: await key(KEY_TAB)
 	ok("Tab stays in the question", d.is_ancestor_of(focus())); await key(KEY_ESCAPE); ok("Esc closes only the question", dialog() == null and page() == p and Progress.balance() == 1000 and focus() != null and "Buy" in words(focus()))
-	await key(KEY_ENTER); await guard(); d = dialog(); find(d, "Buy").grab_focus(); await key(KEY_ENTER); await key(KEY_ENTER); await key(KEY_SPACE); ok("bought once, nothing else", Progress.balance() == 0 and Progress.owns("weapon/rifle_heavy") and gun(0) == "rifle"); await guard(); await key(KEY_ESCAPE); ok("the focus is on what was bought", focus() != null and "Heavy AR" in words(focus()), words(focus()) if focus() else "none")
+	await key(KEY_ENTER); await guard(); d = dialog(); find(d, "Buy").grab_focus(); await key(KEY_ENTER); d.guard(); await key(KEY_ENTER); d.guard(); await key(KEY_SPACE); ok("bought once, nothing else", Progress.balance() == 0 and Progress.owns("weapon/rifle_heavy") and gun(0) == "rifle"); await guard(); await key(KEY_ESCAPE); ok("the focus is on what was bought", focus() != null and "Heavy AR" in words(focus()), words(focus()) if focus() else "none")
 	await key(KEY_ESCAPE); ok("Esc leaves the page", page() == null)
 
 func controller() -> void:
@@ -95,15 +95,15 @@ func trouble() -> void:
 
 func starting_over() -> void:
 	print("the reset button, with a controller"); ProgressLab.average(9); main.menu.show_home(); await frames(3); var had := Progress.balance(); var things := Progress.count_owned(); Settings.values.gear = {"jim": ["rifle_heavy", "pistol", ""]}; SettingsPage._tab = 4; await click(find(main.menu, "Settings")); await frames(3); var st: SettingsPage = main.menu.find_children("*", "SettingsPage", true, false)[0]
-	find(st, "Reset progress").grab_focus(); await pad(JOY_BUTTON_A); var d := dialog(); ok("A only asks", d != null and Progress.balance() == had); await guard(); ok("Cancel is marked, not Reset", focus() != null and "Cancel" in words(focus())); await pad(JOY_BUTTON_A); ok("so A twice changes nothing", dialog() == null and Progress.balance() == had and Progress.data.characters); ok("the focus is back", focus() != null and "Reset progress" in words(focus()), words(focus()) if focus() else "none")
+	await pad(JOY_BUTTON_DPAD_DOWN); find(st, "Reset progress").grab_focus(); await pad(JOY_BUTTON_A); var d := dialog(); ok("A only asks", d != null and Progress.balance() == had); await guard(); ok("Cancel is marked, not Reset", focus() != null and "Cancel" in words(focus())); await pad(JOY_BUTTON_A); ok("so A twice changes nothing", dialog() == null and Progress.balance() == had and Progress.data.characters); ok("the focus is back", focus() != null and "Reset progress" in words(focus()), words(focus()) if focus() else "none")
 	await pad(JOY_BUTTON_A); await guard(); await pad(JOY_BUTTON_DPAD_RIGHT); ok("one step to the right is Reset", "Reset" in words(focus())); await pad(JOY_BUTTON_A); await frames(4); ok("a new player: Jim, nothing bought, 0 TZ", not Progress.data.characters and Progress.count_owned() == 0 and Progress.balance() == 0 and dialog() == null); ok("the focus stays on the page", focus() != null and st.is_ancestor_of(focus()), words(focus()) if focus() else "none"); ok("the arrow keys still get to everything", reach(st).is_empty(), reach(st))
 	var undo := find(st, "Undo reset"); ok("Undo is there now", undo != null); undo.grab_focus(); await pad(JOY_BUTTON_A); await guard(); await pad(JOY_BUTTON_DPAD_RIGHT); await pad(JOY_BUTTON_A); await frames(4); ok("and brings everything back", Progress.data.characters and Progress.balance() == had and Progress.count_owned() == things); ok("then Undo is gone, and the focus is still somewhere", find(st, "Undo reset") == null and focus() != null and st.is_ancestor_of(focus()), words(focus()) if focus() else "none")
 	await pad(JOY_BUTTON_B); await frames(); ok("B leaves the settings", main.menu.find_children("*", "SettingsPage", true, false).filter(func(x: Node) -> bool: return not x.is_queued_for_deletion()).is_empty()); Settings.values.gear = {}
 
 func characters() -> void:
 	print("characters"); ProgressLab.somebody_new(); var defs := ClassDef.load_all(); var got := [-1]; main.menu.visible = false; var layer := Control.new(); layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); main.add_child(layer); var c := ClassPicker.create(defs, 0, 3, 0, true); c.deployed.connect(func(i: int) -> void: got[0] = i); layer.add_child(c); await frames(4)
-	ok("James was picked before the reset: now it's Jim", c._current == 0 and c._deploy.text == "Deploy as Jim"); ok("the note says how it goes", "Complete your first match to unlock all characters." in words(c)); await click(c._cards[1]); ok("a click on Bob does nothing", c._current == 0)
+	ok("James was picked before the reset: now it's Jim", c._current == 0 and c._deploy.text == "Deploy" and c._facts.name.text == "Jim"); ok("the note says how it goes", "Complete your first match to unlock all characters." in words(c)); await click(c._cards[1]); ok("a click on Bob does nothing", c._current == 0)
 	for k: Key in [KEY_2, KEY_3, KEY_4, KEY_5]: await key(k)
 	ok("the number keys don't either", c._current == 0); c._cards[2].grab_focus(); await pad(JOY_BUTTON_A); ok("nor the controller", c._current == 0); await pad(JOY_BUTTON_X); ok("X deploys as Jim", got[0] == 0); got[0] = -1; await key(KEY_ENTER); ok("Enter as well", got[0] == 0)
 	await click(find(c, "Info")); ok("their numbers can be read", c._on_top is ClassInfo); c._close_top(); await frames(); c._open_info(4); await frames(); ok("those of a locked one too", c._on_top is ClassInfo); c._close_top(); await frames(); Progress.settle("shop-1", ProgressLab.facts(3, 1, 400, 200.0), {"jim": [1.0, 200.0]}); await frames()
-	ok("the first match ends while this is open: all of them are there", c._locks.is_empty() and not c._locked_note.visible); await click(c._cards[1]); ok("and Bob can be picked", c._current == 1); await key(KEY_5); ok("Carl with a number key", c._current == 4); c._cards[2].grab_focus(); await pad(JOY_BUTTON_A); ok("Tucker with the controller", c._current == 2); layer.queue_free(); await frames()
+	ok("the first match ends while this is open: all of them are there", c._locks.is_empty() and not c._locked_note.visible); await click(c._cards[1]); ok("and Bob can be picked", c._current == 1); await key(KEY_5); ok("Carl with a number key", c._current == 4); await pad(JOY_BUTTON_DPAD_DOWN); c._cards[2].grab_focus(); await pad(JOY_BUTTON_A); ok("Tucker with the controller", c._current == 2); layer.queue_free(); await frames()

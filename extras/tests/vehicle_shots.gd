@@ -1,6 +1,9 @@
 extends Node
 # Pictures of the parked cars, the truck and the bus getting hurt, burning, blowing up and being put back, without a
 # match: xvfb-run godot --path . --fixed-fps 30 --script res://extras/tests/boot.gd -- --node=res://extras/tests/vehicle_shots.gd --out=/tmp/vs [--only=sedan]
+func arg(k: String, d: String) -> String:
+	for q in OS.get_cmdline_user_args(): if q.begins_with("--" + k + "="): return q.get_slice("=", 1)
+	return d
 var map: GameMap; var world := SimWorld.new(); var effects: Effects; var cars: VehicleViews; var cam := Camera3D.new(); var out := "/tmp/vs"; var view := 100000.0; var only := ""
 func ticks(n: int) -> void:
 	for i in n:
@@ -16,13 +19,13 @@ func _ready() -> void:
 	for q in OS.get_cmdline_user_args():
 		if q.begins_with("--out="): out = q.trim_prefix("--out=")
 		if q.begins_with("--only="): only = q.trim_prefix("--only=")
-	map = (load(GameConst.CITY) as PackedScene).instantiate(); add_child(map); map.load_look(); map.match_brightness(); await get_tree().physics_frame
+	map = (load("res://maps/%s.tscn" % arg("map", "city")) as PackedScene).instantiate(); add_child(map); map.load_look(); map.match_brightness(); await get_tree().physics_frame
 	world.setup(get_viewport().find_world_3d()); map.add_doors(world); map.add_windows(world); map.add_props(world)
 	effects = Effects.new(); add_child(effects); effects.world = world; add_child(cam); cam.make_current(); cam.fov = 70
 	cars = VehicleViews.new(); add_child(cars); cars.setup(map, effects)
 	var d := map.vehicles
-	var names := ["sedan", "hatch", "suv", "pickup", "truck", "bus"]
-	for kind in 6:
+	var names := ["sedan", "hatch", "suv", "pickup", "truck", "bus", "mover", "school", "camper"]
+	for kind in 9:
 		var i := d.kinds.find(kind)
 		if i < 0 or (only != "" and not names[kind] in only): continue
 		var mid := d.middle(i); var far := 5.2 if kind < 4 else (8.5 if kind == 4 else 10.0)

@@ -1,7 +1,7 @@
 class_name NetLog
 extends RefCounted
 ## Remembers what happened while trying to find or join a game, so a player can copy it and
-## send it to whoever is helping them. Internet addresses are shortened.
+## send it to whoever is helping them. Internet addresses are left out.
 
 const KEEP := 60
 
@@ -27,14 +27,16 @@ static func report() -> String:
 	return hide_addresses("\n".join(out))
 
 
-## 203.0.113.7 becomes 203.0.x.x. Addresses inside a home mean nothing outside it and stay.
+## Every address becomes a number, the same address always the same one.
 static func hide_addresses(text: String) -> String:
-	var v4 := RegEx.create_from_string("\\b(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})\\b")
+	var any := RegEx.create_from_string("\\b\\d{1,3}(?:\\.\\d{1,3}){3}\\b|\\[?\\b(?:[0-9a-fA-F]{0,4}:){3,}[0-9a-fA-F]{0,4}\\]?")
+	var known: Array[String] = []
 	var out := ""
 	var at := 0
-	for m in v4.search_all(text):
-		out += text.substr(at, m.get_start() - at)
-		out += m.get_string() if RouterHelper._is_private(m.get_string()) else "%s.%s.x.x" % [m.get_string(1), m.get_string(2)]
+	for m in any.search_all(text):
+		var what := m.get_string().trim_prefix("[").trim_suffix("]")
+		if what not in known:
+			known.append(what)
+		out += text.substr(at, m.get_start() - at) + "(address %d)" % (known.find(what) + 1)
 		at = m.get_end()
-	out += text.substr(at)
-	return RegEx.create_from_string("\\[([0-9a-fA-F]{1,4}:[0-9a-fA-F]{1,4}):[0-9a-fA-F:]+\\]").sub(out, "[$1:x]", true)
+	return out + text.substr(at)

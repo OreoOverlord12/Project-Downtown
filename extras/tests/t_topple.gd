@@ -1,7 +1,10 @@
 extends Node
 # Lamps, signs and machines tip over in every direction: does any of them end up inside a wall?
+func _which() -> String: # --map=creekside
+	for q in OS.get_cmdline_user_args(): if q.begins_with("--map="): return MapList.of(q.trim_prefix("--map=")).path
+	return GameConst.CITY
 func _ready() -> void:
-	var map := (load(GameConst.CITY) as PackedScene).instantiate() as GameMap; add_child(map); await get_tree().physics_frame; var w := SimWorld.new(); w.setup(get_viewport().find_world_3d()); map.add_doors(w); map.add_windows(w); map.add_props(w)
+	var map := (load(_which()) as PackedScene).instantiate() as GameMap; add_child(map); await get_tree().physics_frame; var w := SimWorld.new(); w.setup(get_viewport().find_world_3d()); map.add_doors(w); map.add_windows(w); map.add_props(w)
 	var v := PropViews.new(); add_child(v); v._world = w; var bad := 0; var n := 0; var low := 0
 	for p in w.props:
 		if not p.def.falls: continue

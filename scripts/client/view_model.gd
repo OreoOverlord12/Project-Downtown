@@ -33,6 +33,9 @@ static var GUARD: Array[Array] = [[Vector3(-0.140, 0.010, -0.030), Vector3(0.42,
 static var PUNCH: Array[Array] = [[Vector3(-0.015, 0.085, -0.170), Vector3(0.24, -0.62, -1.05)], [Vector3(0.018, 0.080, -0.160), Vector3(0.24, 0.62, 1.05)]]
 static var PUNCH_FROM := Vector3(0.20, -0.03, -0.14) ## the shoulder comes along, so that the arm isn't in the way
 const FISTS_AT := Vector3(0.0, -0.180, -0.400)
+## Swimming: when the left fist is where, and how it's turned, like GUARD. The right one does the same.
+static var STROKE: Array[Array] = [[0.0, Vector3(-0.060, 0.000, -0.150), Vector3(0.10, -0.12, -1.20)], [0.16, Vector3(-0.085, 0.012, -0.175), Vector3(0.10, 0.05, -1.20)], [0.42, Vector3(-0.330, -0.030, -0.030), Vector3(0.00, 0.62, -1.00)],
+	[0.60, Vector3(-0.330, -0.150, 0.090), Vector3(-0.20, 0.60, -0.80)], [0.78, Vector3(-0.110, -0.190, 0.040), Vector3(0.30, -0.25, -0.90)], [1.0, Vector3(-0.060, 0.000, -0.150), Vector3(0.10, -0.12, -1.20)]]
 ## A grenade in the hand: in front of us, and pulled back all the way. There "x" is a part of the way to the
 ## edge of the picture.
 static var NADE_AT := Vector3(0.120, -0.150, -0.420)
@@ -43,6 +46,9 @@ static var TOSS: Array[Array] = [[0.0, Vector3.ZERO, Vector3.ZERO], [0.100, Vect
 	[0.333, Vector3(0.110, -0.390, -0.380), Vector3(-0.020, -0.400, -0.380)]]
 
 var weapon: WeaponModel
+var swims := false ## set by the game: empty hands that push the water aside
+var stroke := 0.0 ## how far along a stroke is, 0..1
+var _swim := 0.0
 var _class := -1
 var _team := -1
 var _skin := 2
@@ -311,6 +317,8 @@ func update(dt: float, s: PlayerState, g: WeaponDef, look: Vector2) -> void:
 	_bob_size = move_toward(_bob_size, clampf(speed / 6.0, 0.0, 1.15) if s.on_ground else 0.0, dt * 5.0)
 	_bob += dt * (4.0 + speed * 1.25)
 	_breath += dt
+	_swim = move_toward(_swim, 1.0 if swims else 0.0, dt * 4.0)
+	stroke = fposmod(stroke + dt * CharacterModel.stroke_rate(speed), 1.0) if swims else 0.85
 	_sway = _sway.lerp((look * 6.0).limit_length(0.8), 1.0 - exp(-9.0 * dt))
 	_swing += dt
 	_toss += dt
@@ -490,6 +498,8 @@ func _put_up_fists(charge: float, run: float) -> void:
 		if charge > 0.0: # the left arm across the body, see BRACE
 			var braced := Transform3D(Basis.looking_at(Vector3(0.90, 0.30, -0.30), Vector3(0.0, 1.0, 0.25)), Vector3(0.060, 0.030, -0.020)) if i == 0 else Transform3D(Basis(Vector3.UP, 0.1) * Basis(Vector3.RIGHT, 0.35), Vector3(0.050, -0.045, 0.030))
 			f = f.interpolate_with(braced, charge)
+		if _swim > 0.0:
+			f = f.interpolate_with(CharacterModel.stroke_at(STROKE, stroke, -1.0 if i == 0 else 1.0), smoothstep(0.0, 1.0, _swim))
 		weapon.fists[i] = f
 
 

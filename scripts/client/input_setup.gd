@@ -27,6 +27,8 @@ const ACTIONS: Array[Array] = [
 	["weapon_4", "Grenade in the hand", ["k:4"], []],
 	["quick_melee", "Quick melee", ["k:F"], ["b:8"]],
 	["swap_gun", "Next weapon", ["m:4", "m:5"], ["b:3"]],
+	["squad_mark", "Squad mark", ["m:3"], ["b:13"]],
+	["big_map", "Map", ["k:M"], ["b:14"]],
 	["pick_class", "Change class", ["k:C"], ["b:11"]],
 	["scoreboard", "Scores", ["k:Tab"], ["b:4"]],
 	["chat", "Text chat", ["k:T"], []],

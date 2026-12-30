@@ -80,11 +80,13 @@ func _ready() -> void:
 	_draw_tabs()
 	_files = LogBook.files()
 	_say_busy()
-	back.grab_focus.call_deferred(not InputSetup.using_pad)
+	if InputSetup.using_pad:
+		(_tab_row.get_child(_tab) as Button).grab_focus.call_deferred()
+	else:
+		back.grab_focus.call_deferred(true)
 
 
-func _process(dt: float) -> void:
-	_scroll_with_stick(dt)
+func _process(_dt: float) -> void:
 	var until := Time.get_ticks_msec() + BUSY
 	while _step != Step.READY and Time.get_ticks_msec() < until:
 		if _step == Step.READING:
@@ -134,8 +136,9 @@ func _say_busy() -> void:
 
 
 func _draw_tabs() -> void:
-	for c in _tab_row.get_children():
-		c.queue_free()
+	var on := Kit.focus_place(_tab_row)
+	Kit.empty(_tab_row)
+	_tab_row.set_meta("tabs", _tab)
 	for k in TABS.size():
 		var b := Kit.button(TABS[k], func() -> void:
 			_tab = k
@@ -146,9 +149,9 @@ func _draw_tabs() -> void:
 		if k == _tab:
 			for state: String in ["normal", "hover", "pressed"]:
 				b.add_theme_stylebox_override(state, Kit.box(Kit.FIELD_HOVER, 6, 10, 8, Kit.ACCENT))
-			if InputSetup.using_pad:
-				b.grab_focus.call_deferred()
 		_tab_row.add_child(b)
+	if on >= 0:
+		Kit.focus_again(_tab_row, _tab)
 	_filters.visible = _tab != MONEY
 
 
@@ -856,15 +859,6 @@ func _on_save() -> void:
 	_notice.text = "Saved as %s in this folder: %s" % [_saved_to.get_file(), _saved_to.get_base_dir()] if _saved_to != "" else "Saving failed. Check the disk space."
 	_show_file.visible = _saved_to != ""
 	(_notice.get_parent() as Control).visible = true
-
-
-## On a controller the right stick scrolls, like the mouse wheel.
-func _scroll_with_stick(dt: float) -> void:
-	if _scroll == null or not is_instance_valid(_scroll) or not InputMap.has_action("look_up"):
-		return
-	var push := Input.get_action_strength("look_down") - Input.get_action_strength("look_up")
-	if absf(push) > 0.2:
-		_scroll.scroll_vertical += roundi(push * 900.0 * dt)
 
 
 func _unhandled_input(event: InputEvent) -> void:

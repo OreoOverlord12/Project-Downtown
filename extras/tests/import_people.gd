@@ -72,7 +72,7 @@ func go() -> void:
 	var only := ""
 	for q in OS.get_cmdline_user_args(): if q.begins_with("--only="): only = q.trim_prefix("--only=")
 	if only != "things":
-		for n: String in ["jim", "bob", "tucker", "james", "jim_old", "bob_old", "tucker_old", "james_old"]:
+		for n: String in ["jim", "bob", "tucker", "james"]:
 			var r := person_mesh(n, true); var d := PersonData.new(); d.body = r[0]
 			for q: Array in r[1].J: d.joints.append(v3(q))
 			d.arms = person_mesh("arms_" + n.trim_suffix("_old"), false, d.joints)[0]

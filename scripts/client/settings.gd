@@ -13,7 +13,7 @@ enum Sync { OFF, NO_TEARING, WAIT }
 const DEFAULTS := {
 	"player_name": "",
 	"class_index": 0,
-	"look": -1, ## skin color and age, -1 = pick one on the first start
+	"look": -1, ## skin color, -1 = pick one on the first start
 	"number": -1, ## on the shirt, -1 = pick one on the first start
 	"sights": {}, ## what is on which gun, see Sights
 	"gear": {}, ## which guns and grenade, see MyGear
@@ -60,13 +60,24 @@ const DEFAULTS := {
 	"show_net": true,
 	"tags": true,
 	"name_size": 1.0,
+	"minimap": true,
+	"minimap_shape": 0, ## 0 = circle, 1 = square
+	"minimap_turns": false, ## with the player. Otherwise north is always up
+	"minimap_size": 200.0, ## pixels on the screen, not how much of the map it shows
 	"host_port": GameConst.DEFAULT_PORT,
-	"host_team_size": GameConst.MAX_TEAM,
+	"host_off": "", ## maps that aren't played when we host, like "city,creekside"
+	"host_last": "", ## the last one we hosted: they take turns
+	"quick_off": "", ## the same two for Quick Match
+	"quick_last": "",
+	"host_team_size": 8,
 	"host_bot_fill": 6, ## bots fill each team up to this many, 0 = no bots
+	"host_team_size_creekside": 12, ## the same for the other maps, see MapList.Entry.setting()
+	"host_bot_fill_creekside": 12,
+	"host_score_creekside": 100,
 	"host_bot_skill": 1,
 	"host_score": 50,
 	"host_minutes": 15,
-	"host_open": false,
+	"host_who": 1, ## who can join: 0 = nobody, 1 = friends with the code, 2 = anyone
 }
 
 signal sync_checked ## we found out whether the graphics driver can do without tearing
@@ -132,7 +143,9 @@ func load_file() -> void:
 		values.news_seen = News.BEFORE if have else str(ProjectSettings.get_setting("application/config/version"))
 	if values.player_name == "":
 		values.player_name = "Player"
-	if int(values.look) < 0 or int(values.look) >= GameConst.LOOKS:
+	if int(values.look) >= GameConst.LOOKS: # up to 0.9.94 there were older faces too
+		values.look = int(values.look) % GameConst.LOOKS
+	if int(values.look) < 0:
 		values.look = randi() % GameConst.LOOKS
 	# Everybody has a shirt number. In older versions you could go without, and then the saved
 	# one was the same for everyone.
@@ -178,6 +191,13 @@ func flag(key: String) -> bool:
 
 func text(key: String) -> String:
 	return String(values.get(key, ""))
+
+
+## The maps that are left on. The setting has the ones that are off, so a new map is on for everybody.
+func maps_on(key: String) -> Array[MapList.Entry]:
+	var off := text(key).split(",", false)
+	var on: Array[MapList.Entry] = MapList.all().filter(func(e: MapList.Entry) -> bool: return e.id not in off)
+	return on if not on.is_empty() else MapList.all()
 
 
 ## How big the window really is, in pixels.

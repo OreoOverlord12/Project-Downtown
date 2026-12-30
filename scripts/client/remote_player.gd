@@ -39,6 +39,8 @@ var look := 0 ## skin color and age; a decoy copies its owner
 var number := Protocol.NO_NUMBER ## on the shirt
 var sights := PackedByteArray() ## on their guns, see Sights
 var worn := PackedByteArray() ## camos and skins, see Cosmetics
+var world: SimWorld ## to find out where there is water
+var went_up := false ## started to go up a moment ago: a jump, or a trampoline
 
 var model: CharacterModel
 var _samples: Array[Sample] = []
@@ -91,6 +93,12 @@ func set_info(p_name: String, p_team: int, friendly: bool, is_decoy := false) ->
 		if _car != null:
 			_car.queue_free()
 			_car = null
+
+
+## Friends from our own squad have a green name.
+func set_mate(on: bool) -> void:
+	if on:
+		_label.modulate = Color(Kit.GOOD.lightened(0.25), 0.95)
 
 
 static func _tag_size() -> float:
@@ -224,7 +232,9 @@ func show_at(view_tick: float, dt: float, eye_pos: Vector3) -> void:
 			t = clampf((view_tick - a.tick) / maxf(b.tick - a.tick, 1.0), 0.0, 1.0)
 			break
 	shown_pos = pos_at(view_tick)
+	var rose := shown_vel.y
 	shown_vel = a.vel.lerp(b.vel, t)
+	went_up = went_up or (shown_vel.y > 2.2 and rose < 1.0)
 	shown_yaw = lerp_angle(a.yaw, b.yaw, t)
 	shown_pitch = lerpf(a.pitch, b.pitch, t)
 	shown_crouch = lerpf(a.crouch, b.crouch, t)
@@ -238,6 +248,7 @@ func show_at(view_tick: float, dt: float, eye_pos: Vector3) -> void:
 		model.rotation.y = shown_yaw
 		_pose.vel = shown_vel.rotated(Vector3.UP, -shown_yaw)
 		_pose.on_ground = (shown_flags & Protocol.F_GROUND) != 0
+		_pose.swims = swims()
 		_pose.pitch = shown_pitch
 		_pose.crouch = shown_crouch
 		_pose.flags = shown_flags
@@ -271,6 +282,10 @@ func _show_fire(on: bool) -> void:
 			_flames.append(f)
 	for f in _flames:
 		f.visible = on
+
+
+func swims() -> bool:
+	return Movement.swims_at(shown_pos, (shown_flags & Protocol.F_GROUND) != 0, world.water_at(shown_pos) if world != null else -1000.0)
 
 
 func take_spawn_effect() -> bool:

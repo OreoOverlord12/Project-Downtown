@@ -36,6 +36,7 @@ func _clear() -> void:
 
 
 func _show_main() -> void:
+	var from := "Settings" if _in_settings else ("Mute players" if _in_people else "")
 	_in_settings = false
 	_in_people = false
 	_clear()
@@ -77,6 +78,10 @@ func _show_main() -> void:
 	_center.add_child(row)
 	Kit.keep_inside(_center, row)
 	Kit.focus_first(col)
+	if InputSetup.using_pad: # back to where they came from
+		for b: Button in col.find_children("*", "Button", false, false):
+			if b.text == from:
+				b.grab_focus()
 
 
 ## Everybody else who isn't a bot.
@@ -117,46 +122,15 @@ func _fill_info() -> void:
 		c.queue_free()
 		_info.remove_child(c)
 	_info.add_child(Kit.label("Invite a friend", 30, Kit.TEXT, Kit.bold))
-	_info.add_child(Kit.note("Game code for \"Join a friend\":"))
+	_info.add_child(Kit.note("Game code for \"Custom Match\":"))
 	_info.add_child(_copy_row(client.host_code, "Copy code"))
 	if client.host_reached > 0:
 		_info.add_child(Kit.note("Code active.", Kit.GOOD, 19))
 	else:
 		_info.add_child(Kit.note("Works only in your home network so far. Connecting...", Kit.ACCENT, 19))
-	_info.add_child(Kit.spacer(6))
-	_info.add_child(Kit.label("If the code doesn't work", 23, Kit.TEXT, Kit.semi))
-	if client.host_address != "":
-		_info.add_child(Kit.note("Address to use instead:", Kit.DIM, 19))
-		_info.add_child(_copy_row(client.host_address, "Copy address"))
-	var home: Array[String] = []
-	for ip in IP.get_local_addresses():
-		if ip.count(".") == 3 and RouterHelper._is_private(ip) and not ip.begins_with("127.") and not ip.begins_with("169.") and not ip.begins_with("172.17."):
-			home.append("%s:%d" % [ip, client.host_port])
-	if not home.is_empty():
-		_info.add_child(Kit.note("In your home network: %s" % " or ".join(home), Kit.DIM, 19))
-	_info.add_child(Kit.note("Number from their screen, if one shows:", Kit.DIM, 19))
-	var status := Kit.note("", Kit.GOOD, 19)
-	var field := Kit.text_field("", "Like 198.51.100.4:51820", func(_s: String) -> void: pass, 250)
-	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var go := func() -> void:
-		var parts := GameClient.split_address(field.text)
-		if String(parts[0]).is_valid_ip_address() and int(parts[1]) > 0:
-			client.let_in("%s:%d" % parts)
-			status.add_theme_color_override("font_color", Kit.GOOD)
-			status.text = "Opening the connection. Takes a few seconds."
-		else:
-			status.add_theme_color_override("font_color", Kit.BAD)
-			status.text = "Invalid. Format: 198.51.100.4:51820"
-	field.text_submitted.connect(func(_s: String) -> void: go.call())
-	var paste := Kit.button("Paste", func() -> void: field.text = DisplayServer.clipboard_get().strip_edges().left(60))
-	_info.add_child(Kit.line_of([field, paste, Kit.button("Let them in", go, true)], 8))
-	_info.add_child(status)
 	if client.host_varies:
 		_info.add_child(Kit.note("Your router is strict. If a friend's is strict too, somebody else has to host.", Kit.ACCENT, 19))
-	var report: Button
-	report = Kit.button("Copy connection report", func() -> void:
-		DisplayServer.clipboard_set(NetLog.report())
-		report.text = "Copied")
+	var report := Kit.copy_button("Copy connection report", NetLog.report)
 	report.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_info.add_child(report)
 
@@ -166,11 +140,7 @@ func _copy_row(text: String, label: String) -> Control:
 	field.editable = false
 	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	field.add_theme_font_size_override("font_size", 26)
-	var b: Button
-	b = Kit.button(label, func() -> void:
-		DisplayServer.clipboard_set(text)
-		b.text = "Copied")
-	return Kit.line_of([field, b])
+	return Kit.line_of([field, Kit.copy_button(label, func() -> String: return text)])
 
 
 func _show_settings() -> void:

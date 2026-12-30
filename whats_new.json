@@ -188,5 +188,24 @@
   "\"Back to normal version\", in the same place, ends the beta.",
   "Tokenz, unlocks, settings and stats get a backup before a beta. Settings > Updates can restore it.",
   "Beta players only meet other beta players online.",
-  "The start page shows a BETA sign when you have one."]}
+  "The start page shows a BETA sign when you have one."]},
+
+ {"version": "0.10.0", "title": "Creekside", "news": [
+  "New map: Creekside, a suburb on both sides of a creek. Five times as big as the city, for up to 16 v 16, with houses to fight through, balconies, roofs and bridges.",
+  "A battle was fought there: a burned-out tank, shell holes, sandbags, boarded-up windows. Furniture, fences and cars break, and wooden footbridges can be brought down.",
+  "Water: wade through the shallow spots, swim everywhere else. No shooting while you swim. Campers can be hidden in, and trampolines bounce.",
+  "New spawn screen: the classes at the top, and a map to pick where you start. On \"Auto\" you get the safest spawn.",
+  "Minimap at the upper left, and the whole map on M or D-pad right. Enemies show there when a ping grenade has found them, or when they are close to one of your spawns.",
+  "Squads: send a code to up to 7 friends, and you all land in the same match on the same team. Middle mouse or D-pad left marks a spot for them.",
+  "Custom Match: one button for joining, hosting and practicing, with a list of matches that anyone can join.",
+  "Everybody votes on the next map after a match. Nobody has to join again.",
+  "Quick Match plays both maps. The arrow on the button lets you pick.",
+  "Every house has a health pack in a random room. A minute after somebody took it, it's back in another room.",
+  "Shotguns: the pellets always land in the same pattern. Running or jumping moves where it goes, not how wide it is.",
+  "Ping grenades reach 20 meters at any height, also from a roof. Bots aren't as precise with grenades.",
+  "Vehicles take twice as much damage before they catch fire. You don't slide down slopes like the dirt piles any more.",
+  "Controller: every menu works with it from end to end, with a keyboard on the screen. Y only switches between your two guns.",
+  "Weapons has a Character tab with camo, skin color and shirt number. Everybody has a younger face.",
+  "Joining a friend only takes the game code. Addresses are gone from the menus."
+ ]}
 ]

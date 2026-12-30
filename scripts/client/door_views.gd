@@ -13,18 +13,25 @@ class View:
 	var broken := false
 	var panes: Array[Node3D] = [] ## the glass in a glass door
 	var glass_gone := false
+	var rooms := "" ## what is behind an outside door, see MapLook
+	var counted := false ## and whether that knows there's a hole now
 	var waiting: Array[Array] = [] ## changes to show once the match clock gets there
 
 const SWING := deg_to_rad(98.0)
 
 var _views: Array[View] = []
+var _inside: Array[GeometryInstance3D] = [] ## doors between rooms: nobody sees them from far away
 var _world: SimWorld
+var _look: MapLook
 var _effects: Effects
 
 
 func setup(map: GameMap, world: SimWorld, effects: Effects) -> void:
 	_world = world
 	_effects = effects
+	for n in map.get_children():
+		if n is MapLook:
+			_look = n
 	var nodes := map.get_doors()
 	for i in nodes.size():
 		var v := View.new()
@@ -37,7 +44,23 @@ func setup(map: GameMap, world: SimWorld, effects: Effects) -> void:
 		for h in v.hinge:
 			for n in h.find_children("Glass", "", true, false):
 				v.panes.append(n as Node3D)
+		if nodes[i].style == MapDoor.Style.WOOD:
+			for n in frame.find_children("*", "GeometryInstance3D", true, false):
+				_inside.append(n as GeometryInstance3D)
+		elif _look != null:
+			v.rooms = _look.rooms_at(v.door.pos + Vector3.UP)
 		_views.append(v)
+	var settings := get_node_or_null("/root/Settings")
+	if settings != null:
+		settings.changed.connect(_fit_far.bind(settings))
+		_fit_far(settings)
+
+
+## They go together with the rooms they lead to, see MapLook.
+func _fit_far(settings: Node) -> void:
+	var far := MapLook.inside_far(clampi(int(settings.num("quality")), 0, 2))
+	for n in _inside:
+		n.visibility_range_end = far
 
 
 func is_open(id: int) -> bool:
@@ -90,6 +113,9 @@ func update(dt: float, view_tick: float, me: PlayerState) -> void:
 				if change[1] == Protocol.DoorState.OPEN and absf(v.angle) < 0.02:
 					v.side = change[2]
 			v.open = change[1] == Protocol.DoorState.OPEN
+			if v.rooms != "" and v.counted != (v.broken or v.glass_gone):
+				v.counted = not v.counted
+				_look.window_broke(v.rooms, 1 if v.counted else -1)
 		if v.broken:
 			continue
 		var want := SWING if v.open or near else 0.0

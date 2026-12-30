@@ -5,13 +5,13 @@ extends RefCounted
 enum C { ## sent by players
 	HELLO = 1,
 	INPUT,
-	DEPLOY, ## picked a class and pressed Deploy
+	DEPLOY, ## picked a class and pressed Deploy, and from which spawn (0: the server picks)
 	CHOOSE_TEAM,
 	RESPAWN,
 	LET_IN, ## host only: open the router for a friend's address
 	RESTART, ## host only: start a new match
 	CLOSE_SERVER, ## host only
-	LOOK, ## face, age and skin color, the number on the shirt, sights and guns
+	LOOK, ## skin color, the number on the shirt, sights and guns
 	CHOOSING, ## opened (1) or closed (0) the class screen; nobody respawns while it's open
 	CHAT, ## wrote something, to everybody (0) or the own team (1)
 	VOICE, ## 40 ms of talking, see VoiceCode
@@ -21,6 +21,8 @@ enum C { ## sent by players
 	MOVE_READY, ## connected to the next host (1), or can't be the next host (0)
 	GUESTS, ## to the next host's server, from their own game: who will come over
 	BATON, ## the same: how the match stands
+	VOTE, ## for the next map: which one on the list
+	MARK, ## "look there", for the own squad
 }
 
 enum S { ## sent by the server
@@ -38,7 +40,7 @@ enum S { ## sent by the server
 	DECOY, ## somebody sent out a copy of themselves
 	DECOY_END,
 	SLAM, ## Bob ran into someone
-	PACK,
+	PACK, ## a health pack is there or gone, and where
 	HOST_INFO,
 	BYE,
 	PANE, ## a window got hit, or broke
@@ -61,6 +63,9 @@ enum S { ## sent by the server
 	PROP, ## fences, lamps, crates and so on got hit, or broke
 	PROPS, ## all of those that aren't like new, for someone who just joined or a new match
 	VEHICLES, ## parked cars, the truck and the bus: what state each is in, see CarState
+	PLACE, ## the very first message, before anybody says hello: which map this is. Later on: load this one, the next match is there
+	MARK, ## somebody in our squad points at a spot
+	BALLOT, ## after a match: the maps to vote on, and how many votes each one has
 }
 
 ## A host says this to somebody who wants in at the wrong moment. The game looks again by itself then.

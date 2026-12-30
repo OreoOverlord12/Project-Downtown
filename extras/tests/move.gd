@@ -10,18 +10,37 @@ func now() -> float: return Time.get_ticks_msec() / 1000.0
 func wall() -> String: return "%.2f" % fmod(Time.get_unix_time_from_system(), 1000.0)
 func say(s: String) -> void: print("[%s %s] %s" % [arg("name", "?"), wall(), s])
 func wait(s: float) -> void: await get_tree().create_timer(s).timeout
+## Hosts on that map. With --vote=1 it's only the first one, and everybody votes for another one after each match.
+func only(id: String) -> void:
+	var others: Array = MapList.all().filter(func(e: MapList.Entry) -> bool: return e.id != id).map(func(e: MapList.Entry) -> String: return e.id)
+	Settings.put("host_off", "" if arg("vote", "0") == "1" else ",".join(others)); Settings.put("host_last", others[0]); Settings.put("quick_last", others[0])
 func _ready() -> void: go.call_deferred()
 func go() -> void:
 	Engine.max_fps = 60
 	main = load("res://main.tscn").instantiate(); add_child(main)
 	Settings.put("host_port", int(arg("port", "24777"))); Settings.put("player_name", arg("name", "Host")); Settings.put("class_index", int(arg("class", "0")))
-	Settings.put("host_bot_fill", int(arg("fill", "4"))); Settings.put("host_minutes", int(arg("minutes", "15"))); Settings.put("host_score", int(arg("goal", "50"))); Settings.put("host_open", arg("open", "0") == "1")
+	Settings.put("host_bot_fill", int(arg("fill", "4"))); Settings.put("host_minutes", int(arg("minutes", "15"))); Settings.put("host_score", int(arg("goal", "50"))); Settings.put("host_who", 2 if arg("open", "0") == "1" else 1)
+	if arg("map", "") != "": only(arg("map", "")); Settings.put("host_bot_fill_creekside", int(arg("fill", "4"))); Settings.put("host_team_size_creekside", maxi(12, int(arg("fill", "4")))); Settings.put("host_score_creekside", int(arg("goal", "50")));
 	Progress.earned.connect(func(r: Progress.Report) -> void: say("PAID %s fresh %d total %d facts %s purse %d first %d" % [r.key, r.fresh, r.pay.total(), str(r.facts.to_list()).replace(" ", ""), r.after, int(r.first_match)]))
 	await wait(0.2 + float(arg("wait", "0"))); t0 = now(); purse("START")
 	# --gun=rifle_heavy --second=bat --sight=2 : what they pick, as far as it's unlocked
 	var mine: ClassDef = ClassDef.load_all()[int(arg("class", "0"))]
 	for i in mine.primaries.size(): if mine.primaries[i].model == arg("gun", ""): MyGear.pick_main(mine, i); MySights.pick(arg("gun", ""), int(arg("sight", "0")))
 	for i in mine.secondaries.size(): if mine.secondaries[i].model == arg("second", ""): MyGear.pick_second(mine, i)
+	# --squad=make:3 makes a squad and waits for 3 people, --squad=join:4 comes in after 4 s. --do=wait then only comes along
+	if arg("squad", "") != "":
+		var file := "/tmp/squad_code"; var q: Squad = main.squad
+		q.changed.connect(func() -> void: say("SQUAD %d %s%s" % [q.state, ", ".join(q.members().map(func(m: Squad.Member) -> String: return "%s:%d" % [m.name, m.doing])), " lead" if q.i_lead() else ""]))
+		q.ended.connect(func(why: String) -> void: say("SQUAD ended: " + why))
+		if arg("squad", "").begins_with("make"):
+			q.make(); var out := FileAccess.open(file, FileAccess.WRITE); out.store_string(q.code); out.close()
+			var from := now()
+			while q.members().size() < int(arg("squad", "").get_slice(":", 1)) and now() - from < 40.0: await wait(0.1)
+			await wait(0.5)
+		else:
+			await wait(float(arg("squad", "").get_slice(":", 1)))
+			q.enter(FileAccess.get_file_as_string(file).strip_edges() if arg("code2", "") == "" else arg("code2", ""))
+	if float(arg("again", "0")) > 0.0: get_tree().create_timer(float(arg("again", "0"))).timeout.connect(func() -> void: say("PRESSES Quick Match, menu page %s" % (main.menu._page if main.menu != null else "-")); if main.menu != null: main.menu.quick.emit())
 	match arg("do", "host"):
 		"host": main._start_game(main.Mode.HOST)
 		"quick": main._quick_search()
@@ -35,8 +54,22 @@ func go() -> void:
 			while not FileAccess.file_exists(arg("code", "")): await wait(0.2)
 			main._join(FileAccess.get_file_as_string(arg("code", "")).strip_edges())
 		"join": main._join(arg("addr", ""))
+		"browse": # Custom Match > Join: takes the first match on the list
+			while main.menu == null: await wait(0.1)
+			main.menu.show_join(); var from := now()
+			while main.menu._browser.games().is_empty() and now() - from < 30.0: await wait(0.1)
+			var found: Array = main.menu._browser.games(); say("LIST after %.1f s: %s" % [now() - from, ", ".join(found.map(func(l: MatchBrowser.Listed) -> String: return "%s on %s %d/%d" % [l.name, MapList.of(l.map).id, l.people, l.seats]))])
+			await wait(2.0); var rows: Array = main.menu._lan_list.find_children("*", "Button", true, false); say("ROWS %d" % rows.size())
+			if not rows.is_empty(): (rows[0] as Button).pressed.emit()
 	while now() - t0 < float(arg("secs", "60")):
 		await wait(0.05); look()
+		var g: GameClient = main.client
+		if arg("vote", "0") == "1" and g != null and g.can_vote() and g.my_vote < 0:
+			for i in g.ballot.size(): if g.ballot[i].map.path != g.map_path: g.vote(i); say("votes for %s" % g.ballot[i].map.title); break
+		if g != null and g.alive: # --mark=1 points at something every few seconds; everybody says whose marks they see
+			if arg("mark", "0") == "1" and int(now()) % 6 == 0 and g.squad_marks.is_empty(): g.pitch = -0.4; g.mark_for_squad()
+			var from: String = ",".join(g.squad_marks.keys().map(func(i: int) -> String: return g.roster[i].name if g.roster.has(i) else "?"))
+			if from != "" and from != get_meta("marks", ""): set_meta("marks", from); say("MARKS from " + from)
 		if left and arg("stay", "0") == "0" and now() - gone_at > float(arg("linger", "1")): break
 	say("END " + state()); purse("END"); main._quit()
 ## What this player owns, for pay_check.py
@@ -65,7 +98,7 @@ func state() -> String:
 		if e.is_bot: bots += 1
 		else: people.append("%s#%d %s %d/%d" % [e.name, e.id, "RB"[e.team], e.kills, e.deaths])
 	people.sort()
-	return "gen %d host %s | %d:%d left %ds no %d | %s + %d bots | %s ping %d" % [c.gen, host, c.scores[0], c.scores[1], c.seconds_left(), c.match_no, ", ".join(people), bots, "alive" if c.alive else "dead", c.ping_ms]
+	return "gen %d host %s | %s %d:%d left %ds no %d | %s + %d bots | %s ping %d" % [c.gen, host, c.map.display_name if c.map != null else "no map", c.scores[0], c.scores[1], c.seconds_left(), c.match_no, ", ".join(people), bots, "alive" if c.alive else "dead", c.ping_ms]
 func texts() -> String:
 	var out := ""
 	if main.menu != null:

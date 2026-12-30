@@ -1,6 +1,7 @@
 extends Node
 # The Weapons page and the Info panels, driven by a pretend mouse, keys and a controller; what gets saved and what others
 # see in a real match with a second player. Everything is unlocked in here, t_shop.gd is about buying.
+# Without a graphics card all of it takes 20 minutes; --sizes=0 leaves out the window sizes, which take the longest.
 const Lab := preload("res://extras/tests/progress_lab.gd")
 var main: Node; var fails := 0; var other: GameClient
 func ok(what: String, good: bool) -> void:
@@ -40,6 +41,7 @@ func person(i: int) -> void: await click(button(page(), ["Jim", "Bob", "Tucker",
 func place(i: int) -> void: await click(page()._list.get_child(i))
 func gear() -> String: var c := ConfigFile.new(); c.load(Settings.FILE); return str(c.get_value("settings", "gear", "nothing"))
 func _ready() -> void:
+	for q: Array in [["window_mode", 0], ["quality", 0], ["shadows", 0], ["antialiasing", 0], ["resolution", 144]]: Settings.values[q[0]] = q[1] # drawing takes 10 times as long otherwise, without a graphics card
 	get_tree().root.size = Vector2i(1280, 720); Settings.values["sights"] = {}; Settings.values["gear"] = {}; Settings.values["player_name"] = "Tester"; Settings.values["class_index"] = 0; Settings.values["host_bot_fill"] = 0; Settings.values["ui_scale"] = 1.0; Settings.values["news_seen"] = "99"; Settings.save_file()
 	for g in Sights.GUNS: ok("%s: every sight has its model" % g, range(Sights.list(g).size()).all(func(i: int) -> bool: return Sights.model(g, i) == "" or ResourceLoader.exists("res://models/%s.res" % Sights.model(g, i))))
 	main = load("res://main.tscn").instantiate(); add_child(main); await wait(0.5); var defs := ClassDef.load_all(); var DOT := Sights.Kind.DOT; var SCOPE := Sights.Kind.SCOPE
@@ -58,8 +60,8 @@ func _ready() -> void:
 	await frames(2); ok("dragging works: %s" % MySights.color("rifle").to_html(false), absf(MySights.color("rifle").s - 0.75) < 0.05); down = down.duplicate(); down.pressed = false; down.button_mask = 0; get_viewport().push_input(down, true)
 	var before := MySights.color("rifle"); for k in 4: var e := InputEventMouseButton.new(); e.position = mid; e.global_position = mid; e.button_index = MOUSE_BUTTON_WHEEL_DOWN; e.pressed = k % 2 == 0; get_viewport().push_input(e, true)
 	await frames(2); ok("the mouse wheel doesn't change it", MySights.color("rifle") == before)
-	InputSetup.using_pad = true; w.grab_focus(); await pad(JOY_BUTTON_A); for i in 3: await pad(JOY_BUTTON_DPAD_RIGHT)
-	await pad(JOY_BUTTON_A); ok("controller: A, right, right, right, A: %s" % MySights.color("rifle").to_html(false), absf(wrapf(MySights.color("rifle").h - before.h, -0.5, 0.5)) > 0.03 and not w._picking); await pad(JOY_BUTTON_DPAD_DOWN); ok("then the focus moves on again", get_viewport().gui_get_focus_owner() != w); InputSetup.using_pad = false
+	await pad(JOY_BUTTON_DPAD_DOWN); w.grab_focus(); await pad(JOY_BUTTON_A); for i in 3: await pad(JOY_BUTTON_DPAD_UP)
+	await pad(JOY_BUTTON_A); ok("controller: A, up, up, up, A: %s" % MySights.color("rifle").to_html(false), absf(wrapf(MySights.color("rifle").h - before.h, -0.5, 0.5)) > 0.03 and not w._picking); await pad(JOY_BUTTON_DPAD_DOWN); ok("then the focus moves on again", get_viewport().gui_get_focus_owner() != w); InputSetup.using_pad = false
 	await click(hint(page(), "Red")); ok("another color puts the gun back", page()._wheel == null and page()._gun_picture.visible)
 	print("guns"); await person(1); ok("the name is on top: %s" % page()._name.text, page()._name.text == "Bob" and page()._list.get_child_count() == 5); ok("the shotgun has no red dot", page()._title.text == "Remmy" and button(page(), "Red dot") == null and button(page(), "Iron: glow") != null)
 	await person(3); await click(hint(page(), "Carat")); await click(hint(page(), "Yellow")); ok("scope: a yellow carat", MySights.shape("sniper", SCOPE) == 1 and MySights.color_pick("sniper", SCOPE) == 3 and MySights.shape("sniper") == 0); await click(button(page(), "Red dot")); ok("sniper rifle with a red dot", MySights.of("sniper") == 1 and absf(main_view(3, 1) - 66.0) < 0.1 and absf(main_view(3, 0) - 26.0) < 0.1)
@@ -73,7 +75,7 @@ func _ready() -> void:
 	for junk: Variant in [{"main_jim": 5}, {"main_jim": [], "second": {}, "grenade": "x"}, {5: 5}, {"second": "launcher"}]: Settings.values["gear"] = junk; ok("odd things in the file: %s" % str(junk), MyGear.all(defs).same(Gear.new()))
 	Settings.values["gear"] = {"second": "bat", "grenade": "nade_ping"}; g = MyGear.all(defs); ok("picks from before 0.7.2 still count: %s, %s, %s" % [g.seconds, g.melees, g.nades], g.seconds == PackedByteArray([0, 0, 0, 0, 0]) and g.melees == PackedByteArray([2, 2, 2, 2, 0]) and g.nades == PackedByteArray([3, 3, 3, 3, 3])); var b := StreamPeerBuffer.new(); g.write(b); b.seek(0); ok("they arrive on the host the same", Gear.read(b).same(g))
 	Settings.load_file()
-	for z: float in [1.0, 1.4]:
+	for z: float in ([] if "--sizes=0" in OS.get_cmdline_user_args() else [1.0, 1.4]):
 		for size: Vector2i in [Vector2i(1280, 720), Vector2i(1280, 800), Vector2i(1920, 1080), Vector2i(800, 600)]:
 			get_window().content_scale_factor = z; get_window().size = size; await frames(4); main.menu.show_weapons(); await frames(4); var bad := ""
 			for q in 25: page()._show_person(q / 5); page()._at = q % 5; page()._color_open = false; page()._fill(); await frames(3); bad += outside(page())
@@ -81,7 +83,7 @@ func _ready() -> void:
 			ok("fits at %s, text x%.1f %s" % [size, z, bad], bad == "" or size.x == 800); main.menu.show_home(); await frames(2)
 	Settings.load_file(); get_window().content_scale_factor = 1.0; get_window().size = Vector2i(1280, 720); await frames(4)
 	print("controller"); await click(button(main.menu, "Weapons")); InputSetup.using_pad = true; button(page(), "Red dot").grab_focus(); await pad(JOY_BUTTON_A); var f := get_viewport().gui_get_focus_owner() as Button; ok("the focus stays where it was: %s" % (words(f) if f else "nowhere"), f != null and words(f) == "Red dot"); await click(button(page(), "Cancel")); InputSetup.using_pad = false
-	print("in a match"); await click(button(main.menu, "Practice")); while main.client == null or main.client.status != GameClient.Status.PLAYING or main.overlay == null: await wait(0.1)
+	print("in a match"); await click(button(main.menu, "Practice")); await click(button(main.menu, "Start")); while main.client == null or main.client.status != GameClient.Status.PLAYING or main.overlay == null: await wait(0.1)
 	await wait(0.5); var c: GameClient = main.client; var pk: ClassPicker = main.overlay; var sv: GameServer = main.server; if sv == null: for q in get_tree().root.find_children("*", "GameServer", true, false): sv = q
 	other = GameClient.new(); add_child(other); GameClient._secret = "somebody else"; other.join("127.0.0.1", c.host_port if c.host_port > 0 else main._practice_port, "Ben", 0); other.input_override = func(_g: GameClient, k: PlayerCmd) -> void: k.buttons = 0
 	for i in 100: await wait(0.1); if other.status == GameClient.Status.PLAYING: break

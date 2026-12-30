@@ -6,8 +6,11 @@ extends Node3D
 signal joined
 signal closed(reason: String)
 signal need_code(code: String, varies: bool)
+signal place_known(title: String) ## the host told us which map it is; loading it takes a moment
+signal next_place(path: String) ## the match is over, and the next one is on this map. The host waits until we've loaded it
 signal roster_changed
 signal match_changed
+signal ballot_changed
 signal host_info_changed
 signal spawned
 signal died(killer: String, cause: int, killer_class: int)
@@ -48,6 +51,14 @@ class Entry:
 	var played := 0 ## seconds; only for real people
 	var ping := 0
 	var stat_code := "" ## see PlayerCode; only for the logbook
+	var squad := 0 ## only good for comparing
+
+## One of the maps in the vote.
+class Choice:
+	var map: MapList.Entry
+	var votes := 0
+	var seats := 0 ## real people who fit there
+	var fits := true
 
 class Shot:
 	var tick := 0
@@ -66,7 +77,7 @@ const SWINGS := {"bat": ["bat_swing", "bat_hit", "bat_wall"], "fists": ["punch_s
 const RING := 256
 const MASK := RING - 1
 const SIGNAL_CLEAR := 8.0 ## the RC car's picture is perfect up to here (meters from us)
-const SIGNAL_GONE := 55.0 ## and gone from here on; the map is 116 m long
+const SIGNAL_GONE := 55.0 ## and gone from here on; the city is 116 m long
 const QUICK_FOLLOW := 10 ## ticks: a quick melee stays out this long after it lands, then the gun comes back
 const QUICK_GIVE_UP := 150 ## ticks: whatever got in the way of it, it's over by then
 const PAD_MEANT := 0.25 ## a controller's stick pushed this far is somebody using it, not drift
@@ -93,20 +104,19 @@ var caller := Caller.new() ## while we're not in yet
 var _ways: Array[String] = [] ## every address the game might be at (Quick Match)
 var _way_port := 0
 var got_in := false ## true once we were in a match
-var _street: AudioStreamPlayer
 var _hiss: AudioStreamPlayer
-var _roof_check := 0.0
-var _indoors := false
 var _late_shell := 0.0 ## pump and bolt guns throw out the empty shell a bit later
 var doors: DoorViews
 var panes: PaneViews
 var props: PropViews
+var water: WaterViews
+var sounds: MapSounds ## of the surroundings
 var grenades: GrenadeViews
 var mines: MineViews
 var fires: FireViews
 var vehicle_views: VehicleViews
 var voice := VoiceChat.new()
-var map_path := GameConst.CITY
+var map_path := "" ## empty = the host tells us
 
 var phase := Protocol.Phase.PLAYING
 var scores: Array[int] = [0, 0]
@@ -117,6 +127,11 @@ var game_id := "" ## the same for everybody in this game
 var bot_skill := 1
 var match_no := 0
 var match_began := 0
+var ballot: Array[Choice] = [] ## the maps to vote on, after a match
+var _patient := false
+var my_vote := -1
+var squad := 0 ## the same number for all friends in it, see Squad
+var party := 1 ## how many of them are coming in with us
 var match_waiting := 0 ## after a move: how many aren't here yet; nobody starts before then
 
 # If the host leaves, somebody else goes on with the match: see HostMove
@@ -146,7 +161,6 @@ var tally: MatchTally ## what we did in this match, for the pay
 var host_state := 0
 var host_varies := false
 var host_port := 0
-var host_address := ""
 var host_code := "" ## what friends type to join
 var host_reached := 0 ## how many meeting points know about this game
 
@@ -160,6 +174,11 @@ var class_index := 0
 var next_class := 0
 var kit: ClassDef ## our class with the guns we have in this life
 var is_burning := false
+var spawn_pick := 0 ## the spawn we have picked, see SpawnHome. 0: the game picks the safest one
+var _spawn_team := -1 ## the team that was for
+var _spawn_homes: Array[Array] = []
+var _radar := 0.0 ## meters
+var squad_marks: Dictionary[int, SquadMark] = {} ## player -> the spot they last pointed at
 var is_marked := false ## a ping grenade found us: the other team sees where we are
 var dazed := 0.0 ## seconds left of a concussion grenade
 var _dazed_in := 0.0 ## it takes a moment to come on
@@ -262,6 +281,9 @@ var _nade_key := -1.0 ## controller: for how long the grenade button is down, in
 var _stick_hold := 0.0
 var _look_speed := Vector2.ZERO
 var _step_distance := 0.0
+var _stroke_was := 0.0 ## see ViewModel.stroke
+var _afloat := 0.0 ## 1 while swimming: the picture goes up and down a bit
+var _dry := 0 ## ticks since we last swam
 var _death_pos := Vector3.ZERO
 var _killer := 0
 var _loss_window := 0
@@ -283,7 +305,7 @@ func _ready() -> void:
 	add_child(effects)
 	add_child(camera)
 	camera.near = 0.04
-	camera.far = 250.0
+	camera.far = 420.0
 	camera.add_child(view_model)
 	view_model.case_out.connect(effects.casing)
 	view_model.visible = false
@@ -336,7 +358,8 @@ func join(address: String, port: int, player_name: String, wanted_class: int, to
 	_is_local = is_local_address(address)
 	status = Status.CONNECTING
 	_began_at = Time.get_ticks_msec()
-	_build_view()
+	if map_path != "":
+		_build_view()
 	if _ways.is_empty():
 		_ways = [address if ":" not in address else "[%s]" % address]
 		_ways[0] += ":%d" % port
@@ -386,7 +409,30 @@ func adopt(line: Caller, player_name: String, wanted_class: int, token := "", p_
 		Wire.put_text(b, token)
 		b.put_data(p_baton)
 		_send(GameConst.CH_CONTROL, b)
+	elif not _clear_mail():
+		return
 	_greet()
+
+
+## The next match is on another map. What is still on its way was about the old one, and would open doors and
+## break windows here. The host says nothing new before we say hello.
+func _clear_mail() -> bool:
+	_patient = true
+	for i in 6:
+		while true:
+			var event := _host.service(0)
+			var type: int = event[0]
+			if type == ENetConnection.EVENT_DISCONNECT:
+				_close.call_deferred("The host closed the connection.")
+				return false
+			if type != ENetConnection.EVENT_RECEIVE:
+				break
+			var data := _peer.get_packet()
+			if data.size() > 0 and data[0] == Protocol.S.BYE:
+				_on_message.call_deferred(data)
+				return false
+		OS.delay_msec(4)
+	return true
 
 
 ## What broke on our screen after the host wrote its last note for whoever goes on.
@@ -419,6 +465,14 @@ func _build_view() -> void:
 	grenades = GrenadeViews.new()
 	add_child(grenades)
 	grenades.setup(world, effects)
+	sounds = MapSounds.new()
+	add_child(sounds)
+	sounds.setup(map, world)
+	water = WaterViews.new()
+	add_child(water)
+	water.setup(effects, world)
+	grenades.water = water
+	props.water = water
 	props.grenades = grenades
 	grenades.burst_here.connect(_on_burst_here)
 	mines = MineViews.new()
@@ -459,21 +513,25 @@ func _connect_step() -> void:
 			_peer = caller.peer
 			_address = caller.address
 			caller.host = null
-			_greet()
+			if map != null:
+				_greet()
+			else: # wait for the host to say which map it is, see _on_place()
+				status = Status.GREETING
+				_attempt_at = Time.get_ticks_msec()
 			return
 		if caller.is_hopeless():
-			_close("\"%s\" is not a valid address." % _address)
+			_close("Couldn't connect to this match.")
 			return
 		if not _is_local and _way_port == 0 and not _asked_code and now - _began_at > 5000:
 			_asked_code = true
 			need_code.emit(_code, _code_varies)
-		var limit := 35000 if _is_local else 300000
+		var limit := 45000 if _is_local else 300000
 		if _way_port > 0:
 			limit = (18000 if hurry else 32000) if caller.tried_doors else 13000
 		if now - _began_at > limit:
 			NetLog.add("Nobody answered")
-			_close("Nobody answered at %s." % _address)
-	elif status == Status.GREETING and now - _attempt_at > 12000:
+			_close("Nobody answered. Is the match still running?")
+	elif status == Status.GREETING and now - _attempt_at > (45000 if _patient else 12000): # the host may still be loading the next map
 		NetLog.add("The host stopped answering")
 		_close("The host doesn't respond.")
 
@@ -518,6 +576,40 @@ func _close_log() -> void:
 	log = null
 
 
+## The first word from the host. If we've only just learned which map it is, load that before saying hello.
+func _on_place(b: StreamPeerBuffer) -> void:
+	if map != null and got_in or status == Status.GREETING and map != null:
+		var next := Wire.get_text(b)
+		if next != map_path and MapList.has(next):
+			next_place.emit(next)
+		return
+	if map != null or status != Status.GREETING:
+		return
+	var path := Wire.get_text(b)
+	if not MapList.has(path):
+		_close("This match is on a map that you don't have. Restart the game on both PCs to update.")
+		return
+	map_path = path
+	place_known.emit(MapList.of(path).title)
+	for i in 2: # so that it's on the screen before everything stands still for a moment
+		await get_tree().process_frame
+	if status != Status.GREETING or map != null:
+		return
+	_build_view()
+	_greet()
+
+
+## Gives away the line to the host, for the one who goes on with the next map. After this, nothing here talks to them anymore.
+func hand_line() -> Caller:
+	var line := Caller.new()
+	line.host = _host
+	line.peer = _peer
+	line.address = _address
+	_host = null
+	_peer = null
+	return line
+
+
 ## Tells the host who we are.
 func _greet() -> void:
 	_peer.throttle_configure(5000, 32, 0)
@@ -538,6 +630,8 @@ func _greet() -> void:
 	MyGear.all(defs).write(b)
 	Wire.put_text(b, PlayerCode.mine())
 	Wire.put_text(b, secret())
+	b.put_u32(squad)
+	b.put_u8(party)
 	_send(GameConst.CH_CONTROL, b)
 
 
@@ -649,7 +743,54 @@ func deploy(index: int) -> void:
 	deployed = true
 	var b := Wire.message(Protocol.C.DEPLOY)
 	b.put_u8(index)
+	b.put_u8(spawn_pick)
 	_send(GameConst.CH_CONTROL, b)
+
+
+## A house where a team starts, as people see it on the map.
+class SpawnHome:
+	var which := 0 ## the number the server knows it by, from 1
+	var at := Vector3.ZERO
+	var letter := ""
+	var title := ""
+
+
+## Whoever changes the team starts with a spawn that the server picks.
+func check_spawn_pick() -> void:
+	if _spawn_team != my_team():
+		_spawn_team = my_team()
+		spawn_pick = 0
+
+
+## From north to south, so A is always at the top of the map.
+func spawns_of(team: int) -> Array[SpawnHome]:
+	if _spawn_homes.is_empty() and map != null:
+		for t in 2:
+			var list: Array[SpawnHome] = []
+			var homes := map.get_homes(t)
+			for i in homes.size():
+				var h := SpawnHome.new()
+				h.which = i + 1
+				for spot: Transform3D in homes[i]:
+					h.at += spot.origin / homes[i].size()
+				list.append(h)
+			list.sort_custom(func(a: SpawnHome, b: SpawnHome) -> bool: return a.at.z < b.at.z)
+			for i in list.size():
+				list[i].letter = String.chr(65 + i)
+				list[i].title = "%s - %s" % [list[i].letter, ["North", "Middle", "South"][i]] if list.size() == 3 else list[i].letter
+			_spawn_homes.append(list)
+	return _spawn_homes[team] if team < _spawn_homes.size() else [] as Array[SpawnHome]
+
+
+## The spawn radar: an enemy this close to where we start shows on our maps, so nobody can lie in wait there.
+func near_our_spawn(at: Vector3) -> bool:
+	if _radar == 0.0:
+		var plan := MapPlan.of(map_path)
+		_radar = plan.area.size.x * GameConst.SPAWN_RADAR if plan != null else -1.0
+	for h in spawns_of(my_team()):
+		if Vector2(h.at.x - at.x, h.at.z - at.z).length() < _radar:
+			return true
+	return false
 
 
 ## The server waits with our respawn for as long as the class screen is open.
@@ -695,6 +836,9 @@ func _on_message(data: PackedByteArray) -> void:
 	var b := Wire.reader(data)
 	match b.get_u8():
 		Protocol.S.WELCOME: _on_welcome(b)
+		Protocol.S.PLACE: _on_place(b)
+		Protocol.S.BALLOT: _on_ballot(b)
+		Protocol.S.MARK: _on_squad_mark(b)
 		Protocol.S.REJECT: _close(Wire.get_text(b))
 		Protocol.S.BYE: _close(Wire.get_text(b))
 		Protocol.S.ROSTER: _on_roster(b)
@@ -760,7 +904,7 @@ func _on_message(data: PackedByteArray) -> void:
 			host_state = b.get_u8()
 			host_varies = b.get_u8() == 1
 			host_port = b.get_u16()
-			host_address = Wire.get_text(b)
+			Wire.get_text(b) # an address, only shown up to 0.9.94
 			host_code = Wire.get_text(b)
 			host_reached = b.get_u8()
 			host_info_changed.emit()
@@ -823,6 +967,7 @@ func _on_roster(b: StreamPeerBuffer) -> void:
 		if not e.is_bot:
 			e.stat_code = PlayerCode.clean(Wire.get_text(b))
 			e.played = b.get_u32()
+			e.squad = b.get_u8()
 		roster[e.id] = e
 		seen[e.id] = true
 	for id: int in roster.keys():
@@ -838,6 +983,7 @@ func _on_roster(b: StreamPeerBuffer) -> void:
 		if e.id != my_id:
 			_remote(e.id).set_look(e.look, e.number, e.sights, e.worn)
 			_remote(e.id).set_info(e.name, e.team, e.team == my_team())
+			_remote(e.id).set_mate(is_mate(e))
 	if alive:
 		_show_gun()
 	roster_changed.emit()
@@ -850,6 +996,8 @@ func _show_gun(slot := state.slot) -> void:
 		view_model.set_weapon(class_index, kit, g, my_team(), my_look(), MySights.of(g.model), MyCosmetics.all())
 		if state.holding:
 			view_model.set_thing(kit.grenade.model)
+		elif view_model.swims:
+			view_model.set_thing("fists")
 
 
 ## Our own team is always the blue one on this screen, and the others are red.
@@ -880,6 +1028,7 @@ func _remote(id: int) -> RemotePlayer:
 	if not remotes.has(id):
 		var r := RemotePlayer.new()
 		r.case_out.connect(_case_out)
+		r.world = world
 		add_child(r)
 		r.setup(id, defs)
 		if roster.has(id):
@@ -899,6 +1048,48 @@ func _remote(id: int) -> RemotePlayer:
 			r.set_info(owner.name + "'s decoy" if owner.team == my_team() else owner.name, owner.team, owner.team == my_team(), true)
 		remotes[id] = r
 	return remotes[id]
+
+
+## Somebody from our own squad.
+class SquadMark:
+	var at := Vector3.ZERO
+	var until := 0.0 ## see ViewClock
+
+	func strength() -> float:
+		return clampf(until - ViewClock.now(), 0.0, 1.0)
+
+
+## Shows the squad the spot we're looking at.
+func mark_for_squad() -> void:
+	var from := camera.global_position
+	if not world.ray_sight(from, from - camera.global_basis.z * 400.0, seq + tick_offset):
+		return # the sky
+	_send_mark(world.ray_pos)
+
+
+## The same with a click on the big map: on the ground there, or on the roof.
+func mark_on_map(at: Vector3) -> void:
+	var ground := world.ray_floor(Vector3(at.x, 30.0, at.z), Vector3(at.x, -4.0, at.z))
+	_send_mark(world.ray_pos if ground else at)
+
+
+func _send_mark(at: Vector3) -> void:
+	var b := Wire.message(Protocol.C.MARK)
+	Wire.put_place(b, at)
+	_send(GameConst.CH_CONTROL, b)
+
+
+func _on_squad_mark(b: StreamPeerBuffer) -> void:
+	var m := SquadMark.new()
+	var id := b.get_u8()
+	m.at = Wire.get_place(b)
+	m.until = ViewClock.now() + GameConst.MARK_SECONDS
+	squad_marks[id] = m
+	Sfx.play("pickup", -9.0, 1.5)
+
+
+func is_mate(e: Entry) -> bool:
+	return e.squad != 0 and e.id != my_id and roster.has(my_id) and roster[my_id].squad == e.squad
 
 
 func my_look() -> int:
@@ -949,11 +1140,44 @@ func _on_match(b: StreamPeerBuffer) -> void:
 	match_no = number
 	match_began = b.get_u32()
 	match_waiting = b.get_u8()
+	if phase == Protocol.Phase.PLAYING and not ballot.is_empty():
+		ballot.clear()
+		my_vote = -1
+		ballot_changed.emit()
 	_log_match()
 	_tally_match()
 	if phase == Protocol.Phase.ENDED and before == Protocol.Phase.PLAYING:
 		Sfx.play("win" if winner == my_team() else "lose")
 	match_changed.emit()
+
+
+func _on_ballot(b: StreamPeerBuffer) -> void:
+	ballot.clear()
+	for i in b.get_u8():
+		var c := Choice.new()
+		c.map = MapList.of(Wire.get_text(b))
+		c.votes = b.get_u8()
+		c.seats = b.get_u8()
+		c.fits = b.get_u8() == 1
+		ballot.append(c)
+	if my_vote >= ballot.size() or (my_vote >= 0 and not ballot[my_vote].fits):
+		my_vote = -1
+	ballot_changed.emit()
+
+
+## There's something to choose from.
+func can_vote() -> bool:
+	return status == Status.PLAYING and phase == Protocol.Phase.ENDED and ballot.size() > 1
+
+
+func vote(i: int) -> void:
+	if not can_vote() or i < 0 or i >= ballot.size() or not ballot[i].fits or i == my_vote:
+		return
+	my_vote = i
+	var b := Wire.message(Protocol.C.VOTE)
+	b.put_u8(i)
+	_send(GameConst.CH_CONTROL, b)
+	ballot_changed.emit()
 
 
 # --- What the match pays -------------------------------------------------------------------
@@ -1418,8 +1642,11 @@ func _showed_boom() -> void:
 
 
 func _show_explosion(pos: Vector3, radius: float) -> void:
-	effects.explosion(pos, radius)
-	Sfx.play_at("explosion", pos, 5.0, 1.0, 0.08)
+	if pos.y < world.water_at(pos) - 0.2:
+		water.burst(pos, radius)
+	else:
+		effects.explosion(pos, radius)
+		Sfx.play_at("explosion", pos, 5.0, 1.0, 0.08)
 	var gap := camera.global_position.distance_to(pos)
 	if gap < radius * 4.0:
 		_shake = minf(_shake + 0.55 * (1.0 - gap / (radius * 4.0)), 1.0)
@@ -1432,6 +1659,10 @@ func _on_blast(b: StreamPeerBuffer) -> void:
 	var at := b.get_u32()
 	var pos := Wire.get_vec3(b)
 	var radius := b.get_float()
+	if kind == Protocol.Bang.CAR_BROKE and water.is_wet(pos):
+		if owner != my_id: # we saw it already
+			water.splash(Vector3(pos.x, world.water_at(pos), pos.z), 0.45)
+		return
 	if kind == Protocol.Bang.CAR_BROKE:
 		effects.fizzle(pos)
 		Sfx.play_at("car_break", pos, 0.0, 1.0, 0.08)
@@ -1459,8 +1690,14 @@ func _show_bang(kind: int, pos: Vector3, radius: float, owner: int) -> void:
 			Sfx.play_at("concussion", pos, 6.0, 1.0, 0.05)
 			_shake = minf(_shake + 0.5 * clampf(1.6 - camera.global_position.distance_to(pos) / radius, 0.0, 1.0), 1.0)
 		Protocol.Bang.PING:
-			effects.ping(pos, radius, GameConst.team_color(roster[owner].team) if roster.has(owner) else Color.WHITE)
+			var color := GameConst.team_color(roster[owner].team) if roster.has(owner) else Color.WHITE
+			effects.ping(pos, radius, color)
+			if pos.y > 3.0 and world.ray_floor(Vector3(pos.x, 1.5, pos.z), Vector3(pos.x, -4.0, pos.z)): # from a roof it finds those below as well
+				effects.ping(world.ray_pos + Vector3(0.0, 0.1, 0.0), radius, color)
 			Sfx.play_at("ping", pos, 4.0, 1.0, 0.0)
+		Protocol.Bang.BOTTLE when pos.y < world.water_at(pos) + 0.03: # out before it could burn
+			water.splash(Vector3(pos.x, world.water_at(pos), pos.z), 0.35)
+			Sfx.play_at("bottle", pos, -4.0, 1.0, 0.06)
 		Protocol.Bang.BOTTLE:
 			effects.bottle(pos)
 			Sfx.play_at("bottle", pos, 2.0, 1.0, 0.06)
@@ -1674,6 +1911,9 @@ func _react(c: PlayerCmd, d: ClassDef) -> void:
 	if ev.landed > 6.0:
 		view_model.land(ev.landed)
 		Sfx.play("land", clampf(-16.0 + ev.landed, -12.0, -2.0), 1.0, 0.05)
+	if ev.bounced > 0.0:
+		view_model.land(ev.bounced)
+		Sfx.play("boing", -3.0, clampf(1.25 - ev.bounced * 0.035, 0.8, 1.2), 0.04)
 	if ev.switched:
 		view_model.raise(g.draw_time)
 		_aim_on = false
@@ -1769,6 +2009,7 @@ func _react(c: PlayerCmd, d: ClassDef) -> void:
 				effects.shell(view_model.shell_position(), camera.global_basis.x, view_model.weapon.kind() == "shotgun")
 		effects.flash(state.eye() - camera.global_basis.z * 0.7, Color(1.0, 0.78, 0.45), 1.3, 5.0, 0.05)
 		Sfx.play("shot_" + g.model, -5.0, 1.0, 0.03)
+		sounds.startle(camera.global_position)
 		if g.kind == WeaponDef.Kind.LAUNCH:
 			_throw_mine(c, g.shell, Ballistics.directions(c.yaw(), c.pitch(), Ballistics.shot_seed(my_id, seq), ev.spread, 1)[0])
 		else:
@@ -1794,6 +2035,15 @@ func _react(c: PlayerCmd, d: ClassDef) -> void:
 		Sfx.play("hellfire", -3.0)
 	if ev.car_started:
 		Sfx.play("car_down", -4.0)
+	if ev.car_drowned:
+		water.splash(Vector3(ev.car_at.x, world.water_at(ev.car_at), ev.car_at.z), 0.45)
+	var swims := Movement.swims(state, world)
+	_dry = 0 if swims else _dry + 1
+	if swims != view_model.swims and (swims or _dry > 8):
+		view_model.swims = swims
+		_aim_on = false
+		_show_gun()
+		view_model.raise(0.35 if swims else maxf(state.draw_t * GameConst.DT, 0.2))
 	if ev.car_bump > 2.5:
 		Sfx.play_at("car_bump", state.car_pos, clampf(-20.0 + ev.car_bump * 2.0, -16.0, -2.0), 1.0, 0.15)
 	if ev.car_boom:
@@ -1862,7 +2112,7 @@ func _my_muzzle() -> Vector3:
 
 
 func _draw_bullets(shooter: int, shooter_team: int, eye: Vector3, p_yaw: float, p_pitch: float, shot_id: int, spread: float, g: WeaponDef, muzzle: Vector3, view: float) -> void:
-	var dirs := Ballistics.directions(p_yaw, p_pitch, shot_id, spread, g.pellets)
+	var dirs := Ballistics.directions(p_yaw, p_pitch, shot_id, spread, g.pellets, g.pattern)
 	var got_one := false
 	var to_head := {} ## how many hit whom, and how many of those in the head
 	var to_body := {}
@@ -1917,6 +2167,10 @@ func _draw_bullets(shooter: int, shooter_team: int, eye: Vector3, p_yaw: float, 
 				_show_hole(h, dir, not many)
 		if not many or n % 4 == 0:
 			effects.tracer(muzzle, end, g.scope, many, fire)
+		var plop := world.into_water(eye, end + Vector3(0.0, 0.12, 0.0)) # it hits the water first, and that's what everybody sees
+		var wet := plop != Vector3.INF
+		if wet and (not many or n % 3 == 0):
+			water.plop(plop, -9.0 if not many else -14.0, 0.14 if not g.scope else 0.24)
 		if fire and shooter == my_id and (solid or who != null or car_spot != Vector3.INF):
 			_showed_boom()
 			_show_explosion(end - dir * 0.08, kit.ability_range)
@@ -1930,6 +2184,8 @@ func _draw_bullets(shooter: int, shooter_team: int, eye: Vector3, p_yaw: float, 
 				to_body[who.id] = int(to_body.get(who.id, 0)) + 1
 				if head and g.headshot_multiplier > 1.0:
 					to_head[who.id] = int(to_head.get(who.id, 0)) + 1
+		elif wet:
+			pass
 		elif solid and prop != 0 and world.get_prop(prop).def.sheer and end.is_equal_approx(stop):
 			_hit_wires(end, not many or n % 5 == 0)
 		elif solid and end.is_equal_approx(stop):
@@ -2080,6 +2336,8 @@ func _on_spawn(spawn_yaw: float) -> void:
 	if _my_car != null:
 		_my_car.visible = false
 		_my_car.silence()
+	view_model.swims = false
+	_afloat = 0.0
 	_show_gun(0)
 	view_model.raise(0.35)
 	Sfx.play("spawn", -8.0)
@@ -2129,6 +2387,7 @@ func _show_my_body(dt: float, f: float) -> void:
 	_my_body.rotation.y = facing.x
 	_my_pose.vel = state.vel.rotated(Vector3.UP, -facing.x)
 	_my_pose.on_ground = state.on_ground
+	_my_pose.swims = view_model.swims
 	_my_pose.pitch = facing.y
 	_my_pose.crouch = GameConst.crouch_amount(state.crouch)
 	_my_pose.flags = state.shown_flags()
@@ -2221,8 +2480,9 @@ func _on_death(b: StreamPeerBuffer) -> void:
 
 
 func _make_packs() -> void:
-	for t in map.get_health_packs():
-		_packs.append(_first_aid(t.origin))
+	for spots in map.get_health_places():
+		_packs.append(_first_aid(spots[0]))
+		_packs[-1].visible = false # until the server says in which room
 
 
 ## A first aid kit with a green ring around it. Returns the part that turns.
@@ -2300,12 +2560,14 @@ func _show_drops(dt: float, view: float) -> void:
 func _on_pack(b: StreamPeerBuffer) -> void:
 	var i := b.get_u8()
 	var there := b.get_u8() == 1
+	var at := Wire.get_place(b)
 	if i >= _packs.size():
 		return
 	var spin := _packs[i]
 	if spin.visible and not there:
 		effects.sparkle(spin.global_position - Vector3(0, 0.1, 0), Color(0.35, 0.95, 0.5))
 		Sfx.play_at("pickup", spin.global_position, -4.0)
+	(spin.get_parent() as Node3D).position = at
 	spin.visible = there
 
 
@@ -2334,12 +2596,18 @@ func _process(dt: float) -> void:
 			elif r.shown_flags & (Protocol.F_SPRINT | Protocol.F_CHARGE):
 				loud += 3.0
 			if r.shown_pos.distance_squared_to(camera.global_position) < 2500.0:
-				Sfx.play_at(_step_name(r.shown_pos), r.shown_pos, loud, 1.0 if r.class_index != 1 else 0.78, 0.08)
+				Sfx.play_at(_step_name(r.shown_pos, r.swims()), r.shown_pos, loud, 1.0 if r.class_index != 1 else 0.78, 0.08)
 				if r.shown_flags & Protocol.F_CHARGE:
 					Sfx.play_at("stomp", r.shown_pos, 2.0, 1.0, 0.08)
 		if r.slid:
 			r.slid = false
 			Sfx.play_at("slide", r.shown_pos, -3.0, 1.0, 0.08)
+		if r.went_up:
+			r.went_up = false
+			if world.bounces_at(r.shown_pos, 0.5):
+				Sfx.play_at("boing", r.shown_pos, 1.0, clampf(1.25 - r.shown_vel.y * 0.035, 0.8, 1.2), 0.04)
+		if r.shown:
+			water.follow(r.id, r.shown_pos, r.shown_vel, dt)
 		if r.take_spawn_effect() and r.decoy_of_someone == false:
 			effects.sparkle(r.shown_pos, GameConst.team_color(r.team).lightened(0.3), 6)
 	while not _shots.is_empty() and _shots[0].tick <= view:
@@ -2362,6 +2630,9 @@ func _process(dt: float) -> void:
 	grenades.update(dt, view, f)
 	mines.update(dt, view, seq + tick_offset)
 	fires.update(dt, view)
+	if alive:
+		water.follow(-1, _prev_pos.lerp(state.pos, f), state.vel, dt)
+	water.update(dt)
 	vehicle_views.update(dt, view)
 	_show_outline(f)
 	_feel_dazed(dt)
@@ -2375,7 +2646,7 @@ func _process(dt: float) -> void:
 	if _log_due > 0 and Time.get_ticks_msec() > _log_due:
 		_save_log()
 	_find_aim_target(view)
-	_hear_street(dt)
+	sounds.update(camera.global_position, dt)
 	_hear_static(dt)
 
 
@@ -2407,8 +2678,17 @@ func daze_white() -> float:
 	return smoothstep(0.35, 2.2, dazed) * _dazed_in if alive else 0.0
 
 
-## Footsteps sound like whatever is underfoot.
-func _step_name(at: Vector3) -> String:
+## Is the picture taken below the surface? After a jump off a bridge it is, for a moment. 0..1
+func under_water() -> float:
+	return smoothstep(0.0, 0.10, world.water_at(camera.global_position) - camera.global_position.y)
+
+
+## Footsteps sound like whatever is underfoot, and a stroke while swimming like water.
+func _step_name(at: Vector3, swims := false) -> String:
+	if swims:
+		return "swim%d" % randi_range(1, 3)
+	if world.water_at(at) - at.y > 0.10:
+		return "wade%d" % randi_range(1, 3)
 	if world.ray_floor(at + Vector3(0, 0.3, 0), at - Vector3(0, 0.5, 0)):
 		match map.surface_at(world.ray_body, world.ray_part):
 			MapSolids.Surface.WOOD: return "step_wood%d" % randi_range(1, 3)
@@ -2435,25 +2715,6 @@ func _hear_static(dt: float) -> void:
 		_hiss.stop()
 
 
-## The street outside: louder in the open, softer indoors.
-func _hear_street(dt: float) -> void:
-	if _street == null:
-		_street = AudioStreamPlayer.new()
-		_street.bus = Sfx.world_bus()
-		_street.stream = Sfx.looping("street")
-		_street.volume_db = -50.0
-		add_child(_street)
-		if _street.stream != null:
-			_street.play()
-	_roof_check -= dt
-	if _roof_check <= 0.0:
-		_roof_check = 0.3
-		var eye := camera.global_position
-		_indoors = world.ray_world(eye, eye + Vector3(0, 14, 0))
-	var want := linear_to_db(maxf(Settings.num("ambience"), 0.0001)) - (15.0 if _indoors else 5.0)
-	_street.volume_db = move_toward(_street.volume_db, want, dt * 30.0)
-
-
 ## Somebody else empties their gun.
 func _case_out(at: Vector3, vel: Vector3, gun: String) -> void:
 	if camera.global_position.distance_squared_to(at) < 400.0:
@@ -2477,6 +2738,7 @@ func _play_shot(s: Shot, view: float) -> void:
 		Sfx.play_at(_swing_sound(g, 0), from, 0.0, 1.0, 0.06)
 		return
 	Sfx.play_at("shot_" + g.model, from, 2.0, 1.0, 0.04)
+	sounds.startle(from)
 	var dir := PlayerCmd.dir_from_angles(s.yaw, s.pitch)
 	effects.muzzle_flash(from, dir, g.pellets > 1 or g.scope)
 	if g.kind == WeaponDef.Kind.LAUNCH:
@@ -2509,6 +2771,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_take_out(GameConst.Slot.MELEE)
 	elif event.is_action_pressed("weapon_4"):
 		_take_out(GameConst.Slot.GRENADE)
+	elif event.is_action_pressed("squad_mark"):
+		mark_for_squad()
 	elif event.is_action_pressed("quick_melee"):
 		_quick_melee()
 	elif event.is_action_pressed("swap_gun"):
@@ -2517,8 +2781,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		var back := event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_WHEEL_UP
 		if state.holding or _want == GameConst.Slot.GRENADE: # first back to what was in the hands before
 			_take_out(state.slot)
+		elif event is InputEventJoypadButton or event is InputEventJoypadMotion:
+			_take_out(next_on_pad(_want))
 		else:
 			_take_out(posmod(_want + (-1 if back else 1), GameConst.Slot.GRENADE))
+
+
+## A controller only goes back and forth between the two guns. For the melee weapon it has quick melee.
+static func next_on_pad(slot: int) -> int:
+	return GameConst.Slot.SECOND if slot == GameConst.Slot.MAIN else GameConst.Slot.MAIN
 
 
 ## What the player wants in their hands from now on. If a claymore came out with the other key, the gun behind it is
@@ -2689,13 +2960,21 @@ func _update_camera(dt: float, f: float) -> void:
 			return
 		_lean = lerpf(_lean, 0.045 * (1.0 - up) if state.slide_t > 0 and Settings.flag("camera_shake") else 0.0, 1.0 - exp(-9.0 * dt))
 		_eye = lerpf(_eye, GameConst.eye_height(state.crouch), 1.0 - exp(-28.0 * dt))
-		camera.position = _prev_pos.lerp(state.pos, f) + _smooth + Vector3(0, _eye + _step_smooth, 0)
+		_afloat = lerpf(_afloat, 1.0 if view_model.swims else 0.0, 1.0 - exp(-5.0 * dt))
+		var float_up := sin(ViewClock.now() * 1.7) * 0.022 + sin(view_model.stroke * TAU) * 0.018
+		var roll := sin(ViewClock.now() * 1.1 + 0.7) * 0.010 if Settings.flag("camera_shake") else 0.0
+		camera.position = _prev_pos.lerp(state.pos, f) + _smooth + Vector3(0, _eye + _step_smooth + float_up * _afloat, 0)
 		var aim := _aim_angles()
-		camera.basis = Basis(Vector3.UP, aim.x + _punch.y + jolt.y) * Basis(Vector3.RIGHT, aim.y + _punch.x + jolt.x) * Basis(Vector3.BACK, jolt.z + _lean)
+		camera.basis = Basis(Vector3.UP, aim.x + _punch.y + jolt.y) * Basis(Vector3.RIGHT, aim.y + _punch.x + jolt.x) * Basis(Vector3.BACK, jolt.z + _lean + roll * _afloat)
 		view_model.visible = not scoped()
 		view_model.update(dt, state, g, _look_speed / maxf(dt, 0.001) * 0.05)
 		var speed := Vector2(state.vel.x, state.vel.z).length()
-		if state.on_ground and speed > 2.0:
+		if view_model.swims:
+			_step_distance = 0.0
+			if view_model.stroke < _stroke_was:
+				Sfx.play(_step_name(state.pos, true), -15.0 if speed > 0.8 else -21.0, 1.0, 0.08)
+			_stroke_was = view_model.stroke
+		elif state.on_ground and speed > (2.0 if world.water_at(state.pos) < state.pos.y else 1.0):
 			_step_distance += speed * dt
 			if state.slide_t > 0:
 				_step_distance = 0.0

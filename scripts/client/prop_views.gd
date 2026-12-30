@@ -11,6 +11,9 @@ const SHARDS: Array[int] = [14, 30, 48] ## most pieces lying around at once, for
 const TOPPLED: Array[int] = [5, 9, 14] ## and most things that tipped over
 const STAY: Array[float] = [3.0, 5.0, 7.0] ## seconds until they go away
 const PARTS := 6 ## something falls into this many pieces at most
+const BAYS := 5 ## a bridge falls apart in as many as it has pairs of posts, and each of those in four
+const SWIMS := 0.62 ## that much of a piece of wood stays below the water
+const SINK := 0.05 ## meters a second it goes down, soaking wet
 const AT_ONCE := 3000 ## microseconds per picture for making pieces
 
 class Change:
@@ -51,6 +54,8 @@ class Shard:
 	var squash := 1.0
 	var down := false
 	var left := 5.0
+	var wet := false ## it falls into water, and swims there
+	var bob := 0.0
 
 class Topple:
 	var node: MeshInstance3D
@@ -69,6 +74,7 @@ class Topple:
 signal broke(p: SimWorld.Prop)
 
 var grenades: GrenadeViews
+var water: WaterViews
 var shown_broken := 0 ## for tests
 var _world: SimWorld
 var _effects: Effects
@@ -289,7 +295,7 @@ func _batter(i: int, stage: int, dir: Vector3, corners: PackedVector3Array) -> v
 	var p := _world.props[i]
 	var plan := _plans[i]
 	var bad := float(stage)
-	var lean := Basis(Vector3.UP.cross(dir).normalized(), deg_to_rad((2.0 if p.def.falls else 1.0) * bad * bad))
+	var lean := Basis(Vector3.UP.cross(dir).normalized(), deg_to_rad((2.0 if p.def.falls else 1.0) * bad * bad)) if not p.def.bridge else Basis.IDENTITY
 	var base := p.place.origin
 	var fence := p.def.group == "fences"
 	var turns: Array[Basis] = []
@@ -301,7 +307,7 @@ func _batter(i: int, stage: int, dir: Vector3, corners: PackedVector3Array) -> v
 	for k in plan.centers.size():
 		var luck := _random(i, k)
 		var small := plan.spans[k] < biggest * 0.98 or fence
-		var loose := not p.def.falls and luck < 0.22 * bad and small
+		var loose := not p.def.falls and luck < (0.22 if not p.def.bridge else 0.13) * bad and small
 		gone.append(1 if loose and stage == 2 and luck < 0.20 and (plan.spans[k] < biggest * 0.6 or fence) and plan.centers.size() > 4 else 0)
 		if loose:
 			var axis := p.place.basis.z if fence else Vector3(_random(i, k + 50) - 0.5, _random(i, k + 90) - 0.5, _random(i, k + 130) - 0.5).normalized()
@@ -440,9 +446,15 @@ func _plan(i: int, plan: Plan) -> void:
 		if p.def.group == "fences":
 			var side := p.place.basis.x
 			along = Vector3.AXIS_X if absf(side.x) > absf(side.z) else Vector3.AXIS_Z
-		var order := range(parts)
+		if p.def.bridge: # bay by bay: the deck, both sides and the roof each for themselves
+			pieces = BAYS * 4
+			for k in parts:
+				var q := p.to_local * plan.centers[k]
+				var bay := clampi(int((q.x - p.bounds.position.x) / p.bounds.size.x * BAYS), 0, BAYS - 1)
+				group[k] = bay * 4 + (0 if q.y < 0.2 else (3 if q.y > 2.25 else (1 if q.z < 0.0 else 2)))
+		var order := range(parts) if not p.def.bridge else []
 		order.sort_custom(func(a: int, b: int) -> bool: return plan.centers[a][along] < plan.centers[b][along])
-		for n in parts:
+		for n in order.size():
 			group[order[n]] = mini(n * pieces / parts, pieces - 1)
 	for g in pieces:
 		plan.triangles.append([PackedInt32Array(), PackedInt32Array(), PackedInt32Array()])
@@ -538,7 +550,7 @@ func _fall_apart(c: Change) -> void:
 		var size := plan.sizes[g]
 		if p.def.name in ["dumpster", "ac_unit"] and size.y > p.bounds.size.y * 0.5:
 			s.squash = 0.45 # nearly flat
-		var heavy := 1.0 + size.x * size.y * size.z * 14.0
+		var heavy := 1.0 + size.x * size.y * size.z * 14.0 if not p.def.bridge else randf_range(2.0, 4.0)
 		s.vel = (c.dir * lerpf(1.0, 6.5, c.force) * randf_range(0.7, 1.3) + (s.middle - p.middle) * randf_range(1.0, 2.5) + Vector3(randf_range(-0.8, 0.8), randf_range(0.6, 2.4) + 2.0 * c.force, randf_range(-0.8, 0.8))) / heavy
 		s.spin = Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * lerpf(2.0, 9.0, c.force) / heavy
 		# Next to a wall it falls away from it, without much tumbling.
@@ -565,6 +577,11 @@ func _fall_apart(c: Change) -> void:
 		s.flat = Basis(Vector3.UP, s.yaw) * s.tip
 		s.floor_y = _effects._floor_y(s.pos + Vector3(0, 0.1, 0), 9.0)
 		s.left = STAY[_quality] * randf_range(0.8, 1.2)
+		var level := _world.water_at(Vector3(s.pos.x, s.floor_y, s.pos.z))
+		if level > s.floor_y + 0.25 and p.def.stuff != Breakable.Stuff.METAL:
+			s.wet = true
+			s.floor_y = level - s.half * 2.0 * SWIMS
+			s.left += 4.0
 		_place(s)
 		_shards.append(s)
 	for k in _shards.size() - SHARDS[_quality]:
@@ -606,6 +623,8 @@ func _move_shards(dt: float) -> void:
 				s.push -= step
 			if s.pos.y <= s.floor_y + s.half and s.vel.y < 0.0:
 				s.pos.y = s.floor_y + s.half
+				if s.wet:
+					_into_water(s)
 				if s.vel.y < -2.2:
 					s.vel = Vector3(s.vel.x * 0.5, -s.vel.y * 0.22, s.vel.z * 0.5)
 				else:
@@ -619,9 +638,21 @@ func _move_shards(dt: float) -> void:
 							s.down = true
 							s.turn = s.flat
 			_place(s)
+		elif s.wet: # it bobs up and down, and gets heavier
+			s.bob += dt
+			s.pos.y += (cos(s.bob * 2.1) * 0.035 * maxf(1.0 - s.bob * 0.15, 0.2) - SINK * minf(s.bob * 0.4, 1.6)) * dt
+			_place(s)
 		elif s.left < 0.4:
 			_place(s)
 		i += 1
+
+
+func _into_water(s: Shard) -> void:
+	if water != null and s.vel.y < -1.2 and s.bob <= 0.0:
+		s.bob = 0.01
+		water.splash(Vector3(s.pos.x, s.floor_y + s.half * 2.0 * SWIMS, s.pos.z), clampf(-s.vel.y * 0.07 * (0.5 + s.reach.length()), 0.15, 0.75))
+	s.vel *= 0.35
+	s.spin *= 0.5
 
 
 ## A piece comes to rest along a wall, not halfway through it: turns it and says how far it has to move.
@@ -812,6 +843,9 @@ func _noise(p: SimWorld.Prop, only_damaged: bool) -> void:
 		Sfx.play_at("chain_hit" if only_damaged else "chain_break", p.middle, -3.0 if only_damaged else 0.0, 1.0, 0.08)
 		return
 	match p.def.stuff:
+		Breakable.Stuff.TIMBER: # a bridge gives way: heavy, and in more than one place
+			for k in (1 if only_damaged else 4):
+				Sfx.play_at("wood_break%d" % (1 + k % 2), p.place * Vector3((k - 1.5) * p.bounds.size.x * 0.22, 0.5, 0.0) if not only_damaged else p.middle, quiet * 0.5 + 3.0, 0.62 + 0.07 * k, 0.1)
 		Breakable.Stuff.WOOD:
 			Sfx.play_at("wood_break%d" % randi_range(1, 2), p.middle, quiet, pitch, 0.08)
 		Breakable.Stuff.METAL:

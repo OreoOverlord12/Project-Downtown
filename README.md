@@ -1,6 +1,6 @@
 # Project Downtown
 
-A class-based shooter for Windows and Linux: two teams, five classes, one city block. Play online with friends, or practice against bots. *Working title, still in testing.*
+A class-based shooter for Windows and Linux: two teams, five classes, and two maps: a city block and a suburb with a creek. Play online with friends, or practice against bots. *Working title, still in testing.*
 
 ## Download
 
@@ -33,7 +33,7 @@ If you played a version before 0.8.0 on your PC and never started your progress 
 
 ## Playing with friends
 
-One of you clicks **Host a game**, presses Esc in the match, and reads out the game code. The others click **Join a friend** and type it in. **Quick Match** finds an open game, or starts one with bots. If the host leaves, somebody else takes over and the match goes on. All the controls are in `HOW TO PLAY.txt`, which comes with the game.
+One of you clicks **Custom Match > Host**, presses Esc in the match, and reads out the game code. The others type it in under **Custom Match > Join**, where matches that are open to anyone are listed too. **Quick Match** finds an open game, or starts one with bots. To stay on the same team, one of you makes a **Squad** and sends the others its code: whatever match the leader goes into, everybody comes along. After a match everybody votes on the next map. If the host leaves, somebody else takes over and the match goes on. All the controls are in `HOW TO PLAY.txt`, which comes with the game.
 
 If joining doesn't work, click "Copy connection report" on the join page and send that to whoever hosts.
 
@@ -41,4 +41,4 @@ The match runs on one of the players' computers, and the players' games connect 
 
 ## Looking inside
 
-This is a [Godot 4.8](https://godotengine.org) project: `project.godot` opens it. `READ ME FIRST.txt` says where things are. The `extras` folder has the tools that built the city and the tests; the game doesn't need them.
+This is a [Godot 4.8](https://godotengine.org) project: `project.godot` opens it. `READ ME FIRST.txt` says where things are. The `extras` folder has the tools that built the maps, and the tests; the game doesn't need them.

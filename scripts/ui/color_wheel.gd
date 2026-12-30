@@ -1,7 +1,7 @@
 class_name ColorWheel
 extends Control
 ## Pick any color: which one around the wheel, and how strong from the middle outwards. With the
-## mouse, or with a controller: A to start, stick or arrows to move, A again when done.
+## mouse, or with a controller: A to start, stick or D-pad to move, A again when done.
 
 signal changed(color: Color)
 
@@ -52,8 +52,6 @@ func _ready() -> void:
 func _draw_over() -> void:
 	var c := size * 0.5
 	var r := minf(size.x, size.y) * 0.5
-	if has_focus() and InputSetup.using_pad:
-		_over.draw_arc(c, r + 1.0, 0.0, TAU, 64, Kit.ACCENT if _picking else Color(Kit.TEXT, 0.8), 3.0, true)
 	var at := c + Vector2.from_angle(color.h * TAU) * color.s * r * 0.96
 	_over.draw_circle(at, 9.0, Color(0, 0, 0, 0.7), true, -1.0, true)
 	_over.draw_circle(at, 7.5, Color.WHITE, true, -1.0, true)
@@ -83,11 +81,27 @@ func _gui_input(event: InputEvent) -> void:
 		_picking = false
 		_over.queue_redraw()
 		accept_event()
-	elif _picking and not event is InputEventMouse:
-		for way: Array in [["ui_left", -0.02, 0.0], ["ui_right", 0.02, 0.0], ["ui_up", 0.0, 0.06], ["ui_down", 0.0, -0.06]]:
-			if event.is_action_pressed(way[0], true):
-				_put(color.h + float(way[1]), color.s + float(way[2]))
-				accept_event()
+
+
+## PadNav asks this before it goes anywhere else: while a color is being picked, the arrow keys and the
+## D-pad move the point around, and so does the stick, see _process().
+func pad_push(way: Vector2i) -> bool:
+	if _picking and not InputSetup.using_pad:
+		_move_by(Vector2(way) * 0.05)
+	return _picking
+
+
+func _process(dt: float) -> void:
+	if not _picking or not InputSetup.using_pad:
+		return
+	var push := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
+	if push != Vector2.ZERO:
+		_move_by(push * dt * 1.1)
+
+
+func _move_by(by: Vector2) -> void:
+	var p := (Vector2.from_angle(color.h * TAU) * color.s + by).limit_length(1.0)
+	_put(p.angle() / TAU, p.length())
 
 
 func _follow(at: Vector2) -> void:

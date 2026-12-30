@@ -22,15 +22,17 @@ def M(tex='plain',tint='ffffff',**k):
     return _m[key]
 # how strong lamps are per interior (ground floor, upstairs), tuned with lamps_check.py so every room is bright enough to play in
 LAMPK={'redhouse_in':(15.5,15.5),'bluehouse_in':(15.5,15.5),**{q+'_in':(15.5,15.5) for q in ('redleft','redright','blueleft','blueright')},'diner_in':(4.0,4.0),'market_in':(4.0,4.0),'books_in':(8.6,7.2),'records_in':(10.0,3.3),'coffee_in':(9.8,9.8)}
+PART=2048      # a hit box that only stops bullets, GameConst.LAYER_PART
 class Bucket:
-    def __init__(s): s.obj=[];s.p=[];s.n=[];s.uv=[];s.l2=[];s.tint=[];s.data=[];s.idx=[];s.count=0
+    owner=0        # which thing the next corners belong to, see Scene.thing
+    def __init__(s): s.who=[];s.obj=[];s.p=[];s.n=[];s.uv=[];s.l2=[];s.tint=[];s.data=[];s.idx=[];s.count=0
     def add(s,p,n,uv,tint,layer,gloss,glow,tris,l2=None,wind=0.0):
-        k=len(p); s.obj.append(np.full(k,len(s.obj),np.int32)); s.p.append(np.asarray(p,np.float32)); s.n.append(np.asarray(n,np.float32)); s.uv.append(np.asarray(uv,np.float32))
+        k=len(p); s.who.append((s.owner,s.count,k)); s.obj.append(np.full(k,len(s.obj),np.int32)); s.p.append(np.asarray(p,np.float32)); s.n.append(np.asarray(n,np.float32)); s.uv.append(np.asarray(uv,np.float32))
         s.tint.append(np.broadcast_to(np.asarray(tint,np.float32),(k,3)).copy()); d=np.zeros((k,4),np.float32); d[:,0]=layer; d[:,1]=gloss; d[:,2]=glow; d[:,3]=wind; s.data.append(d)
         s.l2.append(np.zeros((k,3),np.float32)-1 if l2 is None else np.asarray(l2,np.float32)); s.idx.append(np.asarray(tris,np.int32).reshape(-1,3)+s.count); s.count+=k
 class Scene:
     def __init__(s):
-        s.chunks={}; s.chunk='main'; s.T=[np.eye(4)]; s.solids=[]; s.rails=[]; s.doors=[]; s.panes=[]; s.openings=[]; s.lamps=[]; s.charts=[]; s.leafcards=[]; s.spots={}; s.density=12.0; s.rng=np.random.default_rng(1); s.solid_on=True; s.sheet=META['signs']
+        s.chunks={}; s.chunk='main'; s.T=[np.eye(4)]; s.solids=[]; s.rails=[]; s.doors=[]; s.panes=[]; s.openings=[]; s.lamps=[]; s.charts=[]; s.leafcards=[]; s.spots={}; s.density=12.0; s.rng=np.random.default_rng(1); s.solid_on=True; s.sheet=META['signs']; s.hulls=[]; s.plain=False; s.water=None; s.wet=[]; s.no_room=[]; s.creek=[]; s.crossings=[]; s.lookouts=0.0; s.alike=False; s.things=[]; s.own=0; s.solid_own=[]; s.pane_own=[]; s.pools=[]; s.soot=[]; s.smolder=[]; s.burnt=None
     # --- where things go
     @contextlib.contextmanager
     def at(s,x=0,y=0,z=0,yaw=0,pitch=0,roll=0,scale=1.0):
@@ -48,12 +50,26 @@ class Scene:
         try: yield
         finally: s.solid_on=old
     def bucket(s,kind):
-        c=s.chunks.setdefault(s.chunk,{}); return c.setdefault(kind,Bucket())
+        c=s.chunks.setdefault(s.chunk,{}); b=c.setdefault(kind,Bucket()); b.owner=s.own; return b
+    @contextlib.contextmanager
+    def thing(s,kind,**info):
+        """all that is made in here is one thing of its own: something that can break (see Breakable.KINDS in the game), or a vehicle.
+        Inside of another thing it's just a part of that one"""
+        if s.own: yield; return
+        s.things.append(dict(kind=kind,T=s.T[-1].copy(),chunk=s.chunk,**info)); s.own=len(s.things)
+        try: yield
+        finally: s.own=0
     def tp(s,p): m=s.T[-1]; return np.asarray(p,float)@m[:3,:3].T+m[:3,3]
     def tn(s,n): r=s.T[-1][:3,:3]; v=np.asarray(n,float)@r.T; return v/np.maximum(np.linalg.norm(v,axis=-1,keepdims=True),1e-9)
     def yaw(s): r=s.T[-1][:3,:3]; return math.atan2(r[0,2],r[2,2])
     # --- raw triangles, lit per corner
     def tris(s,p,n,uv,tri,mat,kind='prop',tint=None,wind=0.0):
+        if s.burnt is not None:      # whatever it was, now it's rust and soot
+            v=np.asarray(p,float).reshape(-1,3)+s.burnt.uniform(-.2,.2); q=.5+.30*np.sin(v[:,0]*5.3+v[:,1]*3.1)*np.sin(v[:,2]*2.3+1.1)+.26*np.sin(v[:,2]*6.1+v[:,1]*4.7)*np.cos(v[:,0]*3.7)+s.burnt.uniform(-.14,.14); q=np.clip((q-.36)/.28,0,1)[:,None]; q=q*q*(3-2*q)
+            a=np.clip((np.sin(v[:,0]*4.1+v[:,2]*2.9+2)*np.sin(v[:,2]*3.7-v[:,0]*2.2)-.05)*2.2,0,1)[:,None]*np.clip(np.broadcast_to(np.asarray(n,float).reshape(-1,3),v.shape)[:,1:2]*1.5-.5,0,1)      # ash on top
+            c=np.array([.055,.050,.048])*(1-q)+np.array([.45,.29,.22])*q; c=c*(1-a)+np.array([.85,.78,.72])*a; w=M('metal_worn')
+            if mat.gloss>=.8: c=np.full((len(v),3),.012)      # no glass anymore: it's dark in there
+            s.bucket(kind).add(s.tp(p),s.tn(n),np.asarray(uv,float)*(mat.m/w.m),c,w.layer,.03,0.0,tri); return
         s.bucket(kind).add(s.tp(p),s.tn(n),uv,mat.tint if tint is None else tint,mat.layer,mat.gloss,mat.glow,tri,wind=wind or getattr(mat,'team',0.0))
     # --- big flat faces with their own piece of the light map
     def face(s,o,u,v,w,h,mat,holes=(),density=None,uvo=(0,0),kind='wall',split=None):
@@ -89,10 +105,13 @@ class Scene:
     # --- solid boxes players and bullets hit
     def solid(s,c,size,yaw=0,pitch=0,layer=1,surf='concrete'):
         if not s.solid_on: return
-        p=s.tp(c); s.solids.append([*p,size[0]/2,size[1]/2,size[2]/2,s.yaw()+math.radians(yaw),math.radians(pitch),layer,SURF[surf]])
+        s.solid_own.append(s.own); p=s.tp(c); s.solids.append([*p,size[0]/2,size[1]/2,size[2]/2,s.yaw()+math.radians(yaw),math.radians(pitch),layer,SURF[surf]])
+    def hull(s,pts,layer=1,surf='concrete'):
+        """a solid piece of any shape without dents, from its corners: ground with bends, roofs"""
+        if s.solid_on: s.hulls.append((layer,SURF[surf],s.tp(np.asarray(pts,float).reshape(-1,3))))
     # --- rounded box with soft edges; long sides are split so light can change along them
     def box(s,size,c=(0,0,0),mat=None,bevel=.012,yaw=0,pitch=0,roll=0,solid=None,faces='xXyYzZ',cell=1.0):
-        if min(size)<.021 or max(size)<.10: bevel=0
+        if s.plain or min(size)<.021 or max(size)<.10: bevel=0   # "plain": sharp edges, a fraction of the triangles
         H=[q/2 for q in size]; b=min(bevel,H[0]*.49,H[1]*.49,H[2]*.49); P=[];N=[];UV=[];TR=[]; key={}; m=mat.m; full=faces=='xXyYzZ' and b>1e-4
         I=[]
         for h in H: n=max(1,int(math.ceil((h-b)*2/cell-1e-6))); I.append(np.linspace(-(h-b),h-b,n+1))
@@ -199,6 +218,7 @@ class Scene:
         s.tris(P,N,[(0,1),(1,1),(1,0),(0,0)],[(0,1,2),(0,2,3)],mat,'leaf',wind=wind)
     def sign(s,name,w,c=(0,0,0),yaw=0,pitch=0,h=None,glow=0.0,back=None,thick=.02,roll=0):
         """a picture from the sign sheet on a thin board, facing +z"""
+        if s.burnt is not None: return
         x,y,sw,sh=s.sheet[name]; S=META['sheet']; h=h or w*sh/sw; R=rot(math.radians(yaw),math.radians(pitch),math.radians(roll)); C=np.asarray(c,float); z=thick/2+.002
         P=np.array([(-w/2,-h/2,z),(w/2,-h/2,z),(w/2,h/2,z),(-w/2,h/2,z)]); uv=[(x/S,(y+sh)/S),((x+sw)/S,(y+sh)/S),((x+sw)/S,y/S),(x/S,y/S)]
         s.bucket('sign').add(s.tp(P@R.T+C),s.tn(np.tile([0,0,1.],(4,1))@R.T),uv,(1,1,1),0,.15,glow,[(0,1,2),(0,2,3)])
@@ -207,7 +227,7 @@ class Scene:
         p=np.asarray(p,float); n=np.cross(p[1]-p[0],p[3]-p[0]); n/=np.linalg.norm(n); s.bucket('glass').add(s.tp(p),s.tn([n]*4),[(0,0),(1,0),(1,1),(0,1)],tint,0,1,0,[(0,1,2),(0,2,3)])
     def pane(s,c,w,h,nx=1,ny=1,kind=0,bar=None):
         """a window that can be shot out. kind: 0 window with bars, 1 shop window, 2 small one up high. +z points outside"""
-        s.panes.append([*map(float,s.tp(c)),s.yaw(),w,h,nx,ny,kind,*(np.sqrt(np.clip(bar.tint,0,1)) if bar is not None else (.9,.9,.9))])
+        s.pane_own.append(s.own); s.panes.append([*map(float,s.tp(c)),s.yaw(),w,h,nx,ny,kind,*(np.sqrt(np.clip(bar.tint,0,1)) if bar is not None else (.9,.9,.9))])
     def lamp(s,c,size,color='fff0d8',power=3.0,seen=True,mat=None):
         """a flat light facing down. power = brightness of the panel"""
         y=float(s.tp(c)[1]); k=LAMPK.get(s.chunk,(3.6,3.6)); power*=k[1] if y>3.8 else k[0]

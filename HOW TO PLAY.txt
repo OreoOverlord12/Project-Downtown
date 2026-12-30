@@ -9,15 +9,50 @@ STARTING
 
 WAYS TO PLAY
   Quick Match            Joins an open game if there is one. Otherwise you host one with bots,
-                         and the next person who presses Quick Match joins you.
-  Host a game            Press Esc in the match to see your game code, like K7PQ4, and tell it
-                         to your friends. You can also open it to anyone.
-  Join a friend          Type the game code. Games in your own home show up there by themselves.
-  Practice against bots  Nobody else can join.
+                         and the next person who presses Quick Match joins you. The arrow on
+                         the button opens the game mode and the maps you want to play.
+  Squad                  Play with friends on the same team, up to 8 of you. One presses "Make a
+                         squad" and sends the code, the others enter it. When the leader (the one
+                         who made it) starts or joins a match, everybody comes along.
+  Custom Match > Join    Pick a match from the list, or type a friend's game code. Games in your own
+                         home show up there too.
+  Custom Match > Host    Your own rules. "Only me" is for practice against bots and works without
+                         internet. For "Friends", press Esc in the match to see your game code, like
+                         K7PQ4, and tell it to them. "Anyone" puts the match on the list under Join.
+                         Quick Match never leads into a custom match.
   Bots fill both teams up to 6 players. Real players take a bot's place, up to 8 on a team.
   Your own team is always blue on your screen, and the others are red.
   First team to 50 kills wins. When you host you can change all of that.
+  When you host you pick one map or more.
+  After a match everybody votes on the next map, and the one with the most votes is next. Click a
+  map or press its number. Nobody has to join again. A map that's too small for everybody who's there
+  can't be picked. Bots don't vote.
   Everybody needs the same version of the game. Your name is at the bottom of the start page.
+
+MAPS
+  City                   Main Street and the houses at both ends. Up to 8 against 8.
+  Creekside              A suburb on both sides of a creek, about five times as big. Up to 16 against
+                         16. The usual 12 against 12 goes to 100 kills, bigger matches to 150. Every
+                         team has three houses to start from.
+  Water                  You can wade through the shallow spots of the creek, where the rocks are.
+                         Everywhere else you swim: slowly, and with both hands, so without a gun.
+                         Water puts out fire. An RC car doesn't float. The same goes for pools:
+                         to get out of a deep one, use the steps, or hold jump at the edge.
+  Footbridges            The four wooden bridges over the creek can be destroyed. That takes six
+                         direct hits with grenades, launcher rounds or RC cars. Bullets do very
+                         little. Everybody on it falls into the water, and the bridge stays broken
+                         until the next match. The bridges with roads on them never break.
+  Balconies              Where a piece of the railing is missing, planks lead up from the garden.
+                         The two biggest houses have an iron spiral staircase behind them.
+  Roofs                  Six houses near the middle of Creekside have a way up: planks from the
+                         terrace over the garage (two houses), a hole that a shell left, with
+                         boards up from the bedroom under it (two), a scaffold, or a fallen tree
+                         to climb. You can be seen from all around up there.
+  Damaged houses         Walk in through the holes in the walls. Boards over a window can be shot
+                         off. Shell holes and sandbags are good to lie behind.
+  Campers                The door of a camper is open. Hide inside and shoot through the windows.
+                         It's still a vehicle, though: see below.
+  Trampolines            They bounce. Hold jump to go higher, and crouch to stop. They can break.
 
 TOKENZ AND UNLOCKS
   You start with Jim. Your first finished match unlocks all the other characters. It can be any
@@ -75,7 +110,7 @@ WHEN THE HOST LEAVES
 GOOD TO KNOW
   Windows may ask about its firewall when you play online for the first time. Click "Allow
   access", or nobody can join you when you're the host.
-  Quick Match, and a game that's open to anyone, let strangers in.
+  Quick Match, and a custom match that "Anyone" can join, let strangers in.
   In an online match all the players' games are connected directly to each other, because anybody
   could be the next host. So the people you play with could find out your home's internet
   address, like with any game hosted at home.
@@ -83,7 +118,7 @@ GOOD TO KNOW
 IF JOINING DOESN'T WORK
   1. Make sure you both have the same version. The number is on the start page. If not, close
      the game and start it again.
-  2. Use the game code (five letters and numbers), not the address. It gets through more often.
+  2. Check the game code: five letters and numbers.
      Joining can take a few seconds longer if your internet is one of the stricter kinds.
   3. If it says that both routers are strict, let somebody else host.
   4. Click "Copy connection report" (on the join page, or in the Esc menu when you host) and
@@ -106,18 +141,33 @@ CONTROLS                 KEYBOARD AND MOUSE        CONTROLLER
   Second weapon          2
   Melee weapon           3
   Quick melee            F                         Right stick click
-  Next weapon            Mouse wheel               Y
-  Change class           C                         D-pad up
+  Next weapon            Mouse wheel               Y (main gun and second weapon)
+  Squad mark             Middle mouse              D-pad left
+  Map                    M                         D-pad right
+  Class and spawn        C                         D-pad up
   Scores                 Tab                       Back / View
   Chat                   T
   Talk (voice)           V (hold)                  D-pad down (hold)
   Menu                   Esc                       Start / Menu
   Connection details     F3
   All of these can be changed in Settings, and so can hold or toggle.
+  Menus with a controller: the left stick or the D-pad moves the white frame, hold it to keep going.
+  A selects, B goes back, LB and RB change the tab, the right stick scrolls, and Start presses the
+  main button. Text boxes open a keyboard on the screen.
   Aim assist helps a little with a controller, never with a mouse: near an enemy the stick slows
   down, and your aim follows them. Settings > Controller turns it off.
   Chat: type, then press Enter. Everybody sees it. Press Tab while typing to write only to your
   own team. Settings > Sound and more > "Text chat" hides it.
+
+MAPS AND SQUAD MARKS
+  The minimap at the upper left shows about a quarter of the map: your team in blue, your squad in
+  green. Enemies only show while a ping grenade has found them, or when they are close to one of the
+  spots where your team starts (a tenth of the map's width). That way nobody can wait for you there
+  unseen. Settings > Picture changes its shape
+  and size, whether north stays up or it turns with you, or turns it off.
+  M opens the whole map. A click on it is a squad mark, and M closes it again.
+  A squad mark shows your squad the spot you're looking at, on the minimap and in the view, for 10
+  seconds. Nobody else sees it.
 
 VOICE CHAT
   Hold V and talk. Everybody within about 100 meters hears you, friend or enemy, quieter the
@@ -146,13 +196,13 @@ THINGS THAT BREAK
   bounce off.
 
 VEHICLES
-  Parked cars, the truck and the bus can be destroyed. Bullets, melee weapons, explosions, Molotov
-  fire and Bob's dash all damage them, and explosions count triple. A badly hurt one smokes. A
-  finished one catches fire, burns for 40 seconds, flares up for 5 more, and explodes, looking
-  worse the longer it burns. The blast reaches about 10 to 13 meters, the bigger the vehicle the
-  further. The fire and the blast hurt everybody, both teams and whoever started it, and nobody
-  gets the kill. What's left is a low pile of wreckage that you can climb on and shoot over. It
-  stays until the next match.
+  Parked cars, trucks, buses and campers can be destroyed, but it takes a lot. Bullets, melee
+  weapons, explosions, Molotov fire and Bob's dash all damage them, and explosions count triple. A
+  badly hurt one smokes. A finished one catches fire, burns for 40 seconds, flares up for 5 more,
+  and explodes, looking worse the longer it burns. The blast reaches about 10 to 13 meters, the
+  bigger the vehicle the further. The fire and the blast hurt everybody, both teams and whoever
+  started it, and nobody gets the kill. What's left is a low pile of wreckage that you can climb on
+  and shoot over. It stays until the next match.
 
 THE CLASSES
   Jim    Assault rifles. RC car: for 10 seconds you drive a little car with a bomb on it. The
@@ -175,12 +225,14 @@ THE CLASSES
          the way: the lines on its sight are for 20, 35 and 50 meters. Molotov: the floor burns
          for 6 seconds, 7 meters wide. Standing in it costs 40 health per second, and people burn
          for 3 more seconds after they get out. It hurts Carl half as much, and never his team.
-  The Info button on each class shows all its numbers.
+  The Info button on the class screen shows all the numbers of the class you picked.
   A match starts with the whole cooldown of your special (Jim: half of it). Dying doesn't reset
   it: what's left goes on in your next life, minus 5 seconds. Every class has its own cooldown.
   Every kill takes 3 seconds off it. Its bar sits under your health, and flashes and chimes when the
   special is ready.
   You only hear your own RC car and the ones that are after you, not your teammates' cars.
+  Every house has a first aid kit in one of its rooms. It gives you half of your full health. A minute
+  after somebody took it, it's back in another room of the same house.
   Whoever gets killed drops a little first aid kit: 35 health for the first one who's hurt and
   walks over it. It's gone after 5 seconds.
   A small line below the crosshair tells you when you killed somebody, and when a teammate
@@ -188,9 +240,10 @@ THE CLASSES
   Sliding: crouch while sprinting, or up to a second after letting go of sprint. A
   slide starts a bit faster than sprinting and lasts about a second. You can shoot, aim and jump
   out of it.
-  Click a class to select it, then press Deploy (or Enter). Double-clicking a class (controller:
-  press A twice) does both at once. Below the classes you pick your look: younger or older, a skin
-  color, and the number on your shirt.
+  Before every life you pick a class at the top and a spawn on the map or in the list below it, then
+  press Deploy (or Enter). Without a spawn picked you get the safest one. What you pick stays for your
+  next lives. Double-clicking a class (controller: press A twice) deploys at once.
+  Your skin color and shirt number are on the Weapons page, under Character.
   Name tags can be hidden or resized in Settings > Picture.
 
 WEAPONS
@@ -255,7 +308,8 @@ GRENADES
   Concussion  Almost everything goes white and your ears ring, for about 4 seconds, up to 7 meters
               away. Walls stop it. Looking away doesn't help.
   Ping        Your whole team sees markers above enemies within 20 meters for 5 seconds, also
-              through walls: red for players, yellow for decoys.
+              through walls: red for players, yellow for decoys. Height doesn't matter, so it
+              also works from a roof.
   A red sign on your screen points to an enemy grenade that's close to you.
 
 STATS
@@ -279,8 +333,8 @@ WINDOWS AND DOORS
   jump through them, upstairs too. Doors open by themselves.
   Each team has three houses at its end of the street, and their doors only open for that team.
   The middle one has an upstairs, with a balcony that looks down the street.
-  You start in the safest one: usually the middle one, or one next to it when enemies are close
-  to it, can see its doors, or just killed somebody there.
+  You pick where you start. On "Auto" it's the safest one: usually the middle one, or one next to it
+  when enemies are close to it, can see its doors, or just killed somebody there.
 
 BLACK SCREEN, OR IT CLOSES RIGHT AWAY?
   Just start it again. The game notices that the last start went wrong and switches from Vulkan

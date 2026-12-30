@@ -1,11 +1,13 @@
 extends SceneTree
 # How often does one car's explosion set another one on fire? Blows up car after car, in random order, on the real map
 # with the host's own code, so that damage from earlier bangs adds up. "shot" also gives some cars bullet holes first.
-#   godot --headless --path . --script res://extras/tests/boot.gd -- --node=res://extras/tests/t_chain.gd [--runs=60]
+#   godot --headless --path . --script res://extras/tests/t_chain.gd -- [--runs=60] [--map=creekside]
 var sv: GameServer
 func _initialize() -> void: run.call_deferred()
 func run() -> void:
-	sv = GameServer.new(); get_root().add_child(sv); var o := GameServer.Options.new(); o.local_only = true; o.bots = false; o.port = 24000 + randi() % 700; o.score_limit = 0; o.time_limit_minutes = 0; await sv.start(o); sv.set_physics_process(false)
+	sv = GameServer.new(); get_root().add_child(sv); var o := GameServer.Options.new(); o.local_only = true; o.bots = false; o.port = 24000 + randi() % 700; o.score_limit = 0; o.time_limit_minutes = 0
+	for a in OS.get_cmdline_user_args(): if a.begins_with("--map="): o.map_path = MapList.of(a.trim_prefix("--map=")).path
+	await sv.start(o); sv.set_physics_process(false)
 	for i in 6: await physics_frame
 	var runs := 60
 	for a in OS.get_cmdline_user_args():

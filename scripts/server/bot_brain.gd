@@ -20,6 +20,9 @@ const BLIND_FOR := 0.55 ## the part of a concussion in which they see nothing bu
 const DODGE_TIME: Array[Vector2i] = [Vector2i(90, 200), Vector2i(75, 170), Vector2i(55, 130)] ## ticks they keep going one way in a fight
 const DODGE_WEIGHT: Array[float] = [0.026, 0.032, 0.045] ## how fast they can change their mind: bots have some weight to them
 const WALK_WEIGHT := 0.15 ## the same while just walking around
+const ABOVE := 2.2 ## meters: somebody that much higher is upstairs
+const CROSS_FOR := 900 ## ticks somebody sticks to the bridge they picked
+const HUNT_FOR := 1500 ## and to going after somebody who shoots from upstairs
 
 enum Way { LEFT, MIDDLE, RIGHT, INSIDE }
 
@@ -72,8 +75,16 @@ var _pause_until := 0
 var _hide_until := 0
 var _hide_at := Vector3.INF
 var _hid_this_life := 0
+var _bank := Vector3.INF ## out of the water there
+var _bank_check := 0
 var _press_ability := false
 var _next_ability := 0
+# Getting across the water, and up to people who shoot from upstairs
+var _over: BotMap.Crossing
+var _over_until := 0
+var _nest: BotMap.Nest
+var _nest_until := 0
+var _lookout := false ## likes to watch from upstairs
 # Things that break
 var _through_until := 0 ## goes on shooting at somebody who just went behind a fence or a door
 var _through_for := -1 ## the moment we saw them last, so it's only decided once
@@ -89,6 +100,7 @@ var _stuck_count := 0
 var _run_until := 0
 var _run_yaw := 0.0
 
+static var THROW_GUESS: Array[float] = [0.34, 0.26, 0.16] ## how far off, for every meter of the way
 var _next_throw := 0 ## when to think about a grenade again
 var _throw_until := 0
 var _throw_look := Vector2.ZERO
@@ -137,6 +149,9 @@ func on_spawn(yaw: float) -> void:
 	_mine_until = 0
 	_noticed.clear()
 	_in_doubt.clear()
+	_over = null
+	_nest = null
+	_lookout = not decoy and _rng.randf() < server.map.lookouts
 	_stuck_check = server.tick + 60
 	_stuck_count = 0
 	_stuck_pos = me.state.pos
@@ -159,6 +174,11 @@ func start_decoy(yaw: float, way: float) -> void:
 
 func on_hurt(by: GameServer.Player) -> void:
 	_wait_until = 0
+	var gap := by.state.pos - me.state.pos
+	if not decoy and by.team != me.team:
+		server.bot_map.note_trouble(me.team, me.state.pos, 0.15, server.tick)
+		if gap.y > ABOVE and Vector2(gap.x, gap.z).length() > 9.0:
+			server.bot_map.note_nest(me.team, by.state.pos, server.tick)
 	_ignored.erase(by.id)
 	if _target == 0:
 		_last_seen = by.state.pos
@@ -203,7 +223,10 @@ func think() -> PlayerCmd:
 	var move := Vector3.ZERO
 	var sprint := false
 	_dodging = false
-	if tick < _hide_until:
+	var swims := Movement.swims(s, server.world)
+	if swims and (enemy != null or tick < _hide_until):
+		move = _out_of_the_water(enemy, tick)
+	elif tick < _hide_until:
 		move = _take_cover(c, d, enemy)
 		sprint = move.length_squared() > 0.01
 	elif enemy != null and tick >= _run_until - 30:
@@ -268,28 +291,37 @@ func think() -> PlayerCmd:
 				_turn_to(_look_ahead(off), 0.0)
 			c.buttons &= ~PlayerCmd.CROUCH
 
+	if _dodging and server.nav.has_water():
+		move = _stay_dry(move)
+
 	# Give teammates some room.
-	for o: GameServer.Player in server.players.values():
-		if o != me and o.alive and o.team == me.team:
+	for o: GameServer.Player in server.sides[me.team]:
+		if o != me and o.alive:
 			var gap := s.pos - o.state.pos
 			gap.y = 0.0
 			var near := gap.length_squared()
 			if near < 1.4 and near > 0.0001:
 				move += gap.normalized() * 0.35
 
+	# In a pool: up onto the edge, see Movement._climb_out().
+	var level := server.world.water_at(s.pos)
+	if level > server.world.water and level - s.pos.y > 0.4:
+		c.buttons |= PlayerCmd.JUMP
+
 	# Stuck on something? Hop and shuffle.
 	if tick >= _stuck_check:
 		_stuck_check = tick + 45
+		var wet := server.nav.wet_at(s.pos) > 0 # everything takes longer in there
 		if _dodging:
 			# Backed into something in the middle of a fight: just go the other way.
 			if s.pos.distance_to(_stuck_pos) < 0.35 and _going.length_squared() > 0.3:
 				_turn_around(tick)
 			_stuck_count = 0
-		elif move.length_squared() > 0.1 and s.pos.distance_to(_stuck_pos) < 0.5:
+		elif move.length_squared() > 0.1 and s.pos.distance_to(_stuck_pos) < (0.2 if wet else 0.5):
 			_stuck_until = tick + 25 + _rng.randi_range(0, 20)
 			_strafe = -_strafe if _strafe != 0.0 else 1.0
 			_path.clear()
-			_repath = tick + 30
+			_repath = tick + (6 if wet else 30)
 			_run_until = 0
 			_hide_until = 0
 			_stuck_count += 1
@@ -372,6 +404,11 @@ func _think_about_throwing(d: ClassDef, enemy: GameServer.Player, tick: int) -> 
 	var far := Vector2(_throw_goal.x - eye.x, _throw_goal.z - eye.z).length()
 	if far < _throw_def.radius + 3.0 and _throw_def.kind != GrenadeDef.Kind.PING or far > 27.0:
 		return
+	# Nobody knows exactly where that is. The further away, the more they're off.
+	if _throw_def.kind != GrenadeDef.Kind.PING:
+		var guess := Vector2.from_angle(_rng.randf() * TAU) * sqrt(_rng.randf()) * far * THROW_GUESS[skill]
+		_throw_goal += Vector3(guess.x, 0.0, guess.y)
+		far = Vector2(_throw_goal.x - eye.x, _throw_goal.z - eye.z).length()
 	# Which heights would come down about there? Those get a closer look, one every tick.
 	var list: Array[Vector2] = []
 	for i in 14:
@@ -543,7 +580,7 @@ func _plan() -> void:
 	var step := -1.0 if _coming_back else 1.0
 	var t := clampf(here + step * 0.10, 0.25, 0.83)
 	var last := me.state.pos
-	while t > 0.24 and t < 0.84 and _route.size() < 9:
+	while t > 0.24 and t < 0.84 and _route.size() < 3: # the rest of the way when we get there
 		var next := _best_near(t, last, sniper)
 		if next == null:
 			break
@@ -572,7 +609,11 @@ func _best_near(t: float, last: Vector3, sniper: bool) -> BotMap.Spot:
 		Way.INSIDE: want = 0.48 * _inside_side
 	var best: BotMap.Spot = null
 	var best_score := -INF
-	for q in server.bot_map.spots:
+	var taken: Array[Vector3] = [] # where the others are going
+	for o: GameServer.Player in server.players.values():
+		if o != me and o.is_bot and o.team == team and o.decoy_of == 0 and o.brain._spot != null:
+			taken.append(o.brain._spot.pos)
+	for q: BotMap.Spot in server.bot_map.at_line(team, t):
 		if q in _route or q == _spot:
 			continue
 		var score := _rng.randf() * 0.5 - 5.0 * absf(q.ahead[team] - t) - 1.9 * absf(q.side[team] - want) - q.pos.distance_to(last) / 60.0
@@ -583,8 +624,12 @@ func _best_near(t: float, last: Vector3, sniper: bool) -> BotMap.Spot:
 			score -= 0.35 if q.inside else 0.0
 		if sniper:
 			score += (1.1 if q.pos.y > 2.0 else (0.7 if q.inside else 0.2)) if q.view > 24.0 else -1.0
-		for o: GameServer.Player in server.players.values():
-			if o != me and o.is_bot and o.team == team and o.decoy_of == 0 and o.brain._spot != null and o.brain._spot.pos.distance_squared_to(q.pos) < 110.0:
+		elif _lookout and q.pos.y > 2.4 and q.view > 14.0:
+			score += 1.2
+		if score <= best_score:
+			continue
+		for p in taken:
+			if p.distance_squared_to(q.pos) < 110.0:
 				score -= 0.6
 		if score > best_score:
 			best_score = score
@@ -596,7 +641,7 @@ func _best_near(t: float, last: Vector3, sniper: bool) -> BotMap.Spot:
 func _next_room(from: Vector3) -> BotMap.Spot:
 	var best: BotMap.Spot = null
 	var best_score := -INF
-	for q in server.bot_map.spots:
+	for q: BotMap.Spot in server.bot_map.around(from):
 		if not q.inside or q in _route:
 			continue
 		var far := q.pos.distance_to(from)
@@ -639,14 +684,28 @@ func _errand(tick: int) -> Vector3:
 				return drop.pos
 	if not decoy and me.health < server.defs[me.class_index].health * 0.5:
 		var best := Vector3.INF
-		var best_dist := 45.0
+		var best_dist := 28.0
 		for pack in server.packs:
 			var dist := pack.pos.distance_to(me.state.pos)
-			if pack.ready_at == 0 and dist < best_dist:
+			if pack.ready_at == 0 and dist < best_dist and pack.only in [-1, me.team]:
 				best = pack.pos
 				best_dist = dist
 		if best != Vector3.INF:
 			return best
+	# Somebody keeps shooting at us from up there: one or two go in and get them.
+	if _nest != null:
+		var close := me.state.pos.distance_squared_to(_nest.pos) < 7.0
+		if close:
+			_nest.until = 0 # nobody there any more
+		if close or tick > _nest_until or tick > _nest.until:
+			_nest = null
+		else:
+			return _nest.pos
+	elif not decoy and not server.bot_map.nests.is_empty() and (tick + me.id) % 30 == 0 and not server.defs[me.class_index].primary.scope and _rng.randf() < 0.4:
+		_nest = server.bot_map.nest_near(me.team, me.state.pos, tick, _hunters)
+		_nest_until = tick + HUNT_FOR
+		if _nest != null:
+			return _nest.pos
 	if tick - _last_seen_tick < 270:
 		var far := me.state.pos.distance_to(_last_seen)
 		if far > 2.0 and far < 24.0:
@@ -669,6 +728,15 @@ func _errand(tick: int) -> Vector3:
 	return Vector3.INF
 
 
+## How many of us are after that one already?
+func _hunters(n: BotMap.Nest) -> int:
+	var count := 0
+	for o: GameServer.Player in server.players.values():
+		if o.is_bot and o.alive and o.decoy_of == 0 and o.brain != null and o.brain._nest == n:
+			count += 1
+	return count
+
+
 ## At the place we wanted to check: look around, and move on. Snipers settle in where they can
 ## see far.
 func _arrived(tick: int) -> void:
@@ -678,6 +746,11 @@ func _arrived(tick: int) -> void:
 		_look_at_yaw = _spot.view_yaw
 		_look_wide = 0.28
 		_wait_until = tick + _rng.randi_range(300, 780)
+	elif _lookout and _spot.pos.y > 2.4 and _spot.view > 14.0:
+		# A window with a view.
+		_look_at_yaw = _spot.view_yaw
+		_look_wide = 0.45
+		_wait_until = tick + _rng.randi_range(150, 480)
 	elif _spot.inside:
 		# Most rooms get a quick look. Now and then somebody waits there for a while.
 		_look_at_yaw = _yaw + _rng.randf_range(-1.2, 1.2)
@@ -692,16 +765,35 @@ func _arrived(tick: int) -> void:
 
 
 func _walk_to(goal: Vector3, tick: int) -> Vector3:
-	if tick >= _repath and (goal.distance_squared_to(_goal) > 1.0 or _path_at >= _path.size() or _ways != server.nav.version):
+	if tick >= _repath and (goal.distance_squared_to(_goal) > 1.0 or _path_at >= _path.size() or _ways != server.nav.version) and server.nav.may_ask(tick):
 		_repath = tick + _rng.randi_range(25, 45)
 		_ways = server.nav.version
 		_goal = goal
-		_path = server.nav.path(me.team, me.state.pos, goal)
+		_path = _way_to(goal, tick)
 		_path_at = 0
 		if _path.is_empty() or _path[-1].distance_to(goal) > 3.0:
 			_spot = null # can't get there
 			_last_seen_tick = -9999
 	return _next_step(me.state.pos)
+
+
+## There's more than one way over the water. Everybody picks one, and sticks to it for a while.
+func _way_to(goal: Vector3, tick: int) -> PackedVector3Array:
+	var pos := me.state.pos
+	var map := server.bot_map
+	if decoy or map.crossings.is_empty() or pos.distance_squared_to(goal) < 300.0 or server.nav.wet_at(pos) > 0 or map.bank(pos) == map.bank(goal):
+		_over = null
+		return server.nav.path(me.team, pos, goal)
+	if _over == null or tick > _over_until or (_over.bridge != null and _over.bridge.broken):
+		_over = map.pick_crossing(me.team, pos, goal, tick, _rng)
+		_over_until = tick + CROSS_FOR
+	if _over != null:
+		var way := server.nav.path(me.team, pos, _over.pos)
+		var rest := server.nav.path(me.team, _over.pos, goal)
+		if not way.is_empty() and not rest.is_empty() and way[-1].distance_to(_over.pos) < 1.6:
+			way.append_array(rest.slice(1))
+			return way
+	return server.nav.path(me.team, pos, goal)
 
 
 func _next_step(pos: Vector3) -> Vector3:
@@ -795,6 +887,15 @@ func _fight(c: PlayerCmd, d: ClassDef, enemy: GameServer.Player) -> Vector3:
 		ideal = MELEE_RANGE
 	elif _slot == GameConst.Slot.SECOND and d.secondary.pellets > 1:
 		ideal = 2.5
+	# Somebody upstairs, and too far away for this gun: no use standing in the open. Get out of sight, and go in there.
+	if not decoy and skill > 0 and enemy.state.pos.y - s.pos.y > ABOVE and dist > ideal + 8.0 and not d.primary.scope and _seen_for > 45 and _hid_this_life < 3 and (tick + me.id) % 15 == 0 and server.map.lookouts > 0.0 and _rng.randf() < 0.3:
+		_hide_at = _find_cover(enemy.state.eye())
+		if _hide_at != Vector3.INF:
+			_hid_this_life += 1
+			_hide_until = tick + _rng.randi_range(60, 130)
+			_path.clear()
+			_repath = 0
+			server.bot_map.note_nest(me.team, enemy.state.pos, tick)
 	var push := clampf((dist - ideal) / 5.0, -1.0, 1.0)
 	var move := side + toward * push
 	_dodging = true
@@ -840,7 +941,7 @@ func _fight(c: PlayerCmd, d: ClassDef, enemy: GameServer.Player) -> Vector3:
 	var tolerance := 0.05 + 0.5 / maxf(dist, 1.0)
 	if decoy:
 		tolerance *= 2.5
-	var in_range := dist < (minf(24.0, minf(g.falloff_full * 0.8, 100.0 / maxf(g.hip_spread, 0.1))) if g.pellets > 1 else 75.0) # no use spraying a wide one from far off
+	var in_range := dist < (minf(24.0, minf(g.falloff_full * 0.8, 100.0 / maxf(g.pattern + g.hip_spread * 0.35, 0.1))) if g.pellets > 1 else 75.0) # no use spraying a wide one from far off
 	if g.kind == WeaponDef.Kind.SWING:
 		in_range = dist < g.max_range + 0.2
 		tolerance = 0.5
@@ -930,13 +1031,60 @@ func _find_cover(from_eye: Vector3) -> Vector3:
 	away = away.normalized() if away.length_squared() > 0.01 else Vector3.FORWARD
 	var best := Vector3.INF
 	var best_far := INF
-	for i in 12:
-		var p := server.nav.closest(me.team, pos + away.rotated(Vector3.UP, _rng.randf_range(-1.9, 1.9)) * _rng.randf_range(3.0, 10.0))
+	for i in 20:
+		var p := server.nav.ground(me.team, pos + away.rotated(Vector3.UP, _rng.randf_range(-1.9, 1.9)) * _rng.randf_range(3.0, 10.0))
+		if p == Vector3.INF:
+			continue # not walkable
 		var far := p.distance_to(pos)
 		if far < best_far and far > 1.5 and server.world.ray_sight(from_eye, p + Vector3(0, 1.5, 0), server.tick) and server.world.ray_sight(from_eye, p + Vector3(0, 0.6, 0), server.tick):
 			best = p
 			best_far = far
 	return best
+
+
+## Nobody can shoot back in there. Head for the nearest bank, and rather not for the one they are on.
+func _out_of_the_water(enemy: GameServer.Player, tick: int) -> Vector3:
+	var pos := me.state.pos
+	if tick >= _bank_check:
+		_bank_check = tick + 30
+		_bank = Vector3.INF
+		var best := INF
+		for k in 16:
+			var yaw := TAU * k / 16.0
+			var dir := Vector3(-sin(yaw), 0.0, -cos(yaw))
+			for i in range(1, 9):
+				var p := server.nav.ground(me.team, Vector3(pos.x, server.world.water_at(pos), pos.z) + dir * i * 1.2)
+				if p == Vector3.INF:
+					continue
+				var score := i * 1.2
+				if enemy != null:
+					score += maxf(9.0 - p.distance_to(enemy.state.pos), 0.0)
+				if score < best:
+					best = score
+					_bank = p
+				break
+	if _bank == Vector3.INF:
+		return _going
+	var way := _bank - pos
+	way.y = 0.0
+	_turn_to(atan2(-way.x, -way.z), 0.0, 0.6)
+	if way.length_squared() < 0.6: # and on, up the bank
+		_bank += way.normalized() * 1.5
+	return way.normalized()
+
+
+## In a fight on the edge of the creek: don't dodge into it.
+func _stay_dry(move: Vector3) -> Vector3:
+	if move.length_squared() < 0.02 or server.nav.wet_at(me.state.pos) > 0:
+		return move
+	var ahead := move.normalized() * 1.5
+	for turn: float in [0.0, 0.8, -0.8, 1.6, -1.6]:
+		var p := me.state.pos + ahead.rotated(Vector3.UP, turn)
+		if server.nav.wet_at(Vector3(p.x, server.world.water - 0.5, p.z)) == 0 or server.nav.ground(me.team, p) != Vector3.INF: # or on a bridge
+			if turn != 0.0 and signf(turn) != signf(_strafe):
+				_strafe = -_strafe
+			return move.rotated(Vector3.UP, turn)
+	return Vector3.ZERO
 
 
 ## Runs for cover, reloads there, and comes back out.
@@ -1124,9 +1272,9 @@ func _drive(c: PlayerCmd, _d: ClassDef) -> PlayerCmd:
 		# Nobody here any more. Carry on towards their side.
 		goal = from + server.enemy_direction(me.team, from) * 14.0
 		_last_seen = server.nav.closest(me.team, goal)
-	if tick >= _repath:
+	if tick >= _repath and server.nav.may_ask(tick):
 		_repath = tick + 25
-		_path = server.nav.path(me.team, from, goal)
+		_path = server.nav.path(me.team, from, goal, true)
 		_path_at = 0
 	var way := _next_step(from)
 	if way == Vector3.ZERO:

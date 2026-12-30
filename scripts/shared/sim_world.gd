@@ -7,6 +7,7 @@ enum Hull { STAND, CROUCH, CAR }
 
 const CAR_RADIUS := 0.2
 const MARGIN := 0.004
+const SQUARE := 8.0 ## meters, see props_near()
 
 ## A door. People push straight through it, but it stops bullets and sight while closed. A glass
 ## door doesn't stop sight, and no bullets either once its glass is broken.
@@ -88,6 +89,7 @@ class Prop:
 	var clip: RID ## the part that only stops people, like the room below a table
 	var parts: RID ## see GameConst.LAYER_PART
 	var shapes: Array[RID] = []
+	var _asked := 0 ## see props_near()
 
 	func distance_to(p: Vector3) -> float:
 		var q := to_local * p
@@ -131,6 +133,19 @@ class Prop:
 			sum += maxf(last - first, 0.0)
 		return sum
 
+## Water between walls of its own, higher than the rest of it: see GameMap.pools.
+class Pool:
+	var middle := Vector3.ZERO ## of the surface
+	var to_local := Transform3D.IDENTITY
+	var half := Vector2.ONE ## from the middle to the sides. If it's round, x says how far that is
+	var round := false
+	var depth := 1.0
+	var reach := 1.0
+
+	func holds(x: float, z: float) -> bool:
+		var q := to_local * Vector3(x, middle.y, z)
+		return q.x * q.x + q.z * q.z < half.x * half.x if round else absf(q.x) < half.x and absf(q.z) < half.y
+
 # Results of the last sweep()
 var travel := Vector3.ZERO
 var remainder := Vector3.ZERO
@@ -149,11 +164,16 @@ var ray_part := 0 ## which box of that body
 var doors: Array[Door] = []
 var panes: Array[Pane] = []
 var props: Array[Prop] = []
+var _props_in: Dictionary[Vector2i, Array] = {} ## for every square of the ground: what reaches into it
+var _questions := 0
 var bushes: Array[Transform3D] = [] ## see GameMap.get_bushes, turned around: from the world into the box
 var _holes: Array[Pane] = [] ## broken windows big enough to get through
 var _door_of: Dictionary[RID, int] = {}
 var _pane_of: Dictionary[RID, int] = {}
 var _prop_of: Dictionary[RID, int] = {}
+var water := -1000.0 ## how high it stands, see GameMap.water. Ask water_at() for a place: there can be a pool
+var pools: Array[Pool] = []
+var _bouncy: Array[Prop] = [] ## trampolines
 var viewer := 0 ## whose shot it is, for things that broke a moment ago, see Prop.broken_by
 var _fading: Array[Prop] = [] ## see LAYER_GONE
 
@@ -216,6 +236,9 @@ func cleanup() -> void:
 			if r.is_valid():
 				PhysicsServer3D.free_rid(r)
 	props.clear()
+	pools.clear()
+	_bouncy.clear()
+	_props_in.clear()
 	_fading.clear()
 	for r in _bodies:
 		PhysicsServer3D.free_rid(r)
@@ -289,6 +312,48 @@ func ray_throw(from: Vector3, to: Vector3, tick: float) -> bool:
 	_ray.collision_mask = GameConst.LAYER_SOLID | GameConst.LAYER_DOOR | GameConst.LAYER_MESH
 	_ray.exclude = _open_doors(tick)
 	return _cast(from, to)
+
+
+## How high the water stands where "p" is.
+func water_at(p: Vector3) -> float:
+	for o in pools:
+		if absf(p.x - o.middle.x) < o.reach and absf(p.z - o.middle.z) < o.reach and p.y > o.middle.y - o.depth - 0.4 and o.holds(p.x, p.z):
+			return o.middle.y
+	return water
+
+
+## Where a straight line goes into the water from above, or INF.
+func into_water(from: Vector3, to: Vector3) -> Vector3:
+	var best := Vector3.INF
+	if from.y > water and to.y < water:
+		best = from.lerp(to, (from.y - water) / (from.y - to.y))
+	for o in pools:
+		if from.y > o.middle.y and to.y < o.middle.y:
+			var at := from.lerp(to, (from.y - o.middle.y) / (from.y - to.y))
+			if o.holds(at.x, at.z) and (best == Vector3.INF or from.distance_squared_to(at) < from.distance_squared_to(best)):
+				best = at
+	return best
+
+
+func add_pool(middle: Vector3, half: Vector2, yaw: float, is_round: bool, depth: float) -> void:
+	var o := Pool.new()
+	o.middle = middle
+	o.half = half
+	o.round = is_round
+	o.depth = depth
+	o.reach = half.x if is_round else half.length()
+	o.to_local = Transform3D(Basis(Vector3.UP, yaw), middle).affine_inverse()
+	pools.append(o)
+
+
+## Is that on the mat of a trampoline that still stands?
+func bounces_at(feet: Vector3, slack := 0.16) -> bool:
+	for p in _bouncy:
+		if not p.broken and absf(feet.x - p.middle.x) < p.size and absf(feet.z - p.middle.z) < p.size:
+			var q := p.to_local * feet - p.bounds.get_center()
+			if absf(q.y - p.bounds.size.y * 0.5) < slack and Vector2(q.x, q.z).length() < minf(p.bounds.size.x, p.bounds.size.z) * 0.5:
+				return true
+	return false
 
 
 func in_bush(p: Vector3) -> bool:
@@ -523,7 +588,30 @@ func add_prop(id: int, list: MapProps, i: int) -> Prop:
 		if body.is_valid():
 			PhysicsServer3D.body_set_space(body, _space)
 	props.append(p)
+	if p.def.bouncy:
+		_bouncy.append(p)
+	for x in range(floori((p.middle.x - p.size) / SQUARE), floori((p.middle.x + p.size) / SQUARE) + 1):
+		for z in range(floori((p.middle.z - p.size) / SQUARE), floori((p.middle.z + p.size) / SQUARE) + 1):
+			_props_in.get_or_add(Vector2i(x, z), []).append(p)
 	return p
+
+
+## Everything that still stands and may be within "reach" of a spot, seen from above. A big map has more than a thousand of
+## these things, so nobody should look through all of them.
+func props_near(at: Vector3, reach: float) -> Array[Prop]:
+	var out: Array[Prop] = []
+	_questions += 1
+	for x in range(floori((at.x - reach) / SQUARE), floori((at.x + reach) / SQUARE) + 1):
+		for z in range(floori((at.z - reach) / SQUARE), floori((at.z + reach) / SQUARE) + 1):
+			var some: Variant = _props_in.get(Vector2i(x, z))
+			if some == null:
+				continue
+			for p: Prop in some:
+				if p._asked != _questions:
+					p._asked = _questions
+					if not p.broken and absf(p.middle.x - at.x) <= reach + p.size and absf(p.middle.z - at.z) <= reach + p.size:
+						out.append(p)
+	return out
 
 
 ## Everything of it that a bullet can hit.

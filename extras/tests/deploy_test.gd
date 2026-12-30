@@ -1,5 +1,5 @@
 extends Node
-# The class screen and the name question, driven by pretend mouse and keys. Runs without a window too.
+# The class screen, driven by pretend mouse and keys. Runs without a window too.
 var main: Node; var fails := 0
 func ok(what: String, good: bool) -> void:
 	print("  ", "ok   " if good else "FAIL ", what); if not good: fails += 1
@@ -23,20 +23,14 @@ func picker() -> ClassPicker: return main.overlay as ClassPicker
 func _ready() -> void:
 	get_tree().root.size = Vector2i(1280, 720); main = load("res://main.tscn").instantiate(); add_child(main)
 	Settings.values["player_name"] = "Player"; Settings.values["number"] = 17; Settings.values["class_index"] = 0; Settings.values["host_bot_skill"] = 0; await wait(0.6)
-	print("name"); await click(button(main.menu, "Practice")); ok("still called Player: asks for a name first (%s)" % main.menu._page, main.client == null and button(main.menu, "Skip") != null)
-	await type("Tester"); await click(button(main.menu, "Continue")); await frames(4); ok("typed name is used: " + Settings.text("player_name"), Settings.text("player_name") == "Tester")
+	Settings.values["player_name"] = "Tester"; Settings.values["host_score"] = 0; Settings.values["host_off"] = "creekside"; main._start_game(main.Mode.PRACTICE)
 	while main.client == null or main.client.status != GameClient.Status.PLAYING or main.overlay == null: await wait(0.1)
 	await wait(0.6); var c: GameClient = main.client; var mine: GameClient.Entry = c.roster[c.my_id]
 	print("class screen"); ok("not in the match yet, bots play %s" % team_list(), not c.alive and not mine.deployed and team_list() == "6 v 6"); ok("name arrived: " + mine.name, mine.name == "Tester")
 	await click(picker()._cards[2]); await wait(0.5); ok("clicking Tucker only selects him: " + picker()._deploy.text, not c.alive and picker()._current == 2)
 	await key(KEY_4); ok("4 selects James", picker()._current == 3 and not c.alive); await key(KEY_1); ok("1 selects Jim", picker()._current == 0)
 	await key(KEY_ESCAPE); await wait(0.2); ok("Esc before deploying opens the menu", main.overlay is PauseMenu); await key(KEY_ESCAPE); await wait(0.3); ok("and Esc again goes back to the classes", main.overlay is ClassPicker)
-	print("number"); var f := picker()._number_field; ok("there from the start: %s, on the shirt: %d" % [f.text, mine_now().number], f.text == str(GameClient.wanted_number()) and mine_now().number == int(f.text) and int(f.text) in range(0, 100))
-	ok("no way to switch it off", not picker().find_children("*", "Button", true, false).any(func(b: Button) -> bool: return b.text.contains("umber")))
-	await click(f); f.select_all(); await type("4x2"); ok("takes only digits: " + f.text, f.text == "42" and GameClient.wanted_number() == 42)
-	f.select_all(); await key(KEY_BACKSPACE); f.release_focus(); await frames(3); ok("left empty: back to %s" % f.text, f.text == "42"); await click(f)
-	await key(KEY_ENTER); ok("Enter in the box doesn't deploy", not c.alive and main.overlay is ClassPicker); await wait(0.4); ok("others see the number: %d" % mine_now().number, mine_now().number == 42)
-	await key(KEY_2); ok("2 selects Bob after typing (%d, box '%s')" % [picker()._current, f.text], picker()._current == 1 and f.text == "42")
+	await key(KEY_2); ok("2 selects Bob", picker()._current == 1)
 	print("deploy"); await click(picker()._deploy); await wait(1.0); ok("Deploy puts us in as Bob, bots make room: " + team_list(), c.alive and c.class_index == 1 and team_list() == "6 v 6" and main.overlay == null)
 	await key(KEY_C); ok("C opens the class screen", main.overlay is ClassPicker); await key(KEY_3); await key(KEY_ESCAPE); await wait(0.5); ok("closing it changes nothing", c.class_index == 1 and c.next_class == 1 and main.overlay == null)
 	await key(KEY_C); await key(KEY_4); await key(KEY_ENTER); await wait(0.8); ok("Enter deploys, at home right away: %s" % c.defs[c.class_index].display_name, c.alive and c.class_index == 3 and main.overlay == null)

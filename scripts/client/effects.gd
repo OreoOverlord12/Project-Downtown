@@ -7,6 +7,9 @@ extends Node3D
 const SURFACE_COLORS: Array[Color] = [Color(0.74, 0.73, 0.70), Color(0.62, 0.45, 0.28), Color(0.90, 0.88, 0.84), Color(0.55, 0.42, 0.38),
 	Color(0.36, 0.42, 0.20), Color(0.55, 0.56, 0.58), Color(0.85, 0.93, 0.97), Color(0.48, 0.38, 0.27), Color(0.80, 0.76, 0.70)]
 const MARK_KINDS: Array[int] = [0, 1, 4, 6, -1, 2, 3, -1, 6]
+const WET := Color(0.78, 0.86, 0.89)
+## Room for everything that flies around, on the largest map.
+const EVERYWHERE := AABB(Vector3(-190, -20, -140), Vector3(380, 100, 280))
 const MAX_BITS := 260
 const MAX_PUFFS := 150
 const MAX_STREAKS := 160
@@ -147,7 +150,7 @@ func _multi(mesh: Mesh, mat: Material, count: int, shadows: bool, colors: bool, 
 	mm.mesh = mesh
 	mm.instance_count = count
 	mm.visible_instance_count = 0
-	mm.custom_aabb = AABB(Vector3(-90, -20, -60), Vector3(180, 80, 120))
+	mm.custom_aabb = EVERYWHERE
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = mm
 	node.material_override = mat
@@ -213,9 +216,35 @@ func exit_hole(pos: Vector3, dir: Vector3, surface: int, full := true) -> void:
 			_spark(pos, dir * randf_range(3.0, 8.0) + _scatter(1.5), randf_range(0.08, 0.2))
 
 
+## Something falls into the water: a crown of drops and a bit of spray. "strength" 1 is a person.
+func splash(at: Vector3, strength: float) -> void:
+	for i in _n(roundi(lerpf(4.0, 34.0, strength))):
+		var a := randf() * TAU
+		var out := Vector3(cos(a), 0.0, sin(a))
+		_bit(at + out * randf_range(0.04, 0.38) * strength, out * randf_range(0.3, 2.4) * lerpf(0.7, 1.3, strength) + Vector3(0.0, randf_range(1.6, 4.8) * lerpf(0.75, 1.1, strength), 0.0),
+			Vector3.ONE * randf_range(0.011, 0.028) * lerpf(0.9, 1.5, strength), WET.darkened(randf() * 0.25), randf_range(0.3, 0.75))
+	for i in _n(roundi(lerpf(1.0, 7.0, strength))):
+		_puff(at + _scatter(0.25 * strength) + Vector3(0.0, 0.08, 0.0), Vector3(randf_range(-0.8, 0.8), randf_range(1.0, 2.8), randf_range(-0.8, 0.8)) * lerpf(0.6, 1.2, strength), lerpf(0.12, 0.42, strength), lerpf(0.3, 0.9, strength), Color(WET, 0.42), randf_range(0.22, 0.45))
+
+
+## Something went off under water: a column of it goes up and comes down again.
+func water_burst(at: Vector3, radius: float) -> void:
+	var k := radius / 4.2
+	flash(at + Vector3(0.0, 0.4, 0.0), Color(1.0, 0.85, 0.65), 3.0, radius * 2.0, 0.15)
+	for i in _n(14):
+		var v := _scatter(1.0)
+		_puff(at + Vector3(v.x, 0.0, v.z) * 0.5 * k, Vector3(v.x * 1.6, randf_range(4.0, 9.5), v.z * 1.6) * k, randf_range(0.7, 1.3) * k, 1.4 * k, Color(WET, 0.72), randf_range(0.45, 0.85), 0.0, 3.0)
+	for i in _n(8):
+		var a := randf() * TAU
+		_puff(at + Vector3(0.0, 0.1, 0.0), Vector3(cos(a), 0.25, sin(a)) * randf_range(3.0, 6.0) * k, 0.8 * k, 1.3 * k, Color(WET, 0.45), randf_range(0.4, 0.7), 0.0, 4.0)
+	for i in _n(46):
+		var a := randf() * TAU
+		_bit(at, Vector3(cos(a) * randf_range(0.4, 3.6), randf_range(4.0, 11.0), sin(a) * randf_range(0.4, 3.6)) * k, Vector3.ONE * randf_range(0.02, 0.05), WET.darkened(randf() * 0.25), randf_range(0.8, 1.7))
+
+
 ## Chips and dust from something that got battered or broke. "box" is its size, seen from "place".
 func break_up(place: Transform3D, box: AABB, dir: Vector3, color: Color, stuff: int, much: float, force: float) -> void:
-	var wood := stuff == Breakable.Stuff.WOOD
+	var wood := stuff == Breakable.Stuff.WOOD or stuff == Breakable.Stuff.TIMBER
 	var push := lerpf(1.0, 6.0, force)
 	for i in _n(roundi(15.0 * much)):
 		var at := place * (box.position + box.size * Vector3(randf(), randf(), randf()))

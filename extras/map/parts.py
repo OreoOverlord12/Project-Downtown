@@ -17,10 +17,10 @@ def around(x0,x1,H,holes):
             else: now[q]=[a,b,*q]; out.append(now[q])
         live=now
     return out
-def wall(s,a,b,y0,y1,t,out,inn,ops=(),surf='concrete',ext=None,inx=None,trim=None,trim_in=None,density=None,capm=None,base=None,base_in=None,inner=None):
+def wall(s,a,b,y0,y1,t,out,inn,ops=(),surf='concrete',ext=None,inx=None,trim=None,trim_in=None,density=None,capm=None,base=None,base_in=None,inner=None,sx=None):
     """a->b with the outside on the left (walk around a building clockwise seen from above).
     ops: dicts with at (middle, distance from a), w, y (bottom above y0), h, kind.
-    out/inn: a material, None, or a list of (from,to,material) along the wall."""
+    out/inn: a material, None, or a list of (from,to,material) along the wall. sx: how far its hit box goes past both ends, if not as far as the outside."""
     ax,az=a; bx,bz=b; L=math.hypot(bx-ax,bz-az); e=np.array([(bx-ax)/L,0,(bz-az)/L]); n=np.cross([0,1,0],e); up=np.array([0,1.,0]); H=y1-y0; ext=(t/2,t/2) if ext is None else ext; inx=(-t/2,-t/2) if inx is None else inx
     O=np.array([ax,0,az]); R=[(o['at']-o['w']/2,o.get('y',0),o['at']+o['w']/2,o.get('y',0)+o['h']) for o in ops]
     seg=lambda m,x0,x1:[(x0,x1,m)] if not isinstance(m,list) else m
@@ -35,11 +35,11 @@ def wall(s,a,b,y0,y1,t,out,inn,ops=(),surf='concrete',ext=None,inx=None,trim=Non
             with s.into(inner or s.chunk): s.face(O+e*x0-n*t/2+up*y0,e,up,x1-x0,H,m,[(r[0]-x0,r[1],r[2]-x0,r[3]) for r in R],density,(x0,y0))
     yaw=math.degrees(math.atan2(-e[2],e[0])); mid=lambda x,y: tuple(O+e*x+up*(y0+y))
     # solid parts
-    for x0,x1,h0,h1 in around(-ext[0],L+ext[1],H,R): s.solid(mid((x0+x1)/2,(h0+h1)/2),(x1-x0,h1-h0,t),yaw,surf=surf)
+    for x0,x1,h0,h1 in around(-(sx or ext)[0],L+(sx or ext)[1],H,R): s.solid(mid((x0+x1)/2,(h0+h1)/2),(x1-x0,h1-h0,t),yaw,surf=surf)
     if capm is not None: s.face(O-e*ext[0]+n*(-t/2)+up*y1,e,n,L+ext[0]+ext[1],t,capm)
     tr=trim or M('paint','f3efe6'); ti=trim_in or tr
     for o,r in zip(ops,R):
-        with s.at(*mid(o['at'],r[1]),yaw=yaw+180): opening(s,o,t,tr,ti)   # local +z points outside
+        with s.at(*mid(o['at'],r[1]),yaw=yaw+180): opening(s,o,t,tr,ti,inner)   # local +z points outside
     for bm,sg,on in ((base_in,-1,inn),(base,1,out)):  # skirting
         if bm is None or on is None: continue
         h,d,m=bm; x=0; cuts=sorted([(r[0]-.08,r[2]+.08) for r in R if r[1]<.05])+[(L,L)]
@@ -48,10 +48,11 @@ def wall(s,a,b,y0,y1,t,out,inn,ops=(),surf='concrete',ext=None,inx=None,trim=Non
               if c0-x>.05: s.box((c0-x,h,d),tuple(O+e*(x+c0)/2+up*(y0+h/2)+n*sg*(t/2+d/2)),m,.006,yaw)
             x=max(x,c1)
     return chart
-def opening(s,o,t,tr,ti):
+def opening(s,o,t,tr,ti,inner=None):
     w,h=o['w'],o['h']; k=o.get('kind','door'); z=t/2; q=o.get('trim',True)
     if s.solid_on: s.openings.append([*map(float,s.tp((0,h/2,0))),s.yaw(),w,h,['window','shop','door','open','hatch'].index(k),o.get('team',-1) if o.get('team') is not None else -1])
-    jm=o.get('jamb',tr)
+    # lite (and plain): no sides that nobody ever sees, soft edges only where they catch the eye, and what's inside goes with the rooms. A third of the triangles
+    jm=o.get('jamb',tr); lite=bool(o.get('lite')) or s.plain; e=lambda b,keep=False: b if keep or not lite else 0; seen=lambda q,full=False: 'xXyYzZ' if full or not lite else q; room=(inner if lite and inner else None) or s.chunk
     # the inside of the hole
     s.quad([(-w/2,0,-z),(-w/2,0,z),(-w/2,h,z),(-w/2,h,-z)][::-1],jm); s.quad([(w/2,0,z),(w/2,0,-z),(w/2,h,-z),(w/2,h,z)][::-1],jm); s.quad([(-w/2,h,z),(-w/2,h,-z),(w/2,h,-z),(w/2,h,z)],jm)
     if o.get('y',0)>0: s.quad([(-w/2,0,-z),(-w/2,0,z),(w/2,0,z),(w/2,0,-z)],jm)
@@ -59,19 +60,23 @@ def opening(s,o,t,tr,ti):
         f=o.get('fw',.09)
         for sg,m in ((1,tr),(-1,ti)):
             if m is None: continue
-            zz=sg*(z+.018)
-            for x in (-w/2-f/2,w/2+f/2): s.box((f,h+f*(1 if k!='window' else 1),.04),(x,(h+f)/2 if k!='window' else h/2+f/2,zz),m,.008)
-            s.box((w+f*2+.04,f+.02,.055),(0,h+f/2,zz),m,.008)
-            if k=='window' : s.box((w+f*2+.08,.05,.14 if sg>0 else .12),(0,-.025,sg*(z+.05)),m,.01)
+            zz=sg*(z+.018); F='Z' if sg>0 else 'z'; best=sg>0 and not s.plain and not lite
+            with s.into(room if sg<0 else s.chunk):
+                for x in (-w/2-f/2,w/2+f/2): s.box((f,h+f*(1 if k!='window' else 1),.04),(x,(h+f)/2 if k!='window' else h/2+f/2,zz),m,e(.008),faces=seen('xX'+F))
+                s.box((w+f*2+.04,f+.02,.055),(0,h+f/2,zz),m,e(.008,best),faces=seen('xXyY'+F,best))
+                if k=='window' : s.box((w+f*2+.08,.05,.14 if sg>0 else .12),(0,-.025,sg*(z+.05)),m,e(.01,best),faces=seen('xXyY'+F,best))
     if k=='window':
         fm=o.get('frame',tr); b=.055; nx=o.get('nx',2); ny=o.get('ny',2); d=.05
-        s.box((w,b,d),(0,b/2,0),fm,.006); s.box((w,b,d),(0,h-b/2,0),fm,.006); [s.box((b,h-2*b,d),(x,h/2,0),fm,.006) for x in (-w/2+b/2,w/2-b/2)]
-        s.pane((0,h/2,0),w,h,nx,ny,0,fm)   # the glass and the thin bars break away together
+        s.box((w,b,d),(0,b/2,0),fm,e(.006),faces=seen('YzZ')); s.box((w,b,d),(0,h-b/2,0),fm,e(.006),faces=seen('yzZ')); [s.box((b,h-2*b,d),(x,h/2,0),fm,e(.006),faces=seen(('X' if x<0 else 'x')+'zZ')) for x in (-w/2+b/2,w/2-b/2)]
+        if o.get('what')=='gone': __import__('war').shards(s,w,h,int(abs(s.tp((0,0,0))[0]*7+w*31))%999)
+        else: s.pane((0,h/2,0),w,h,nx,ny,0,fm)   # the glass and the thin bars break away together
         cu=o.get('curtain')
         if cu:
-            for sg in (-1,1): curtain(s,sg*(w/2-.02),h+.10,-z-.09,w*.26,h+.12+o.get('drop',0),M('fabric',cu),sg)
+          with s.into(room):
+            for sg in (-1,1): curtain(s,sg*(w/2-.02),h+.10,-z-.09,w*o.get('cw',.26),h+.12+o.get('drop',0),M('fabric',cu),sg)
             s.tube([(-w/2-.2,h+.11,-z-.09),(w/2+.2,h+.11,-z-.09)],.012,M('metal','6b5a45'),6)
         if o.get('blinds'):
+          with s.into(room):
             n=int((h-.1)*o['blinds']/.055); [s.box((w-.1,.004,.045),(0,h-.07-i*.055,-.055),M('plain','e9e4d8'),0,pitch=28) for i in range(n)]
     elif k=='shop':  # big shop window with a low panel under it
         fm=o.get('frame',M('metal','3a3f45')); b=.06; n=o.get('nx',3); lo=o.get('low',.45); top=o.get('top',.55)
@@ -97,12 +102,12 @@ def curtain(s,x,y,z,w,h,mat,sg):
     for i in range(n): b=i*2; TR+=[(b,b+1,b+3),(b,b+3,b+2)]
     P=np.array(P); N=np.array(N); t=np.array(TR); g=np.cross(P[t[:,1]]-P[t[:,0]],P[t[:,2]]-P[t[:,0]]); f=(g*N[t[:,0]]).sum(1)<0; t[f]=t[f][:,::-1]
     s.tris(P,N,UV,t,mat); s.tris(P,-N,UV,t[:,::-1],mat)
-def stairs(s,x,y,z,w,rise,run,yaw,mat,riser=None,n=None,rail=None,solid='wood',open_side=(),wall_side=()):
+def stairs(s,x,y,z,w,rise,run,yaw,mat,riser=None,n=None,rail=None,solid='wood',open_side=(),wall_side=(),soft=True):
     """goes up along local -z starting at (x,y,z). wall_side: sides (-1, 1) right next to a wall, where nobody can fall off"""
     n=n or max(2,round(rise/.182)); h=rise/n; d=run/(n-1) if n>1 else run; riser=riser or mat
     with s.at(x,y,z,yaw):
         for i in range(n-1):
-            s.box((w,.045,d+.03),(0,h*(i+1)-.0225,-d*(i+.5)+.0),mat,.008); s.quad([(-w/2,h*i,-d*i),(w/2,h*i,-d*i),(w/2,h*(i+1)-.04,-d*i),(-w/2,h*(i+1)-.04,-d*i)],riser); s.quad([(w/2,h*i,-d*i-.012),(-w/2,h*i,-d*i-.012),(-w/2,h*(i+1)-.04,-d*i-.012),(w/2,h*(i+1)-.04,-d*i-.012)],riser)
+            s.box((w,.045,d+.03),(0,h*(i+1)-.0225,-d*(i+.5)+.0),mat,.008 if soft else 0); s.quad([(-w/2,h*i,-d*i),(w/2,h*i,-d*i),(w/2,h*(i+1)-.04,-d*i),(-w/2,h*(i+1)-.04,-d*i)],riser); s.quad([(w/2,h*i,-d*i-.012),(-w/2,h*i,-d*i-.012),(-w/2,h*(i+1)-.04,-d*i-.012),(w/2,h*(i+1)-.04,-d*i-.012)],riser)
         s.quad([(-w/2,h*(n-1),-run),(w/2,h*(n-1),-run),(w/2,rise-.04,-run),(-w/2,rise-.04,-run)],riser); s.quad([(w/2,h*(n-1),-run-.012),(-w/2,h*(n-1),-run-.012),(-w/2,rise-.04,-run-.012),(w/2,rise-.04,-run-.012)],riser)
         for sg in (-1,1):
             q=[(0,0)]+[p for i in range(n-1) for p in ((-d*i,h*(i+1)-.04),(-d*(i+1),h*(i+1)-.04))]+[(-run,rise-.3),(-.3,0)]
@@ -112,18 +117,18 @@ def stairs(s,x,y,z,w,rise,run,yaw,mat,riser=None,n=None,rail=None,solid='wood',o
         if rail is not None:
             for sg in rail[1]:
                 xx=sg*(w/2-.04); s.tube([(xx,.92,.05),(xx,rise+.92,-run)],.024,rail[0],8)
-                for i in range(0,n,2): s.box((.022,.92,.022),(xx,h*(i+.5)+.44,-d*i),rail[0],.004)
+                for i in range(0,n,2): s.box((.022,.92,.022),(xx,h*(i+.5)+.44,-d*i),rail[0],.004 if soft else 0,faces='xXyYzZ' if soft else 'xXzZ')
                 # people can't walk off the side; bullets go through between the bars
                 if sg in wall_side: continue
                 for i in range(0,n-1,2): j=min(i+2,n-1); s.solid((sg*(w/2+.03),(h*i-.15+h*j+.92)/2,-d*(i+j)/2),(.06,h*(j-i)+1.07,d*(j-i)),layer=CLIP)
                 if s.solid_on: s.rails.append(['stairs',*map(float,s.tp((0,0,0))),*map(float,s.tp((0,rise,-run))),float(w),float(sg)])
-def rail(s,pts,y,mat,h=1.0,gap=.13,solid=True,post=.03):
+def rail(s,pts,y,mat,h=1.0,gap=.13,solid=True,post=.03,soft=True):
     """railing along points (x,z)"""
     for (ax,az),(bx,bz) in zip(pts[:-1],pts[1:]):
         L=math.hypot(bx-ax,bz-az); yaw=math.degrees(math.atan2(-(bz-az),bx-ax))
         with s.at((ax+bx)/2,y,(az+bz)/2,yaw):
-            s.box((L,.05,.05),(0,h-.025,0),mat,.01); s.box((L,.035,.035),(0,.10,0),mat,.006); n=max(1,int(L/gap)); [s.box((.016,h-.15,.016),(-L/2+L*(i+.5)/n,h/2+.02,0),mat,0) for i in range(n)]
-            [s.box((post*1.6,h,post*1.6),(q,h/2,0),mat,.006) for q in (-L/2,L/2)]
+            s.box((L,.05,.05),(0,h-.025,0),mat,.01); s.box((L,.035,.035),(0,.10,0),mat,.006 if soft else 0); n=max(1,int(L/gap)); [s.box((.016,h-.15,.016),(-L/2+L*(i+.5)/n,h/2+.02,0),mat,0,faces='xXzZ') for i in range(n)]
+            [s.box((post*1.6,h,post*1.6),(q,h/2,0),mat,.006 if soft else 0) for q in (-L/2,L/2)]
             if solid:
                 s.solid((0,h/2,0),(L,h,.06),layer=CLIP)
                 if s.solid_on: s.rails.append(['rail',*map(float,s.tp((-L/2,0,0))),*map(float,s.tp((L/2,0,0))),float(h),0.0])

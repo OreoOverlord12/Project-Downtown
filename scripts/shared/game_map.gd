@@ -9,6 +9,7 @@ extends Node3D
 ## Blue arrow on a marker = the opposite of the way the player will face.
 
 const CHUNK := 24.0
+const POOL := 8
 
 @export var display_name := "Map"
 @export var solids: MapSolids
@@ -16,9 +17,30 @@ const CHUNK := 24.0
 @export var props: MapProps
 ## Parked cars and the like. Their hit boxes are among the solids.
 @export var vehicles: MapVehicles
+## No house is the main one: people start from any of theirs that's safe right now, see HomePicker.
+@export var homes_alike := false
+## What it sounds like all around when nobody shoots, see MapSounds.
+@export var background := "street"
+## How high the water stands. Everything that lies lower is under it: people wade, and swim where it's deep.
+@export var water := -1000.0
+## Pools, with water that stands higher than the rest of it. Eight numbers each: the middle of the surface x y z, half its size
+## x and z, turn (yaw), whether it's round, and how deep it is.
+@export var pools := PackedFloat32Array()
+## Where the water is, for bots: four corners (x and z) for every piece of it, from bank to bank, and whether it's too
+## deep to stand there.
+@export var wet := PackedVector2Array()
+@export var wet_deep := PackedByteArray()
+## Where one can get across it, also for bots: the middle of every shallow spot and of every bridge, and the middle of the
+## creek as a line (x and z).
+@export var crossings := PackedVector3Array()
+@export var creek := PackedVector2Array()
+## So many of the bots, 0 to 1, like to watch from upstairs.
+@export var lookouts := 0.0
 ## Where bots can walk, worked out in advance (red, then blue). Leave empty to have the
 ## game work it out when the match starts.
 @export var walk_maps: Array[NavigationMesh] = []
+## The same for the water: where bots wade, and where they swim. Leave empty to have them take the pieces above as they are.
+@export var water_maps: Array[NavigationMesh] = []
 
 ## The picture of the map, for maps where that is a separate file. Servers leave it out.
 @export_file("*.tscn") var look_path := ""
@@ -47,6 +69,13 @@ func load_look() -> void:
 		add_child((load(look_path) as PackedScene).instantiate())
 	else:
 		MapLook.plain_air()
+
+
+## People and doors take their light from this map from now on.
+func light() -> void:
+	for n in get_children():
+		if n is MapLook:
+			(n as MapLook).light_the_air()
 
 
 ## The OpenGL fallback (for PCs without Vulkan) shows light brighter, so tone it down there.
@@ -111,15 +140,7 @@ func _build_solids(parent: Node3D) -> void:
 		var layer := solids.layer_of(i)
 		if layer == GameConst.LAYER_BUSH:
 			continue # see get_bushes
-		var key := Vector3i(floori(xf.origin.x / CHUNK), floori(xf.origin.z / CHUNK), layer)
-		var body: StaticBody3D = bodies.get(key)
-		if body == null:
-			body = StaticBody3D.new()
-			body.collision_layer = layer | (GameConst.LAYER_FIXED if layer == GameConst.LAYER_WORLD else 0)
-			body.collision_mask = 0
-			bodies[key] = body
-			parent.add_child(body)
-			_surfaces[body.get_rid()] = PackedInt32Array()
+		var body := _body_for(bodies, xf.origin, layer, parent)
 		var shape := CollisionShape3D.new()
 		var box := BoxShape3D.new()
 		box.size = solids.half_of(i) * 2.0
@@ -128,6 +149,34 @@ func _build_solids(parent: Node3D) -> void:
 		body.add_child(shape)
 		_surfaces[body.get_rid()].append(i)
 		_shape_of[i] = shape
+	for k in solids.piece_count():
+		var corners := solids.corners_of(k)
+		var middle := Vector3.ZERO
+		for c in corners:
+			middle += c / corners.size()
+		var body := _body_for(bodies, middle, solids.layer_of_piece(k), parent)
+		var shape := CollisionShape3D.new()
+		var piece := ConvexPolygonShape3D.new()
+		for j in corners.size():
+			corners[j] -= middle
+		piece.points = corners
+		shape.shape = piece
+		shape.position = middle
+		body.add_child(shape)
+		_surfaces[body.get_rid()].append(solids.count() + k)
+
+
+func _body_for(bodies: Dictionary[Vector3i, StaticBody3D], at: Vector3, layer: int, parent: Node3D) -> StaticBody3D:
+	var key := Vector3i(floori(at.x / CHUNK), floori(at.z / CHUNK), layer)
+	var body: StaticBody3D = bodies.get(key)
+	if body == null:
+		body = StaticBody3D.new()
+		body.collision_layer = layer | (GameConst.LAYER_FIXED if layer == GameConst.LAYER_WORLD else 0)
+		body.collision_mask = 0
+		bodies[key] = body
+		parent.add_child(body)
+		_surfaces[body.get_rid()] = PackedInt32Array()
+	return body
 
 
 ## The vehicle that box of that body is part of, or -1.
@@ -209,6 +258,26 @@ func get_health_packs() -> Array[Transform3D]:
 	return _markers("HealthPacks")
 
 
+## One entry for every health pack, with all the spots it can be at. In a house that's one in every room. The ones outside
+## always are at the same spot.
+func get_health_places() -> Array[PackedVector3Array]:
+	var out: Array[PackedVector3Array] = []
+	var plan := MapPlan.of(scene_file_path)
+	if plan == null or plan.health_spots.is_empty():
+		for t in get_health_packs():
+			out.append(PackedVector3Array([t.origin]))
+		return out
+	var by_home: Dictionary[int, PackedVector3Array] = {}
+	for i in plan.health_spots.size():
+		var home := plan.health_homes[i]
+		if not by_home.has(home):
+			by_home[home] = PackedVector3Array()
+		by_home[home].append(plan.health_spots[i])
+	for home in by_home:
+		out.append(by_home[home])
+	return out
+
+
 func get_doors() -> Array[MapDoor]:
 	var out: Array[MapDoor] = []
 	for n in find_children("*", "MapDoor", true, false):
@@ -225,8 +294,12 @@ func add_doors(world: SimWorld) -> void:
 		world.add_door(i + 1, d.global_transform, d.width, d.height, d.style, d.keeps_out)
 
 
-## The same for all windows, and it learns where the bushes are.
+## The same for all windows, and it learns where the bushes and the water are.
 func add_windows(world: SimWorld) -> void:
+	world.water = water
+	world.pools.clear()
+	for o in range(0, pools.size(), POOL):
+		world.add_pool(Vector3(pools[o], pools[o + 1], pools[o + 2]), Vector2(pools[o + 3], pools[o + 4]), pools[o + 5], pools[o + 6] > 0.5, pools[o + 7])
 	world.bushes.clear()
 	for b in get_bushes():
 		world.bushes.append(b.affine_inverse())
@@ -279,9 +352,16 @@ func fingerprint() -> int:
 		items.append("d" + _coarse(d.global_position) + _coarse(Vector3(d.width, d.height, d.style)) + str(d.keeps_out))
 	items.sort()
 	var out := "|".join(items).hash()
+	if water > -999.0:
+		out ^= floori(water * 50.0 + 0.31) * 7919
+	if not pools.is_empty():
+		out ^= pools.to_byte_array().hex_encode().hash()
 	if solids != null:
 		out ^= solids.boxes.to_byte_array().hex_encode().hash()
 		out ^= solids.panes.to_byte_array().hex_encode().hash()
+		if solids.piece_count() > 0:
+			out ^= solids.corners.to_byte_array().hex_encode().hash()
+			out ^= solids.pieces.to_byte_array().hex_encode().hash()
 	if props != null:
 		out ^= props.things.to_byte_array().hex_encode().hash()
 		out ^= props.boxes.to_byte_array().hex_encode().hash()

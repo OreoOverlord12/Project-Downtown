@@ -11,11 +11,47 @@ signal log_line(text: String)
 const HISTORY := 64 ## ticks of remembered positions, for rewinding shots
 const CAR_HIT_RADIUS := 0.27
 const CAR_BLAST_RADIUS := 3.0 ## how close to it an explosion destroys an RC car
+const STARTED := 90 ## after this many messages from the controls a player's PC has settled down
+
+## A map the next match could be on, and the rules there.
+class Place:
+	var path := ""
+	var team_size := 8
+	var bot_fill := 6
+	var score_limit := 50
+
+	## For the command line, and back.
+	func text() -> String:
+		return "%s:%d:%d:%d" % [MapList.of(path).id, team_size, bot_fill, score_limit]
+
+	static func read(from: String) -> Place:
+		var parts := from.split(":")
+		if parts.size() != 4 or not MapList.has(MapList.of(parts[0]).path):
+			return null
+		var p := Place.new()
+		p.path = MapList.of(parts[0]).path
+		p.team_size = clampi(int(parts[1]), 1, GameConst.MAX_TEAM)
+		p.bot_fill = clampi(int(parts[2]), 0, GameConst.MAX_TEAM)
+		p.score_limit = maxi(int(parts[3]), 0)
+		return p
+
+	static func read_all(from: String) -> Array[Place]:
+		var out: Array[Place] = []
+		for part in from.split(",", false).slice(0, 8):
+			var p := read(part)
+			if p != null:
+				out.append(p)
+		return out
+
+	static func all_text(places: Array[Place]) -> String:
+		return ",".join(places.map(func(p: Place) -> String: return p.text()))
+
 
 class Options:
 	var port := GameConst.DEFAULT_PORT
 	var server_name := About.title()
 	var map_path := GameConst.CITY
+	var places: Array[Place] = [] ## people vote on these after each match. With one or none it's always the same map
 	var team_size := GameConst.MAX_TEAM ## how many real people fit on a team
 	var bot_fill := 6 ## bots fill each team up to this many players
 	var bots := true
@@ -23,6 +59,7 @@ class Options:
 	var score_limit := 50
 	var time_limit_minutes := 15
 	var local_only := false ## practice: nobody else can join
+	var listed := false ## a custom match that's on the list for everybody. Quick Match leaves it alone
 	var open_to_all := false ## strangers can find this game with Quick Match
 	var use_internet := true ## ask the router to let friends in
 	var host_token := "" ## proves which player started this server
@@ -46,13 +83,15 @@ class Player:
 	var team := 0
 	var class_index := 0
 	var next_class := 0
-	var look := 0 ## see CharacterModel: skin color and age, chosen by the player
+	var look := 0 ## see CharacterModel: skin color, chosen by the player
 	var number := Protocol.NO_NUMBER ## on the shirt
 	var sights := PackedByteArray() ## on their guns, only for others to see
 	var worn := PackedByteArray() ## camos and weapon skins, only for others to see
 	var stat_code := "" ## see PlayerCode; only for logbooks
 	var proof := "" ## so we recognize them when they come back, see Baton
+	var squad := 0 ## the same number for friends who play together, 0 = alone
 	var deployed := false ## has picked a class; until then they only watch
+	var home := 0 ## the spawn they have picked, from 1. 0: the safest one
 	var choosing := false ## has the class screen open: no respawn until they're done
 	var is_bot := false
 	var is_host := false
@@ -89,6 +128,7 @@ class Player:
 	var burn_until := 0
 	var burn_by := 0
 	var burns: GrenadeDef ## what set them on fire
+	var mark_at := -1000 ## when they last pointed at something for their squad
 	var marked_until := 0 ## a ping grenade found them
 	var dazed_until := 0
 	var dazed_for := 0 ## ticks: how long the whole thing takes
@@ -101,6 +141,7 @@ class Player:
 	var queue_window := 0
 	var echo_ms := 0
 	var echo_at := 0
+	var heard := 0 ## messages with input so far, up to STARTED
 	var last_input_at := 0
 	var chat_room := 5.0 ## how many messages they can write right away
 	var chat_at := 0
@@ -128,6 +169,14 @@ class Player:
 class Pack:
 	var pos := Vector3.ZERO
 	var ready_at := 0
+	var spots := PackedVector3Array() ## one in every room of its house
+	var only := -1 ## the team that starts in this house, the other one can't get in. For the bots
+
+	## To another room.
+	func move() -> void:
+		if spots.size() > 1:
+			var others := Array(spots).filter(func(p: Vector3) -> bool: return p != pos)
+			pos = others.pick_random()
 
 ## A claymore that somebody put down.
 class Mine:
@@ -159,6 +208,7 @@ var tick := 0
 var running := false
 var defs: Array[ClassDef] = []
 var players: Dictionary[int, Player] = {}
+var sides: Array[Array] = [[], []] ## the same people by team, copies included, as of the start of this tick
 var world := SimWorld.new()
 var map: GameMap
 var wreck := Wreckage.new() ## everything that breaks, except for doors and windows
@@ -180,6 +230,10 @@ var phase_end_tick := 0
 var winner := -1
 var match_no := 0 ## counts up with every match on this server
 var match_began := 0 ## the tick it started
+var ballot: Array[Place] = [] ## after a match: the maps to vote on
+var votes: Dictionary[int, int] = {} ## player -> which one
+var _ballot_dirty := false
+var _over_at := 0 ## the tick the match ended
 
 var router: RouterHelper
 var listing: OpenListing
@@ -217,6 +271,9 @@ var _host: ENetConnection
 var _lan: PacketPeerUDP
 var _viewport: SubViewport
 var _pending: Dictionary = {} ## peer -> connect time, until they say hello
+var _loading: Dictionary[ENetPacketPeer, int] = {} ## who is loading the next map, and which seat is theirs
+var _held: Dictionary[int, Dictionary] = {} ## squad -> places kept free for the rest of it: team, seats, until
+var _old_prints: Array[int] = [] ## of the maps before this one
 var _by_peer: Dictionary = {}
 var _next_id := 1
 var _shots: Array[PackedByteArray] = []
@@ -236,6 +293,7 @@ var _host_gone_at := 0
 
 # Health numbers for testing and for the server window
 var stat_tick_usec := 0.0
+var stat_snapshot_most := 0 ## bytes, the biggest one so far
 var stat_tick_worst := 0
 var stat_bytes_out := 0.0
 var stat_bytes_in := 0.0
@@ -252,32 +310,7 @@ func start(options: Options) -> void:
 		code = opts.code if opts.code != "" else OpenListing.new_code()
 	if opts.game_id != "":
 		game_id = opts.game_id
-	_viewport = SubViewport.new()
-	_viewport.own_world_3d = true
-	_viewport.size = Vector2i(2, 2)
-	_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	add_child(_viewport)
-	map = (load(opts.map_path) as PackedScene).instantiate() as GameMap
-	# The server doesn't need lights or a sky.
-	for n in map.find_children("*", "", true, false):
-		if n is Light3D or n is WorldEnvironment:
-			n.free()
-	_viewport.add_child(map)
-	_map_print = map.fingerprint()
-	world.setup(_viewport.find_world_3d())
-	map.add_doors(world)
-	map.add_windows(world)
-	map.add_props(world)
-	for t in map.get_health_packs():
-		var pack := Pack.new()
-		pack.pos = t.origin
-		packs.append(pack)
-	nav = BotNav.new()
-	nav.build(map, world)
-	wreck.setup(self)
-	car_fires.setup(self, map.vehicles)
-	bot_map.setup(map, nav, world)
-	homes.setup(self)
+	_load_map()
 
 	router = RouterHelper.new()
 	add_child(router)
@@ -321,6 +354,41 @@ func start(options: Options) -> void:
 	started.emit()
 
 
+## The map of the options, and everything that only knows this one.
+func _load_map() -> void:
+	_viewport = SubViewport.new()
+	_viewport.own_world_3d = true
+	_viewport.size = Vector2i(2, 2)
+	_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(_viewport)
+	map = (load(opts.map_path) as PackedScene).instantiate() as GameMap
+	# The server doesn't need lights or a sky.
+	for n in map.find_children("*", "", true, false):
+		if n is Light3D or n is WorldEnvironment:
+			n.free()
+	_viewport.add_child(map)
+	_map_print = map.fingerprint()
+	world.setup(_viewport.find_world_3d())
+	map.add_doors(world)
+	_map_doors()
+	map.add_windows(world)
+	map.add_props(world)
+	for spots in map.get_health_places():
+		var pack := Pack.new()
+		pack.spots = spots
+		pack.pos = Array(spots).pick_random()
+		for team in 2:
+			if map.get_spawns(team).any(func(t: Transform3D) -> bool: return Array(spots).any(func(p: Vector3) -> bool: return p.distance_to(t.origin) < 4.0)):
+				pack.only = team
+		packs.append(pack)
+	nav = BotNav.new()
+	nav.build(map, world)
+	wreck.setup(self)
+	car_fires.setup(self, map.vehicles)
+	bot_map.setup(map, nav, world)
+	homes.setup(self)
+
+
 func _open_port() -> Error:
 	var err := ERR_CANT_CREATE
 	if opts.resume:
@@ -340,7 +408,7 @@ func _open_port() -> Error:
 				_six_host = null
 		return err
 	# After a crash the old server may need a few seconds to notice, so keep trying.
-	for attempt in 26:
+	for attempt in 36:
 		var ways: Array = ["127.0.0.1"] if opts.local_only else (["*", "0.0.0.0"] if attempt == 0 else ["0.0.0.0"])
 		for bind_ip: String in ways:
 			_host = ENetConnection.new()
@@ -446,6 +514,10 @@ func _physics_process(_delta: float) -> void:
 	if gathering_until > 0:
 		_update_gathering()
 	_shots_expire()
+	for side in sides:
+		side.clear()
+	for p: Player in players.values():
+		sides[p.team].append(p)
 	for p: Player in players.values():
 		_run_player(p)
 	_update_decoys()
@@ -468,6 +540,9 @@ func _physics_process(_delta: float) -> void:
 	if _roster_dirty or tick % 120 == 0:
 		_roster_dirty = false
 		_send_roster()
+	if _ballot_dirty:
+		_ballot_dirty = false
+		_broadcast(GameConst.CH_CONTROL, _ballot_message())
 	if _match_dirty or tick % 300 == 0:
 		_match_dirty = false
 		_broadcast(GameConst.CH_CONTROL, _match_message())
@@ -524,7 +599,7 @@ func _every_second() -> void:
 	stat_bytes_in = lerpf(stat_bytes_in, _host.pop_statistic(ENetConnection.HOST_TOTAL_RECEIVED_DATA), 0.5)
 	var now := Time.get_ticks_msec()
 	for peer: ENetPacketPeer in _pending.keys():
-		if now - int(_pending[peer]) > (60000 if waiting_for_baton else 15000):
+		if now - int(_pending[peer]) > (60000 if waiting_for_baton else 40000): # a slow PC loads the map first
 			_pending.erase(peer)
 			peer.peer_disconnect()
 	_count_time()
@@ -570,8 +645,8 @@ func _poll() -> void:
 			var q := _lan.get_packet().get_string_from_ascii()
 			if q.left(7) == "CSHOOT?" and _lan.get_packet_ip() != "":
 				_lan.set_dest_address(_lan.get_packet_ip(), _lan.get_packet_port())
-				_lan.put_packet(("CSHOOT!\n%s\n%d\n%d\n%d\n%d\n%d\n%d\n%s\n%d\n%d" % [opts.server_name, opts.port, human_count(), GameConst.NET_VERSION, _map_print,
-					int(opts.open_to_all), seats(), game_id, int(code != "" and q.substr(7) == code), gen]).to_utf8_buffer())
+				_lan.put_packet(("CSHOOT!\n%s\n%d\n%d\n%d\n%d\n%d\n%d\n%s\n%d\n%d\n%s" % [opts.server_name, opts.port, human_count(), GameConst.NET_VERSION, MapList.check(),
+					int(opts.open_to_all), seats(), game_id, int(code != "" and q.substr(7) == code), gen, opts.map_path]).to_utf8_buffer())
 
 
 func _poll_host(from: ENetConnection) -> void:
@@ -584,18 +659,18 @@ func _poll_host(from: ENetConnection) -> void:
 		match type:
 			ENetConnection.EVENT_CONNECT:
 				_pending[peer] = Time.get_ticks_msec()
+				_tell_place(peer)
 				_stop_knocking(peer.get_remote_address())
 				# ENet normally throws away packets when ping gets jumpy. On a long-distance
 				# connection that makes things worse, so turn it off.
 				peer.throttle_configure(5000, 32, 0)
-				# A slow computer can freeze for a while the first time it draws something new.
-				# Don't throw anyone out for that.
-				if peer.get_remote_address() == "127.0.0.1":
-					peer.set_timeout(32, 20000, 20000)
-				else:
-					peer.set_timeout(32, 15000, 30000)
+				_set_patience(peer, true)
 			ENetConnection.EVENT_DISCONNECT:
 				_pending.erase(peer)
+				if _loading.has(peer): # nobody has to wait for them anymore
+					for s in _seats:
+						s.away = s.away or s.id == _loading[peer]
+					_loading.erase(peer)
 				if _by_peer.has(peer):
 					var p: Player = _by_peer[peer]
 					var silent := Time.get_ticks_msec() - p.last_input_at > 4000
@@ -608,6 +683,18 @@ func _poll_host(from: ENetConnection) -> void:
 				var data := peer.get_packet()
 				if data.size() > 0 and data.size() < 4000:
 					_on_message(peer, data)
+
+
+## How long a PC may be silent. A slow one can stand still for a long time while it loads the map and
+## draws everything for the first time. Don't throw anyone out for that.
+func _set_patience(peer: ENetPacketPeer, starting: bool) -> void:
+	var here := peer.get_remote_address() == "127.0.0.1"
+	if starting: # on this PC no longer than _open_port() keeps trying
+		peer.set_timeout(32, 35000, 35000 if here else 45000)
+	elif here:
+		peer.set_timeout(32, 20000, 20000)
+	else:
+		peer.set_timeout(32, 15000, 30000)
 
 
 func _on_message(peer: ENetPacketPeer, data: PackedByteArray) -> void:
@@ -634,13 +721,14 @@ func _on_message(peer: ENetPacketPeer, data: PackedByteArray) -> void:
 		Protocol.C.DEPLOY:
 			var i := b.get_u8()
 			if i < defs.size():
-				_deploy(p, i)
+				_deploy(p, i, b.get_u8())
 		Protocol.C.CHOOSE_TEAM:
 			var t := b.get_u8()
 			if t < 2 and t != p.team:
 				if p.alive:
 					_kill(p, null, Protocol.Kill.SWITCHED, Vector3.ZERO)
 				p.team = t
+				p.home = 0
 				if p.deployed:
 					p.respawn_tick = tick + 60
 				_roster_dirty = true
@@ -679,8 +767,25 @@ func _on_message(peer: ENetPacketPeer, data: PackedByteArray) -> void:
 			_on_card(p, b)
 		Protocol.C.LINKS:
 			_on_links(p, b)
+		Protocol.C.VOTE:
+			_on_vote(p, b.get_u8())
+		Protocol.C.MARK:
+			_on_mark(p, Wire.get_place(b))
 		Protocol.C.MOVE_READY:
 			_movers_ready[p.id] = b.get_u8()
+
+
+## "Look there": for everybody in the same squad, and for whoever did it. Nobody else hears of it.
+func _on_mark(p: Player, at: Vector3) -> void:
+	if not p.alive or tick - p.mark_at < GameConst.TICK_RATE / 3:
+		return
+	p.mark_at = tick
+	var b := Wire.message(Protocol.S.MARK)
+	b.put_u8(p.id)
+	Wire.put_place(b, at)
+	for o: Player in players.values():
+		if o.peer != null and (o == p or (p.squad != 0 and o.squad == p.squad and o.team == p.team)):
+			_send(o, GameConst.CH_CONTROL, b)
 
 
 ## Passes on what somebody wrote. A few messages in a row are fine, a flood isn't.
@@ -734,6 +839,13 @@ func _has_ear_for(o: Player, p: Player, far: float, now: int) -> bool:
 	return closer < GameConst.MOST_VOICES
 
 
+## They have to know which map to load before they can join.
+func _tell_place(peer: ENetPacketPeer) -> void:
+	var b := Wire.message(Protocol.S.PLACE)
+	Wire.put_text(b, opts.map_path)
+	peer.send(GameConst.CH_CONTROL, b.data_array, ENetPacketPeer.FLAG_RELIABLE)
+
+
 func _reject(peer: ENetPacketPeer, why: String) -> void:
 	var b := Wire.message(Protocol.S.REJECT)
 	Wire.put_text(b, why)
@@ -755,8 +867,13 @@ func _on_hello(peer: ENetPacketPeer, b: StreamPeerBuffer) -> void:
 	var gear := Gear.read(b)
 	var stat_code := PlayerCode.clean(Wire.get_text(b))
 	var proof := Baton.proof_of(Wire.get_text(b).left(64))
+	var squad := b.get_u32() if b.get_available_bytes() >= 5 else 0
+	var party := clampi(b.get_u8(), 1, GameConst.SQUAD_SIZE) if squad != 0 else 1
 	if version != GameConst.NET_VERSION:
 		_reject(peer, "Your version and the host's are different. Restart the game on both PCs to update. A beta and the normal version can't play together.")
+		return
+	if map_print != _map_print and map_print in _old_prints:
+		_tell_place(peer) # they said hello right before we changed the map
 		return
 	if map_print != _map_print:
 		_reject(peer, "Your map and the host's are different. Restart the game on both PCs to update.")
@@ -765,10 +882,11 @@ func _on_hello(peer: ENetPacketPeer, b: StreamPeerBuffer) -> void:
 		_reject(peer, Protocol.MOVING)
 		return
 	var seat := _find_seat(proof, stat_code, peer.get_remote_address())
-	if human_count() + (missing() if seat == null else 0) >= seats():
+	if human_count() + (missing() if seat == null else 0) + held_seats(squad) >= seats():
 		_reject(peer, "The game is full.")
 		return
 	_pending.erase(peer)
+	_loading.erase(peer)
 	var p := Player.new()
 	p.id = seat.id if seat != null and not players.has(seat.id) else _take_id()
 	p.name = _unique_name(player_name if seat == null else seat.name)
@@ -787,7 +905,8 @@ func _on_hello(peer: ENetPacketPeer, b: StreamPeerBuffer) -> void:
 	p.worn = worn
 	p.gear = gear
 	p.stat_code = stat_code if stat_code != "" else PlayerCode.fresh()
-	p.team = _smaller_team()
+	p.squad = squad
+	p.team = _team_for(squad, party)
 	_wait_anew(p)
 	if seat != null:
 		_sit_down(p, seat)
@@ -838,14 +957,61 @@ func _unique_name(wanted: String) -> String:
 	return wanted
 
 
-func _smaller_team() -> int:
-	var count := [0, 0]
+## Friends always play together. Whoever comes in first keeps places free for the others for a while.
+func _team_for(squad: int, party: int) -> int:
+	if squad == 0:
+		return _smaller_team(0)
+	var now := Time.get_ticks_msec()
+	var people := _people_on_teams(squad)
+	var ours := _team_of_squad(squad)
+	if ours < 0 and party > 1:
+		ours = _smaller_team(squad)
+		if opts.team_size - people[ours] < party and people[1 - ours] < people[ours]:
+			ours = 1 - ours
+		_held[squad] = {"team": ours, "seats": party - 1, "until": now + 90000}
+	elif _held.has(squad):
+		_held[squad].seats -= 1
+		if _held[squad].seats <= 0:
+			_held.erase(squad)
+	return ours if ours >= 0 and people[ours] < opts.team_size else _smaller_team(squad)
+
+
+## Where the first of them is, or -1.
+func _team_of_squad(squad: int) -> int:
+	for p: Player in players.values():
+		if not p.is_bot and p.squad == squad:
+			return p.team
+	return int(_held[squad].team) if _held.has(squad) and _held[squad].until > Time.get_ticks_msec() else -1
+
+
+## Places that are kept free for friends of somebody here, except for this squad.
+func held_seats(squad := 0) -> int:
+	var n := 0
+	for other: int in _held.keys():
+		if _held[other].until < Time.get_ticks_msec():
+			_held.erase(other)
+		elif other != squad:
+			n += int(_held[other].seats)
+	return n
+
+
+func _people_on_teams(squad: int) -> Array[int]:
+	var count: Array[int] = [0, 0]
 	for p: Player in players.values():
 		if not p.is_bot:
 			count[p.team] += 1
 	for s in _seats:
 		if not s.away:
 			count[s.team] += 1
+	held_seats()
+	for other: int in _held:
+		if other != squad:
+			count[_held[other].team] += int(_held[other].seats)
+	return count
+
+
+func _smaller_team(squad: int) -> int:
+	var count := _people_on_teams(squad)
 	if count[0] == count[1]:
 		return GameConst.TEAM_RED if scores[0] <= scores[1] else GameConst.TEAM_BLUE
 	return GameConst.TEAM_RED if count[0] < count[1] else GameConst.TEAM_BLUE
@@ -861,6 +1027,8 @@ func _remove_player(p: Player) -> void:
 	_roster_dirty = true
 	if not p.is_bot:
 		say("%s left." % p.name)
+		votes.erase(p.id)
+		_ballot_dirty = not ballot.is_empty()
 		heirs.forget(p.id)
 		_cards_due = true
 		if not waiting_for_baton and _moved_at == 0:
@@ -874,7 +1042,8 @@ func _remove_player(p: Player) -> void:
 
 const BOT_NAMES: Array[String] = ["Waffles", "Moose", "Static", "Biscuit", "Comet", "Pickle", "Duke", "Ziggy", "Tater", "Rocket",
 	"Banjo", "Cricket", "Domino", "Gizmo", "Hank", "Jitter", "Kazoo", "Lefty", "Mango", "Nacho", "Otis", "Pogo", "Radar", "Scooter",
-	"Turbo", "Whiskers", "Yeti", "Bagel", "Cobra", "Doc"]
+	"Turbo", "Whiskers", "Yeti", "Bagel", "Cobra", "Doc", "Noodle", "Rusty", "Pretzel", "Bandit", "Sprocket", "Marbles", "Ranger",
+	"Tugboat", "Wombat", "Zippy"]
 
 
 func _balance_bots() -> void:
@@ -980,6 +1149,10 @@ func _on_input(p: Player, b: StreamPeerBuffer) -> void:
 		return
 	if newest > p.last_seq + 100000 and p.last_seq > 0:
 		return
+	if p.heard < STARTED:
+		p.heard += 1
+		if p.heard == STARTED:
+			_set_patience(p.peer, false)
 	p.echo_ms = echo
 	p.echo_at = Time.get_ticks_msec()
 	p.last_input_at = p.echo_at
@@ -1077,6 +1250,10 @@ func _execute(p: Player, c: PlayerCmd, view: float) -> void:
 		_car_blast(p, d, view, c.seq)
 	elif s.car_on and s.car_pos.y < -15.0:
 		_end_car(p)
+	elif ev.car_drowned:
+		_blast_message(p, ev.car_at, 0.0, 0, Protocol.Bang.CAR_BROKE)
+	if p.burn_until > tick and world.water_at(s.pos) - s.pos.y > GameConst.WET:
+		p.burn_until = 0 # water helps
 	if ev.charge_started:
 		p.protect_until = 0
 		p.slammed.clear()
@@ -1133,7 +1310,7 @@ func rewind(o: Player, view: float) -> bool:
 func _fire_bullets(p: Player, c: PlayerCmd, d: ClassDef, view: float, spread: float) -> void:
 	var g := d.weapon(p.state.slot)
 	var eye := p.state.eye()
-	var dirs := Ballistics.directions(c.yaw(), c.pitch(), Ballistics.shot_seed(p.id, c.seq), spread, g.pellets)
+	var dirs := Ballistics.directions(c.yaw(), c.pitch(), Ballistics.shot_seed(p.id, c.seq), spread, g.pellets, g.pattern)
 	var aim := c.aim_dir()
 	# Work out where everyone was on the shooter's screen, skipping people who are clearly
 	# not in the line of fire.
@@ -1142,7 +1319,7 @@ func _fire_bullets(p: Player, c: PlayerCmd, d: ClassDef, view: float, spread: fl
 	var downs := PackedFloat32Array()
 	var cars: Array[Player] = []
 	var car_places := PackedVector3Array()
-	var cone := tan(deg_to_rad(spread)) * 1.1
+	var cone := tan(deg_to_rad(spread + g.pattern)) * 1.1
 	for o: Player in players.values():
 		if o.team == p.team or not o.alive or not rewind(o, view):
 			continue
@@ -1729,7 +1906,8 @@ func _go_off(g: Grenade, p: Player) -> void:
 		GrenadeDef.Kind.PING:
 			_blast_message(p, g.pos, d.radius, g.id, Protocol.Bang.PING)
 			for o: Player in players.values():
-				if o.alive and o.team != p.team and o.state.pos.distance_to(g.pos - Vector3(0.0, 0.9, 0.0)) < d.radius:
+				# Height doesn't count. A ball would reach less far on the ground when it goes off on a roof.
+				if o.alive and o.team != p.team and Vector2(o.state.pos.x - g.pos.x, o.state.pos.z - g.pos.z).length() < d.radius:
 					o.marked_until = tick + d.lasts_ticks()
 		GrenadeDef.Kind.MOLOTOV:
 			_blast_message(p, g.pos, d.radius, g.id, Protocol.Bang.BOTTLE)
@@ -1830,7 +2008,7 @@ const BURN_EVERY := 15 ## ticks
 
 ## It spreads over the floor from where the bottle broke, but not through walls or closed doors.
 func _start_blaze(p: Player, from: Vector3, d: GrenadeDef) -> void:
-	if not world.ray_floor(from + Vector3(0.0, 0.1, 0.0), from - Vector3(0.0, 7.0, 0.0)):
+	if not world.ray_floor(from + Vector3(0.0, 0.1, 0.0), from - Vector3(0.0, 7.0, 0.0)) or world.ray_pos.y < world.water_at(world.ray_pos):
 		return
 	var z := Blaze.new()
 	z.id = _next_grenade
@@ -1864,6 +2042,8 @@ func _spread_fire(middle: Vector3, radius: float) -> PackedVector3Array:
 			if world.ray(from, to, tick) or not world.ray_floor(to, to - Vector3(0.0, 1.1, 0.0)):
 				continue # maybe there's a way around from another side
 			seen[cell] = true
+			if world.ray_pos.y < world.water_at(world.ray_pos):
+				continue
 			cells.append(cell)
 			out.append(world.ray_pos)
 		i += 1
@@ -2099,30 +2279,52 @@ func _update_decoys() -> void:
 # --- Doors ---------------------------------------------------------------------------
 
 
-func _update_doors() -> void:
+const DOOR_SQUARE := 4.5 ## meters; see _map_doors()
+
+var _doors_by: Dictionary[Vector2i, Array] = {} ## for every square of the ground: the doors that somebody there could be about to open
+var _ajar: Dictionary[int, SimWorld.Door] = {} ## the ones that are open or broken
+
+
+## A big map has hundreds of doors, and nobody is close to most of them.
+func _map_doors() -> void:
 	for d in world.doors:
-		if (d.id + tick) & 1:
-			continue
-		var who := Vector3.INF
-		for p: Player in players.values():
-			if not p.alive or p.team == d.keeps_out:
-				continue
-			if absf(p.state.pos.x - d.pos.x) < 4.5 and absf(p.state.pos.z - d.pos.z) < 4.5 and SimWorld.at_door(d, p.state.pos, p.state.vel):
-				who = p.state.pos
-				break
-			if p.state.car_on and absf(p.state.car_pos.x - d.pos.x) < 4.5 and absf(p.state.car_pos.z - d.pos.z) < 4.5 and SimWorld.at_door(d, p.state.car_pos, p.state.car_vel):
-				who = p.state.car_pos
-				break
-		if who != Vector3.INF:
-			if d.broken:
-				d.hold_until = maxi(d.hold_until, tick + 120)
-				continue
-			d.hold_until = tick + GameConst.DOOR_STAY_OPEN_TICKS
-			if not d.open:
-				d.side = 1.0 if (d.to_local * who).z > 0.0 else -1.0
-				_set_door(d, Protocol.DoorState.OPEN)
-		elif (d.open or d.broken) and tick >= d.hold_until:
+		var middle := Vector2i(floori(d.pos.x / DOOR_SQUARE), floori(d.pos.z / DOOR_SQUARE))
+		for x in range(-1, 2):
+			for z in range(-1, 2):
+				var square := middle + Vector2i(x, z)
+				if not _doors_by.has(square):
+					_doors_by[square] = []
+				_doors_by[square].append(d)
+
+
+## Every door gets a look every other tick.
+func _update_doors() -> void:
+	var at: Dictionary[int, bool] = {}
+	for p: Player in players.values():
+		if p.alive:
+			_push_doors(p, p.state.pos, p.state.vel, at)
+			if p.state.car_on:
+				_push_doors(p, p.state.car_pos, p.state.car_vel, at)
+	for d: SimWorld.Door in _ajar.values():
+		if (d.id + tick) & 1 == 0 and tick >= d.hold_until and not at.has(d.id):
 			_set_door(d, Protocol.DoorState.CLOSED)
+
+
+func _push_doors(p: Player, pos: Vector3, vel: Vector3, at: Dictionary[int, bool]) -> void:
+	var near: Variant = _doors_by.get(Vector2i(floori(pos.x / DOOR_SQUARE), floori(pos.z / DOOR_SQUARE)))
+	if near == null:
+		return
+	for d: SimWorld.Door in near:
+		if (d.id + tick) & 1 or p.team == d.keeps_out or at.has(d.id) or not SimWorld.at_door(d, pos, vel):
+			continue
+		at[d.id] = true
+		if d.broken:
+			d.hold_until = maxi(d.hold_until, tick + 120)
+			continue
+		d.hold_until = tick + GameConst.DOOR_STAY_OPEN_TICKS
+		if not d.open:
+			d.side = 1.0 if (d.to_local * pos).z > 0.0 else -1.0
+			_set_door(d, Protocol.DoorState.OPEN)
 
 
 func _set_door(d: SimWorld.Door, state: Protocol.DoorState) -> void:
@@ -2141,6 +2343,10 @@ func _set_door(d: SimWorld.Door, state: Protocol.DoorState) -> void:
 			d.opened_at = tick
 		d.open = state == Protocol.DoorState.OPEN
 		d.broken = state == Protocol.DoorState.BROKEN
+	if d.open or d.broken:
+		_ajar[d.id] = d
+	else:
+		_ajar.erase(d.id)
 	world.doors_changed()
 	_broadcast(GameConst.CH_EVENTS, _door_message(d))
 
@@ -2217,6 +2423,13 @@ func _hit_pane(pane: SimWorld.Pane, amount: float, spot: Vector3, dir: Vector3, 
 func _break_pane(pane: SimWorld.Pane, from: Vector3, by: Player) -> void:
 	world.set_pane(pane, true)
 	_tell_pane(pane, 1.0 if (pane.to_local * from).z > 0.0 else -1.0, by)
+
+
+## The window of a camper that blew up.
+func shatter(id: int, from: Vector3) -> void:
+	var pane := world.get_pane(id)
+	if pane != null and not pane.broken:
+		_break_pane(pane, from, null)
 
 
 ## Whoever did it sees it at once; for everyone else it happens together with the shot.
@@ -2333,6 +2546,8 @@ func _kill(o: Player, by: Player, cause: Protocol.Kill, push: Vector3) -> void:
 	o.dazed_until = 0
 	o.respawn_tick = tick + GameConst.RESPAWN_TICKS
 	_end_decoys_of(o)
+	if by != null and by.team != o.team:
+		bot_map.note_trouble(o.team, o.state.pos, 1.0, tick)
 	kill_log.append(cause)
 	if kill_log.size() > 32:
 		kill_log.pop_front()
@@ -2408,7 +2623,7 @@ func _spawn(p: Player) -> void:
 		p.gear = _bot_gear(p.class_index)
 	p.kit = p.gear.outfit(defs[p.class_index], p.class_index)
 	var d := p.kit
-	var spots := homes.pick(p.team)
+	var spots := homes.pick(p.team, p.home)
 	if spots.is_empty():
 		spots = [Transform3D(Basis.IDENTITY, Vector3(0, 1, 0))]
 	# In that house, prefer a spot nobody is standing on, away from enemies.
@@ -2452,7 +2667,9 @@ func _spawn(p: Player) -> void:
 
 
 ## Someone picked a class and pressed Deploy. The first time that puts them in the match.
-func _deploy(p: Player, index: int) -> void:
+func _deploy(p: Player, index: int, home := 0) -> void:
+	var moved := home != 0 and home != p.home
+	p.home = home if home <= map.get_homes(p.team).size() else 0
 	index = p.gear.class_or_first(index)
 	p.next_class = index
 	p.choosing = false
@@ -2466,7 +2683,7 @@ func _deploy(p: Player, index: int) -> void:
 		_roster_dirty = true
 		_balance_bots()
 		return
-	if not p.alive or (index == p.class_index and p.gear.outfit(defs[index], index) == def_of(p)):
+	if not p.alive or (not moved and index == p.class_index and p.gear.outfit(defs[index], index) == def_of(p)):
 		return
 	# Changing while still at home happens immediately, otherwise with the next respawn.
 	if at_home(p) and phase == Protocol.Phase.PLAYING:
@@ -2486,7 +2703,10 @@ func _update_packs() -> void:
 		if pack.ready_at > 0:
 			if tick >= pack.ready_at:
 				pack.ready_at = 0
+				pack.move()
 				_broadcast(GameConst.CH_EVENTS, _pack_message(i))
+			continue
+		if (i + tick) % 3 != 0:
 			continue
 		for p: Player in players.values():
 			if not p.alive or p.decoy_of != 0:
@@ -2515,6 +2735,7 @@ func _drop_heal(from: Vector3) -> void:
 	d.id = _next_drop
 	_next_drop = _next_drop % 60000 + 1
 	d.pos = world.ray_pos
+	d.pos.y = maxf(d.pos.y, world.water_at(d.pos) - 0.08) # it floats
 	d.gone_at = tick + GameConst.DROP_TICKS
 	drops.append(d)
 	var b := Wire.message(Protocol.S.DROP)
@@ -2553,6 +2774,7 @@ func _pack_message(i: int) -> StreamPeerBuffer:
 	var b := Wire.message(Protocol.S.PACK)
 	b.put_u8(i)
 	b.put_u8(1 if packs[i].ready_at == 0 else 0)
+	Wire.put_place(b, packs[i].pos)
 	return b
 
 
@@ -2560,6 +2782,8 @@ func _pack_message(i: int) -> StreamPeerBuffer:
 
 
 func _new_match() -> void:
+	ballot.clear()
+	votes.clear()
 	phase = Protocol.Phase.PLAYING
 	match_no += 1
 	match_began = tick
@@ -2585,11 +2809,13 @@ func _new_match() -> void:
 	for d in world.doors:
 		d.wear = 0.0
 	wreck.reset()
+	bot_map.forget()
 	_broadcast(GameConst.CH_EVENTS, wreck.everything())
 	car_fires.reset()
 	_broadcast(GameConst.CH_EVENTS, car_fires.everything())
 	for i in packs.size():
 		packs[i].ready_at = 0
+		packs[i].move()
 		_broadcast(GameConst.CH_EVENTS, _pack_message(i))
 	_seats = _seats.filter(func(s: Baton.Seat) -> bool: return not s.away) # a new match, a new score
 	for p: Player in players.values():
@@ -2619,11 +2845,177 @@ func _update_match() -> void:
 		if over:
 			phase = Protocol.Phase.ENDED
 			winner = -1 if scores[0] == scores[1] else (0 if scores[0] > scores[1] else 1)
-			phase_end_tick = tick + GameConst.MATCH_END_TICKS
+			_over_at = tick
+			_open_vote()
+			phase_end_tick = tick + (GameConst.VOTE_TICKS if not ballot.is_empty() else GameConst.MATCH_END_TICKS)
 			_match_dirty = true
 			_roster_dirty = true # goes out first, so everybody has the final numbers when they hear that it's over
 	elif tick >= phase_end_tick:
+		_go_on()
+
+
+# --- The vote on the next map --------------------------------------------------------------
+
+
+func _open_vote() -> void:
+	ballot.clear()
+	votes.clear()
+	if opts.places.size() < 2:
+		return
+	var list := range(opts.places.size())
+	while list.size() > GameConst.VOTE_CHOICES:
+		list.remove_at(_rng.randi() % list.size())
+	for i: int in list:
+		ballot.append(opts.places[i])
+	_ballot_dirty = true
+
+
+## Is there room for everybody who is here? Bots don't need any.
+func fits(place: Place) -> bool:
+	return human_count() <= place.team_size * 2
+
+
+func _on_vote(p: Player, i: int) -> void:
+	if phase != Protocol.Phase.ENDED or i >= ballot.size() or not fits(ballot[i]) or votes.get(p.id, -1) == i:
+		return
+	votes[p.id] = i
+	_ballot_dirty = true
+	if votes.size() >= human_count():
+		# Nobody left to wait for. But they still get to see the result of the match.
+		phase_end_tick = mini(phase_end_tick, maxi(tick + 3 * GameConst.TICK_RATE, _over_at + 8 * GameConst.TICK_RATE))
+		_match_dirty = true
+
+
+func _count_votes() -> Array[int]:
+	var count: Array[int] = []
+	count.resize(ballot.size())
+	for id in votes:
+		count[votes[id]] += 1
+	return count
+
+
+## The map with the most votes. If several have as many, or nobody voted, chance decides between those.
+func _vote_result() -> Place:
+	var count := _count_votes()
+	var best: Array[Place] = []
+	var most := 0
+	for i in ballot.size():
+		if not fits(ballot[i]) or count[i] < most:
+			continue
+		if count[i] > most:
+			most = count[i]
+			best.clear()
+		best.append(ballot[i])
+	return best[_rng.randi() % best.size()] if not best.is_empty() else null
+
+
+func _ballot_message() -> StreamPeerBuffer:
+	var b := Wire.message(Protocol.S.BALLOT)
+	var count := _count_votes()
+	b.put_u8(ballot.size())
+	for i in ballot.size():
+		Wire.put_text(b, MapList.of(ballot[i].path).id)
+		b.put_u8(count[i])
+		b.put_u8(mini(ballot[i].team_size * 2, 255))
+		b.put_u8(int(fits(ballot[i])))
+	return b
+
+
+## The next match, on the map that won.
+func _go_on() -> void:
+	var next := _vote_result() if not ballot.is_empty() else null
+	if next == null or next.path == opts.map_path:
 		_new_match()
+	else:
+		_change_map(next)
+
+
+## Everybody keeps their line to us, but starts over: they load the next map and say hello again. For the match it's as if
+## it had moved to another host, so they find their seats the same way.
+func _change_map(next: Place) -> void:
+	ballot.clear()
+	votes.clear()
+	say("The next match is on %s." % MapList.of(next.path).title)
+	_even_out(next.team_size)
+	var t := _make_baton()
+	t.wreck = PackedByteArray()
+	t.hurt = PackedInt32Array()
+	t.cars = PackedByteArray()
+	t.phase = Protocol.Phase.PLAYING
+	t.scores = [0, 0]
+	t.winner = -1
+	t.match_no = match_no + 1
+	t.match_began = tick
+	t.phase_end_tick = tick + opts.time_limit_minutes * 60 * GameConst.TICK_RATE if opts.time_limit_minutes > 0 else 0
+	t.seats = t.seats.filter(func(s: Baton.Seat) -> bool: return s.is_bot or not s.away or players.has(s.id))
+	for s in t.seats: # a new match, a new score
+		s.kills = 0
+		s.deaths = 0
+		s.assists = 0
+		s.damage = 0
+		s.played = 0
+		s.wait = 0
+	opts.map_path = next.path
+	opts.team_size = next.team_size
+	opts.bot_fill = next.bot_fill
+	opts.score_limit = next.score_limit
+	_loading.clear()
+	for p: Player in players.values():
+		if p.peer != null and p.peer.get_state() == ENetPacketPeer.STATE_CONNECTED:
+			_loading[p.peer] = p.id
+			_pending[p.peer] = 0
+			for s in t.seats:
+				if s.id == p.id:
+					s.away = false
+	for peer: ENetPacketPeer in _pending: # also those who were just about to come in
+		_tell_place(peer)
+		_set_patience(peer, true) # both sides stand still while they load
+	_host.flush()
+	for w in _side:
+		(w.host as ENetConnection).flush()
+	players.clear()
+	_by_peer.clear()
+	_old_prints.append(_map_print)
+	_drop_map()
+	_load_map()
+	heirs = Heirs.new()
+	_take_baton(t)
+	for peer: ENetPacketPeer in _pending:
+		_pending[peer] = Time.get_ticks_msec()
+	gathering_until = Time.get_ticks_msec() + 14000 # a slow PC loads the map first. Who needs longer comes in later, to the same seat
+
+
+## On a smaller map a team may have too many people. Then some go over to the other one, friends last.
+func _even_out(team_size: int) -> void:
+	for team in 2:
+		var people: Array = players.values().filter(func(p: Player) -> bool: return not p.is_bot and p.team == team)
+		people.sort_custom(func(a: Player, b: Player) -> bool: return (a.squad == 0) and (b.squad != 0))
+		while people.size() > team_size:
+			var p := people.pop_front() as Player
+			p.team = 1 - team
+			p.home = 0
+
+
+func _drop_map() -> void:
+	nav.cleanup()
+	world.cleanup()
+	_viewport.free()
+	world = SimWorld.new()
+	wreck = Wreckage.new()
+	car_fires = CarFires.new()
+	bot_map = BotMap.new()
+	homes = HomePicker.new()
+	packs.clear()
+	drops.clear()
+	grenades.clear()
+	mines.clear()
+	blazes.clear()
+	sides = [[], []]
+	_doors_by.clear()
+	_ajar.clear()
+	_noises.clear()
+	_shots.clear()
+	_shot_owners.clear()
 
 
 func _match_message() -> StreamPeerBuffer:
@@ -2672,9 +3064,10 @@ func _send_welcome(p: Player) -> void:
 	b.put_data(raw)
 	_send(p, GameConst.CH_CONTROL, b)
 	_send(p, GameConst.CH_CONTROL, _match_message())
+	if not ballot.is_empty():
+		_send(p, GameConst.CH_CONTROL, _ballot_message())
 	for i in packs.size():
-		if packs[i].ready_at > 0:
-			_send(p, GameConst.CH_EVENTS, _pack_message(i))
+		_send(p, GameConst.CH_EVENTS, _pack_message(i))
 	for d in world.doors:
 		if d.open or d.broken or d.glass_gone:
 			_send(p, GameConst.CH_EVENTS, _door_message(d))
@@ -2719,6 +3112,7 @@ func _send_roster() -> void:
 		if not p.is_bot:
 			Wire.put_text(b, p.stat_code)
 			b.put_u32(p.played)
+			b.put_u8(0 if p.squad == 0 else 1 + p.squad % 250)
 	_broadcast(GameConst.CH_CONTROL, b)
 
 
@@ -2788,6 +3182,7 @@ func _send_snapshots() -> void:
 		if p.peer.get_state() == ENetPacketPeer.STATE_CONNECTED:
 			# With a big crowd of decoys it can outgrow one packet. Split it, but never resend it.
 			p.peer.send(GameConst.CH_SNAPSHOT, raw, ENetPacketPeer.FLAG_UNRELIABLE_FRAGMENT if raw.size() > 1300 else 0)
+			stat_snapshot_most = maxi(stat_snapshot_most, raw.size())
 
 
 # --- Letting friends in through the router ----------------------------------------------
@@ -3208,8 +3603,10 @@ func _make_baton() -> Baton:
 	t.score_limit = opts.score_limit
 	t.time_limit_minutes = opts.time_limit_minutes
 	t.open_to_all = opts.open_to_all
+	t.listed = opts.listed
 	t.code = code
 	t.game_id = game_id
+	t.places = Place.all_text(opts.places)
 	t.tick = tick
 	t.phase = phase
 	t.phase_end_tick = phase_end_tick
@@ -3241,6 +3638,7 @@ func _seat_of(p: Player) -> Baton.Seat:
 	s.team = p.team
 	s.class_index = p.next_class
 	s.look = p.look
+	s.home = p.home
 	s.number = p.number
 	s.kills = p.kills
 	s.deaths = p.deaths
@@ -3390,6 +3788,8 @@ func _find_seat(proof: String, stat_code: String, from: String) -> Baton.Seat:
 func _sit_down(p: Player, s: Baton.Seat) -> void:
 	if gathering_until > 0 and not s.away:
 		p.team = s.team
+	elif p.squad != 0 and _team_of_squad(p.squad) >= 0:
+		pass # with their friends, see _team_for()
 	elif p.team != s.team:
 		# Back to the old team, unless that has filled up in the meantime.
 		var count := [0, 0]
@@ -3400,6 +3800,7 @@ func _sit_down(p: Player, s: Baton.Seat) -> void:
 			p.team = s.team
 	p.class_index = p.gear.class_or_first(s.class_index)
 	p.next_class = p.class_index
+	p.home = s.home if p.team == s.team and s.home <= map.get_homes(p.team).size() else 0
 	p.deployed = s.deployed
 	p.kills = s.kills
 	p.deaths = s.deaths

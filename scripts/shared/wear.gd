@@ -123,7 +123,7 @@ static func add_seen(t: Baton, w: SimWorld, stage_of: Callable) -> void:
 	for k in range(0, t.hurt.size() - 2, 3):
 		had[t.hurt[k]] = k
 	for i in w.props.size():
-		var least := _steps(Breakable.STAGES[clampi(stage_of.call(i), 0, Breakable.BROKEN - 1)])
+		var least := _steps((Breakable.BRIDGE_STAGES if w.props[i].def.bridge else Breakable.STAGES)[clampi(stage_of.call(i), 0, Breakable.BROKEN - 1)])
 		if least > 0 and not is_gone(t.wreck, i):
 			if not had.has(i):
 				t.hurt.append_array([i, least, PLAIN])

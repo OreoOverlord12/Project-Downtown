@@ -77,7 +77,7 @@ func run() -> void:
 	ok("is the Stubby", stubby.model == "sawedoff")
 	ok("drop-off: %.2f at 10 m, %.2f at 20, %.2f at 30" % [stubby.strength_at(10), stubby.strength_at(20), stubby.strength_at(30)],
 		is_equal_approx(stubby.strength_at(10), 1.0) and absf(stubby.strength_at(20) - 0.667) < 0.01 and absf(stubby.strength_at(30) - 0.333) < 0.01 and is_equal_approx(stubby.strength_at(40), stubby.strength_at(30)))
-	ok("a little tighter than it was", is_equal_approx(stubby.hip_spread, 6.3) and is_equal_approx(stubby.aim_spread, 5.0))
+	ok("its pellets fly 5 degrees apart", is_equal_approx(stubby.pattern, 5.0) and stubby.aim_spread == 0.0)
 	var seen := 0
 	for far: float in [4.0, 8.0, 14.0, 20.0]:
 		var most := 0

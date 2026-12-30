@@ -1,6 +1,9 @@
 extends SceneTree
 # Checks every door on the map: does it stop bullets everywhere while closed, let them through
 # while open, and can people walk through it from both sides?
+func _which() -> String: # --map=creekside
+	for q in OS.get_cmdline_user_args(): if q.begins_with("--map="): return MapList.of(q.trim_prefix("--map=")).path
+	return GameConst.CITY
 var w: SimWorld
 var defs: Array[ClassDef]
 var ev := SimEvents.new()
@@ -8,7 +11,7 @@ var map: GameMap
 var vp: SubViewport
 func _initialize() -> void:
 	vp = SubViewport.new(); vp.own_world_3d = true; vp.render_target_update_mode = SubViewport.UPDATE_DISABLED; get_root().add_child(vp)
-	map = load(GameConst.CITY).instantiate(); vp.add_child(map); run.call_deferred()
+	map = load(_which()).instantiate(); vp.add_child(map); run.call_deferred()
 func cast(d: SimWorld.Door, x: float, y: float, z0: float, z1: float, tick: float) -> bool:
 	var m := d.to_local.affine_inverse(); return w.ray(m * Vector3(x, y, z0), m * Vector3(x, y, z1), tick)
 func cmd(seq: int, y: float, yaw: float, buttons := 0) -> PlayerCmd:
@@ -48,7 +51,9 @@ func run() -> void:
 			for x: float in ([0.0] if d.width < 1.15 else [0.0, -d.width * 0.5 + 0.5, d.width * 0.5 - 0.5]):
 				for team in 2:
 					var r := walk(d, x, side, team, 0)
-					if r != "": notes.append("team %d can't walk through from %+.0f at x %.2f: %s" % [team, side, x, r])
+					if team == d.keeps_out:
+						if r == "": notes.append("team %d gets in from %+.0f" % [team, side])
+					elif r != "": notes.append("team %d can't walk through from %+.0f at x %.2f: %s" % [team, side, x, r])
 		var c := d.pos
 		print("%2d  %-6s w %.2f h %.2f  at (%.1f, %.1f, %.1f) yaw %4.0f  %s" % [d.id, ["wood", "front", "glass", "swing", "metal"][d.style], d.width, d.height, c.x, c.y, c.z, rad_to_deg(d.yaw), "ok" if notes.is_empty() else "; ".join(notes)]); bad += int(not notes.is_empty())
 	print("doors with something to look at: ", bad, " of ", w.doors.size()); w.cleanup(); quit()

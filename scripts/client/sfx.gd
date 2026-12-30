@@ -90,6 +90,11 @@ func _get_stream(sound: String) -> AudioStream:
 	return _streams[sound]
 
 
+## For those who play it themselves.
+func stream_of(sound: String) -> AudioStream:
+	return null if _silent else _get_stream(sound)
+
+
 ## Loads everything up front so nothing hitches mid-fight.
 func preload_all() -> void:
 	if _silent:
