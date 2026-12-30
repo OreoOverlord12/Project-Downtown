@@ -179,7 +179,6 @@ var _spawn_team := -1 ## the team that was for
 var _spawn_homes: Array[Array] = []
 var _radar := 0.0 ## meters
 var squad_marks: Dictionary[int, SquadMark] = {} ## player -> the spot they last pointed at
-var is_marked := false ## a ping grenade found us: the other team sees where we are
 var dazed := 0.0 ## seconds left of a concussion grenade
 var _dazed_in := 0.0 ## it takes a moment to come on
 var mine_fits := true ## the claymore in our hands can stand where we aim
@@ -1291,7 +1290,6 @@ func _on_snapshot(b: StreamPeerBuffer) -> void:
 	var now_alive := (flags & 1) != 0
 	is_protected = (flags & 2) != 0
 	is_burning = (flags & 4) != 0
-	is_marked = (flags & 8) != 0
 	var spawns := b.get_u8()
 	var code := b.get_u16()
 	var cls := mini(Gear.class_of(code), defs.size() - 1)

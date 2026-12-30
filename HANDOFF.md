@@ -4,10 +4,10 @@
 
 | | |
 |---|---|
-| **Version this describes** | 0.10.0 on `main`. It's out once the owner has pressed Run workflow: look under Releases. The version before it is 0.9.2, 28 December 2026 |
+| **Version this describes** | 0.10.1 on `main`. It's out once the owner has pressed Run workflow: look under Releases. The version before it is 0.10.0, 29 December 2026 |
 | **Last updated** | 29 December 2026 |
 | **Protocol** | 27 |
-| **Newest beta** | 0.9.95, out since 29 December 2026. 0.10.0 is the same game. `beta` is at the same commit as `main` until there's a new beta |
+| **Newest beta** | 0.9.95, out since 29 December 2026. 0.10.0 was the same game. `beta` is at the same commit as `main` until there's a new beta |
 | **Being worked on** | Nothing. What he has agreed to for later is below |
 | **Engine** | Godot 4.8-stable, GDScript only |
 
@@ -21,6 +21,7 @@ Player-facing rules and controls are in `READ ME FIRST.txt` and `HOW TO PLAY.txt
 
 **Just finished**
 
+- **0.10.1:** Tucker 15% slower, walking and sprinting (he's "just too fast"), nobody is told any more that a ping grenade found them (his wish), and the Grease Gun's model is back.
 - **0.10.0:** Creekside, and everything from the betas 0.9.90 to 0.9.95. The six beta pages in `whats_new.json` became one, because normal players have seen none of them. After playing 0.9.95 he said "very happy with this one".
 - **0.9.2:** betas by choice in Settings > Updates, with a way back, a backup and their own release button. Beta and normal players never meet online.
 - **0.9.1:** burning cars hurt everybody and nobody gets the kill, damage stages and wreckage, Stubby and Thumper tuning, controller aim assist about 15% weaker.
@@ -114,6 +115,7 @@ Player-facing rules and controls are in `READ ME FIRST.txt` and `HOW TO PLAY.txt
 8. **Never reuse an `ENetConnection`** for a second dial. It crashes release builds. See `Caller._dial`.
 9. **Never rename a shop id** like `weapon/dmr`. Progress is saved by those. If it has to be, use `RENAMED` in `catalog.gd`.
 10. **Never number a beta like 0.10.0.1.** The finished 0.10.0 would look older, and testers would be stuck.
+11. **Never delete files by a pattern without reading the list.** `models/*_old.res` was meant for the older faces and took `smg_old`, the Grease Gun, with it. It was invisible in 0.9.95 and 0.10.0. `build.sh` now stops when a model is missing, and `weapons_test` would have found it too: run it before every version.
 
 ---
 
@@ -346,6 +348,7 @@ A file that starts with the name of another test, like `t_090`, runs the same wa
 
 | Version | Protocol | In short |
 |---|---|---|
+| 0.10.1 | 27 | Grease Gun visible again, Tucker 15% slower, no message for whoever got pinged |
 | 0.10.0 | 27 | Creekside, and everything from the betas below |
 | 0.9.95 (beta) | 27 | Spawn screen with a map, spawn radar, the whole map on M, Character tab, no IP addresses |
 | 0.9.94 (beta) | 26 | Custom Match with a list of open matches, minimap, squad marks |

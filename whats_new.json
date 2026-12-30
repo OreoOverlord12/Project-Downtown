@@ -207,5 +207,10 @@
   "Controller: every menu works with it from end to end, with a keyboard on the screen. Y only switches between your two guns.",
   "Weapons has a Character tab with camo, skin color and shirt number. Everybody has a younger face.",
   "Joining a friend only takes the game code. Addresses are gone from the menus."
+ ]},
+ {"version": "0.10.1", "title": "Grease Gun is back", "news": [
+  "Carl's Grease Gun can be seen again. It was invisible.",
+  "Tucker is 15% slower. He's still the fastest.",
+  "Ping grenades no longer tell you that you've been found."
  ]}
 ]

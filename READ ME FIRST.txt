@@ -281,7 +281,7 @@ GRENADES
               away. Walls stop it. Looking away doesn't help.
   Ping        Your whole team sees markers above enemies within 20 meters for 5 seconds, also
               through walls: red for players, yellow for decoys. Height doesn't matter, so it
-              also works from a roof.
+              also works from a roof. Nobody is told that they have been found.
   A red sign on your screen points to an enemy grenade that's close to you.
 
 STATS

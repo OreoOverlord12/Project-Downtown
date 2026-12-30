@@ -3157,7 +3157,7 @@ func _send_snapshots() -> void:
 		b.put_u16(p.echo_ms)
 		b.put_u8(clampi(now - p.echo_at, 0, 255))
 		b.put_u8(mini(p.cmds.size(), 255))
-		b.put_u8((1 if p.alive else 0) | (2 if tick < p.protect_until else 0) | (4 if tick < p.burn_until else 0) | (8 if tick < p.marked_until else 0))
+		b.put_u8((1 if p.alive else 0) | (2 if tick < p.protect_until else 0) | (4 if tick < p.burn_until else 0))
 		b.put_u8(p.spawn_count)
 		b.put_u16(Gear.pack_def(p.class_index, def_of(p)))
 		b.put_u8(p.next_class)

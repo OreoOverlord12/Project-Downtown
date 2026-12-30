@@ -18,6 +18,10 @@ W4=$V; while [[ $W4 != *.*.*.* ]]; do W4=$W4.0; done # Windows wants four number
 for t in "export_presets.cfg|product_name=\"$N\"" "export_presets.cfg|file_description=\"$N\"" "README.md|# $N" "README.md|$F-…-Windows.zip" "README.md|$N.exe" "README.md|$F.x86_64" "HOW TO PLAY.txt|${N^^}" "READ ME FIRST.txt|${N^^}"; do
   grep -qF -- "${t#*|}" "${t%%|*}" || { echo "${t%%|*} still has another name: it should say ${t#*|}"; exit 1; }
 done
+# Things without a model are invisible in the game, and nothing else complains. Fists and knuckles are made in weapon_model.gd.
+for m in $(sed -n 's/^\(model\|body\) = "\(.*\)"/\2/p' weapons/*.tres classes/*.tres | grep -vx "fists\|knuckles" | sort -u); do
+  [ -f "models/$m.res" ] || { echo "models/$m.res is missing"; exit 1; }
+done
 # The page on GitHub says the same as the "What's new" page in the game.
 python3 extras/release/notes.py "$V" > extras/release/notes.md
 S=$(mktemp -d); mkdir -p "$S/w/$N" "$S/l/$N"; W="$S/w/$N/$N.exe"; L="$S/l/$N/$F.x86_64"
